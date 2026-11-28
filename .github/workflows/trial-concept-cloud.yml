@@ -39,13 +39,13 @@ jobs:
             node trial/concept-role-loop/review-arjun.mjs trial/openrouter-exact-review/evidence/arjun-normal-handoff-replay-20261128 trial-output/Q010-review normal
             node trial/concept-role-loop/arjun-bounded.mjs edge trial-output/edge-author
           elif [ "$start" = "Q-011" ]; then
-            node trial/concept-role-loop/replay-arjun-edge-canonical.mjs trial/openrouter-exact-review/evidence/arjun-cloud-46147688045/edge-author trial/openrouter-exact-review/evidence/arjun-cloud-46147688045/edge-review trial-output/edge-author
+            cp -r trial/openrouter-exact-review/evidence/arjun-cloud-46147998247/edge-author trial-output/edge-author
           else
             echo "Unsupported request start"; exit 1
           fi
-          node trial/concept-role-loop/review-arjun.mjs trial-output/edge-author trial-output/edge-review edge
+          AI_ORG_TRIAL_ARJUN_REVIEW_GPTOSS=1 node trial/concept-role-loop/review-arjun.mjs trial-output/edge-author trial-output/edge-review edge
           node trial/concept-role-loop/arjun-bounded.mjs adversarial trial-output/adversarial-author
-          node trial/concept-role-loop/review-arjun.mjs trial-output/adversarial-author trial-output/adversarial-review adversarial
+          AI_ORG_TRIAL_ARJUN_REVIEW_GPTOSS=1 node trial/concept-role-loop/review-arjun.mjs trial-output/adversarial-author trial-output/adversarial-review adversarial
 
       - name: Retain evidence even when blocked
         if: always()

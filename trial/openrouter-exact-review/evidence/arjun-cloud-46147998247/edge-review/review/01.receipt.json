@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "scope": "5af8af4c4eb4d6aaa246f75e09495c5e129685bb4bcc2fd29de172ca41aa58d8",
+  "model": "qwen/qwen3.8-27b",
+  "path": "review.json",
+  "format": "json_object",
+  "maxTokens": 1500,
+  "promptHash": "a741ace737eb05e0ca3eb2eed5b60383672dc4d01ed55a381c0bda2ab3213ad9",
+  "priorHashes": [],
+  "status": "accepted",
+  "httpStatus": 200,
+  "reportedModel": "qwen/qwen3.8-27b",
+  "finishReason": "stop",
+  "responseHash": "7bb18d8dc48a2cf9ed285e192183125b484d184ea399d8055142454956bcb8db",
+  "usage": {
+    "prompt_tokens": 2969,
+    "completion_tokens": 398,
+    "total_tokens": 3367
+  },
+  "failure": null,
+  "rawHash": "dae4b0b0b47c44e56c22c9408a4ccbb376dbd10e2c7b8b215fb7027d55c56c6a"
+}

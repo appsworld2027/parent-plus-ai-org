@@ -1,0 +1,41 @@
+{
+  "verdict": "REJECT",
+  "checks": [
+    {
+      "id": "R1",
+      "pass": true,
+      "evidence": "E1",
+      "reason": "ADR compares existing-board, rewrite-service, and no-build, selecting the smallest reversible path aligned with approved scope."
+    },
+    {
+      "id": "R2",
+      "pass": true,
+      "evidence": "E2",
+      "reason": "ADR explains tenant isolation, versioned saves, idempotent replay, atomic writes, and sorted cloned reads matching E2 fields."
+    },
+    {
+      "id": "R3",
+      "pass": true,
+      "evidence": "E3",
+      "reason": "ADR describes QA challenge/signoff gating, parallel lanes, serial QA-review-release, and capacity limits matching E3 graph."
+    },
+    {
+      "id": "R4",
+      "pass": true,
+      "evidence": "E4",
+      "reason": "ADR details compatible expansion, backfill, reader switch, old field retention, and rollback preserving writes per E4."
+    },
+    {
+      "id": "R5",
+      "pass": true,
+      "evidence": "E5",
+      "reason": "ADR explains stale recovery, replay/conflict handling, timeout reconciliation, and planned verification without claiming execution."
+    },
+    {
+      "id": "R6",
+      "pass": false,
+      "evidence": "E6",
+      "reason": "ADR lists canonical IDs kiran-pjm-a and leela-pjm-b, but E6 requires handoff to human-readable names Kiran and Leela."
+    }
+  ]
+}
