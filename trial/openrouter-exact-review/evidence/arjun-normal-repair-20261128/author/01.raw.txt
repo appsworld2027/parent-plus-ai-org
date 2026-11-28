@@ -1,0 +1,5 @@
+{
+  "graphRationale": "Locked‑tests (Quinn) → test‑challenge (Quinn) → signoff (Arjun) gate coding; post‑signoff lane A (Tara DB/Dev API) and lane B (Iris UI/Ravi integration) run in parallel; QA → review → release serializes validation; capacity=2 limits to two concurrent work slots.",
+  "noBuildReason": "No‑build leaves buried‑reminder (S2) and version‑confusion (S3) pain unresolved; makes no claim about unverified implementation; lacks versioned save, replay, and atomicity for tenant‑scoped shared reminders.",
+  "nextAction": "Versioned handoff to QA for independent test‑challenge and pending Arjun signoff; planning leads Kiran/Leela coordinate but do not own test/API/UI work; capacity=2 governs slot allocation."
+}
