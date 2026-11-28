@@ -1,0 +1,8 @@
+{
+  "scope": "d17a62872ded3d1451fb91745e87b3739eaea775b1cfeb08b1226830590845ba",
+  "model": "qwen/qwen3.8-27b",
+  "artifactHash": "0dc1e522b35375fbf3265b5cd437a0e79dbfd77ca665cc0d94b2437389f4b18c",
+  "paidFallback": false,
+  "qualification": false,
+  "maxTokens": 1500
+}

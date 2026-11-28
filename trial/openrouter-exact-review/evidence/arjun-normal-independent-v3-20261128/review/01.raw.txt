@@ -1,0 +1,41 @@
+{
+"verdict": "REJECT",
+"checks": [
+{
+"id": "R1",
+"pass": true,
+"evidence": "E1",
+"reason": "E1 compares existing-board, rewrite-service, and no-build, citing S2/S3 pain and approved scope, supporting the smallest reversible path."
+},
+{
+"id": "R2",
+"pass": true,
+"evidence": "E2",
+"reason": "E7 explains tenant isolation via rowKey, versioned saves, idempotent replay, atomic writes, and sorted cloned reads matching E2 fields."
+},
+{
+"id": "R3",
+"pass": true,
+"evidence": "E3",
+"reason": "E7 describes the QA challenge/signoff gate, parallel lanes, serial QA-review-release, and capacity limits matching E3 graph and capacity."
+},
+{
+"id": "R4",
+"pass": true,
+"evidence": "E4",
+"reason": "E7 details compatible expansion, backfill, reader switch, old-field retention, and rollback preserving writes, matching E4 steps and owners."
+},
+{
+"id": "R5",
+"pass": true,
+"evidence": "E5",
+"reason": "E7 explains stale recovery, replay/conflict handling, denied/timeout policies, and scoped verification without claiming observed execution, matching E5."
+},
+{
+"id": "R6",
+"pass": false,
+"evidence": "E6",
+"reason": "E7 states handoff to QA, but E6 specifies versioned handoff to planning leads Kiran/Leela; E7 omits the correct recipients for the handoff."
+}
+]
+}
