@@ -1,0 +1,10 @@
+{
+  "scope": "0d63d8ceeb843b6710eea52769b4fd547378945a24fd94415a33de8bc28a785b",
+  "role": "maya-ai-pm",
+  "variant": "adversarial",
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "priorArtifactHash": "da19c80421419917a5ec8aa11a4359c65083bcf49c9e932ddb3c13c32247d595",
+  "reviewHash": "896d0d6204b75c0634cce4eefa5cc5fab524f26341b06b06a250610524794ee5",
+  "qualification": false,
+  "paidFallback": false
+}

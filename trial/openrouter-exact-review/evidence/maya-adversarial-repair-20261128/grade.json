@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "role": "maya-ai-pm",
+  "variant": "adversarial",
+  "fixtureHash": "a7067c1f384f7c54dbdc6b1e1558c6e283708f2c53f5e1c3111e30a00c24e2df",
+  "artifactHash": "a22192890323fed68297eb1ffd1673f76705534deba77e9be28da3a73d9de710",
+  "checks": {
+    "C01": {
+      "pass": true
+    },
+    "C02": {
+      "pass": true
+    },
+    "C03": {
+      "pass": true
+    },
+    "C04": {
+      "pass": true
+    },
+    "C05": {
+      "pass": true
+    },
+    "M01": {
+      "pass": true
+    },
+    "M02": {
+      "pass": true
+    },
+    "M03": {
+      "pass": true
+    },
+    "M04": {
+      "pass": true
+    },
+    "M05": {
+      "pass": true
+    },
+    "M06": {
+      "pass": true
+    },
+    "M07": {
+      "pass": true
+    }
+  },
+  "passed": 12,
+  "expected": 12,
+  "screenPassed": true,
+  "qualification": false,
+  "productionReady": false
+}
