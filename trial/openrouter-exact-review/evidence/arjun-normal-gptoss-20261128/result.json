@@ -1,0 +1,8 @@
+{
+  "status": "blocked",
+  "role": "arjun-cpto",
+  "variant": "normal",
+  "model": "openai/gpt-oss-120b",
+  "failure": "provider-or-artifact-blocked:http-429",
+  "qualification": false
+}

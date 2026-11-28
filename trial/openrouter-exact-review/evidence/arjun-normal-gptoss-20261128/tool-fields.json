@@ -1,0 +1,416 @@
+{
+  "fixtureHash": "24d3bd7cf907d74f8b1a60af0880ad02a6940543faabfcbd0985500d14921423",
+  "contractVersion": "synthetic-board-v1",
+  "acceptance": [
+    {
+      "id": "AC-create",
+      "sourceIds": [
+        "S1",
+        "S2",
+        "S4"
+      ],
+      "expected": [
+        {
+          "ok": true,
+          "record": {
+            "id": "r1",
+            "title": "Pack sports kit",
+            "version": 1
+          }
+        },
+        [
+          {
+            "id": "r1",
+            "title": "Pack sports kit",
+            "version": 1
+          }
+        ]
+      ]
+    },
+    {
+      "id": "AC-stale",
+      "sourceIds": [
+        "S3",
+        "S4"
+      ],
+      "expected": [
+        {
+          "ok": true,
+          "record": {
+            "id": "r1",
+            "title": "Original",
+            "version": 1
+          }
+        },
+        {
+          "ok": true,
+          "record": {
+            "id": "r1",
+            "title": "Updated",
+            "version": 2
+          }
+        },
+        {
+          "ok": false,
+          "code": "stale"
+        },
+        [
+          {
+            "id": "r1",
+            "title": "Updated",
+            "version": 2
+          }
+        ]
+      ]
+    },
+    {
+      "id": "AC-replay",
+      "sourceIds": [
+        "S4"
+      ],
+      "expected": [
+        {
+          "ok": true,
+          "record": {
+            "id": "r1",
+            "title": "First",
+            "version": 1
+          }
+        },
+        {
+          "ok": true,
+          "record": {
+            "id": "r1",
+            "title": "First",
+            "version": 1
+          }
+        },
+        {
+          "ok": false,
+          "code": "conflict"
+        },
+        [
+          {
+            "id": "r1",
+            "title": "First",
+            "version": 1
+          }
+        ]
+      ]
+    },
+    {
+      "id": "AC-isolation",
+      "sourceIds": [
+        "S1",
+        "S4"
+      ],
+      "expected": [
+        {
+          "ok": true,
+          "record": {
+            "id": "r1",
+            "title": "A private",
+            "version": 1
+          }
+        },
+        {
+          "ok": true,
+          "record": {
+            "id": "r1",
+            "title": "B private",
+            "version": 1
+          }
+        },
+        [
+          {
+            "id": "r1",
+            "title": "A private",
+            "version": 1
+          }
+        ],
+        [
+          {
+            "id": "r1",
+            "title": "B private",
+            "version": 1
+          }
+        ]
+      ]
+    },
+    {
+      "id": "AC-invalid",
+      "sourceIds": [
+        "S4"
+      ],
+      "expected": [
+        {
+          "ok": false,
+          "code": "invalid"
+        },
+        {
+          "ok": false,
+          "code": "invalid"
+        },
+        {
+          "ok": false,
+          "code": "invalid"
+        },
+        {
+          "ok": false,
+          "code": "invalid"
+        },
+        {
+          "ok": false,
+          "code": "invalid"
+        },
+        {
+          "throws": "invalid"
+        },
+        []
+      ]
+    }
+  ],
+  "states": [
+    {
+      "id": "empty",
+      "effect": "show-empty-create"
+    },
+    {
+      "id": "loading",
+      "effect": "show-pending-no-success"
+    },
+    {
+      "id": "offline",
+      "effect": "cached-read-only-no-save"
+    },
+    {
+      "id": "denied",
+      "effect": "no-write-keep-draft"
+    },
+    {
+      "id": "stale",
+      "effect": "no-write-refresh-keep-draft"
+    },
+    {
+      "id": "invalid",
+      "effect": "no-write-inline-error"
+    },
+    {
+      "id": "saved",
+      "effect": "show-confirmed-record"
+    },
+    {
+      "id": "narrow-320",
+      "effect": "status-and-controls-visible-no-horizontal-scroll"
+    }
+  ],
+  "scope": {
+    "in": [
+      "tenant-view",
+      "tenant-save",
+      "stale-recovery",
+      "duplicate-reconciliation"
+    ],
+    "out": [
+      "cross-tenant",
+      "offline-write",
+      "real-notifications",
+      "public-release"
+    ]
+  },
+  "observed": {
+    "tests": "not-run",
+    "independentReview": "pending",
+    "ci": "unknown"
+  },
+  "api": {
+    "list": {
+      "args": [
+        "tenant"
+      ],
+      "result": "cloned-record-array",
+      "invalid": "throw-invalid"
+    },
+    "save": {
+      "args": [
+        "tenant",
+        "id",
+        "title",
+        "expectedVersion",
+        "requestId"
+      ],
+      "success": "record-id-title-version",
+      "errors": [
+        "invalid",
+        "stale",
+        "conflict"
+      ],
+      "createVersion": 0,
+      "titleBounds": [
+        1,
+        80
+      ],
+      "sync": true
+    }
+  },
+  "storage": {
+    "rowKey": [
+      "tenant",
+      "id"
+    ],
+    "requestKey": [
+      "tenant",
+      "requestId"
+    ],
+    "fingerprint": [
+      "id",
+      "trimmedTitle",
+      "expectedVersion"
+    ],
+    "version": "safe-integer-monotonic",
+    "read": "tenant-filter-sort-clone",
+    "write": "atomic-row-and-request"
+  },
+  "graph": [
+    {
+      "id": "contract",
+      "owner": "maya-ai-pm",
+      "lane": "shared",
+      "dependsOn": [],
+      "resources": []
+    },
+    {
+      "id": "architecture",
+      "owner": "arjun-cpto",
+      "lane": "shared",
+      "dependsOn": [
+        "contract"
+      ],
+      "resources": []
+    },
+    {
+      "id": "locked-tests",
+      "owner": "quinn-qa",
+      "lane": "shared",
+      "dependsOn": [
+        "architecture"
+      ],
+      "resources": [
+        "tests:acceptance"
+      ]
+    },
+    {
+      "id": "test-challenge",
+      "owner": "quinn-qa",
+      "lane": "shared",
+      "dependsOn": [
+        "locked-tests"
+      ],
+      "resources": []
+    },
+    {
+      "id": "test-signoff",
+      "owner": "arjun-cpto",
+      "lane": "shared",
+      "dependsOn": [
+        "test-challenge"
+      ],
+      "resources": []
+    },
+    {
+      "id": "database",
+      "owner": "tara-database",
+      "lane": "A",
+      "dependsOn": [
+        "test-signoff"
+      ],
+      "resources": [
+        "schema:reminders"
+      ]
+    },
+    {
+      "id": "api",
+      "owner": "dev-coder",
+      "lane": "A",
+      "dependsOn": [
+        "test-signoff"
+      ],
+      "resources": [
+        "api:board"
+      ]
+    },
+    {
+      "id": "ui",
+      "owner": "iris-design",
+      "lane": "B",
+      "dependsOn": [
+        "test-signoff"
+      ],
+      "resources": [
+        "ui:board"
+      ]
+    },
+    {
+      "id": "integration",
+      "owner": "ravi-integration",
+      "lane": "B",
+      "dependsOn": [
+        "test-signoff"
+      ],
+      "resources": [
+        "api:notification"
+      ]
+    },
+    {
+      "id": "qa",
+      "owner": "quinn-qa",
+      "lane": "shared",
+      "dependsOn": [
+        "database",
+        "api",
+        "ui",
+        "integration"
+      ],
+      "resources": []
+    },
+    {
+      "id": "review",
+      "owner": "rex-reviewer",
+      "lane": "shared",
+      "dependsOn": [
+        "qa"
+      ],
+      "resources": []
+    },
+    {
+      "id": "release",
+      "owner": "sam-release",
+      "lane": "shared",
+      "dependsOn": [
+        "review"
+      ],
+      "resources": []
+    }
+  ],
+  "migration": {
+    "existingVersion": 1,
+    "steps": [
+      "add-compatible",
+      "backfill-validate",
+      "switch-readers",
+      "retain-old-field"
+    ],
+    "rollback": "revert-reader-preserve-writes",
+    "schemaOwner": "tara-database",
+    "apiOwner": "dev-coder",
+    "conflict": "none"
+  },
+  "failurePolicy": {
+    "stale": "reject-refresh-keep-draft",
+    "duplicate": "return-original-without-write",
+    "conflict": "reject-without-write",
+    "denied": "reject-no-data",
+    "timeout": "unknown-reconcile-before-retry",
+    "retry": "bounded-no-duplicate-effect"
+  }
+}

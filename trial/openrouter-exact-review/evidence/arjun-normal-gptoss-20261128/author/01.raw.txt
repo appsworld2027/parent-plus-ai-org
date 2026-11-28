@@ -1,0 +1,9 @@
+{
+  "preferred": "existing-board",
+  "existingReason": "A small reversible extension to the current board service can add tenant‑scoped reminder save with version checks, reusing the existing list endpoint and storage layer while keeping the public API unchanged.",
+  "rewriteReason": "A full rewrite would duplicate existing board logic, require new deployment pipelines, and break backward compatibility for tenants that already rely on the current board implementation.",
+  "noBuildReason": "Choosing no‑build leaves tenants without versioned reminder saves, forces them to continue using ad‑hoc group‑chat reminders, and violates the approved scope for tenant‑scoped persistence.",
+  "decisionRationale": "Tenant‑scoped saves must include tenant, id, title, expectedVersion, and requestId. The service creates version 0 on first save and requires an exact version match on updates, guaranteeing atomicity. Identical replay of a successful tenant/request pair is idempotent; any payload change triggers a conflict. This satisfies the approved contract while preventing cross‑tenant leakage and stale writes.",
+  "graphRationale": "The locked‑tests → test‑challenge → test‑signoff sequence ensures the versioned save logic is verified before any code changes. Parallel UI and API lanes can be built once the sign‑off is complete, allowing integration and QA to validate end‑to‑end behavior before review and release, respecting the capacity constraint.",
+  "contractRationale": "The contract mandates explicit keys (tenant, requestId) and a fingerprint composed of id, trimmedTitle, and expectedVersion. Reads return a cloned, tenant‑filtered, sorted array, while writes perform an atomic row‑and‑request insert, ensuring monotonic versioning and safe conflict detection."
+}
