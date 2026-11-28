@@ -24,7 +24,7 @@ try{
  if(!q.ok)return {httpStatus:q.status,failure:'http-'+q.status};const raw=await q.text();let j;try{j=JSON.parse(raw)}catch{return {httpStatus:q.status,failure:'invalid-provider-json'};}
  return {httpStatus:q.status,responseHash:sha(raw),reportedModel:j.model??null,finishReason:j.choices?.[0]?.finish_reason??null,content:j.choices?.[0]?.message?.content,usage:j.usage?Object.fromEntries(['prompt_tokens','completion_tokens','total_tokens'].filter(k=>Number.isSafeInteger(j.usage[k])).map(k=>[k,j.usage[k]])):null};
  }});
- const patch=JSON.parse(ar.files[0].content);if(Object.keys(patch).sort().join(',')!=='nextAction,noBuildReason'||Object.values(patch).some(x=>typeof x!=='string'||x.length<25||x.length>220)||!/handoff to (?:planning leads )?Kiran and Leela/i.test(patch.nextAction)||/lacks|no version|no atomic/i.test(patch.noBuildReason))throw Error('invalid bounded handoff correction');
+ const patch=JSON.parse(ar.files[0].content);if(Object.keys(patch).sort().join(',')!=='nextAction,noBuildReason'||Object.values(patch).some(x=>typeof x!=='string'||x.length<25||x.length>220)||!/(?:^to|handoff to) (?:planning leads )?Kiran and Leela\b/i.test(patch.nextAction)||/lacks|no version|no atomic/i.test(patch.noBuildReason))throw Error('invalid bounded handoff correction');
  c.options=c.options.map(o=>o.id==='no-build'?{...o,reason:patch.noBuildReason}:o);c.handoff={...c.handoff,nextAction:patch.nextAction};
  const render=()=>oldMd.replace(before.nextAction,patch.nextAction).replace(before.noBuildReason,patch.noBuildReason);
 

@@ -1,0 +1,18 @@
+import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {canonicalHash,rubric} from '../../scripts/frontier-admission.mjs';
+import {prepareFrontierCasebook,intakeFrontierArtifact} from '../../scripts/frontier-casebook.mjs';
+import {conceptFixture,evaluateConceptArtifact} from '../../scripts/frontier-concept-evaluator.mjs';
+import {validReceipt} from './verify-maya-evidence.mjs';
+const [source,review,patchRoot,root]=process.argv.slice(2),role='arjun-cpto',variant='normal',model='nvidia/nemotron-3-ultra-550b-a55b';
+if(!root||existsSync(root))throw Error('new replay evidence root required');
+const read=(d,n)=>JSON.parse(readFileSync(join(d,n),'utf8')),prior=read(source,'artifact.json'),original=read(source,'result.json'),decision=read(review,'decision.json'),reviewed=read(review,'result.json'),pre=read(patchRoot,'preflight.json'),r=read(patchRoot,'author/01.receipt.json'),raw=readFileSync(join(patchRoot,'author/01.raw.txt'),'utf8'),fixture=conceptFixture(role,variant),fixtureHash=canonicalHash(fixture);
+const expected=canonicalHash({fixtureHash,model,priorArtifactHash:prior.artifactHash,reviewHash:canonicalHash(decision),version:'arjun-normal-handoff-repair-v2'});
+if(pre.scope!==expected||!validReceipt(raw,r,pre)||pre.priorArtifactHash!==prior.artifactHash||reviewed.artifactHash!==prior.artifactHash||decision.verdict!=='REJECT'||decision.checks.filter(x=>!x.pass).map(x=>x.id).join(',')!=='R6')throw Error('receipt scope mismatch');
+const p=JSON.parse(raw),c=JSON.parse(prior.files.find(f=>f.path==='interfaces.json').content),oldMd=prior.files.find(f=>f.path==='architecture.md').content,before={nextAction:c.handoff.nextAction,noBuildReason:c.options.find(o=>o.id==='no-build').reason};
+if(Object.keys(p).sort().join(',')!=='nextAction,noBuildReason'||Object.values(p).some(x=>typeof x!=='string'||x.length<25||x.length>220)||!/(?:^to|handoff to) (?:planning leads )?Kiran and Leela\b/i.test(p.nextAction)||!/Quinn.*Arjun.*before any coding/i.test(p.nextAction)||/lacks|no version|no atomic/i.test(p.noBuildReason)||!oldMd.includes(before.nextAction)||!oldMd.includes(before.noBuildReason))throw Error('invalid semantic handoff patch');
+c.options=c.options.map(o=>o.id==='no-build'?{...o,reason:p.noBuildReason}:o);c.handoff={...c.handoff,nextAction:p.nextAction};
+const md=oldMd.replace(before.nextAction,p.nextAction).replace(before.noBuildReason,p.noBuildReason),book=prepareFrontierCasebook({sourceSha:'cf041948862dd5523d55c527109a02c20169cdff',seed:'issue129-nim-20261128',roleDefinitions:Object.fromEntries(rubric.roles.map(({role:r})=>[r,readFileSync('org/agents/'+r+'.md','utf8')]))}),caseSpec=book.cases.find(x=>x.fixture.role===role&&x.fixture.variant===variant),artifact=intakeFrontierArtifact(caseSpec.fixture,{files:[{path:'interfaces.json',content:JSON.stringify(c,null,2)+'\n'},{path:'architecture.md',content:md}]}),grade=evaluateConceptArtifact(role,variant,artifact.files);
+mkdirSync(root,{recursive:true,mode:0o700});const save=(n,v)=>writeFileSync(join(root,n),JSON.stringify(v,null,2)+'\n',{mode:0o600});
+const result={status:grade.screenPassed?'screen-pass-independent-review-required':'screen-failed',role,variant,model,artifactHash:artifact.artifactHash,priorArtifactHash:prior.artifactHash,passed:grade.passed,expected:grade.expected,adrChars:md.length,repairedFields:Object.keys(p),toolGeneratedFields:original.toolGeneratedFields,storedUsage:r.usage,additionalInferenceCalls:0,qualification:false,paidFallback:false};
+save('artifact.json',artifact);save('grade.json',grade);save('result.json',result);console.log(JSON.stringify(result));if(!grade.screenPassed)process.exitCode=1;

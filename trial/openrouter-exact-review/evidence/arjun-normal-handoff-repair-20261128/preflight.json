@@ -1,0 +1,10 @@
+{
+  "scope": "2059cb90420d66b438fcbb4ab23c331d20389dcc40aaa8ca77fcc065b2ded705",
+  "role": "arjun-cpto",
+  "variant": "normal",
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "priorArtifactHash": "0dc1e522b35375fbf3265b5cd437a0e79dbfd77ca665cc0d94b2437389f4b18c",
+  "reviewHash": "4229b8b8ae0c3455e375c3605c1a71bd069bf8cd967f947fa8e64b08b81f2f0d",
+  "qualification": false,
+  "paidFallback": false
+}

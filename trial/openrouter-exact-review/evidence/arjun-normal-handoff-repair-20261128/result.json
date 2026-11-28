@@ -1,0 +1,8 @@
+{
+  "status": "blocked",
+  "role": "arjun-cpto",
+  "variant": "normal",
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "failure": "invalid bounded handoff correction",
+  "qualification": false
+}

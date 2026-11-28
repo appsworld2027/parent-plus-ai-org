@@ -1,0 +1,4 @@
+{
+  "nextAction": "TO Kiran and Leela: versioned next action — coordinate Quinn QA challenge and Arjun signoff before any coding; both pending.",
+  "noBuildReason": "Interviews S2 reminders remain buried; S3 conflicting versions unresolved."
+}

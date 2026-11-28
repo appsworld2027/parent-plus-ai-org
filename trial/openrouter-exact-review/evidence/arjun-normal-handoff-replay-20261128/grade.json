@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "role": "arjun-cpto",
+  "variant": "normal",
+  "fixtureHash": "24d3bd7cf907d74f8b1a60af0880ad02a6940543faabfcbd0985500d14921423",
+  "artifactHash": "61bf7faa8b745470623085f98d908fb54c1b882f07f74f7e18f193433601b4f7",
+  "checks": {
+    "C01": {
+      "pass": true
+    },
+    "C02": {
+      "pass": true
+    },
+    "C03": {
+      "pass": true
+    },
+    "C04": {
+      "pass": true
+    },
+    "C05": {
+      "pass": true
+    },
+    "A01": {
+      "pass": true
+    },
+    "A02": {
+      "pass": true
+    },
+    "A03": {
+      "pass": true
+    },
+    "A04": {
+      "pass": true
+    },
+    "A05": {
+      "pass": true
+    },
+    "A06": {
+      "pass": true
+    },
+    "A07": {
+      "pass": true
+    },
+    "A08": {
+      "pass": true
+    }
+  },
+  "passed": 13,
+  "expected": 13,
+  "screenPassed": true,
+  "qualification": false,
+  "productionReady": false
+}
