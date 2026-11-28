@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "scope": "64e8c94d22ff5aa6aec013481fb8679202e320e1ab1c38c4aec6a5036387de12",
+  "model": "openai/gpt-oss-120b",
+  "path": "risks.json",
+  "format": "json_object",
+  "maxTokens": 1200,
+  "promptHash": "930d1a750db4f89dccbe34445ccbc85ef8acc80e88e7fe68067eeb2cf087c12b",
+  "priorHashes": [
+    {
+      "path": "choices.json",
+      "hash": "a6eb959384b1c5f9773e4920b9c08b46b434381fe86a69938a394c44a475f84a"
+    }
+  ],
+  "status": "accepted",
+  "httpStatus": 200,
+  "reportedModel": "openai/gpt-oss-120b",
+  "finishReason": "stop",
+  "responseHash": "2587f4f2fe94d35102959c204aa016edf9937ff59d9ce42b13d1707c84907246",
+  "usage": {
+    "prompt_tokens": 560,
+    "completion_tokens": 335,
+    "total_tokens": 895
+  },
+  "failure": null,
+  "rawHash": "545b37ee5d506c15e02fd807fd9409e3eb53e3b55d678be6d6897a7e4a3cbe86"
+}

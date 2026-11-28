@@ -9,7 +9,7 @@ Scope: supervised synthetic qualification evidence only; not full role admission
 | Kiran project manager | Q-001 PASS 12/12 | Q-002 PASS 12/12 | Q-003 PASS 12/12 |
 | Leela project manager | Q-004 PASS 14/14 (alternate reviewer) | Q-005 PASS 14/14 | Q-006 PASS 14/14 |
 | Maya AI PM | Q-007 PASS 12/12 (tool-assisted, independent 6/6) | Q-008 PASS 12/12 (independent defect repair 6/6) | Q-009 PASS 12/12 (independent defect repair 6/6) |
-| Arjun CPTO | Q-010 PASS 13/13 (cloud independent 6/6) | Q-011 PASS 13/13 (GPT-OSS independent 6/6) | Q-012 AUTHOR BLOCKED |
+| Arjun CPTO | Q-010 PASS 13/13 (cloud independent 6/6) | Q-011 PASS 13/13 (GPT-OSS independent 6/6) | Q-012 BLOCKED (Ultra truncation; GPT-OSS HTTP 429) |
 | Iris design | Q-013 PENDING | Q-014 PENDING | Q-015 PENDING |
 | Dev coder | Q-016 PENDING | Q-017 PENDING | Q-018 PENDING |
 | Tara database | Q-019 PENDING | Q-020 PENDING | Q-021 PENDING |
@@ -56,3 +56,11 @@ Cloud run 46147998247: 90/90 tests, Q011 exact canonical metadata replay 13/13; 
 - Q-011: cloud run 46148135883 GPT-OSS alternate independent APPROVE 6/6 on unchanged exact artifact 233181fa0118674e882f9d9bebdd59a32155b583ab7b27a2b6a544dee376d10e; replay verifier 13/13, 0 new inference. 3,337 reviewer tokens; 90/90 hosted tests. Q-012 started automatically and failed closed with invalid bounded architecture choices from NVIDIA Ultra. Raw receipts and exact results preserved in evidence/arjun-cloud-46148135883. No full role qualification or production readiness.
 
 - Q-012 retry cloud run 46148765361: NVIDIA Ultra HTTP 200, exact reported identity, finishReason length at 1900 completion tokens. Rejected before artifact; 90/90 regression tests. Evidence preserved; next bounded fallback GPT-OSS author, Qwen independent review.
+
+- Q-012 alternate cloud run 46149021790: GPT-OSS author blocked HTTP 429 before a usable artifact, 90/90 hosted regressions. No reviewer executed and no new pass admitted. The previous Q-012 run 46148765361 had HTTP 200 exact Ultra model but truncated at 1900 tokens; still no artifact. No paid route.
+
+## Recoverable execution handover
+- Current outcome 11/33 independently reviewed synthetic cases, 22 remain; three role case sets complete (Kiran, Leela, Maya), Arjun normal and edge only. No formal role admission, production readiness or real deployment.
+- Evidence-only branch review/openrouter-free-exact-review-20261128, draft PR #178; never merge this trial branch. All hosted runs explicitly bounded, stop on failure, no paid fallback. Last worker completed; no unattended worker remains active.
+- Resume Q-012 from the saved locked fixture and existing exact failed receipts. Avoid repeating identical Ultra/GPT-OSS requests while unavailable; after free capacity recovers, prefer a smaller bounded structured author repair using the prior accepted raw portions and exact receipt replay; independently review every changed artifact with a distinct available model. Do not lower criteria or infer qualification from a screen pass. Q-013–Q-033 are still independent roles/cases and need appropriate artifact-specific evaluation and evidence. For Iris reuse the locked browser evaluator and test real interaction, not screenshot-only assertions.
+- Reassess root cause and reviewer consistency, then complete 15 organization gates and demonstrate real feature idea-to-deploy with browser verification, governance and continuity. Security debt deferred, no production changes, no paid models.

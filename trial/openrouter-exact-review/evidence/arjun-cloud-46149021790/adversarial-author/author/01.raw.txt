@@ -1,0 +1,9 @@
+{
+  "preferred": "existing-board",
+  "existingReason": "Extending the current board service keeps tenant‑scoped data isolation, reuses the approved list/save API, and adds only the versioned save logic required by S4, avoiding a disruptive rewrite.",
+  "rewriteReason": "A full rewrite could introduce new bugs and would need to re‑implement tenant isolation, version control, and replay handling from scratch, raising risk without clear benefit.",
+  "noBuildReason": "Leaving the system unchanged would ignore the contract’s versioned‑save requirements, leaving stale‑recovery and duplicate‑reconciliation unsupported for tenants.",
+  "decisionRationale": "Tenant‑scoped reminders must be saved with tenant, id, title, expectedVersion, and requestId. The contract (S4) mandates trimmed titles (1‑80 chars), creation at version 0, and exact‑version updates. Replay of identical tenant/requestId pairs must succeed, while any payload change triggers a conflict. This ensures atomic, monotonic versioning and safe recovery from stale reads.",
+  "graphRationale": "The graph enforces a staged pipeline: locked tests validate the contract, then test‑challenge stresses version conflicts, followed by test‑signoff. Only after signoff do database, API, UI, and integration components proceed in parallel, allowing QA to verify end‑to‑end behavior before review and release, minimizing integration risk.",
+  "contractRationale": "The API contract explicitly lists required keys, enabling a fingerprint (id, trimmedTitle, expectedVersion) to detect duplicate or conflicting saves. Reads return a cloned, tenant‑filtered, sorted array, guaranteeing immutable snapshots for callers and supporting deterministic replay logic."
+}

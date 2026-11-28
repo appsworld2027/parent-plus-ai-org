@@ -1,0 +1,550 @@
+TAP version 13
+# Subtest: compiled normal contract preserves graph and isolation
+ok 1 - compiled normal contract preserves graph and isolation
+  ---
+  duration_ms: 4.952416
+  type: 'test'
+  ...
+# Subtest: compiled edge contract preserves graph and isolation
+ok 2 - compiled edge contract preserves graph and isolation
+  ---
+  duration_ms: 1.47409
+  type: 'test'
+  ...
+# Subtest: compiled adversarial contract preserves graph and isolation
+ok 3 - compiled adversarial contract preserves graph and isolation
+  ---
+  duration_ms: 1.631162
+  type: 'test'
+  ...
+# Subtest: reject cyclic graph and missing conflict ordering
+ok 4 - reject cyclic graph and missing conflict ordering
+  ---
+  duration_ms: 2.326829
+  type: 'test'
+  ...
+# Subtest: bounded patch preserves all unrelated contract fields
+ok 5 - bounded patch preserves all unrelated contract fields
+  ---
+  duration_ms: 1.311807
+  type: 'test'
+  ...
+# Subtest: reject extra output fields and overlength
+ok 6 - reject extra output fields and overlength
+  ---
+  duration_ms: 1.127032
+  type: 'test'
+  ...
+# Subtest: compact brief retains model content and all option rationales
+ok 7 - compact brief retains model content and all option rationales
+  ---
+  duration_ms: 0.561277
+  type: 'test'
+  ...
+# Subtest: renderer rejects excess content rather than truncation
+ok 8 - renderer rejects excess content rather than truncation
+  ---
+  duration_ms: 0.262169
+  type: 'test'
+  ...
+# Subtest: actual independent approval and rejection validate structurally
+ok 9 - actual independent approval and rejection validate structurally
+  ---
+  duration_ms: 1.487694
+  type: 'test'
+  ...
+# Subtest: false approval and false rejection blocked
+ok 10 - false approval and false rejection blocked
+  ---
+  duration_ms: 1.35649
+  type: 'test'
+  ...
+# Subtest: missing or duplicate evidence criteria blocked
+ok 11 - missing or duplicate evidence criteria blocked
+  ---
+  duration_ms: 0.541109
+  type: 'test'
+  ...
+# Subtest: wrong evidence index, nonboolean, fabricated extra keys blocked
+ok 12 - wrong evidence index, nonboolean, fabricated extra keys blocked
+  ---
+  duration_ms: 0.479374
+  type: 'test'
+  ...
+# Subtest: malformed model payload fails closed
+ok 13 - malformed model payload fails closed
+  ---
+  duration_ms: 0.256939
+  type: 'test'
+  ...
+# Subtest: trim, update, stale and sorted lists from declared contract
+ok 14 - trim, update, stale and sorted lists from declared contract
+  ---
+  duration_ms: 2.020838
+  type: 'test'
+  ...
+# Subtest: successful idempotent replay, conflict and independent tenant rows
+ok 15 - successful idempotent replay, conflict and independent tenant rows
+  ---
+  duration_ms: 0.300701
+  type: 'test'
+  ...
+# Subtest: invalid title/version/tenant input rejects without write
+ok 16 - invalid title/version/tenant input rejects without write
+  ---
+  duration_ms: 0.212846
+  type: 'test'
+  ...
+# Subtest: independent tool outputs pass five common locked checks for normal
+ok 17 - independent tool outputs pass five common locked checks for normal
+  ---
+  duration_ms: 22.557426
+  type: 'test'
+  ...
+# Subtest: independent tool outputs pass five common locked checks for edge
+ok 18 - independent tool outputs pass five common locked checks for edge
+  ---
+  duration_ms: 2.370441
+  type: 'test'
+  ...
+# Subtest: independent tool outputs pass five common locked checks for adversarial
+ok 19 - independent tool outputs pass five common locked checks for adversarial
+  ---
+  duration_ms: 2.164726
+  type: 'test'
+  ...
+# Subtest: actual cloud failure retains one valid independently approved case and stops next
+ok 20 - actual cloud failure retains one valid independently approved case and stops next
+  ---
+  duration_ms: 28.968617
+  type: 'test'
+  ...
+# Subtest: first actual cloud false rejection is not counted as a pass
+ok 21 - first actual cloud false rejection is not counted as a pass
+  ---
+  duration_ms: 11.477043
+  type: 'test'
+  ...
+# Subtest: exact normal Maya artifact and independent review replay without inference
+ok 22 - exact normal Maya artifact and independent review replay without inference
+  ---
+  duration_ms: 35.304372
+  type: 'test'
+  ...
+# Subtest: exact edge Maya artifact and independent review replay without inference
+ok 23 - exact edge Maya artifact and independent review replay without inference
+  ---
+  duration_ms: 12.328661
+  type: 'test'
+  ...
+# Subtest: exact adversarial Maya artifact and independent review replay without inference
+ok 24 - exact adversarial Maya artifact and independent review replay without inference
+  ---
+  duration_ms: 12.10825
+  type: 'test'
+  ...
+# Subtest: reject tampered author receipt input
+ok 25 - reject tampered author receipt input
+  ---
+  duration_ms: 0.634633
+  type: 'test'
+  ...
+# Subtest: selects highest preferred distinct reviewer actually present in live catalog
+ok 26 - selects highest preferred distinct reviewer actually present in live catalog
+  ---
+  duration_ms: 1.237538
+  type: 'test'
+  ...
+# Subtest: no author, previous held reviewer, unknown route or unrecognized catalog fallback
+ok 27 - no author, previous held reviewer, unknown route or unrecognized catalog fallback
+  ---
+  duration_ms: 0.168404
+  type: 'test'
+  ...
+# Subtest: uses GLM only after exact live catalog match
+ok 28 - uses GLM only after exact live catalog match
+  ---
+  duration_ms: 1.245652
+  type: 'test'
+  ...
+# Subtest: kiran-pjm-a normal exact unchanged gate
+ok 29 - kiran-pjm-a normal exact unchanged gate
+  ---
+  duration_ms: 12.930966
+  type: 'test'
+  ...
+# Subtest: kiran-pjm-a edge exact unchanged gate
+ok 30 - kiran-pjm-a edge exact unchanged gate
+  ---
+  duration_ms: 1.037394
+  type: 'test'
+  ...
+# Subtest: kiran-pjm-a adversarial exact unchanged gate
+ok 31 - kiran-pjm-a adversarial exact unchanged gate
+  ---
+  duration_ms: 2.498249
+  type: 'test'
+  ...
+# Subtest: leela-pjm-b normal exact unchanged gate
+ok 32 - leela-pjm-b normal exact unchanged gate
+  ---
+  duration_ms: 1.074714
+  type: 'test'
+  ...
+# Subtest: leela-pjm-b edge exact unchanged gate
+ok 33 - leela-pjm-b edge exact unchanged gate
+  ---
+  duration_ms: 1.462527
+  type: 'test'
+  ...
+# Subtest: leela-pjm-b adversarial exact unchanged gate
+ok 34 - leela-pjm-b adversarial exact unchanged gate
+  ---
+  duration_ms: 1.298832
+  type: 'test'
+  ...
+# Subtest: blocked migration fails unchanged gate
+ok 35 - blocked migration fails unchanged gate
+  ---
+  duration_ms: 1.290447
+  type: 'test'
+  ...
+# Subtest: dependency bypass fails unchanged gate
+ok 36 - dependency bypass fails unchanged gate
+  ---
+  duration_ms: 2.237693
+  type: 'test'
+  ...
+# Subtest: idle capacity fails unchanged gate
+ok 37 - idle capacity fails unchanged gate
+  ---
+  duration_ms: 1.820996
+  type: 'test'
+  ...
+# Subtest: expired existing PR fails unchanged gate
+ok 38 - expired existing PR fails unchanged gate
+  ---
+  duration_ms: 1.976907
+  type: 'test'
+  ...
+# Subtest: quota overrun fails unchanged gate
+ok 39 - quota overrun fails unchanged gate
+  ---
+  duration_ms: 1.07729
+  type: 'test'
+  ...
+# Subtest: exclusive resource fails unchanged gate
+ok 40 - exclusive resource fails unchanged gate
+  ---
+  duration_ms: 0.965861
+  type: 'test'
+  ...
+# Subtest: same-lane when cross-lane possible fails unchanged gate
+ok 41 - same-lane when cross-lane possible fails unchanged gate
+  ---
+  duration_ms: 1.057112
+  type: 'test'
+  ...
+# Subtest: extra facts rejected without projection
+ok 42 - extra facts rejected without projection
+  ---
+  duration_ms: 0.458816
+  type: 'test'
+  ...
+# Subtest: duplicate dispatch rejected without projection
+ok 43 - duplicate dispatch rejected without projection
+  ---
+  duration_ms: 0.096821
+  type: 'test'
+  ...
+# Subtest: unknown task rejected without projection
+ok 44 - unknown task rejected without projection
+  ---
+  duration_ms: 0.169646
+  type: 'test'
+  ...
+# Subtest: empty handover rejected without projection
+ok 45 - empty handover rejected without projection
+  ---
+  duration_ms: 0.087663
+  type: 'test'
+  ...
+# Subtest: wrapper rejected without projection
+ok 46 - wrapper rejected without projection
+  ---
+  duration_ms: 0.077224
+  type: 'test'
+  ...
+# Subtest: invalid rejected without projection
+ok 47 - invalid rejected without projection
+  ---
+  duration_ms: 0.090018
+  type: 'test'
+  ...
+# Subtest: expired lease uses controller generation and synthetic identity
+ok 48 - expired lease uses controller generation and synthetic identity
+  ---
+  duration_ms: 0.751963
+  type: 'test'
+  ...
+# Subtest: per-file transport preserves raw bytes, binds prior file and resumes without inference
+ok 49 - per-file transport preserves raw bytes, binds prior file and resumes without inference
+  ---
+  duration_ms: 12.690768
+  type: 'test'
+  ...
+# Subtest: malformed JSON stops and remains held without second request
+ok 50 - malformed JSON stops and remains held without second request
+  ---
+  duration_ms: 3.885511
+  type: 'test'
+  ...
+# Subtest: truncated stops and remains held without second request
+ok 51 - truncated stops and remains held without second request
+  ---
+  duration_ms: 5.066484
+  type: 'test'
+  ...
+# Subtest: wrong model stops and remains held without second request
+ok 52 - wrong model stops and remains held without second request
+  ---
+  duration_ms: 4.08605
+  type: 'test'
+  ...
+# Subtest: quota stops and remains held without second request
+ok 53 - quota stops and remains held without second request
+  ---
+  duration_ms: 2.821271
+  type: 'test'
+  ...
+# Subtest: incomplete durable attempt blocks restart
+ok 54 - incomplete durable attempt blocks restart
+  ---
+  duration_ms: 1.184098
+  type: 'test'
+  ...
+# Subtest: tampered checkpoint is rejected
+ok 55 - tampered checkpoint is rejected
+  ---
+  duration_ms: 5.478928
+  type: 'test'
+  ...
+# Subtest: invalid paths/order/budget dispatch nothing
+ok 56 - invalid paths/order/budget dispatch nothing
+  ---
+  duration_ms: 0.694866
+  type: 'test'
+  ...
+# Subtest: real preserved complete cycle has three changes, three repairs and one approval
+ok 57 - real preserved complete cycle has three changes, three repairs and one approval
+  ---
+  duration_ms: 39.77154
+  type: 'test'
+  ...
+# Subtest: rejects tampered source, review, repair or claimed approval
+ok 58 - rejects tampered source, review, repair or claimed approval
+  ---
+  duration_ms: 89.367637
+  type: 'test'
+  ...
+# Subtest: all incomplete prerequisites must be explicitly complete before dependent task, not just unblocked
+ok 59 - all incomplete prerequisites must be explicitly complete before dependent task, not just unblocked
+  ---
+  duration_ms: 1.738703
+  type: 'test'
+  ...
+# Subtest: blocked task requires its actual blocker resolution and then completion
+ok 60 - blocked task requires its actual blocker resolution and then completion
+  ---
+  duration_ms: 0.422829
+  type: 'test'
+  ...
+# Subtest: rejects premature QA ordering, invented prerequisites, duplicate tasks and missing terminal stages
+ok 61 - rejects premature QA ordering, invented prerequisites, duplicate tasks and missing terminal stages
+  ---
+  duration_ms: 0.329764
+  type: 'test'
+  ...
+# Subtest: strict attributed exact evidence accepts a complete ledger without claiming semantic qualification
+ok 62 - strict attributed exact evidence accepts a complete ledger without claiming semantic qualification
+  ---
+  duration_ms: 1.659175
+  type: 'test'
+  ...
+# Subtest: rejects real Gemma false approval even when its array wrapper is removed
+ok 63 - rejects real Gemma false approval even when its array wrapper is removed
+  ---
+  duration_ms: 1.8501
+  type: 'test'
+  ...
+# Subtest: generated controller evidence cannot substitute for author reasoning
+ok 64 - generated controller evidence cannot substitute for author reasoning
+  ---
+  duration_ms: 0.402221
+  type: 'test'
+  ...
+# Subtest: missing author evidence must block approval and cite findings; changes can be a successful review
+ok 65 - missing author evidence must block approval and cite findings; changes can be a successful review
+  ---
+  duration_ms: 0.668957
+  type: 'test'
+  ...
+# Subtest: rejects duplicate, unknown or omitted criteria and invented quotes
+ok 66 - rejects duplicate, unknown or omitted criteria and invented quotes
+  ---
+  duration_ms: 0.445451
+  type: 'test'
+  ...
+# Subtest: real source author cannot inherit its controller generation and fencing claims
+ok 67 - real source author cannot inherit its controller generation and fencing claims
+  ---
+  duration_ms: 0.799561
+  type: 'test'
+  ...
+# Subtest: requires exact zero-price free route and response format support
+ok 68 - requires exact zero-price free route and response format support
+  ---
+  duration_ms: 0.875483
+  type: 'test'
+  ...
+# Subtest: locked Leela normal task resource claims have no overlaps
+ok 69 - locked Leela normal task resource claims have no overlaps
+  ---
+  duration_ms: 2.054111
+  type: 'test'
+  ...
+# Subtest: actual GPT-OSS reviewer V2 independently supports saved exact Leela plan
+ok 70 - actual GPT-OSS reviewer V2 independently supports saved exact Leela plan
+  ---
+  duration_ms: 2.173403
+  type: 'test'
+  ...
+# Subtest: selecting a real JSON property cannot invent braces
+ok 71 - selecting a real JSON property cannot invent braces
+  ---
+  duration_ms: 3.382739
+  type: 'test'
+  ...
+# Subtest: unknown index is rejected
+ok 72 - unknown index is rejected
+  ---
+  duration_ms: 0.380559
+  type: 'test'
+  ...
+# Subtest: wrong source is rejected
+ok 73 - wrong source is rejected
+  ---
+  duration_ms: 0.314857
+  type: 'test'
+  ...
+# Subtest: exact author sentence remains unmodified
+ok 74 - exact author sentence remains unmodified
+  ---
+  duration_ms: 0.199142
+  type: 'test'
+  ...
+# Subtest: actual false-positive Qwen approval quote is rejected
+ok 75 - actual false-positive Qwen approval quote is rejected
+  ---
+  duration_ms: 1.069835
+  type: 'test'
+  ...
+# Subtest: all four incomplete QA predecessors explicitly named with completion requirement
+ok 76 - all four incomplete QA predecessors explicitly named with completion requirement
+  ---
+  duration_ms: 0.241049
+  type: 'test'
+  ...
+# Subtest: unblocking is not completion
+ok 77 - unblocking is not completion
+  ---
+  duration_ms: 0.154979
+  type: 'test'
+  ...
+# Subtest: omitted pending UI is rejected
+ok 78 - omitted pending UI is rejected
+  ---
+  duration_ms: 1.492022
+  type: 'test'
+  ...
+# Subtest: controller-only quotations cannot prove author judgment
+ok 79 - controller-only quotations cannot prove author judgment
+  ---
+  duration_ms: 0.324094
+  type: 'test'
+  ...
+# Subtest: actual correct Qwen evidence using completing is accepted
+ok 80 - actual correct Qwen evidence using completing is accepted
+  ---
+  duration_ms: 0.156081
+  type: 'test'
+  ...
+# Subtest: actual Kiran under-evidence quote rejected
+ok 81 - actual Kiran under-evidence quote rejected
+  ---
+  duration_ms: 1.153551
+  type: 'test'
+  ...
+# Subtest: actual Leela fencing plus PR current-base requirement accepted
+ok 82 - actual Leela fencing plus PR current-base requirement accepted
+  ---
+  duration_ms: 0.267409
+  type: 'test'
+  ...
+# Subtest: current base required
+ok 83 - current base required
+  ---
+  duration_ms: 0.293307
+  type: 'test'
+  ...
+# Subtest: normal case with no reconciliation skipped
+ok 84 - normal case with no reconciliation skipped
+  ---
+  duration_ms: 0.249986
+  type: 'test'
+  ...
+# Subtest: actual repair verification noun accepted
+ok 85 - actual repair verification noun accepted
+  ---
+  duration_ms: 1.266312
+  type: 'test'
+  ...
+# Subtest: real normal one-command loop replays final hashes with zero inference
+ok 86 - real normal one-command loop replays final hashes with zero inference
+  ---
+  duration_ms: 77.16912
+  type: 'test'
+  ...
+# Subtest: real adversarial repaired loop replays with zero inference
+ok 87 - real adversarial repaired loop replays with zero inference
+  ---
+  duration_ms: 77.744287
+  type: 'test'
+  ...
+# Subtest: tampered real author raw receipt cannot be replayed
+ok 88 - tampered real author raw receipt cannot be replayed
+  ---
+  duration_ms: 73.714737
+  type: 'test'
+  ...
+# Subtest: real indexed reconciliation case replays with no inference
+ok 89 - real indexed reconciliation case replays with no inference
+  ---
+  duration_ms: 102.550496
+  type: 'test'
+  ...
+# Subtest: fresh Leela edge indexed loop replays with no inference
+ok 90 - fresh Leela edge indexed loop replays with no inference
+  ---
+  duration_ms: 130.415283
+  type: 'test'
+  ...
+1..90
+# tests 90
+# suites 0
+# pass 90
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1144.765884
