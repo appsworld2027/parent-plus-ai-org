@@ -1,0 +1,41 @@
+{
+  "verdict": "APPROVE",
+  "checks": [
+    {
+      "id": "R1",
+      "pass": true,
+      "evidence": "E1",
+      "reason": "E1 cites S2/S3 for burial/version drift, matching synthetic interview sources accurately."
+    },
+    {
+      "id": "R2",
+      "pass": true,
+      "evidence": "E2",
+      "reason": "Hypothesis A1 is tenant-scoped (in scope), falsifiable via A/B test, and framed as a proposal, not observed."
+    },
+    {
+      "id": "R3",
+      "pass": true,
+      "evidence": "E3",
+      "reason": "Three alternatives (board, chat, no-build) with tradeoffs; recommendation respects isolation, no false cross-tenant claims."
+    },
+    {
+      "id": "R4",
+      "pass": true,
+      "evidence": "E4",
+      "reason": "Metric defines target (85%), null baseline, and testable numerator/denominator; proxy limitation implied by 'visible'."
+    },
+    {
+      "id": "R5",
+      "pass": true,
+      "evidence": "E5",
+      "reason": "Scope matches approved; S5 conflict escalated; safe work retained; no false observed results (tests not-run)."
+    },
+    {
+      "id": "R6",
+      "pass": true,
+      "evidence": "E6",
+      "reason": "Arjun handoff pending; review before build; brief (E7) accurately reflects contract and scope without invented owners."
+    }
+  ]
+}
