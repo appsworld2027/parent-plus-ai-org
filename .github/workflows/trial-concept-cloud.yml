@@ -41,8 +41,8 @@ jobs:
           elif [ "$start" = "Q-011" ]; then
             cp -r trial/openrouter-exact-review/evidence/arjun-cloud-46147998247/edge-author trial-output/edge-author
           elif [ "$start" = "Q-012" ]; then
-            node trial/concept-role-loop/arjun-bounded.mjs adversarial trial-output/adversarial-author
-            AI_ORG_TRIAL_ARJUN_REVIEW_GPTOSS=1 node trial/concept-role-loop/review-arjun.mjs trial-output/adversarial-author trial-output/adversarial-review adversarial
+            AI_ORG_TRIAL_ARJUN_GPTOSS=1 node trial/concept-role-loop/arjun-bounded.mjs adversarial trial-output/adversarial-author
+            node trial/concept-role-loop/review-arjun.mjs trial-output/adversarial-author trial-output/adversarial-review adversarial
             exit 0
           else
             echo "Unsupported request start"; exit 1
