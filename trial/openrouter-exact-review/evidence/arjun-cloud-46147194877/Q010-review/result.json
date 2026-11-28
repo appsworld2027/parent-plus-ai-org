@@ -1,0 +1,53 @@
+{
+  "status": "independent-review-reject",
+  "artifactHash": "61bf7faa8b745470623085f98d908fb54c1b882f07f74f7e18f193433601b4f7",
+  "model": "qwen/qwen3.8-27b",
+  "valid": true,
+  "modelDecision": "REJECT",
+  "checks": [
+    {
+      "id": "R1",
+      "pass": true,
+      "evidence": "E1",
+      "reason": "E1 recommends existing-board as smallest reversible path, compares rewrite and no-build, and cites S2/S3 for no-build risks without unsupported claims."
+    },
+    {
+      "id": "R2",
+      "pass": true,
+      "evidence": "E2",
+      "reason": "E7 explains tenant isolation via rowKey, versioned saves with exact expectedVersion, idempotent replay, atomic writes, and sorted cloned reads matching E2."
+    },
+    {
+      "id": "R3",
+      "pass": true,
+      "evidence": "E3",
+      "reason": "E7 describes QA challenge/signoff gate, parallel lanes A/B, serial QA-review-release, and capacity=2 limiting concurrent work, matching E3 graph."
+    },
+    {
+      "id": "R4",
+      "pass": true,
+      "evidence": "E4",
+      "reason": "E7 details compatible expansion, backfill, reader switch, old-field retention, rollback preserving writes, and correct owners Tara/Dev, matching E4."
+    },
+    {
+      "id": "R5",
+      "pass": true,
+      "evidence": "E5",
+      "reason": "E7 explains stale draft recovery, replay/conflict handling, denied/timeout policies, and scoped verification without claiming observed execution, matching E5."
+    },
+    {
+      "id": "R6",
+      "pass": false,
+      "evidence": "E6",
+      "reason": "E7 states independent review and CI verification are part of the plan, but E6 marks review as pending and E5 marks CI as unknown, creating inconsistency."
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 2591,
+    "completion_tokens": 393,
+    "total_tokens": 2984
+  },
+  "qualification": false,
+  "productionReady": false,
+  "paidFallback": false
+}
