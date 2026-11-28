@@ -1,0 +1,8 @@
+{
+  "status": "blocked",
+  "role": "arjun-cpto",
+  "variant": "edge",
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "failure": "invalid bounded architecture reasoning",
+  "qualification": false
+}

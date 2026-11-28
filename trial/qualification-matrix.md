@@ -9,7 +9,7 @@ Scope: supervised synthetic qualification evidence only; not full role admission
 | Kiran project manager | Q-001 PASS 12/12 | Q-002 PASS 12/12 | Q-003 PASS 12/12 |
 | Leela project manager | Q-004 PASS 14/14 (alternate reviewer) | Q-005 PASS 14/14 | Q-006 PASS 14/14 |
 | Maya AI PM | Q-007 PASS 12/12 (tool-assisted, independent 6/6) | Q-008 PASS 12/12 (independent defect repair 6/6) | Q-009 PASS 12/12 (independent defect repair 6/6) |
-| Arjun CPTO | Q-010 SCREEN PASS 13/13 (cloud independent false rejection; pending) | Q-011 PENDING | Q-012 PENDING |
+| Arjun CPTO | Q-010 PASS 13/13 (cloud independent 6/6) | Q-011 IN PROGRESS (cloud bounded repair) | Q-012 PENDING |
 | Iris design | Q-013 PENDING | Q-014 PENDING | Q-015 PENDING |
 | Dev coder | Q-016 PENDING | Q-017 PENDING | Q-018 PENDING |
 | Tara database | Q-019 PENDING | Q-020 PENDING | Q-021 PENDING |
@@ -34,7 +34,7 @@ Relative to trial/openrouter-exact-review:
 Use role-appropriate free model routes. Reject rate limits, unknown identities, truncated outputs, unsupported claims, wrong source attribution, contradictory approvals, failed acceptance screens; preserve raw receipts and never synthesize a replacement result. Stop or hold if parallel AI agents occupy reviewer capacity. Use offline accepted receipt replay before paying for more inference. Explicitly separate automated screen, independent model review, semantic inspection, role admission, unattended proof and real deployment.
 
 ## Outstanding acceptance gates
-Complete Q-010–Q-033 and all 15 organization admission gates; integrate a single agent/configuration policy, enforce stage-appropriate Superpowers, validate real product documents, actual independent QA, browser verification and deployment, memory recovery and interruption/laptop-closed execution. Keep security debt separately deferred.
+Complete Q-011–Q-033 and all 15 organization admission gates; integrate a single agent/configuration policy, enforce stage-appropriate Superpowers, validate real product documents, actual independent QA, browser verification and deployment, memory recovery and interruption/laptop-closed execution. Keep security debt separately deferred.
 
 - Q-008: evidence/maya-edge-bounded-20261128, v2, v3 (Groq defects and 429); evidence/maya-edge-bounded-nim-20261128 (12/12 but R3 rejection), evidence/maya-edge-independent-20261128 (Qwen exact REJECT), evidence/maya-edge-option-repair-20261128 (12/12), evidence/maya-edge-independent-v2-20261128 (Qwen APPROVE 6/6). Exact final artifact 9fc7689f022d1b61c3600bf2cb9394fe2da21a7f21229880fb42b7121849e2ca; one rationale repaired, 1,345-char brief. No full role admission.
 
@@ -43,6 +43,8 @@ Complete Q-010–Q-033 and all 15 organization admission gates; integrate a sing
 - Q-010: evidence/arjun-normal-bounded-20261128 (wrong rewrite recommendation + truncation), evidence/arjun-normal-gptoss-20261128 (429), evidence/arjun-normal-split-20261128 (13/13), exact Qwen format rejection and two semantic rejections, evidence/arjun-normal-handoff-repair-20261128 (accepted raw model patch, overly narrow guard), evidence/arjun-normal-handoff-replay-20261128 (13/13 zero inference), evidence/arjun-normal-independent-v4-20261128 (429). Final exact artifact 61bf7faa8b745470623085f98d908fb54c1b882f07f74f7e18f193433601b4f7 remains unqualified pending independent approval.
 
 ## 28 November checkpoint
-9 of 33 supervised synthetic cases passed; 24 remain. All 84 trial unit tests passed, plus four Maya replay tests; no inference required for offline replays. Q-010 Arjun normal awaits independent review of exact final artifact; bounded cloud trial Q010-Q012 run 46147194877 completed 88/88 unit tests, stopped fail-closed at independent review (false rejection of future verification plan versus pending/unknown). Explicit repeat request 02 after review semantics corrected. Security remains deferred; no paid route or production merge authorized.
+10 of 33 synthetic cases passed; 23 remain. All 84 trial unit tests passed, plus four Maya replay tests; no inference required for offline replays. Q-010 Arjun normal independently approved by cloud run 46147329776; bounded cloud trial Q010-Q012 run 46147194877 completed 88/88 unit tests, stopped fail-closed at independent review (false rejection of future verification plan versus pending/unknown). Explicit repeat request 02 after review semantics corrected. Security remains deferred; no paid route or production merge authorized.
 
 Cloud run 46147194877 verified actual unattended runner and fail-closed retention: 88/88 tests; exact Q010 reviewer REJECT R6 due to treating planned CI/review as executed. This is a reviewer defect, not evidence of actual release or qualification.
+
+Cloud run 46147329776: 88/88 unit tests, exact Q010 independent APPROVE 6/6; then advanced autonomously to Q011 edge author, stopped on invalid bounded architecture reasoning. Raw receipts retained. Q011 resume request 03 will repair specific fields and proceed only on independent approval.

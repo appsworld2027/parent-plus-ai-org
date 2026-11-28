@@ -1,0 +1,9 @@
+{
+  "preferred": "existing-board",
+  "existingReason": "Extends approved tenant-scoped board with versioned saves, replay, and atomic writes per S1,S4; avoids cross-tenant, offline-write, public-release per scope.",
+  "rewriteReason": "Rewrite-service would duplicate existing board capabilities, violate constrained extension mandate, and risk scope creep beyond tenant-view/save/stale-recovery.",
+  "noBuildReason": "No-build leaves reminders buried in chat (S2), version confusion (S3), stale edits (S5) unresolved; fails approved tenant-scoped save/view mandate (S1).",
+  "decisionRationale": "Tenant-scoped versioned saves enforce exact expectedVersion matches (S4 create v0, update exact), requestId replay returns identical success without side-effects, and atomic row+request writes prevent partial updates; cloned sorted reads ensure consistent list views per S4.",
+  "graphRationale": "Test challenge/signoff (locked-tests→test-challenge→test-signoff) gates all coding; database/api (lane A) and ui/integration (lane B) proceed in parallel post-signoff; QA→review→release serializes validation; capacity=2 respects lane limits.",
+  "contractRationale": "Save requires explicit tenant,id,trimmed title(1-80),expectedVersion,requestId; fingerprint (id,trimmedTitle,expectedVersion) detects payload changes; requestKey (tenant,requestId) enables idempotent replay; storage read clones and sorts by tenant for isolation per S4."
+}

@@ -1,0 +1,1 @@
+{"schema":1,"scope":"ef58a55c05fe3c94b727af71c163bd3fdd6ea2042125d3b1840e92471b2aff5c","model":"nvidia/nemotron-3-ultra-550b-a55b","path":"choices.json","format":"json_object","maxTokens":1900,"promptHash":"be46fdb03decbadfac27064ff2164384862ad4159de2f28d470e14f6027ab8d4","priorHashes":[]}

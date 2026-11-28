@@ -1,0 +1,4 @@
+{
+  "verification": "Locked acceptance tests: 1) Save v0 with valid tenant/id/title(1-80)/requestId returns success; update with exact expectedVersion increments; mismatched expectedVersion rejects. 2) Identical tenant/requestId replay returns original response no side-effects; changed payload on replay conflicts. 3) Read returns cloned sorted list per tenant; denied access returns empty. 4) Stale edit triggers reject-refresh-keep-draft preserving local draft. 5) Timeout triggers unknown-reconcile-before-retry bounded retries. Independent review + CI/browser automation required.",
+  "nextAction": "Handoff v1.0 to Kiran (DB/API lane A) and Leela (UI/integration lane B) pending test-challenge signoff; QA validation then review-release serialization per graphRationale capacity=2."
+}
