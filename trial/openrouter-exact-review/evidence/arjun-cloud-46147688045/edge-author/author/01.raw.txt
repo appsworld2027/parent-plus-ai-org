@@ -1,0 +1,7 @@
+{
+  "rewriteReason": "Rewrite adds tenant-scoped reminders with atomic writes and version checks; limited scope, low cost, reversible via reader rollback.",
+  "contractRationale": "Contract enforces tenant isolation via filter/sort/clone on read, tenant+requestId keys for deduplication, fingerprint (id,trimmedTitle,expectedVersion) for conflict detection, and atomic row+request writes.",
+  "migrationRationale": "Migration adds compatible field, backfills with validation, switches readers, retains old field; rollback reverts reader while preserving writes. Schema owned by Tara, API by Dev.",
+  "verification": "Tests: S4 create/update/replay/conflict with tenant isolation; S5 cached offline read, no offline write, stale draft retained, no false confirmation; 320px status visibility; timeout reconciliation before retry; independent QA and CI/browser validation. No test runs claimed.",
+  "nextAction": "Handoff v1 to Kiran and Leela (planning leads): coordinate Quinn QA challenge and Arjun signoff before implementation; leads not implementers."
+}

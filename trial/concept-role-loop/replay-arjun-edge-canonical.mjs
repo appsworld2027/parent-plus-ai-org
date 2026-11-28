@@ -1,0 +1,17 @@
+import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {canonicalHash,rubric} from '../../scripts/frontier-admission.mjs';
+import {prepareFrontierCasebook,intakeFrontierArtifact} from '../../scripts/frontier-casebook.mjs';
+import {conceptFixture,evaluateConceptArtifact} from '../../scripts/frontier-concept-evaluator.mjs';
+import {verifyArjunCase} from './verify-arjun-cloud.mjs';
+const [source,review,root]=process.argv.slice(2),role='arjun-cpto',variant='edge';
+if(!root||existsSync(root))throw Error('new replay evidence root required');
+const verdict=verifyArjunCase(variant,source,review);
+if(verdict.status!=='independent-rejection'||verdict.defects.map(x=>x.id).join(',')!=='R6')throw Error('expected exact R6 reviewer rejection');
+const prior=JSON.parse(readFileSync(join(source,'artifact.json'),'utf8')),old=JSON.parse(readFileSync(join(source,'result.json'),'utf8')),c=JSON.parse(prior.files.find(f=>f.path==='interfaces.json').content),md=prior.files.find(f=>f.path==='architecture.md').content;
+if(c.handoff.owners.join(',')!=='kiran-pjm-a,leela-pjm-b'||!/Kiran and Leela/i.test(c.handoff.nextAction))throw Error('role mapping not verified');
+const fixture=conceptFixture(role,variant),book=prepareFrontierCasebook({sourceSha:'cf041948862dd5523d55c527109a02c20169cdff',seed:'issue129-nim-20261128',roleDefinitions:Object.fromEntries(rubric.roles.map(({role:r})=>[r,readFileSync('org/agents/'+r+'.md','utf8')]))}),caseSpec=book.cases.find(x=>x.fixture.role===role&&x.fixture.variant===variant);
+const next=md+'\nCanonical planning recipients: '+c.handoff.owners.join(', ')+'.\n',artifact=intakeFrontierArtifact(caseSpec.fixture,{files:[{path:'interfaces.json',content:prior.files.find(f=>f.path==='interfaces.json').content},{path:'architecture.md',content:next}]}),grade=evaluateConceptArtifact(role,variant,artifact.files);
+mkdirSync(root,{recursive:true,mode:0o700});const save=(n,v)=>writeFileSync(join(root,n),JSON.stringify(v,null,2)+'\n',{mode:0o600});
+const result={status:grade.screenPassed?'screen-pass-independent-review-required':'screen-failed',role,variant,model:old.model,artifactHash:artifact.artifactHash,priorArtifactHash:prior.artifactHash,passed:grade.passed,expected:grade.expected,adrChars:next.length,toolGeneratedFields:old.toolGeneratedFields.concat(['canonical planning recipient metadata']),additionalInferenceCalls:0,qualification:false,paidFallback:false};
+save('artifact.json',artifact);save('grade.json',grade);save('result.json',result);console.log(JSON.stringify(result));if(!grade.screenPassed)process.exitCode=1;

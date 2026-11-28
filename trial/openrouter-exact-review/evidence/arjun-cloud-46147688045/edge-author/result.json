@@ -1,0 +1,39 @@
+{
+  "status": "screen-pass-independent-review-required",
+  "role": "arjun-cpto",
+  "variant": "edge",
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "artifactHash": "5d7c867875de364d733ebea7bd988713ec6a7a15adf9a52b251ee6e8cd67c09e",
+  "passed": 13,
+  "expected": 13,
+  "adrChars": 2649,
+  "repairedFields": [
+    "rewriteReason",
+    "contractRationale",
+    "migrationRationale",
+    "verification",
+    "nextAction"
+  ],
+  "toolGeneratedFields": [
+    "fixtureHash",
+    "contractVersion",
+    "acceptance",
+    "states",
+    "scope",
+    "observed",
+    "api",
+    "storage",
+    "graph",
+    "migration",
+    "failurePolicy",
+    "handoff owners and pending status",
+    "ADR rendering"
+  ],
+  "usage": {
+    "prompt_tokens": 688,
+    "completion_tokens": 1622,
+    "total_tokens": 2310
+  },
+  "qualification": false,
+  "paidFallback": false
+}

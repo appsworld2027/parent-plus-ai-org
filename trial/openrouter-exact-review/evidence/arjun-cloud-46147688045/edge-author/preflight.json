@@ -1,0 +1,9 @@
+{
+  "scope": "af5be9b5f328c936ff3e5fea8ec999cc2fc8fbb0faf8e51ad134770983b6d35a",
+  "role": "arjun-cpto",
+  "variant": "edge",
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "priorScope": "ef58a55c05fe3c94b727af71c163bd3fdd6ea2042125d3b1840e92471b2aff5c",
+  "qualification": false,
+  "paidFallback": false
+}

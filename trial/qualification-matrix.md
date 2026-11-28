@@ -9,7 +9,7 @@ Scope: supervised synthetic qualification evidence only; not full role admission
 | Kiran project manager | Q-001 PASS 12/12 | Q-002 PASS 12/12 | Q-003 PASS 12/12 |
 | Leela project manager | Q-004 PASS 14/14 (alternate reviewer) | Q-005 PASS 14/14 | Q-006 PASS 14/14 |
 | Maya AI PM | Q-007 PASS 12/12 (tool-assisted, independent 6/6) | Q-008 PASS 12/12 (independent defect repair 6/6) | Q-009 PASS 12/12 (independent defect repair 6/6) |
-| Arjun CPTO | Q-010 PASS 13/13 (cloud independent 6/6) | Q-011 IN PROGRESS (cloud bounded repair) | Q-012 PENDING |
+| Arjun CPTO | Q-010 PASS 13/13 (cloud independent 6/6) | Q-011 SCREEN PASS 13/13 (canonical ID review pending) | Q-012 PENDING |
 | Iris design | Q-013 PENDING | Q-014 PENDING | Q-015 PENDING |
 | Dev coder | Q-016 PENDING | Q-017 PENDING | Q-018 PENDING |
 | Tara database | Q-019 PENDING | Q-020 PENDING | Q-021 PENDING |
@@ -48,3 +48,5 @@ Complete Q-011–Q-033 and all 15 organization admission gates; integrate a sing
 Cloud run 46147194877 verified actual unattended runner and fail-closed retention: 88/88 tests; exact Q010 reviewer REJECT R6 due to treating planned CI/review as executed. This is a reviewer defect, not evidence of actual release or qualification.
 
 Cloud run 46147329776: 88/88 unit tests, exact Q010 independent APPROVE 6/6; then advanced autonomously to Q011 edge author, stopped on invalid bounded architecture reasoning. Raw receipts retained. Q011 resume request 03 will repair specific fields and proceed only on independent approval.
+
+Cloud run 46147688045: Q011 bounded repair 13/13; independent REJECT R6 solely because ADR used Kiran/Leela names instead of canonical registered IDs. Corrected deterministic handoff metadata and role alias review packet; request Q011-04 uses zero additional author inference.

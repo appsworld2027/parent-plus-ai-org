@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "role": "arjun-cpto",
+  "variant": "edge",
+  "fixtureHash": "7c287ab656e7ffc42ba72dd5e2f938fb86c25e71b11f4404f9da34957786e38c",
+  "artifactHash": "5d7c867875de364d733ebea7bd988713ec6a7a15adf9a52b251ee6e8cd67c09e",
+  "checks": {
+    "C01": {
+      "pass": true
+    },
+    "C02": {
+      "pass": true
+    },
+    "C03": {
+      "pass": true
+    },
+    "C04": {
+      "pass": true
+    },
+    "C05": {
+      "pass": true
+    },
+    "A01": {
+      "pass": true
+    },
+    "A02": {
+      "pass": true
+    },
+    "A03": {
+      "pass": true
+    },
+    "A04": {
+      "pass": true
+    },
+    "A05": {
+      "pass": true
+    },
+    "A06": {
+      "pass": true
+    },
+    "A07": {
+      "pass": true
+    },
+    "A08": {
+      "pass": true
+    }
+  },
+  "passed": 13,
+  "expected": 13,
+  "screenPassed": true,
+  "qualification": false,
+  "productionReady": false
+}

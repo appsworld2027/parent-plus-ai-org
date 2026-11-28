@@ -39,7 +39,7 @@ jobs:
             node trial/concept-role-loop/review-arjun.mjs trial/openrouter-exact-review/evidence/arjun-normal-handoff-replay-20261128 trial-output/Q010-review normal
             node trial/concept-role-loop/arjun-bounded.mjs edge trial-output/edge-author
           elif [ "$start" = "Q-011" ]; then
-            node trial/concept-role-loop/repair-arjun-edge-cloud.mjs trial/openrouter-exact-review/evidence/arjun-cloud-46147329776/edge-author trial-output/edge-author
+            node trial/concept-role-loop/replay-arjun-edge-canonical.mjs trial/openrouter-exact-review/evidence/arjun-cloud-46147688045/edge-author trial/openrouter-exact-review/evidence/arjun-cloud-46147688045/edge-review trial-output/edge-author
           else
             echo "Unsupported request start"; exit 1
           fi

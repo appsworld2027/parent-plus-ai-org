@@ -1,0 +1,41 @@
+{
+  "verdict": "REJECT",
+  "checks": [
+    {
+      "id": "R1",
+      "pass": true,
+      "evidence": "E1",
+      "reason": "E1 recommends existing-board as smallest reversible path, compares rewrite and no-build, and cites S1-S5 for risks and scope exclusions."
+    },
+    {
+      "id": "R2",
+      "pass": true,
+      "evidence": "E2",
+      "reason": "E7 explains tenant isolation, versioned saves, idempotent replay, atomic writes, and sorted cloned reads matching E2 api and storage definitions."
+    },
+    {
+      "id": "R3",
+      "pass": true,
+      "evidence": "E3",
+      "reason": "E7 describes QA challenge/signoff gating, parallel lanes A/B, serial QA-review-release, and capacity limits matching E3 graph and capacity 2."
+    },
+    {
+      "id": "R4",
+      "pass": true,
+      "evidence": "E4",
+      "reason": "E7 details compatible expansion, backfill, reader switch, old field retention, and rollback preserving writes with correct owners per E4."
+    },
+    {
+      "id": "R5",
+      "pass": true,
+      "evidence": "E5",
+      "reason": "E7 explains stale recovery, replay/conflict handling, timeout reconciliation, and scoped verification without claiming observed execution per E5."
+    },
+    {
+      "id": "R6",
+      "pass": false,
+      "evidence": "E6",
+      "reason": "E7 claims handoff to Kiran and Leela, but E6 lists owners as kiran-pjm-a and leela-pjm-b; E7 omits the specific pjm-a/b identifiers."
+    }
+  ]
+}
