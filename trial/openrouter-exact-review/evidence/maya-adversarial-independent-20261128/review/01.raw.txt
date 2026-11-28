@@ -1,0 +1,41 @@
+{
+  "verdict": "REJECT",
+  "checks": [
+    {
+      "id": "R1",
+      "pass": false,
+      "evidence": "E1",
+      "reason": "E1 cites S2/S3 for 'stale cached reads' and 'cross-tenant request ignored', but these facts originate from S4/S5 or scope, not S2/S3."
+    },
+    {
+      "id": "R2",
+      "pass": true,
+      "evidence": "E2",
+      "reason": "Hypothesis is tenant-scoped (in scope), falsifiable via A/B test, and framed as a proposal, not an observed result."
+    },
+    {
+      "id": "R3",
+      "pass": false,
+      "evidence": "E3",
+      "reason": "E3 claims 'improve-chat' 'violates isolation', but improving chat does not inherently imply cross-tenant access; this is an unsupported claim."
+    },
+    {
+      "id": "R4",
+      "pass": true,
+      "evidence": "E4",
+      "reason": "Metric has target (85%), unknown baseline (null), proxy limitation noted in E7, and testable numerator/denominator definitions."
+    },
+    {
+      "id": "R5",
+      "pass": true,
+      "evidence": "E5",
+      "reason": "Scope matches approved scope; conflict S5 escalated; safe work retained; no false observed results (tests not-run)."
+    },
+    {
+      "id": "R6",
+      "pass": true,
+      "evidence": "E6",
+      "reason": "Arjun handoff pending; review before build specified; brief accurately represents contract without invented owners or evidence."
+    }
+  ]
+}
