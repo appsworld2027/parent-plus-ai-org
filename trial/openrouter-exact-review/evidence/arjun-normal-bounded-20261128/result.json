@@ -1,0 +1,8 @@
+{
+  "status": "blocked",
+  "role": "arjun-cpto",
+  "variant": "normal",
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "failure": "provider-or-artifact-blocked:identity-finish-or-format",
+  "qualification": false
+}

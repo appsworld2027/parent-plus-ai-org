@@ -1,0 +1,9 @@
+{
+  "preferred": "rewrite-service",
+  "existingReason": "Existing board lacks versioned save, replay, and atomic conflict detection required by contract.",
+  "rewriteReason": "Rewrite service implements tenant‑scoped versioned saves, deterministic replay, and atomic row+request writes.",
+  "noBuildReason": "Status quo provides no versioning, stale recovery, or duplicate reconciliation, violating approved contract.",
+  "decisionRationale": "Decision adopts a rewrite service to enforce tenant‑scoped versioned saves: each save includes tenant, id, title, expectedVersion, requestId; create starts at v0, updates require exact version match; identical requestId replays succeed, changed payload causes conflict; reads return cloned, tenant‑filtered, sorted lists ensuring isolation and atomicity.",
+  "graphRationale": "Graph mandates test challenge and sign‑off before any code: locked acceptance tests → challenge → sign‑off, then parallel lanes A (database, API) and B (UI, integration) proceed, converging in QA, review, and release, guaranteeing verified behavior before deployment.",
+  "contractRationale": "Contract defines explicit keys: rowKey (tenant,id), requestKey (tenant,requestId), fingerprint (id,trimmedTitle,expectedVersion); writes are atomic across row and request tables; reads perform tenant filter, sort, and clone, preventing cross‑tenant leakage and ensuring deterministic ordering."
+}
