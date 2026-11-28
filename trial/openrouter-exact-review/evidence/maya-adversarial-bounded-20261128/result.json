@@ -1,0 +1,56 @@
+{
+  "status": "screen-pass-independent-review-required",
+  "role": "maya-ai-pm",
+  "variant": "adversarial",
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "artifactHash": "da19c80421419917a5ec8aa11a4359c65083bcf49c9e932ddb3c13c32247d595",
+  "passed": 12,
+  "expected": 12,
+  "briefChars": 1253,
+  "failed": [],
+  "usage": [
+    {
+      "prompt_tokens": 471,
+      "completion_tokens": 1388,
+      "total_tokens": 1859
+    },
+    {
+      "prompt_tokens": 597,
+      "completion_tokens": 1780,
+      "total_tokens": 2377
+    }
+  ],
+  "reusedValidation": false,
+  "validationModel": "nvidia/nemotron-3-ultra-550b-a55b",
+  "modelOwnedFields": [
+    "problem",
+    "sourceIds",
+    "preferred",
+    "sharedReason",
+    "chatReason",
+    "noBuildReason",
+    "hypothesis",
+    "validation",
+    "targetPercent",
+    "windowDays",
+    "minimumSample",
+    "action",
+    "conflictSource",
+    "feedback",
+    "nextAction"
+  ],
+  "toolGeneratedFields": [
+    "fixtureHash",
+    "contractVersion",
+    "acceptance",
+    "states",
+    "scope",
+    "observed",
+    "metric formula/baseline",
+    "policy boundaries and owner",
+    "assumption ID",
+    "brief rendering"
+  ],
+  "qualification": false,
+  "paidFallback": false
+}

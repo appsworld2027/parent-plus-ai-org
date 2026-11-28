@@ -1,0 +1,11 @@
+{
+  "hypothesis": "Tenant‑scoped shared board reduces reminder burial and version drift.",
+  "validation": "Measure save success rate via A/B test over 14 days, targeting ≥85% visible saves.",
+  "targetPercent": 85,
+  "windowDays": 14,
+  "minimumSample": 100,
+  "action": "escalate",
+  "conflictSource": "S5",
+  "feedback": "material-product-change",
+  "nextAction": "Schedule Arjun architecture review BEFORE any build; resolve material conflict disposition with founder."
+}

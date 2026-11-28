@@ -1,0 +1,8 @@
+{
+  "problem": "Users lose reminders in group chat, face conflicting versions, experience stale cached reads on mobile, while unapproved cross‑tenant request is ignored.",
+  "sourceIds": ["S2", "S3"],
+  "preferred": "shared-board",
+  "sharedReason": "Tenant‑scoped board solves burial and version drift, respecting isolation and exact‑version updates.",
+  "chatReason": "Improving chat adds cross‑tenant noise, violates isolation, and ignores version‑control contract for reminders.",
+  "noBuildReason": "Status quo leaves reminders buried, versions diverge, and stale reads cause missed tasks."
+}

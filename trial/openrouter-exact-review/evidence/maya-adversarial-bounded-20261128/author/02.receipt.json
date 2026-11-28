@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "scope": "bc1baf3a7afb7832004455e5c64b7019a93e1f641dcd19cf9bf78156a32fb266",
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "path": "validation.json",
+  "format": "json_object",
+  "maxTokens": 1800,
+  "promptHash": "3074aba9bb01dd7f3ae46eaf28f24c5b5d10c8af399d0839fa2ce862a5abffef",
+  "priorHashes": [
+    {
+      "path": "product.json",
+      "hash": "aba01419d13a105c2866d7ea260fa6a96655d77f79f9ff34845fed5310244c05"
+    }
+  ],
+  "status": "accepted",
+  "httpStatus": 200,
+  "reportedModel": "nvidia/nemotron-3-ultra-550b-a55b",
+  "finishReason": "stop",
+  "responseHash": "cd8ef389f9c4cba6b32b54e07738280e0de7c76c18020dcdfd86b9c8133dd3d8",
+  "usage": {
+    "prompt_tokens": 597,
+    "completion_tokens": 1780,
+    "total_tokens": 2377
+  },
+  "failure": null,
+  "rawHash": "b227350fa08993022d3381a509f97d39e50f95a61b62334b72cf9ab1bb8b1cb8"
+}
