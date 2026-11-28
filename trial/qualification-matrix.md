@@ -9,7 +9,7 @@ Scope: supervised synthetic qualification evidence only; not full role admission
 | Kiran project manager | Q-001 PASS 12/12 | Q-002 PASS 12/12 | Q-003 PASS 12/12 |
 | Leela project manager | Q-004 PASS 14/14 (alternate reviewer) | Q-005 PASS 14/14 | Q-006 PASS 14/14 |
 | Maya AI PM | Q-007 PASS 12/12 (tool-assisted, independent 6/6) | Q-008 PASS 12/12 (independent defect repair 6/6) | Q-009 PASS 12/12 (independent defect repair 6/6) |
-| Arjun CPTO | Q-010 PENDING | Q-011 PENDING | Q-012 PENDING |
+| Arjun CPTO | Q-010 SCREEN PASS 13/13 (independent review blocked 429) | Q-011 PENDING | Q-012 PENDING |
 | Iris design | Q-013 PENDING | Q-014 PENDING | Q-015 PENDING |
 | Dev coder | Q-016 PENDING | Q-017 PENDING | Q-018 PENDING |
 | Tara database | Q-019 PENDING | Q-020 PENDING | Q-021 PENDING |
@@ -40,5 +40,7 @@ Complete Q-010–Q-033 and all 15 organization admission gates; integrate a sing
 
 - Q-009: evidence/maya-adversarial-bounded-20261128 (12/12, correct S5 conflict escalation), evidence/maya-adversarial-independent-20261128 (Qwen REJECT R1/R3), evidence/maya-adversarial-repair-20261128 (12/12, four text fields repaired, existing governance decision unchanged), evidence/maya-adversarial-independent-v2-20261128 (Qwen APPROVE 6/6). Exact final artifact a22192890323fed68297eb1ffd1673f76705534deba77e9be28da3a73d9de710. 1,145-char brief. Supervised synthetic only.
 
+- Q-010: evidence/arjun-normal-bounded-20261128 (wrong rewrite recommendation + truncation), evidence/arjun-normal-gptoss-20261128 (429), evidence/arjun-normal-split-20261128 (13/13), exact Qwen format rejection and two semantic rejections, evidence/arjun-normal-handoff-repair-20261128 (accepted raw model patch, overly narrow guard), evidence/arjun-normal-handoff-replay-20261128 (13/13 zero inference), evidence/arjun-normal-independent-v4-20261128 (429). Final exact artifact 61bf7faa8b745470623085f98d908fb54c1b882f07f74f7e18f193433601b4f7 remains unqualified pending independent approval.
+
 ## 28 November checkpoint
-9 of 33 supervised synthetic cases passed; 24 remain. All 80 trial unit tests passed; no inference required for offline replays. Q-010 Arjun architecture normal next. Security remains deferred; no paid route or production merge authorized.
+9 of 33 supervised synthetic cases passed; 24 remain. All 84 trial unit tests passed, plus four Maya replay tests; no inference required for offline replays. Q-010 Arjun normal awaits independent review of exact final artifact; bounded cloud trial Q010-Q012 queued only by explicit request. Security remains deferred; no paid route or production merge authorized.

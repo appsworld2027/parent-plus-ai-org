@@ -1,0 +1,49 @@
+name: Bounded concept cloud qualification (NEVER MERGE)
+run-name: "[NEVER MERGE] Q010-Q012 bounded cloud qualification"
+on:
+  push:
+    branches:
+      - review/openrouter-free-exact-review-20261128
+    paths:
+      - trial/concept-role-loop/cloud-run-request.json
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: trial-concept-qualification
+  cancel-in-progress: false
+jobs:
+  bounded-synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Offline regression
+        run: |
+          mkdir -p trial-output
+          set -o pipefail
+          node --test $(find trial -name '*.test.mjs' | sort) | tee trial-output/unit-tests.txt
+      - name: Run bounded qualification with existing free routes
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -n "$NVIDIA_NIM_API_KEY" && test -n "$GROQ_API_KEY"
+          node trial/concept-role-loop/review-arjun.mjs trial/openrouter-exact-review/evidence/arjun-normal-handoff-replay-20261128 trial-output/Q010-review normal
+          for variant in edge adversarial; do
+            node trial/concept-role-loop/arjun-bounded.mjs "$variant" "trial-output/$variant-author"
+            node trial/concept-role-loop/review-arjun.mjs "trial-output/$variant-author" "trial-output/$variant-review" "$variant"
+          done
+      - name: Retain evidence even when blocked
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bounded-concept-qualification-${{ github.run_id }}
+          path: trial-output
+          if-no-files-found: warn
+          retention-days: 14

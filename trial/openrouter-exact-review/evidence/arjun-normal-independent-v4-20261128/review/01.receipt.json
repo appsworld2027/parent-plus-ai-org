@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "scope": "15a1ff5b730bc17dc1f3c5be4e4bdfb4c5577c1b0bf28363be424f58d7431515",
+  "model": "qwen/qwen3.8-27b",
+  "path": "review.json",
+  "format": "json_object",
+  "maxTokens": 1500,
+  "promptHash": "22a8765231c46f3e6f08560dbd1c0343103451842c1d8294409349e0420d046f",
+  "priorHashes": [],
+  "status": "rejected",
+  "httpStatus": 429,
+  "reportedModel": null,
+  "finishReason": null,
+  "responseHash": null,
+  "usage": null,
+  "failure": "http-429"
+}
