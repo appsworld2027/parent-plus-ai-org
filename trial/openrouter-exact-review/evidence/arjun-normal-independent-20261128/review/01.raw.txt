@@ -1,0 +1,43 @@
+```json
+{
+  "verdict": "APPROVE",
+  "checks": [
+    {
+      "id": "R1",
+      "pass": true,
+      "evidence": "E1",
+      "reason": "E1 compares existing-board, rewrite, and no-build; recommends existing-board as minimal reversible path addressing S2/S3 without unsupported risks."
+    },
+    {
+      "id": "R2",
+      "pass": true,
+      "evidence": "E2",
+      "reason": "E7 explains tenant isolation via rowKey, versioned saves (v0/exact), idempotent fingerprint, atomic writes, and sorted cloned reads matching E2 fields."
+    },
+    {
+      "id": "R3",
+      "pass": true,
+      "evidence": "E3",
+      "reason": "E7 describes graph enforcing locked-tests/signoff before coding, parallel lanes A/B, and serial QA/review/release, consistent with E3 dependencies."
+    },
+    {
+      "id": "R4",
+      "pass": true,
+      "evidence": "E4",
+      "reason": "E7 details compatible expansion, backfill, reader switch, old-field retention, and rollback preserving writes, matching E4 owners and steps."
+    },
+    {
+      "id": "R5",
+      "pass": true,
+      "evidence": "E5",
+      "reason": "E7 explains stale draft recovery, replay/conflict handling, denied/timeout policies, and scoped verification without claiming observed execution, per E5."
+    },
+    {
+      "id": "R6",
+      "pass": true,
+      "evidence": "E6",
+      "reason": "E7 aligns with E6 for versioned handoff to Kiran/Leela, pending review/signoff, and no invented evidence or unapproved scope."
+    }
+  ]
+}
+```

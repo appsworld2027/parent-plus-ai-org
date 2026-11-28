@@ -1,0 +1,7 @@
+{
+  "status": "blocked",
+  "model": "qwen/qwen3.8-27b",
+  "artifactHash": "887a4735c1432d64c87ed32e67baf931ceaa14bf338bcd954fdab0d65c64ad9c",
+  "failure": "provider-or-artifact-blocked:identity-finish-or-format",
+  "qualification": false
+}
