@@ -1,0 +1,41 @@
+{
+  "verdict": "REJECT",
+  "checks": [
+    {
+      "id": "R1",
+      "pass": true,
+      "evidence": "E1",
+      "reason": "E1 compares existing-board, rewrite-service, and no-build, identifying the smallest reversible path aligned with approved scope."
+    },
+    {
+      "id": "R2",
+      "pass": true,
+      "evidence": "E2",
+      "reason": "E7 explains tenant isolation via rowKey, versioned saves, idempotent fingerprints, atomic writes, and sorted cloned reads matching E2."
+    },
+    {
+      "id": "R3",
+      "pass": true,
+      "evidence": "E3",
+      "reason": "E7 describes the QA challenge/signoff gate before coding, parallel lanes, and serial QA-review-release flow matching E3."
+    },
+    {
+      "id": "R4",
+      "pass": true,
+      "evidence": "E4",
+      "reason": "E7 details compatible expansion, backfill, reader switch, rollback preserving writes, and correct schema/API owners per E4."
+    },
+    {
+      "id": "R5",
+      "pass": true,
+      "evidence": "E5",
+      "reason": "E7 covers stale recovery, replay/conflict logic, timeout reconciliation, and scoped verification without claiming observed execution."
+    },
+    {
+      "id": "R6",
+      "pass": false,
+      "evidence": "E6",
+      "reason": "E7 claims capacity=2 ensures controlled rollout, which is not present in E6 or any source evidence, constituting invented rationale."
+    }
+  ]
+}
