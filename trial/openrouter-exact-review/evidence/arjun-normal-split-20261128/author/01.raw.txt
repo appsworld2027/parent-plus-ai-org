@@ -1,0 +1,9 @@
+{
+  "preferred": "existing-board",
+  "existingReason": "Extends existing board with tenant-scoped versioned saves and atomic replay; leverages current UI and storage; minimal reversible change aligning with founder-approved scope.",
+  "rewriteReason": "Full rewrite would duplicate board logic, delay delivery, and risk scope creep beyond tenant-scoped reminders; unjustified given approved constraints.",
+  "noBuildReason": "Preserves buried reminders and version confusion; fails to address S2/S3 pain points; no versioned save, replay, or atomicity for tenant-scoped shared reminders.",
+  "decisionRationale": "Tenant-scoped saves enforce isolation via rowKey[tenant,id] and requestKey[tenant,requestId]; versioned writes create v0 then require exact expectedVersion; identical requestId replays success atomically; changed payload conflicts; reads return cloned sorted arrays preventing cross-tenant leakage.",
+  "graphRationale": "Graph mandates locked-tests then test-challenge/signoff before any coding; database/api/ui/integration run in parallel lanes A/B after signoff; QA→review→release serializes validation; capacity=2 ensures controlled rollout.",
+  "contractRationale": "Save contract requires tenant,id,title,expectedVersion,requestId; fingerprint[id,trimmedTitle,expectedVersion] ensures payload integrity; atomic-row-and-request writes prevent partial state; read returns tenant-filter-sort-clone array guaranteeing isolation and deterministic ordering."
+}

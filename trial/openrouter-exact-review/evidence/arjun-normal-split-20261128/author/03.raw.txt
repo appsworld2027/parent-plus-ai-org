@@ -1,0 +1,4 @@
+{
+  "verification": "Locked acceptance tests: tenant-scoped save/create v0/update exact version/identical requestId replay success/changed payload conflict/read returns cloned sorted array; verify isolation via rowKey[tenant,id] and requestKey[tenant,requestId]; independent review + CI/browser verification.",
+  "nextAction": "v0.1 handoff to Kiran (API) and Leela (UI) for locked-test implementation, pending QA review and founder signoff."
+}
