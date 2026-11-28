@@ -1,0 +1,9 @@
+{
+  "preferred": "existing-board",
+  "existingReason": "Extends current board with versioned saves and replay per S4, maintaining tenant isolation per S1. Minimal schema change, reversible via feature flag, avoids cross-tenant risks in S5.",
+  "rewriteReason": "Full rewrite would duplicate board logic, risk isolation bugs, and delay delivery. Contradicts S1 tenant scoping and S4 atomic contract. Unnecessary when extension suffices.",
+  "noBuildReason": "Status quo leaves reminders buried (S2) and version confusion (S3) unresolved. No tenant-scoped save, replay, or stale recovery per S4. Fails approved requirements.",
+  "decisionRationale": "Tenant-scoped saves use composite rowKey [tenant,id] and requestKey [tenant,requestId] for atomic row+request writes. expectedVersion ensures optimistic concurrency; create at v0, updates require exact match. Identical tenant/requestId replays succeed; changed payload conflicts. Reads filter by tenant, sort, clone for isolation. Fingerprint [id,trimmedTitle,expectedVersion] detects duplicates.",
+  "graphRationale": "Graph enforces test-challenge and test-signoff before any implementation (locked-tests depends on architecture). Database, API, UI, integration lanes run in parallel post-signoff (capacity 2). QA aggregates all lanes, then review, then release. Ensures contract validation before code, parallel delivery, gated quality.",
+  "contractRationale": "Save contract mandates tenant,id,title,expectedVersion,requestId with title 1-80 trim. Fingerprint [id,trimmedTitle,expectedVersion] enables duplicate reconciliation. Storage write atomically updates row and request keys. Reads apply tenant filter, sort, return cloned array preventing cross-tenant leakage and mutation. Replay uses requestKey for idempotency."
+}

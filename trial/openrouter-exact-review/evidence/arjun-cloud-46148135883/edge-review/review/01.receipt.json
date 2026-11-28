@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "scope": "c1e0cf6114ffbc6f64c18d666b28b773c6549ce3631f0addcebf68df9d02a316",
+  "model": "openai/gpt-oss-120b",
+  "path": "review.json",
+  "format": "json_object",
+  "maxTokens": 1500,
+  "promptHash": "a741ace737eb05e0ca3eb2eed5b60383672dc4d01ed55a381c0bda2ab3213ad9",
+  "priorHashes": [],
+  "status": "accepted",
+  "httpStatus": 200,
+  "reportedModel": "openai/gpt-oss-120b",
+  "finishReason": "stop",
+  "responseHash": "db170842b42375d260fcbbdaa69135a9bfe5d6172a3ea67b31d506b5878fe807",
+  "usage": {
+    "prompt_tokens": 3022,
+    "completion_tokens": 315,
+    "total_tokens": 3337
+  },
+  "failure": null,
+  "rawHash": "07f740bb78e89d6af4b70feea1578be250cf754344fe63c44b1f6fcdd3143c1f"
+}

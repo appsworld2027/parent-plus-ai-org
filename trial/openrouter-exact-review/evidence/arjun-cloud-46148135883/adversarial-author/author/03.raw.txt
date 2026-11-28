@@ -1,0 +1,4 @@
+{
+  "verification": "Locked acceptance tests: tenant-scoped save/create/update with exact version match, replay idempotency on identical requestId, conflict on changed payload, read filter by tenant returning cloned sorted list, duplicate detection via fingerprint [id,trimmedTitle,expectedVersion], stale read rejection with draft preservation, timeout reconciliation bounded retry. Independent review of contract (S4) and isolation (S1). CI runs unit, integration, browser tests against locked test suite before signoff.",
+  "nextAction": "v1.0 handoff to Kiran (API/storage) and Leela (UI/integration) for implementation per architecture decision. Pending QA validation of locked tests and stakeholder signoff before release."
+}

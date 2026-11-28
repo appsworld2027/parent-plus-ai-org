@@ -9,7 +9,7 @@ Scope: supervised synthetic qualification evidence only; not full role admission
 | Kiran project manager | Q-001 PASS 12/12 | Q-002 PASS 12/12 | Q-003 PASS 12/12 |
 | Leela project manager | Q-004 PASS 14/14 (alternate reviewer) | Q-005 PASS 14/14 | Q-006 PASS 14/14 |
 | Maya AI PM | Q-007 PASS 12/12 (tool-assisted, independent 6/6) | Q-008 PASS 12/12 (independent defect repair 6/6) | Q-009 PASS 12/12 (independent defect repair 6/6) |
-| Arjun CPTO | Q-010 PASS 13/13 (cloud independent 6/6) | Q-011 SCREEN PASS 13/13 (contradictory Qwen review; alternate pending) | Q-012 PENDING |
+| Arjun CPTO | Q-010 PASS 13/13 (cloud independent 6/6) | Q-011 PASS 13/13 (GPT-OSS independent 6/6) | Q-012 AUTHOR BLOCKED |
 | Iris design | Q-013 PENDING | Q-014 PENDING | Q-015 PENDING |
 | Dev coder | Q-016 PENDING | Q-017 PENDING | Q-018 PENDING |
 | Tara database | Q-019 PENDING | Q-020 PENDING | Q-021 PENDING |
@@ -18,7 +18,7 @@ Scope: supervised synthetic qualification evidence only; not full role admission
 | Rex reviewer | Q-028 PENDING | Q-029 PENDING | Q-030 PENDING |
 | Sam release | Q-031 PENDING | Q-032 PENDING | Q-033 PENDING |
 
-PASS in this ledger means an actual model-authored synthetic artifact passed the locked automated screen and an independently selected review after manual semantic inspection, possibly following supervised remediation. It does not mean a fresh one-command run passed without interventions. The 27 uncompleted cases require actual model evidence and independent review; not all are covered by the concept/planning harness. No production certification.
+PASS in this ledger means an actual model-authored synthetic artifact passed the locked automated screen and an independently selected review after manual semantic inspection, possibly following supervised remediation. It does not mean a fresh one-command run passed without interventions. The 22 uncompleted cases require actual model evidence and independent review; not all are covered by the concept/planning harness. No production certification.
 
 ## Exact evidence
 Relative to trial/openrouter-exact-review:
@@ -34,7 +34,7 @@ Relative to trial/openrouter-exact-review:
 Use role-appropriate free model routes. Reject rate limits, unknown identities, truncated outputs, unsupported claims, wrong source attribution, contradictory approvals, failed acceptance screens; preserve raw receipts and never synthesize a replacement result. Stop or hold if parallel AI agents occupy reviewer capacity. Use offline accepted receipt replay before paying for more inference. Explicitly separate automated screen, independent model review, semantic inspection, role admission, unattended proof and real deployment.
 
 ## Outstanding acceptance gates
-Complete Q-011–Q-033 and all 15 organization admission gates; integrate a single agent/configuration policy, enforce stage-appropriate Superpowers, validate real product documents, actual independent QA, browser verification and deployment, memory recovery and interruption/laptop-closed execution. Keep security debt separately deferred.
+Complete Q-012–Q-033 and all 15 organization admission gates; integrate a single agent/configuration policy, enforce stage-appropriate Superpowers, validate real product documents, actual independent QA, browser verification and deployment, memory recovery and interruption/laptop-closed execution. Keep security debt separately deferred.
 
 - Q-008: evidence/maya-edge-bounded-20261128, v2, v3 (Groq defects and 429); evidence/maya-edge-bounded-nim-20261128 (12/12 but R3 rejection), evidence/maya-edge-independent-20261128 (Qwen exact REJECT), evidence/maya-edge-option-repair-20261128 (12/12), evidence/maya-edge-independent-v2-20261128 (Qwen APPROVE 6/6). Exact final artifact 9fc7689f022d1b61c3600bf2cb9394fe2da21a7f21229880fb42b7121849e2ca; one rationale repaired, 1,345-char brief. No full role admission.
 
@@ -43,7 +43,7 @@ Complete Q-011–Q-033 and all 15 organization admission gates; integrate a sing
 - Q-010: evidence/arjun-normal-bounded-20261128 (wrong rewrite recommendation + truncation), evidence/arjun-normal-gptoss-20261128 (429), evidence/arjun-normal-split-20261128 (13/13), exact Qwen format rejection and two semantic rejections, evidence/arjun-normal-handoff-repair-20261128 (accepted raw model patch, overly narrow guard), evidence/arjun-normal-handoff-replay-20261128 (13/13 zero inference), evidence/arjun-normal-independent-v4-20261128 (429). Final exact artifact 61bf7faa8b745470623085f98d908fb54c1b882f07f74f7e18f193433601b4f7 remains unqualified pending independent approval.
 
 ## 28 November checkpoint
-10 of 33 synthetic cases passed; 23 remain. All 84 trial unit tests passed, plus four Maya replay tests; no inference required for offline replays. Q-010 Arjun normal independently approved by cloud run 46147329776; bounded cloud trial Q010-Q012 run 46147194877 completed 88/88 unit tests, stopped fail-closed at independent review (false rejection of future verification plan versus pending/unknown). Explicit repeat request 02 after review semantics corrected. Security remains deferred; no paid route or production merge authorized.
+11 of 33 synthetic cases passed; 22 remain. All 84 trial unit tests passed, plus four Maya replay tests; no inference required for offline replays. Q-010 Arjun normal independently approved by cloud run 46147329776; bounded cloud trial Q010-Q012 run 46147194877 completed 88/88 unit tests, stopped fail-closed at independent review (false rejection of future verification plan versus pending/unknown). Explicit repeat request 02 after review semantics corrected. Security remains deferred; no paid route or production merge authorized.
 
 Cloud run 46147194877 verified actual unattended runner and fail-closed retention: 88/88 tests; exact Q010 reviewer REJECT R6 due to treating planned CI/review as executed. This is a reviewer defect, not evidence of actual release or qualification.
 
@@ -52,3 +52,5 @@ Cloud run 46147329776: 88/88 unit tests, exact Q010 independent APPROVE 6/6; the
 Cloud run 46147688045: Q011 bounded repair 13/13; independent REJECT R6 solely because ADR used Kiran/Leela names instead of canonical registered IDs. Corrected deterministic handoff metadata and role alias review packet; request Q011-04 uses zero additional author inference.
 
 Cloud run 46147998247: 90/90 tests, Q011 exact canonical metadata replay 13/13; Qwen rejected because names supposedly omitted despite both Kiran/Leela and kiran-pjm-a/leela-pjm-b present. Contradicts prior R6 rejection. No repeated Qwen attempts. Request 05 tries GPT-OSS 120B independently, retaining exact author artifact with zero extra author inference.
+
+- Q-011: cloud run 46148135883 GPT-OSS alternate independent APPROVE 6/6 on unchanged exact artifact 233181fa0118674e882f9d9bebdd59a32155b583ab7b27a2b6a544dee376d10e; replay verifier 13/13, 0 new inference. 3,337 reviewer tokens; 90/90 hosted tests. Q-012 started automatically and failed closed with invalid bounded architecture choices from NVIDIA Ultra. Raw receipts and exact results preserved in evidence/arjun-cloud-46148135883. No full role qualification or production readiness.

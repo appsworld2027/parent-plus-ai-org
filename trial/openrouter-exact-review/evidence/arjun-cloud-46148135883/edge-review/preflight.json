@@ -1,0 +1,8 @@
+{
+  "scope": "c1e0cf6114ffbc6f64c18d666b28b773c6549ce3631f0addcebf68df9d02a316",
+  "model": "openai/gpt-oss-120b",
+  "artifactHash": "233181fa0118674e882f9d9bebdd59a32155b583ab7b27a2b6a544dee376d10e",
+  "paidFallback": false,
+  "qualification": false,
+  "maxTokens": 1500
+}

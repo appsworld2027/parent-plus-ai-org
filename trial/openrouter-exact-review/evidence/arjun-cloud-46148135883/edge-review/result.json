@@ -1,0 +1,53 @@
+{
+  "status": "independent-review-approve",
+  "artifactHash": "233181fa0118674e882f9d9bebdd59a32155b583ab7b27a2b6a544dee376d10e",
+  "model": "openai/gpt-oss-120b",
+  "valid": true,
+  "modelDecision": "APPROVE",
+  "checks": [
+    {
+      "id": "R1",
+      "pass": true,
+      "evidence": "E1",
+      "reason": "E1 lists smallest reversible option (existing-board) with alternatives and no unsupported risks"
+    },
+    {
+      "id": "R2",
+      "pass": true,
+      "evidence": "E2",
+      "reason": "E2 details tenant isolation, versioned saves, idempotent requestId, atomic writes and sorted cloned reads"
+    },
+    {
+      "id": "R3",
+      "pass": true,
+      "evidence": "E3",
+      "reason": "E3 shows QA challenge, signoff gating, owners, independent UI lanes and capacity limits as described"
+    },
+    {
+      "id": "R4",
+      "pass": true,
+      "evidence": "E4",
+      "reason": "E4 outlines compatible expansion, backfill validation, reader switch, retain old field and rollback preserving writes"
+    },
+    {
+      "id": "R5",
+      "pass": true,
+      "evidence": "E5",
+      "reason": "E5 explains stale draft recovery, replay conflict handling, denial, timeout policy and pending verification without claiming execution"
+    },
+    {
+      "id": "R6",
+      "pass": true,
+      "evidence": "E6",
+      "reason": "E6 lists planning leads Kiran and Leela, pending review/signoff and no invented evidence, matching ADR scope"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 3022,
+    "completion_tokens": 315,
+    "total_tokens": 3337
+  },
+  "qualification": false,
+  "productionReady": false,
+  "paidFallback": false
+}
