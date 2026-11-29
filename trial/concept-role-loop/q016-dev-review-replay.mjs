@@ -17,17 +17,6 @@ const exact=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).
 const compact=x=>({status:x.status,counts:x.counts,candidateHash:x.candidateHash,lockedTestHash:x.lockedTestHash,exitCode:x.exitCode,image:x.image});
 const report={caseId:'Q-016',requestId:'Q016-review-kilo-nano-four-packet-20261129-18',runId,priorRun:PRIOR,artifactHash:ART,author:A,repairAuthor:P,reviewer:R,newInferenceCalls:0,regenerated:false,qualification:false,productionReady:false,paidFallback:false,eligible:false,status:'blocked',score:0};
 function checkReceipt(r,model,hash){return r&&r.status==='accepted'&&r.httpStatus===200&&r.reportedModel===model&&r.finishReason==='stop'&&r.usage?.cost===0&&r.rawHash===hash}
-try{response=await fetch(NVIDIA_ENDPOINT+'/chat/completions',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({
-  model,messages:[{role:'system',content:'You are an independent skeptical QA reviewer. Return only the exact JSON object requested.'},{role:'user',content:prompt}],
-  temperature:0.2,top_p:0.95,max_tokens:maxTokens,reasoning_budget:512,chat_template_kwargs:{enable_thinking:true,reasoning_budget:512},stream:false
- }),signal:AbortSignal.timeout(120000)})}catch{return {failure:'nvidia-transport-or-timeout'}}
- if(!response.ok)return {httpStatus:response.status,failure:'nvidia-http-'+response.status};
- const raw=await response.text();if(Buffer.byteLength(raw)>500000)return {httpStatus:response.status,failure:'nvidia-response-too-large'};
- let body;try{body=JSON.parse(raw)}catch{return {httpStatus:response.status,responseHash:sha(raw),failure:'nvidia-invalid-provider-json'}};
- const choice=body.choices?.[0],usage=body.usage&&typeof body.usage==='object'?Object.fromEntries(['prompt_tokens','completion_tokens','total_tokens'].filter(k=>Number.isSafeInteger(body.usage[k])&&body.usage[k]>=0).map(k=>[k,body.usage[k]])) : null;
- if(usage&&Number.isSafeInteger(body.usage?.completion_tokens_details?.reasoning_tokens))usage.reasoning_tokens=body.usage.completion_tokens_details.reasoning_tokens;
- return {httpStatus:response.status,responseHash:sha(raw),reportedModel:body.model??null,finishReason:choice?.finish_reason??null,content:choice?.message?.content,usage};
-}
 try{
  const request=json('trial/concept-role-loop/q016-dev-review-request.json');
  if(!exact(request,['requestId','priorRun','artifactHash','codeHash','testHash','scope'])||request.requestId!==report.requestId||request.priorRun!==PRIOR||request.artifactHash!==ART||request.codeHash!==CODE||request.testHash!==TEST||request.scope!=='isolated-synthetic-review-only')throw Error('request scope mismatch');
