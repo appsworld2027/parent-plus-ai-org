@@ -1,0 +1,38 @@
+[
+  {
+    "id": "E01",
+    "doc": "SUMMARY.md",
+    "before": "Includes new regex division (46232449105) and property-context (46232751962) regression tests. Kilo authored verified one-line regex patch; controller authored Git plumbing, lexical and scoped-threshold repair, property-context correction. Not a comprehensive parser.",
+    "instruction": "Replace the inaccurate phrase 'regex division' with 'regex assertion-parsing' or 'regex matcher-parsing'. Preserve both exact run IDs, the Kilo/controller authorship split and the limitation that this is not a comprehensive parser. Do not describe this as a coverage-threshold change."
+  },
+  {
+    "id": "E02",
+    "doc": "SUMMARY.md",
+    "before": "Actual independent Qwen APPROVE in 46232984796 against exact current SHA; one genuine previous Qwen finding (regex threshold) verified and fixed, one false finding (negative-threshold interpretation) rejected. Still require independent document review and route integration; no autonomy claim.",
+    "instruction": "Change 'regex threshold' to 'regex assertion-parsing finding'. Explicitly distinguish the bounded Qwen code review from document review; preserve the exact run and pending document/route qualification. Do not claim the provider call was zero-cost or that the canonical route is approved."
+  },
+  {
+    "id": "E03",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "Actual bounded lexical heuristic compares old and new whole test sources and static configured Jest thresholds; one script, one test, narrow docs; no runtime coverage or AST semantics. Compact, under previous length.",
+    "instruction": "Rewrite clearly: the bounded heuristic compares before/after test-source text and supported configured Jest thresholds; it does not measure runtime coverage or perform AST semantic analysis. Remove the vague sentence 'Compact, under previous length.' Keep the review-required limitation for ambiguous refactors."
+  },
+  {
+    "id": "E04",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "Assumptions: locked fixture synthetic/immutable; no-skip/focus applies to all test files (original probe tested skip only); added pure-logic tests need not import app code; static heuristic cannot detect dynamic helper execution, env vars, or unsupported frameworks — recorded as review-required. Research: original red 46227347358, current green 46232907216, controller-authored lexical repair, Qwen code APPROVE 46232984796, Poolside CHANGES with unsupported findings.",
+    "instruction": "Change 'Assumptions' to 'Assumptions to validate' and 'Research' to 'Evidence reviewed'. Preserve exact run IDs and controller/Qwen attribution, but do not imply external research was performed. Keep static heuristic limitations explicit."
+  },
+  {
+    "id": "E05",
+    "doc": "REPORT.md",
+    "before": "Focus and package deletion committed green. Concise.",
+    "instruction": "Remove the stray editorial word 'Concise.' while preserving the factual sentence 'Focus and package deletion committed green.'"
+  },
+  {
+    "id": "E06",
+    "doc": "REPORT.md",
+    "before": "**Remaining independent qualification**: Code review Qwen APPROVE 46232984796 bound exact SHA; earlier one correct finding (regex threshold) fixed, one incorrect finding (negative-threshold interpretation) rejected. Document/route qualification pending. Static heuristic limits (AST, runtime coverage, env vars, dynamic helpers, unsupported frameworks) recorded as review-required. Ambiguous refactors require independent review — no invented semantic certainty.",
+    "instruction": "Replace 'regex threshold' with 'regex assertion-parsing finding'. Keep the distinction that Qwen approved the exact code candidate, not the documents; preserve document/route qualification pending and all stated heuristic limits. Do not make a cost claim."
+  }
+]
