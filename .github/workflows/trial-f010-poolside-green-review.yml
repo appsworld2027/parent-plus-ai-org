@@ -1,0 +1,38 @@
+name: F010 Poolside exact green candidate review (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 Rex Poolside independent review exact green guard"
+on:
+  push:
+    branches:
+      - audit/f010-free-alternative-20261129
+    paths:
+      - trial/f010-alt/review-green-poolside.mjs
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d930aec6221837ee71279ddd9c6d4402b40a8121
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Read-only exact candidate review by coding specialist
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+        run: node trial/f010-alt/review-green-poolside.mjs
+      - name: Preserve exact reviewer response
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-poolside-exact-guard-review-${{ github.run_id }}
+          path: trial-output/f010-poolside-code-review
+          if-no-files-found: error
+          retention-days: 14
