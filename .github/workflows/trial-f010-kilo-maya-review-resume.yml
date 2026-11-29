@@ -1,0 +1,42 @@
+name: F010 Maya exact artifact independent review retry (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 exact Maya documents Mistral direct-answer independent review"
+on:
+  push:
+    branches:
+      - audit/f010-free-alternative-20261129
+    paths:
+      - trial/f010-alt/kilo-maya-review-resume.mjs
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: f010-kilo-maya-46229322218
+          run-id: 46229322218
+          github-token: ${{ github.token }}
+          path: trial-output/prior-kilo-maya
+      - name: Verify and inspect exact author documents without inference
+        run: node trial/f010-alt/kilo-maya-review-resume.mjs verify-prior
+      - name: Review exact documents with direct-answer mode
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+        run: node trial/f010-alt/kilo-maya-review-resume.mjs review
+      - name: Preserve exact receipts and verdict
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-maya-exact-review-${{ github.run_id }}
+          path: trial-output/f010-kilo-discovery-resume
+          if-no-files-found: warn
+          retention-days: 14
