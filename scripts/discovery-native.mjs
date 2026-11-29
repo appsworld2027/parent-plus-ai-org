@@ -66,7 +66,7 @@ export function validateAcceptanceDocument(markdown) {
  if(!/(increase|increased|stricter|tighten)/i.test(a12)||!/-10/.test(a12)||!/-5/.test(a12))
   throw Error("A12 must preserve increased/stricter positive and negative floors (for example -10 to -5)");
  const a14=acceptanceSection(markdown,"A14");
- const matrixRows=a14.split("\\n").filter(line=>/^\\|\\s*(ordinary|delivery)\\s*\\|/i.test(line));
+ const matrixRows=a14.split("\n").filter(line=>/^\|\s*(ordinary|delivery)\s*\|/i.test(line));
  if(!/ordinary/i.test(a14)||!/delivery/i.test(a14)||!/(changed|change)/i.test(a14)||!/delet/i.test(a14)||!/renam/i.test(a14)||!/(12|twelve)/i.test(a14)||matrixRows.length!==12)
   throw Error("A14 must provide all 12 ordinary/delivery × changed/deleted/renamed × drift/legitimate matrix rows");
  const a15=acceptanceSection(markdown,"A15");
