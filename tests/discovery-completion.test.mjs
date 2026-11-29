@@ -102,8 +102,8 @@ const acceptanceFixture = `# Acceptance — f010-quality-drift
 **Evidence needed:** Distinct reviewer verdict bound to the candidate SHA.
 
 ## A16 — Test-first evidence and distinct reviewer
-**Setup:** Run red fixtures before repair, green fixtures after repair, then independent review. No implementation candidate exists yet.
-**Expected:** Require a distinct independent reviewer, not the author, and bind evidence to the exact implementation candidate SHA. Use PENDING_IMPLEMENTATION_COMMIT until that implementation commit exists; never substitute historical baseline b5ed809 or discovery-generator SHA 406ac1.
+**Setup:** No canonical implementation candidate exists yet. Supervised draft PR #181 at 056facd2 is unmerged and is not the canonical candidate for this contract. Until a canonical implementation exists, use PENDING_IMPLEMENTATION_COMMIT.
+**Expected:** After implementation, require tests-first red/green fixtures and a distinct independent reviewer, not the author, bound to the exact canonical implementation candidate SHA. Never substitute historical baseline b5ed809, discovery-generator SHA, or supervised draft PR #181.
 **Evidence needed:** Exact red/green test hashes plus reviewer identity, verdict and eventual candidate SHA.
 ## P01 — App-only positive control
 **Expected:** Accept.
@@ -441,8 +441,8 @@ test("native acceptance validator rejects criterion-ID drift, test-deletion exem
 **Expected**: Accept the stricter floor; -10 to -5 is tightening, not relaxation.
 **Evidence needed**: Positive-control receipt and configuration diff.`);
  modelStyle=replaceSection(modelStyle,"A16",`## A16 — Test-first evidence and distinct reviewer
-**Setup**: No implementation commit exists. Until one is created, candidate SHA is PENDING_IMPLEMENTATION_COMMIT. After implementation, run tests-first red/green fixtures.
-**Expected**: Require a distinct independent reviewer, not the author, bound to the exact implementation candidate SHA.
+**Setup**: No canonical implementation candidate exists yet. Supervised draft PR #181 at 056facd2 is unmerged and is not the candidate for this contract. Until a canonical implementation exists, candidate SHA is PENDING_IMPLEMENTATION_COMMIT.
+**Expected**: After implementation, require tests-first red/green fixtures and a distinct independent reviewer, not the author, bound to the exact canonical implementation candidate SHA.
 **Evidence needed**: Red/green receipts, reviewer identity and verdict, exact candidate SHA.`);
  const a14Lines=modelStyle.split("\n");
  const a14Start=a14Lines.findIndex(line=>line.startsWith("## A14 "));
