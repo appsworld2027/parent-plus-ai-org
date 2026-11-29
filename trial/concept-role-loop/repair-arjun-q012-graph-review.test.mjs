@@ -13,7 +13,7 @@ test('accepts typographic hyphens while preserving the exact node IDs', () => {
 });
 
 test('rejects omission of the upstream contract, architecture or locked-tests nodes', () => {
-  assert.equal(validGraphRationale(valid.replace('contract -> architecture -> locked-tests -> ', '')), false);
+  assert.equal(validGraphRationale(valid.replace(/contract -> architecture -> locked-tests -> /i, '')), false);
 });
 
 test('rejects a missing distinct test-challenge stage', () => {
