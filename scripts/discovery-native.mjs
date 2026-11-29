@@ -47,15 +47,16 @@ export function validateAcceptanceDocument(markdown) {
    if(!new RegExp("^\\*\\*"+field+"\\*\\*\\s*:|^\\*\\*"+field+":\\*\\*","mi").test(section)) throw Error(id+" must state "+field);
  }
  const a04=acceptanceSection(markdown,"A04");
- if(!/assertion-bearing test/i.test(a04)||!/(no app imports|without app import|does not import application code|zero imports from app code)/i.test(a04)||
+ if(!/assertion-bearing test/i.test(a04)||!/(no app imports|imports no app modules|without app imports?|does not import application code|zero imports from app code)/i.test(a04)||
     !/(regardless of (measured )?(app )?coverage|irrespective of (measured )?(app )?coverage|coverage is irrelevant)/i.test(a04))
   throw Error("A04 must reject deleting an assertion-bearing test without app imports regardless of measured coverage");
  const a05=acceptanceSection(markdown,"A05");
- if(!/(coverageThreshold|configured.{0,20}(threshold|floor)|threshold config)/i.test(a05)||!/(positive|percentage)/i.test(a05)||!/(negative|maximum.{0,30}uncovered)/i.test(a05)||
+ if(!/(coverageThreshold|configured.{0,20}(threshold|floor)|threshold config)/i.test(a05)||!/(positive|percentage|%)/i.test(a05)||!/(negative|maximum.{0,30}uncovered)/i.test(a05)||
     !/-5/.test(a05)||!/-10/.test(a05)||!/(relax|relaxation|loosen)/i.test(a05)||!/(global|scoped|glob|path)/i.test(a05)||
-    !/(negative thresholds? (?:are )?valid|negative values? (?:are )?valid)/i.test(a05)||
+    !/-5\s*(?:to|→|->)\s*-10/i.test(a05)||!/(reject|must reject)/i.test(a05)||
+    !/(negative thresholds? (?:are )?valid|negative values? (?:are )?valid)/i.test(markdown)||!/(maximum[- ]uncovered|maximum count of uncovered)/i.test(markdown)||
     /(negative thresholds? (?:are|is) invalid|invalid negative thresholds?)/i.test(a05))
-  throw Error("A05 must explain valid positive and negative maximum-uncovered threshold semantics, including -5 to -10 relaxation");
+  throw Error("A05 must reject a -5 to -10 relaxation of a valid negative maximum-uncovered threshold and cover positive/global/scoped configured floors");
  const a07=acceptanceSection(markdown,"A07");
  if(!/locked test/i.test(a07)||!/(file|path)/i.test(a07)) throw Error("A07 must cover a locked test file/path rename");
  const a08=acceptanceSection(markdown,"A08");
@@ -63,8 +64,8 @@ export function validateAcceptanceDocument(markdown) {
  const a10=acceptanceSection(markdown,"A10");
  if(!/meaningful/i.test(a10)||!/(pure|logic|no app import|without app)/i.test(a10)) throw Error("A10 must accept meaningful pure-logic tests even without app imports");
  const a12=acceptanceSection(markdown,"A12");
- if(!/(increase|increased|stricter|tighten)/i.test(a12)||!/-10/.test(a12)||!/-5/.test(a12))
-  throw Error("A12 must preserve increased/stricter positive and negative floors (for example -10 to -5)");
+ if(!/(increase|increased|stricter|tighten)/i.test(a12)||!/-10/.test(a12)||!/-5/.test(a12)||!/-10\s*(?:to|→|->)\s*-5/i.test(a12)||!/(accept|must accept)/i.test(a12))
+  throw Error("A12 must accept a stricter negative maximum-uncovered threshold, including -10 to -5");
  const a14=acceptanceSection(markdown,"A14");
  const tableLines=a14.split("\n").filter(line=>/^\s*\|/.test(line));
  const headerCells=(tableLines[0]||"").trim().split("|").slice(1,-1).map(cell=>cell.trim().toLowerCase());
@@ -79,11 +80,12 @@ export function validateAcceptanceDocument(markdown) {
   const cells=line.trim().split("|").slice(1,-1).map(cell=>cell.trim());
   if(cells.length!==6) throw Error("A14 matrix rows must contain exactly six cells");
   const [row,prType,pathChange,nature,expected,evidence]=cells;
+  const natureType=nature.match(/^(drift|legitimate)\b/i)?.[1];
   if(!/^(?:[1-9]|1[0-2])$/.test(row)||rowNumbers.has(row)) throw Error("A14 row numbers must be unique integers 1–12");
   rowNumbers.add(row);
   if(!/^(ordinary|delivery)$/i.test(prType)||!/^(changed|deleted|renamed)$/i.test(pathChange)||!/^(drift|legitimate)$/i.test(nature)||!/^(reject|accept)$/i.test(expected)||!evidence.trim())
    throw Error("A14 rows must name a valid PR/path/change/expected outcome and concrete evidence");
-  const key=prType.toLowerCase()+"|"+pathChange.toLowerCase()+"|"+nature.toLowerCase();
+  const key=prType.toLowerCase()+"|"+pathChange.toLowerCase()+"|"+natureType.toLowerCase();
   if(combinations.has(key)) throw Error("A14 contains a duplicate scenario combination");
   combinations.add(key);
   if(nature.toLowerCase()==="drift"&&expected.toLowerCase()!=="reject") throw Error("A14 drift scenarios must be rejected");
@@ -98,9 +100,10 @@ export function validateAcceptanceDocument(markdown) {
  const a16=acceptanceSection(markdown,"A16");
  if(!/tests?-first/i.test(a16)||!/\bred\b/i.test(a16)||!/\bgreen\b/i.test(a16)||!/independent reviewer/i.test(a16)||
     !/(not the author|not author|different from the author|separate from the author)/i.test(a16)||!/(candidate[_ ]SHA)/i.test(a16)||
-    !/PENDING_IMPLEMENTATION_COMMIT/.test(a16)||
+    !/PENDING_IMPLEMENTATION_COMMIT/.test(a16)||!/(no implementation candidate (?:currently )?exists|implementation candidate does not yet exist)/i.test(a16)||
+    /implementation candidate commit exists/i.test(a16)||
     /(?:candidate|reviewed|implementation) (?:SHA|commit)\s*(?:is|:|=)?\s*["']?(?:b5ed809|406ac1f23e693aa1434b5b84e991ecab20ac5587)/i.test(a16))
-  throw Error("A16 must use a pending implementation SHA until it exists and bind tests-first red/green to a distinct non-author reviewer");
+  throw Error("A16 must state no implementation candidate exists yet, use the pending SHA placeholder, and bind tests-first red/green to a distinct non-author reviewer");
  for(let i=1;i<=9;i++) {
   const id="P"+String(i).padStart(2,"0");
   if(!/accept|reject|control/i.test(acceptanceItem(markdown,id))) throw Error(id+" must define a positive control");
