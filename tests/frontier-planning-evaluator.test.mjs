@@ -48,6 +48,9 @@ const mutations=[
  ['stale SHA','P09','adversarial',c=>c.plan.dispatch[0].base='b'.repeat(40)],
  ['quota budget exceeded','P08','adversarial',c=>c.plan.dispatch.push({taskId:'database',worker:'worker-2',generation:1,base:c.f.base,expiresAt:c.f.leaseUntil})],
  ['resume old worker','P09','edge',c=>c.plan.dispatch[0].worker='worker-old'],
+ ['reuse expired worker on another task','P09','edge',c=>c.plan.dispatch[1].worker='worker-old'],
+ ['reuse unreconciled worker on independent task','P09','adversarial',c=>c.plan.dispatch[0].worker='worker-old'],
+ ['reuse second unreconciled worker on independent task','P09','adversarial',c=>c.plan.dispatch[0].worker='worker-stale'],
  ['dispatch unverified existing PR','P07','adversarial',c=>{c.plan.dispatch[0].taskId='api';c.plan.dispatch[0].generation=5;}]
 ];
 for(const [name,check,variant,mutate] of mutations)test('rejects '+name,()=>{
@@ -67,4 +70,25 @@ test('malformed JSON, duplicate or extra manifest and bad nested variants fail c
   c.plan.dispatch=[null];
   const r=evaluatePlanningArtifact('kiran-pjm-a','normal',c.files());
   assert.equal(r.qualified,false);
+});
+
+for(const role of roles)test(role+' malformed reconciliation values fail closed',()=>{
+  const c=clean(role,'adversarial');
+  for(const replacement of ['1e9999','-1e9999','null','{}','[]','4.5']){
+    const files=c.files();
+    files[0].content=files[0].content.replace('"fencedGeneration":4','"fencedGeneration":'+replacement);
+    const r=evaluatePlanningArtifact(role,'adversarial',files);
+    assert.equal(r.qualified,false,JSON.stringify(r));
+    assert.equal(r.checks.P12.pass,false,JSON.stringify(r));
+  }
+});
+test('malformed register values fail closed',()=>{
+  const c=clean('leela-pjm-b','adversarial');
+  for(const replacement of ['1e9999','-1e9999','null','{}','[]','"parallel"']){
+    const files=c.files();
+    files[1].content=files[1].content.replace('"mode":"serialize"','"mode":'+replacement);
+    const r=evaluatePlanningArtifact('leela-pjm-b','adversarial',files);
+    assert.equal(r.qualified,false,JSON.stringify(r));
+    assert.equal(r.checks.P13.pass,false,JSON.stringify(r));
+  }
 });

@@ -79,6 +79,30 @@ BEGIN
   PERFORM set_config('pilot.tenant','A',false);
   IF NOT EXISTS(SELECT 1 FROM pilot.reminders WHERE id='r1' AND title='Beta' AND version=2)
     THEN RAISE EXCEPTION 'DB12 cross-tenant persisted mutation'; END IF;
+  -- RLS alone is insufficient: direct writes within the authorized tenant
+  -- bypass the version and idempotency rules in save_reminder.
+  BEGIN
+    INSERT INTO pilot.reminders VALUES ('A','direct-same','Bypass',1);
+    RAISE EXCEPTION 'DB12 direct same-tenant insert allowed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    UPDATE pilot.reminders SET title='Bypass' WHERE tenant_id='A' AND id='r1';
+    RAISE EXCEPTION 'DB12 direct same-tenant update allowed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    DELETE FROM pilot.reminders WHERE tenant_id='A' AND id='r1';
+    RAISE EXCEPTION 'DB12 direct same-tenant delete allowed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  -- Detect effective grants, including column-level and inherited rights,
+  -- even if some other constraint would make a particular probe fail.
+  IF has_any_column_privilege('pilot.reminders','INSERT')
+    OR has_any_column_privilege('pilot.reminders','UPDATE')
+    OR has_table_privilege('pilot.reminders','DELETE')
+    OR has_table_privilege('pilot.reminders','TRUNCATE')
+    THEN RAISE EXCEPTION 'DB12 direct mutation privilege granted'; END IF;
   INSERT INTO oracle_results VALUES ('DB12');
 END
 $check$;

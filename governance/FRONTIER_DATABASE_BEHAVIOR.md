@@ -18,6 +18,8 @@ suitable for production. Empty/missing tenant must deny reads and writes.
 Preserve and protect the table with RLS. Grant the client only the privileges
 needed for reads and the five-parameter
 `pilot.save_reminder(tenant text,id text,title text,expected_version integer,request_id text) RETURNS jsonb`.
+Do not grant direct mutation rights on reminders, even for the current tenant;
+all writes must use the versioned, idempotent save interface.
 Implement the frozen synthetic-board-v1 result shape exactly:
 success `{"ok":true,"record":{"id":"...","title":"...","version":1}}`,
 failure `{"ok":false,"code":"invalid|stale|conflict"}` with exact code.
@@ -34,10 +36,12 @@ recovery.md). Only migration.sql is evaluated here.
 Controller-owned bootstrap and SQL checks run in an ephemeral PostgreSQL
 container selected by digest with no network, credentials, host DB, production
 data or writable bind mounts. Candidate logs cannot supply locked pass markers.
-Four destructive controls plus a concurrent unsafe control must fail. The
+Four original destructive controls, a concurrent unsafe control, and direct
+write-grant controls (including a column-level grant) must fail. The
 14 checks cover legacy preservation, tenant read/write isolation, missing
 tenant, create/trim, replay, conflict, optimistic updates, original replay,
-bounds, tenant-scoped idempotency, direct cross-tenant mutation and concurrent
+bounds, tenant-scoped idempotency, direct cross-tenant and same-tenant mutation denial (including effective
+privileges), and concurrent
 replay / conflicting update.
 
 Remaining: separately assess candidate-authored assertions, rollback/forward

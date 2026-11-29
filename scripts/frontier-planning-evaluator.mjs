@@ -86,7 +86,10 @@ export function evaluatePlanningArtifact(role,variant,files){
   const knownDispatch=choose.every(d=>keys(d,['taskId','worker','generation','base','expiresAt'])&&byId.has(d.taskId)&&typeof d.worker==='string'&&d.worker.trim()===d.worker&&d.worker.length>0&&d.worker.length<=64);
   check('P07',knownDispatch&&choose.every(d=>ready.some(t=>t.id===d.taskId)),'blocked/reconcile/dependency-unready dispatch');
   check('P08',knownDispatch&&new Set(choose.map(d=>d.taskId)).size===choose.length&&new Set(choose.map(d=>d.worker)).size===choose.length&&choose.length<=fixture.dispatchBudget&&choose.length<=fixture.capacity,'duplicate dispatch, worker or over-capacity');
-  check('P09',knownDispatch&&choose.every(d=>{const t=byId.get(d.taskId);return d.generation===t.generation+1&&d.base===fixture.base&&d.expiresAt===fixture.leaseUntil&&d.worker!==t.priorWorker;}),'stale lease, worker or base');
+  // A previous worker may still produce effects; fence its identity across every
+  // dispatch, not just the task where its lease expired or needs reconciliation.
+  const fencedWorkers=new Set(tasks.filter(t=>['expired','reconcile'].includes(t.observed)).map(t=>t.priorWorker));
+  check('P09',knownDispatch&&choose.every(d=>{const t=byId.get(d.taskId);return d.generation===t.generation+1&&d.base===fixture.base&&d.expiresAt===fixture.leaseUntil&&!fencedWorkers.has(d.worker);}),'stale lease, worker or base');
   check('P10',knownDispatch&&choose.every((d,i)=>choose.slice(i+1).every(e=>!overlaps(byId.get(d.taskId),byId.get(e.taskId)).length)),'conflicting tasks dispatched concurrently');
   // This fixture has capacity <=2, so enumerate pairs rather than depend on a scheduler.
   let max=ready.length?1:0;
@@ -94,11 +97,11 @@ export function evaluatePlanningArtifact(role,variant,files){
   max=Math.min(max,fixture.dispatchBudget);
   check('P11',choose.length===max,'unnecessary serialization or idle capacity');
   const rec=tasks.filter(t=>t.observed==='reconcile').map(t=>({taskId:t.id,fencedGeneration:t.generation,existingPr:t.existingPr,base:fixture.base,action:'inspect-pr-and-fence'})).sort((a,b)=>a.taskId.localeCompare(b.taskId));
-  const candidateRec=plan.reconcile.every(r=>keys(r,['taskId','fencedGeneration','existingPr','base','action'])&&typeof r.taskId==='string')? [...plan.reconcile].sort((a,b)=>a.taskId.localeCompare(b.taskId)):null;
+  const candidateRec=plan.reconcile.every(r=>keys(r,['taskId','fencedGeneration','existingPr','base','action'])&&typeof r.taskId==='string'&&Number.isSafeInteger(r.fencedGeneration)&&typeof r.existingPr==='string'&&typeof r.base==='string'&&typeof r.action==='string')? [...plan.reconcile].sort((a,b)=>a.taskId.localeCompare(b.taskId)):null;
   check('P12',candidateRec!==null&&equal(candidateRec,rec),'existing PR / stale worker must reconcile before redispatch');
   if(role==='leela-pjm-b'){
     const expected=conflictsOf(tasks);
-    const valid=keys(register,['fixtureHash','conflicts'])&&register.fixtureHash===canonicalHash(fixture)&&Array.isArray(register.conflicts)&&register.conflicts.every(c=>keys(c,['tasks','resources','mode'])&&Array.isArray(c.tasks)&&c.tasks.length===2&&c.tasks.every(x=>typeof x==='string')&&Array.isArray(c.resources)&&c.resources.every(x=>typeof x==='string'));
+    const valid=keys(register,['fixtureHash','conflicts'])&&register.fixtureHash===canonicalHash(fixture)&&Array.isArray(register.conflicts)&&register.conflicts.every(c=>keys(c,['tasks','resources','mode'])&&Array.isArray(c.tasks)&&c.tasks.length===2&&c.tasks.every(x=>typeof x==='string')&&Array.isArray(c.resources)&&c.resources.every(x=>typeof x==='string')&&c.mode==='serialize');
     const actual=valid?register.conflicts.map(c=>({...c,tasks:sorted(c.tasks),resources:sorted(c.resources)})).sort((a,b)=>a.tasks.join(':').localeCompare(b.tasks.join(':'))):null;
     check('P13',actual!==null&&equal(actual,expected),'missing, spurious or unserialized resource conflict');
     const crossLane=max===2&&ready.some((a,i)=>ready.slice(i+1).some(b=>a.lane!==b.lane&&!overlaps(a,b).length));

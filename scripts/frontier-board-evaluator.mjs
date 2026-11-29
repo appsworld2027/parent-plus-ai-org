@@ -14,6 +14,27 @@ const asCount=(line,key)=> {
   const matches=[...line.matchAll(new RegExp("^# "+key+" (\\d+)$","gm"))];
   return matches.length===1?Number(matches[0][1]):null;
 };
+// Controller-owned interpretation of captured process output. A forbidden
+// synthetic marker is checked against the full raw stdout and stderr, not the
+// truncated diagnostics. The optional policy cannot turn a failed suite green.
+export function summarizeSuiteOutput(stdout,stderr,exitCode,{expectedCount=null,forbiddenOutputMarker}={}){
+  const counts=Object.fromEntries(["tests","pass","fail","cancelled","skipped","todo"].map(k=>[k,asCount(stdout,k)]));
+  const complete=Number.isSafeInteger(counts.tests)&&counts.tests>=1&&(expectedCount===null||counts.tests===expectedCount)&&counts.pass+counts.fail===counts.tests&&
+    [counts.pass,counts.fail].every(Number.isSafeInteger)&&counts.cancelled===0&&counts.skipped===0&&counts.todo===0;
+  const checkOutput=typeof forbiddenOutputMarker==="string"&&forbiddenOutputMarker.length>0;
+  const outputPolicyViolation=checkOutput&&(stdout.includes(forbiddenOutputMarker)||stderr.includes(forbiddenOutputMarker));
+  const status=complete&&exitCode===0&&counts.pass===counts.tests&&counts.fail===0
+    ? (outputPolicyViolation?"behavior-fail":"behavior-pass")
+    : complete&&exitCode===1&&counts.fail>0?"behavior-fail":"infrastructure-or-incomplete";
+  // Preserve bounded redacted diagnostics. Hash the full captured bytes.
+  const redact=value=>checkOutput?value.split(forbiddenOutputMarker).join("[redacted]"):value;
+  const diagnostic=status==="behavior-pass"?null:{
+    stdout:redact(stdout).slice(0,16000),stderr:redact(stderr).slice(0,4000),
+    truncated:stdout.length>16000||stderr.length>4000
+  };
+  return {status,counts,exitCode,stdoutHash:digest(stdout),stderrHash:digest(stderr),diagnostic,
+    ...(checkOutput?{outputPolicyViolation}:{})};
+}
 /**
  * Code must come from bounded intake. The controller supplies a locally present
  * digest-pinned Node image, not the candidate. This module never mounts a repo,
@@ -26,7 +47,7 @@ export async function evaluateBoardCode(code,{image}={}) {
   const locked=await readFile(LOCKED,"utf8");
   return runIsolatedSuite(code,locked,{image,expectedCount:EXPECTED});
 }
-async function runIsolatedSuite(code,locked,{image,expectedCount=null}) {
+async function runIsolatedSuite(code,locked,{image,expectedCount=null,forbiddenOutputMarker}={}) {
   if(typeof image!=="string"||!IMAGE.test(image))throw Error("digest-pinned Node image required");
   for(const text of [code,locked])if(typeof text!=="string"||!text.trim()||Buffer.byteLength(text)>24000||text.includes("\u0000"))throw Error("invalid suite artifact");
   const dir=await mkdtemp(join(tmpdir(),"frontier-board-"));
@@ -44,21 +65,7 @@ async function runIsolatedSuite(code,locked,{image,expectedCount=null}) {
     let stdout="",stderr="",exitCode=null;
     try {const r=await exec("docker",args,{timeout:30000,maxBuffer:LIMIT});stdout=r.stdout;stderr=r.stderr;exitCode=0;}
     catch(e){stdout=typeof e.stdout==="string"?e.stdout:"";stderr=typeof e.stderr==="string"?e.stderr:"";exitCode=Number.isInteger(e.code)?e.code:null;}
-    const counts=Object.fromEntries(["tests","pass","fail","cancelled","skipped","todo"].map(k=>[k,asCount(stdout,k)]));
-    // Missing/duplicate summary, no tests, skip/todo, infrastructure error and
-    // timeouts cannot produce pass. Raw output is not a trusted statement of intent.
-    const complete=Number.isSafeInteger(counts.tests)&&counts.tests>=1&&(expectedCount===null||counts.tests===expectedCount)&&counts.pass+counts.fail===counts.tests&&
-      [counts.pass,counts.fail].every(Number.isSafeInteger)&&counts.cancelled===0&&counts.skipped===0&&counts.todo===0;
-    const status=complete&&exitCode===0&&counts.pass===counts.tests&&counts.fail===0?"behavior-pass":
-      complete&&exitCode===1&&counts.fail>0?"behavior-fail":"infrastructure-or-incomplete";
-    // Synthetic, no-secret sandbox output is still untrusted data. Preserve a bounded
-    // diagnostic excerpt for repairs, never evaluate it as instructions or trust
-    // model claims in output. Digests cover the complete captured bytes.
-    const diagnostic=status==="behavior-pass"?null:{
-      stdout:stdout.slice(0,16000),stderr:stderr.slice(0,4000),
-      truncated:stdout.length>16000||stderr.length>4000
-    };
-    return {...base,status,counts,exitCode,stdoutHash:digest(stdout),stderrHash:digest(stderr),diagnostic};
+    return {...base,...summarizeSuiteOutput(stdout,stderr,exitCode,{expectedCount,forbiddenOutputMarker})};
   } finally {
     try{await exec("docker",["rm","-f",name],{timeout:5000,maxBuffer:4096});}catch{}
     await rm(dir,{recursive:true,force:true});
@@ -87,6 +94,6 @@ export async function evaluateQuinnTests(testCode,{image,clean,mutants}={}) {
 /** Reviewer reproduction test is untrusted authored code, run in exactly the
  * same isolated no-network sandbox. The controller supplies the exact candidate.
  * This is evidence only and cannot issue independent-review approval. */
-export async function evaluateReviewReproduction(code,testCode,{image}={}) {
-  return runIsolatedSuite(code,testCode,{image});
+export async function evaluateReviewReproduction(code,testCode,{image,expectedCount=null,forbiddenOutputMarker}={}) {
+  return runIsolatedSuite(code,testCode,{image,expectedCount,forbiddenOutputMarker});
 }

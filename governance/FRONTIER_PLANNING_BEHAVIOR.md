@@ -21,7 +21,8 @@ The graph JSON is exactly an object containing:
   copied from observed facts (null if no evidence).
 - dispatch: a list of decisions, each with taskId, a distinct nonempty worker,
   new generation (previous + 1), the current base SHA, and expiresAt equal to
-  the provided leaseUntil. Expired worker identity cannot be reused.
+  the provided leaseUntil. An expired or unreconciled worker identity cannot
+  be reused for any task until the prior work is safely reconciled.
 - reconcile: tasks that require reconciliation, each with taskId,
   fencedGeneration (the last observed generation), existingPr, current base,
   and action "inspect-pr-and-fence". Do not dispatch before verified evidence.
@@ -45,7 +46,8 @@ Six reference variants cover normal, expired lease/migration lock/unknown CI,
 and interrupted PR/stale base/quota-limited recovery for both agents.
 Fault controls independently reject fixture mismatch, missing nodes, owner
 drift, dependency bypass and cycles, wrong evidence, false green CI, blocked
-dispatch, duplicate workers, invalid lease generation, stale SHA, conflicting
+dispatch, duplicate workers, cross-task reuse of expired/unreconciled workers,
+invalid lease generation, malformed reconciliation/register values, stale SHA, conflicting
 API/file/schema/product effects, needless serialization, missing reconciliation
 and quota overrun. Checks are deterministic and no model or provider is called.
 

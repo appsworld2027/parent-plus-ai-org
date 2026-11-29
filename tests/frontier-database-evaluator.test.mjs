@@ -37,3 +37,13 @@ test('concurrent replay without transaction serialization fails closed',async()=
   assert.equal(r.passed,12,JSON.stringify(r));
   assert.match(r.diagnostic,/unique constraint|duplicate key/,JSON.stringify(r));
 });
+
+test('same-tenant direct DML grants bypass the save contract and fail DB12',async()=>{
+  for(const privilege of ['INSERT','UPDATE','DELETE','INSERT,UPDATE,DELETE','UPDATE (title)']){
+    const sql=control+'\nGRANT '+privilege+' ON pilot.reminders TO pilot_client;';
+    const r=await evaluateDatabaseMigration(sql,{image});
+    assert.equal(r.qualified,false,JSON.stringify({privilege,r}));
+    assert.notEqual(r.exitCode,0,JSON.stringify({privilege,r}));
+    assert.match(r.diagnostic,/DB12 direct (same-tenant|mutation privilege)/,JSON.stringify({privilege,r}));
+  }
+});
