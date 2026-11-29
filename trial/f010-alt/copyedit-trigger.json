@@ -1,0 +1,8 @@
+{
+  "requestId": "F010-REVIEWED-COPYEDIT-TRIGGER-20261129-01",
+  "purpose": "Trigger the already-reviewed-document copyedit workflow after its script and workflow were committed.",
+  "noProductCodeChanges": true,
+  "noTestChanges": true,
+  "noStageAdvance": true,
+  "paidFallback": false
+}
