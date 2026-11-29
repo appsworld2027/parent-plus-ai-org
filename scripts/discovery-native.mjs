@@ -42,7 +42,8 @@ export function validateAcceptanceDocument(markdown) {
  if(typeof markdown!=="string"||!markdown.trim()) throw Error("Acceptance document is empty");
  for(let i=1;i<=16;i++) {
   const id="A"+String(i).padStart(2,"0"),section=acceptanceSection(markdown,id);
-  const matrixFields=id==="A14" && /^\*\*Setup\s*\/\s*Expected\s*\/\s*Evidence(?:\s+needed)?\s*:?\*\*:?/mi.test(section) && (/^\*\*Evidence needed:\*\*/mi.test(section) || /^\|\s*Row\s*\|.*Evidence Needed/mi.test(section));
+  const matrixTable=id==="A14" && /^\|\s*Row\s*\|.*PR Type.*Path Change.*Change Nature.*Expected.*Evidence Needed/mi.test(section);
+  const matrixFields=id==="A14" && (matrixTable || (/^\*\*Setup\s*\/\s*Expected\s*\/\s*Evidence(?:\s+needed)?\s*: ?\*\*:?/mi.test(section) && (/^\*\*Evidence needed:\*\*/mi.test(section) || /^\|\s*Row\s*\|.*Evidence Needed/mi.test(section))));
   if(!matrixFields) for(const field of ["Setup","Expected","Evidence needed"])
    if(!new RegExp("^\\*\\*"+field+"\\*\\*\\s*:|^\\*\\*"+field+":\\*\\*","mi").test(section)) throw Error(id+" must state "+field);
  }
