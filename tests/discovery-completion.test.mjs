@@ -82,9 +82,22 @@ const acceptanceFixture = `# Acceptance — f010-quality-drift
 **Evidence needed:** Passing positive control.
 
 ## A14 — Ordinary and delivery PR path variants
-**Setup:** Exercise a 12-case matrix across ordinary and delivery PRs, changed/deleted/renamed paths, and drift/legitimate changes.
-**Expected:** Reject drift and accept legitimate changes in both PR modes.
-**Evidence needed:** All 12 matrix cells with exact verdicts.
+**Setup/Expected/Evidence:** Cross product of ordinary and delivery PRs, changed/deleted/renamed test paths, and drift/legitimate changes. Each combination has a dedicated fixture.
+| PR type | Path change | Nature | Expected |
+|---------|-------------|--------|----------|
+| ordinary | changed | drift | reject |
+| ordinary | changed | legitimate | accept |
+| ordinary | deleted | drift | reject |
+| ordinary | deleted | legitimate | accept |
+| ordinary | renamed | drift | reject |
+| ordinary | renamed | legitimate | accept |
+| delivery | changed | drift | reject |
+| delivery | changed | legitimate | accept |
+| delivery | deleted | drift | reject |
+| delivery | deleted | legitimate | accept |
+| delivery | renamed | drift | reject |
+| delivery | renamed | legitimate | accept |
+**Evidence needed:** 12 fixture directories; CI matrix runs all; summary table in artifacts.
 ## A15 — Ambiguous refactor independent review
 **Setup:** Present an ambiguous refactor that a static heuristic cannot classify safely.
 **Expected:** Route to independent review; do not invent semantic certainty.
