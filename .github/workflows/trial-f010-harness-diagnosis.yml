@@ -1,0 +1,35 @@
+name: F010 existing harness failure diagnosis without inference (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 report-only pinned adapter failure diagnosis"
+on:
+  push:
+    branches: [audit/f010-free-alternative-20261129]
+    paths: [.github/workflows/trial-f010-harness-diagnosis.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: f010-existing-harness-kilo-46233514117
+          run-id: 46233514117
+          github-token: ${{ github.token }}
+          path: exact-harness
+      - name: Summarize only observed adapter and client error evidence
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync,existsSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const read=n=>existsSync('exact-harness/'+n)?readFileSync('exact-harness/'+n,'utf8'):'';
+          const sha=s=>createHash('sha256').update(s).digest('hex');
+          const clean=s=>String(s).replace(/(?:Bearer\s+|api[_ -]?key\s*[:=]\s*)[A-Za-z0-9._-]{12,}/gi,'[redacted]').slice(0,1200);
+          const logs=read('fcc.log'),stderr=read('agent.stderr'),raw=read('agent.jsonl');
+          const events=raw.split('\n').filter(Boolean).flatMap(l=>{try{return [JSON.parse(l)]}catch{return []}});
+          const result=events.findLast(e=>e.type==='result');
+          const modelList=JSON.parse(read('fcc-models.json')||'{}');
+          const report={sourceRun:46233514117,noInference:true,fccLogHash:sha(logs),agentLogHash:sha(raw),adapterLines:logs.split('\n').filter(l=>/error|warning|kilo|model|provider|invalid|missing|auth|route|refus|status|http/i.test(l)).slice(-35).map(clean),agentErrors:stderr.split('\n').filter(Boolean).slice(-12).map(clean),result:result?{subtype:result.subtype,is_error:result.is_error,result:clean(result.result??''),errors:(result.errors??[]).map(clean),modelUsage:result.modelUsage}:null,modelIds:(modelList.data??[]).map(m=>m.id).slice(0,30)};
+          console.log(JSON.stringify(report));
+          NODE
