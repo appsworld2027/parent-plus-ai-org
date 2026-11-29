@@ -19,9 +19,12 @@ export function validateKiloResponse(x,raw,status,requested){
  if(x?.model!==requested||c?.finish_reason!=='stop'||typeof c?.message?.content!=='string'||!c.message.content.trim()||c?.message?.tool_calls?.length)return {...base,failure:'identity-finish-or-artifact'};
  return base;
 }
-export async function invokeFreeKilo({allowed,model,prompt,maxTokens}){
- if(!allowed.includes(model)||!model.endsWith(':free')||typeof prompt!=='string'||!prompt.trim()||!Number.isSafeInteger(maxTokens)||maxTokens<64||maxTokens>3600)throw Error('invalid bounded anonymous route');
- let res;try{res=await fetch(endpoint+'/chat/completions',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({model,messages:[{role:'user',content:'Synthetic fictional AI Org task only. No tools or external access. Return only exact requested artifact, no wrapper or fences. '+prompt}],temperature:0.1,max_tokens:maxTokens,stream:false}),signal:AbortSignal.timeout(300000)})}catch{return {failure:'transport-or-timeout'}}
+export async function invokeFreeKilo({allowed,model,prompt,maxTokens,disableThinking=false,jsonObject=false}){
+ if(!allowed.includes(model)||!model.endsWith(':free')||typeof prompt!=='string'||!prompt.trim()||!Number.isSafeInteger(maxTokens)||maxTokens<64||maxTokens>3600||typeof disableThinking!=='boolean'||typeof jsonObject!=='boolean')throw Error('invalid bounded anonymous route');
+ const body={model,messages:[{role:'user',content:'Synthetic fictional AI Org task only. No tools or external access. Return only exact requested artifact, no wrapper or fences. '+prompt}],temperature:0.1,max_tokens:maxTokens,stream:false};
+ if(disableThinking)body.chat_template_kwargs={enable_thinking:false};
+ if(jsonObject)body.response_format={type:'json_object'};
+ let res;try{res=await fetch(endpoint+'/chat/completions',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(300000)})}catch{return {failure:'transport-or-timeout'}}
  if(!res.ok)return {httpStatus:res.status,failure:'http-'+res.status};
  const raw=await res.text();if(Buffer.byteLength(raw)>500000)return {httpStatus:res.status,failure:'response-too-large'};
  let x;try{x=JSON.parse(raw)}catch{return {httpStatus:res.status,responseHash:sha(raw),failure:'invalid-provider-json'}}
