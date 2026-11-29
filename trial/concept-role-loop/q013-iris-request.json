@@ -1,0 +1,17 @@
+{
+  "requestId": "Q013-iris-normal-20261129-01",
+  "scope": "isolated-synthetic-evidence-only",
+  "caseId": "Q-013",
+  "role": "iris-design",
+  "variant": "normal",
+  "casebookSourceSha": "cf041948862dd5523d55c527109a02c20169cdff",
+  "evaluatorCommit": "8301d3e7ecb507764acb0225df349506aaa8e7ef",
+  "authorModel": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "reviewerModel": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+  "maxAuthorCalls": 1,
+  "maxReviewerCalls": 1,
+  "maxAuthorTokens": 3400,
+  "maxReviewerTokens": 2600,
+  "paidFallback": false,
+  "productionReady": false
+}
