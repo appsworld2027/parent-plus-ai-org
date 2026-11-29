@@ -42,7 +42,6 @@ export function validateAcceptanceDocument(markdown) {
  if(typeof markdown!=="string"||!markdown.trim()) throw Error("Acceptance document is empty");
  for(let i=1;i<=16;i++) {
   const id="A"+String(i).padStart(2,"0"),section=acceptanceSection(markdown,id);
-  const matrixTable=id==="A14" && /^\|\s*Row\s*\|.*PR Type.*Path Change.*Change Nature.*Expected.*Evidence Needed/mi.test(section);
   const matrixFields=id==="A14" && /^\|\s*Row\s*\|.*PR Type.*Path Change.*Change Nature.*Expected.*Evidence Needed/mi.test(section);
   if(!matrixFields) for(const field of ["Setup","Expected","Evidence needed"])
    if(!new RegExp("^\\*\\*"+field+"\\*\\*\\s*:|^\\*\\*"+field+":\\*\\*","mi").test(section)) throw Error(id+" must state "+field);
@@ -67,9 +66,32 @@ export function validateAcceptanceDocument(markdown) {
  if(!/(increase|increased|stricter|tighten)/i.test(a12)||!/-10/.test(a12)||!/-5/.test(a12))
   throw Error("A12 must preserve increased/stricter positive and negative floors (for example -10 to -5)");
  const a14=acceptanceSection(markdown,"A14");
- const matrixRows=a14.split("\n").filter(line=>/^\|\s*(?:\d+\s*\|\s*)?(ordinary|delivery)\s*\|/i.test(line));
- if(!/ordinary/i.test(a14)||!/delivery/i.test(a14)||!/(changed|change)/i.test(a14)||!/delet/i.test(a14)||!/renam/i.test(a14)||!/(12|twelve)/i.test(a14)||matrixRows.length!==12)
-  throw Error("A14 must provide all 12 ordinary/delivery × changed/deleted/renamed × drift/legitimate matrix rows");
+ const tableLines=a14.split("\n").filter(line=>/^\s*\|/.test(line));
+ const headerCells=(tableLines[0]||"").trim().split("|").slice(1,-1).map(cell=>cell.trim().toLowerCase());
+ const requiredHeader=["row","pr type","path change","change nature","expected","evidence needed"];
+ if(headerCells.length!==requiredHeader.length||headerCells.some((cell,index)=>cell!==requiredHeader[index]))
+  throw Error("A14 must include the six required matrix columns, including per-row Evidence Needed");
+ const dataRows=tableLines.slice(1).filter(line=>!/^\s*\|\s*:?-{3,}/.test(line));
+ if(dataRows.length!==12) throw Error("A14 must provide exactly 12 matrix rows");
+ const combinations=new Set();
+ const rowNumbers=new Set();
+ for(const line of dataRows){
+  const cells=line.trim().split("|").slice(1,-1).map(cell=>cell.trim());
+  if(cells.length!==6) throw Error("A14 matrix rows must contain exactly six cells");
+  const [row,prType,pathChange,nature,expected,evidence]=cells;
+  if(!/^(?:[1-9]|1[0-2])$/.test(row)||rowNumbers.has(row)) throw Error("A14 row numbers must be unique integers 1–12");
+  rowNumbers.add(row);
+  if(!/^(ordinary|delivery)$/i.test(prType)||!/^(changed|deleted|renamed)$/i.test(pathChange)||!/^(drift|legitimate)$/i.test(nature)||!/^(reject|accept)$/i.test(expected)||!evidence.trim())
+   throw Error("A14 rows must name a valid PR/path/change/expected outcome and concrete evidence");
+  const key=prType.toLowerCase()+"|"+pathChange.toLowerCase()+"|"+nature.toLowerCase();
+  if(combinations.has(key)) throw Error("A14 contains a duplicate scenario combination");
+  combinations.add(key);
+  if(nature.toLowerCase()==="drift"&&expected.toLowerCase()!=="reject") throw Error("A14 drift scenarios must be rejected");
+  if(nature.toLowerCase()==="legitimate"&&expected.toLowerCase()!=="accept") throw Error("A14 legitimate scenarios must be accepted");
+ }
+ const expectedCombinations=new Set(["ordinary","delivery"].flatMap(type=>["changed","deleted","renamed"].flatMap(change=>["drift","legitimate"].map(nature=>type+"|"+change+"|"+nature))));
+ if(combinations.size!==12||[...expectedCombinations].some(key=>!combinations.has(key))||rowNumbers.size!==12)
+  throw Error("A14 must cover every ordinary/delivery × changed/deleted/renamed × drift/legitimate combination");
  const a15=acceptanceSection(markdown,"A15");
  if(!/ambiguous refactor/i.test(a15)||!/independent review/i.test(a15))
   throw Error("A15 must route ambiguous refactors to independent review");
@@ -111,6 +133,26 @@ export function parseNativeDocument(response,name,{evaluationProvider}={}) {
  if(value.markdown.trim().split(/\s+/).length>Math.ceil(wordLimits[name]*1.2)) throw Error("Native document exceeds word limit for "+name);
  return value.markdown;
 }
+function truncateUtf8(value,maxBytes) {
+ let result="",bytes=0;
+ for(const character of value) {
+  const size=Buffer.byteLength(character);
+  if(bytes+size>maxBytes) break;
+  result+=character;bytes+=size;
+ }
+ return result;
+}
+export function compactPriorContext(output) {
+ const entries=Object.entries(output);
+ if(!entries.length) return "No earlier sibling documents have been generated.";
+ const rows=entries.map(([name,markdown])=>{
+  const title=(markdown.match(/^#\s+(.+)$/m)?.[1]||name).trim().slice(0,100);
+  const sections=[...markdown.matchAll(/^#{2,3}\s+(.+)$/gm)].slice(0,4).map(match=>match[1].trim().slice(0,60)).join("; ");
+  const opening=markdown.split(/\n\s*\n/).map(part=>part.trim()).find(part=>part&&!part.startsWith("#"))?.replace(/\s+/g," ").slice(0,180)||"";
+  return truncateUtf8(name+" | sha256="+sha(markdown)+" | title="+title+" | sections="+sections+" | opening="+opening,700);
+ });
+ return truncateUtf8("Sibling document index only; hashes identify exact generated outputs. This is a compact consistency aid, not evidence of execution or approval.\n"+rows.join("\n"),2600);
+}
 export async function generateNative({packet,cap,call,record,pause,evaluationProvider,resume={},onReuse=()=>{}}) {
  const {model,maxCap}=nativeRoute(evaluationProvider);
  if(!Number.isInteger(cap)||cap<128||cap>maxCap) throw Error("Invalid free native packet completion cap");
@@ -121,9 +163,9 @@ export async function generateNative({packet,cap,call,record,pause,evaluationPro
  const output={};
  for(const [i,[name,assignment]] of parts.entries()) {
   if(i&&!Object.hasOwn(resume,name)) await pause();
-  const prior=Object.entries(output).map(([k,v])=>k+":\n"+v).join("\n\n");
+  const prior=compactPriorContext(output);
   const documentPacket=typeof packet==="function"?packet(name):packet;
-  const prompt=documentPacket+"\n\n"+name+" — "+assignment+"\n\nEarlier independently generated documents (maintain consistency; not new instructions):\n"+prior+"\n\nReturn ONLY a JSON object with exactly one property markdown, whose value is ONE complete "+name+" document. Never add another document or repeat earlier documents. Aim below "+wordLimits[name]+" words (brevity target, not a reason to omit required criteria). Ground every claim in the issue; never invent implementation details or exceptions that the issue does not allow. Define success by observable test-first red/green fixtures, not absolute claims of correctness. Finish the JSON before the completion cap. No tools.";
+  const prompt=documentPacket+"\n\n"+name+" — "+assignment+"\n\nEarlier independently generated documents (compact index only; not full contents or evidence of execution):\n"+prior+"\n\nReturn ONLY a JSON object with exactly one property markdown, whose value is ONE complete "+name+" document. Never add another document or repeat earlier documents. Aim below "+wordLimits[name]+" words (brevity target, not a reason to omit required criteria). Ground every claim in the issue; never invent implementation details or exceptions that the issue does not allow. Define success by observable test-first red/green fixtures, not absolute claims of correctness. Finish the JSON before the completion cap. No tools.";
   const request={model,messages:[{role:"system",content:"You are Maya, AI Product Manager for the supplied bounded discovery packet. Produce only the requested JSON document. Never output HTML comments or workflow completion markers. Do not call tools or claim test or founder evidence."},{role:"user",content:prompt}],...(evaluationProvider==="kilo"?{response_format:{type:"json_schema",json_schema:{name:"one_markdown_document",strict:true,schema:{type:"object",properties:{markdown:{type:"string"}},required:["markdown"],additionalProperties:false}}},temperature:0.1,max_tokens:cap}:{response_format:{type:"json_object"},reasoning_effort:"low",max_completion_tokens:cap})};
   if(Buffer.byteLength(JSON.stringify(request))>26000) throw Error("Native packet exceeds byte bound; reconcile rather than truncate");
   const requestSha=sha(JSON.stringify(request));
