@@ -1,8 +1,9 @@
 name: Free model catalogue preflight (NEVER MERGE)
 run-name: "[NEVER MERGE] Free model metadata preflight"
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - review/openrouter-free-exact-review-20261128
     paths:
       - trial/concept-role-loop/free-model-catalog-request.json
 permissions:
@@ -23,9 +24,9 @@ jobs:
         run: node --test trial/free-model-catalog-preflight-20261129.test.mjs
       - name: Inspect free provider catalogues and quota metadata only
         env:
-          OPENROUTER_API_KEY: \${{ secrets.OPENROUTER_API_KEY }}
-          NVIDIA_NIM_API_KEY: \${{ secrets.NVIDIA_NIM_API_KEY }}
-          GROQ_API_KEY: \${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -euo pipefail
           mkdir -p trial-output
@@ -34,7 +35,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: free-model-catalog-preflight-\${{ github.run_id }}
+          name: free-model-catalog-preflight-${{ github.run_id }}
           path: trial-output/free-model-catalog.json
           if-no-files-found: warn
           retention-days: 7
