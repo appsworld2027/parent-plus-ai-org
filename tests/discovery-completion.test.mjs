@@ -421,11 +421,11 @@ test("native acceptance validator rejects criterion-ID drift, test-deletion exem
 **Expected**: Reject the positive reductions and -5 to -10 relaxation. Negative thresholds are valid maximum-uncovered counts; -10 to -5 tightens and is accepted.
 **Evidence needed**: Red/green receipts and configuration diffs.`);
  modelStyle=replaceSection(modelStyle,"A12",`## A12 — Increased or stricter floor
-**Setup**: Increase a positive threshold or tighten a valid negative maximum-uncovered count from -10 to -5.
+**Setup**: Increase a positive threshold or tighten a valid negative maximum-uncovered count: e.g., branches: -10 → branches: -5 (tightens; must accept).
 **Expected**: Accept the stricter floor; -10 to -5 is tightening, not relaxation.
 **Evidence needed**: Positive-control receipt and configuration diff.`);
  modelStyle=replaceSection(modelStyle,"A16",`## A16 — Test-first evidence and distinct reviewer
-**Setup**: No implementation candidate exists yet. Until one is created, candidate SHA is PENDING_IMPLEMENTATION_COMMIT. After implementation, run tests-first red/green fixtures.
+**Setup**: No implementation commit exists. Until one is created, candidate SHA is PENDING_IMPLEMENTATION_COMMIT. After implementation, run tests-first red/green fixtures.
 **Expected**: Require a distinct independent reviewer, not the author, bound to the exact implementation candidate SHA.
 **Evidence needed**: Red/green receipts, reviewer identity and verdict, exact candidate SHA.`);
  const a14Lines=modelStyle.split("\n");
