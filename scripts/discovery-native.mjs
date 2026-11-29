@@ -42,7 +42,7 @@ export function validateAcceptanceDocument(markdown) {
  if(typeof markdown!=="string"||!markdown.trim()) throw Error("Acceptance document is empty");
  for(let i=1;i<=16;i++) {
   const id="A"+String(i).padStart(2,"0"),section=acceptanceSection(markdown,id);
-  const matrixFields=id==="A14" && /^\\*\\*Setup\\/Expected\\/Evidence:\\*\\*/mi.test(section) && /^\\*\\*Evidence needed:\\*\\*/mi.test(section);
+  const matrixFields=id==="A14" && /^\*\*Setup\/Expected\/Evidence:\*\*/mi.test(section) && /^\*\*Evidence needed:\*\*/mi.test(section);
   if(!matrixFields) for(const field of ["Setup","Expected","Evidence needed"])
    if(!new RegExp("^\\*\\*"+field+"\\*\\*\\s*:|^\\*\\*"+field+":\\*\\*","mi").test(section)) throw Error(id+" must state "+field);
  }
