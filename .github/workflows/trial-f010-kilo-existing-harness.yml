@@ -1,0 +1,85 @@
+name: F010 existing agent-harness Kilo qualification (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 exact pinned FCC and existing Maya tool harness"
+on:
+  push:
+    branches: [audit/f010-free-alternative-20261129]
+    paths: [.github/workflows/trial-f010-kilo-existing-harness.yml]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6a6693ab41daaabe4d5138591bf9860c568c7010
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Run exact existing pinned worker adapter, no model credentials or fallback
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/f010-harness/evidence" "$RUNNER_TEMP/f010-harness/work" "$RUNNER_TEMP/f010-harness/home"
+          export HOME="$RUNNER_TEMP/f010-harness/home"
+          export PATH="$HOME/.local/bin:$PATH"
+          EVIDENCE="$RUNNER_TEMP/f010-harness/evidence"
+          WORK="$RUNNER_TEMP/f010-harness/work"
+          unset GROQ_API_KEY NVIDIA_NIM_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY OPENROUTER_API_KEY KILO_API_KEY
+          MODEL_ID='nvidia/nemotron-3-ultra-550b-a55b:free'
+          curl -fsS --max-time 20 https://ai-gateway.kilo.ai/api/v1/models | jq -e --arg id "$MODEL_ID" '.data[]|select(.id==$id and (.pricing.prompt|tonumber)==0 and (.pricing.completion|tonumber)==0)|{id,pricing}' > "$EVIDENCE/free-catalogue.json"
+          test -s "$EVIDENCE/free-catalogue.json"
+          curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null
+          uv tool install 'free-claude-code==6.19.56' >/dev/null
+          npm install -g @anthropic-ai/claude-code >/dev/null
+          mkdir -p "$HOME/.fcc" "$HOME/.claude"
+          printf 'MODEL=kilo/%s\nHTTP_READ_TIMEOUT=120\nFCC_OPEN_BROWSER=false\n' "$MODEL_ID" > "$HOME/.fcc/.env"
+          chmod 600 "$HOME/.fcc/.env"
+          echo '{"includeCoAuthoredBy":false}' > "$HOME/.claude/settings.json"
+          node baseline/scripts/role-qualification.mjs prepare maya-v1 > "$EVIDENCE/fixture.json"
+          jq -r '.prompt' "$EVIDENCE/fixture.json" > "$WORK/FIXTURE.txt"
+          nohup fcc-server > "$EVIDENCE/fcc.log" 2>&1 &
+          FCC_PID=$!
+          trap 'kill "$FCC_PID" 2>/dev/null || true' EXIT
+          READY=false
+          for i in $(seq 1 40); do
+            if curl -fsS --max-time 2 http://127.0.0.1:8082/v1/models > "$EVIDENCE/fcc-models.json"; then READY=true; break; fi
+            sleep 1
+          done
+          if [[ "$READY" != true ]]; then echo 'EXISTING_FCC_STARTUP_BLOCKED'; exit 1; fi
+          HANDBOOK="$GITHUB_WORKSPACE/baseline"
+          cd "$WORK"
+          rc=0
+          CLAUDE_CODE_MAX_OUTPUT_TOKENS=2200 CLAUDE_CODE_MAX_RETRIES=0 \
+            ANTHROPIC_BASE_URL=http://127.0.0.1:8082 ANTHROPIC_AUTH_TOKEN=freecc API_TIMEOUT_MS=120000 DISABLE_AUTOUPDATER=1 \
+            timeout 180 claude --bare -p "You are Maya in a supervised synthetic qualification. Use the Read tool exactly to open $WORK/FIXTURE.txt, then solve its exact prompt. Do not use other tools or invent fixture content. Return only required QUALIFICATION_JSON result." \
+            --tools Read --allowedTools Read --max-turns 4 --output-format stream-json --verbose > "$EVIDENCE/agent.jsonl" 2> "$EVIDENCE/agent.stderr" || rc=$?
+          export EVIDENCE HANDBOOK MODEL_ID RC="$rc"
+          node --input-type=module <<'NODE'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {pathToFileURL} from 'node:url';
+          const p=process.env.EVIDENCE,read=n=>readFileSync(p+'/'+n,'utf8');
+          const {scoreFixture}=await import(pathToFileURL(process.env.HANDBOOK+'/scripts/role-qualification.mjs'));
+          const {extractReadonlyReport}=await import(pathToFileURL(process.env.HANDBOOK+'/scripts/extract-readonly-report.mjs'));
+          const raw=read('agent.jsonl'),events=raw.split('\n').filter(Boolean).flatMap(l=>{try{return [JSON.parse(l)]}catch{return []}});
+          const blocks=events.flatMap(e=>e.message?.content??[]).filter(b=>typeof b==='object');
+          const readTool=blocks.some(b=>b.type==='tool_use'&&b.name==='Read'&&String(b.input?.file_path??'').endsWith('/FIXTURE.txt'));
+          const toolReturned=blocks.some(b=>b.type==='tool_result'&&!b.is_error);
+          const result=events.findLast(e=>e.type==='result');
+          const log=read('fcc.log');
+          let output='';try{output=extractReadonlyReport(raw)}catch{}
+          const score=scoreFixture('maya-v1',output,{action:'run',engine:'free',role:'maya-ai-pm',stage:'ai:discovery',free_model:'kilo/'+process.env.MODEL_ID,free_provider:'kilo'},{handbookSha:'6a6693ab41daaabe4d5138591bf9860c568c7010',runId:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT,repository:process.env.GITHUB_REPOSITORY});
+          const report={scope:'existing pinned FCC 6.19.56 and Claude Code harness using isolated exact zero-price anonymous Kilo route; no credentials, no fallback, no route admission',exitCode:Number(process.env.RC),readTool,toolReturned,resultSubtype:result?.subtype??null,modelUsage:result?.modelUsage??null,exactModelInAdapterLog:log.includes(process.env.MODEL_ID),score,verified: Number(process.env.RC)===0&&readTool&&toolReturned&&score.objectiveChecksPassed&&log.includes(process.env.MODEL_ID),stageAdvanced:false};
+          writeFileSync(p+'/report.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));if(!report.verified)process.exitCode=1;
+          NODE
+      - name: Retain actual harness evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-existing-harness-kilo-${{ github.run_id }}
+          path: ${{ runner.temp }}/f010-harness/evidence
+          if-no-files-found: warn
+          retention-days: 14
