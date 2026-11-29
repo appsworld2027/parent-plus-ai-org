@@ -1,5 +1,5 @@
 {
-  "requestId": "Q013-iris-super-direct-output-20261129-06",
+  "requestId": "Q013-iris-kilo-ultra-free-exact-patches-20261129-07",
   "scope": "isolated-synthetic-evidence-only",
   "caseId": "Q-013",
   "role": "iris-design",
@@ -10,14 +10,14 @@
   "evaluatorCommit": "8301d3e7ecb507764acb0225df349506aaa8e7ef",
   "primaryAuthorModel": "nvidia/nemotron-3-ultra-550b-a55b",
   "fallbackAuthorModel": "deepseek-ai/deepseek-v4-flash",
-  "reviewerModel": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+  "reviewerModel": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
   "maxRepairTokens": 10100,
   "maxWalkthroughTokens": 1800,
   "maxReviewerTokens": 3200,
   "paidFallback": false,
   "productionReady": false,
   "patchAuthorModels": [
-    "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    "nvidia/nemotron-3-ultra-550b-a55b:free"
   ],
   "partialRun": 46228150436,
   "partialArtifactId": 15296553002,
