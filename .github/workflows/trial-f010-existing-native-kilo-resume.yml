@@ -1,0 +1,41 @@
+name: F010 existing native exact receipt recovery on Kilo (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 reuse three exact native documents and regenerate only report"
+on:
+  push:
+    branches: [audit/f010-free-alternative-20261129]
+    paths: [trial/f010-alt/native-kilo-resume.mjs]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 263a54fae102572eea07b1494bb4a4613ed32994
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: f010-existing-native-kilo-46234333528
+          run-id: 46234333528
+          github-token: ${{ github.token }}
+          path: trial-output/prior-native
+      - name: Verify exact three validated receipts and one model-backed REPORT revision
+        run: node trial/f010-alt/native-kilo-resume.mjs
+      - name: Retain every partial or complete exact model receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-existing-native-kilo-resume-${{ github.run_id }}
+          path: trial-output/f010-existing-native-kilo-resume
+          if-no-files-found: error
+          retention-days: 14
