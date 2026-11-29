@@ -159,7 +159,7 @@ async function main() {
         request.evaluatorCommit !== PINNED_EVALUATOR_COMMIT ||
         request.authorModel !== AUTHOR_MODEL ||
         request.reviewerModel !== REVIEWER_MODEL ||
-        request.maxAuthorCalls !== 1 ||
+        request.maxAuthorCalls !== 2 ||
         request.maxReviewerCalls !== 1 ||
         request.maxAuthorTokens !== 4500 ||
         request.maxReviewerTokens !== 2600 ||
