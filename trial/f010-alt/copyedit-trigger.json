@@ -1,6 +1,6 @@
 {
-  "requestId": "F010-REVIEWED-COPYEDIT-TRIGGER-20261129-01",
-  "purpose": "Trigger the already-reviewed-document copyedit workflow after its script and workflow were committed.",
+  "requestId": "F010-REVIEWED-COPYEDIT-TRIGGER-20261129-02",
+  "purpose": "Retry exact prior-document copyedit after correcting manifest key mapping.",
   "noProductCodeChanges": true,
   "noTestChanges": true,
   "noStageAdvance": true,
