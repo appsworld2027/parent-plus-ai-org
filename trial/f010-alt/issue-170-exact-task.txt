@@ -1,0 +1,14 @@
+Owner: Maya
+Stage: discovery
+Feature slug: f010-quality-drift
+
+Programme: #82. Non-security quality-only remediation based on current main 6a6693ab41daaabe4d5138591bf9860c568c7010. Use a separate candidate and stop before merge or deployment.
+
+Problem: a deterministic probe against integrated candidate b5ed80984cdaf39649e52f0cef686db9706d425e accepted an ordinary test change containing a trivially true assertion and a reduced branch-coverage threshold. Positive controls correctly accepted normal application code and rejected skipped tests and locked-suite drift.
+
+Scope: scripts/contract-lock.mjs, tests/contract-lock.test.mjs, and narrowly relevant documentation. No changes to Course, production, credentials, authorization, merge rules or security debt.
+
+Acceptance: test-first red/green evidence; clear assertion weakening/deletion and supported lowered/removed coverage thresholds cannot silently pass. Preserve normal app-only changes, added legitimate tests, unchanged/increased thresholds, no-skip and locked-test controls; cover ordinary and delivery PRs, changed/deleted/renamed paths, unrelated config, and explicit limitations of static heuristics. Ambiguous refactors require independent review, not invented semantic certainty. Run existing quality checks and bind independent reviewer evidence to the exact candidate SHA. No auto-merge or release. Use only actual free-model AI Org roles, bounded execution, existing gates and synthetic data. No paid fallback; pause on unavailable route.
+
+
+Execution correction after run 46129219828: the first Understanding recap is not a stage outcome. Continue in the same invocation with actual tool actions until a complete product contract exists. Write SUMMARY.md, ACCEPTANCE.md and PRODUCT_THINKING.md under docs/product/f010-quality-drift/ on ai/contract-f010-quality-drift from main; commit and push using the canonical discovery role. State the product decisions and acceptance criteria in a substantive issue comment ending with <!-- ai-org:contract-ready f010-quality-drift --> only after verifying the remote contract. Respect the workflow-owned stage transitions; do not self-approve, change labels or merge. If blocked, publish a specific truthful blocker instead of claiming completion. This is discovery only; subsequent roles own implementation and tests.

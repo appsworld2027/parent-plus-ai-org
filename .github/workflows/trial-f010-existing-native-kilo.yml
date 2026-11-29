@@ -1,0 +1,34 @@
+name: F010 existing native discovery generator live Kilo evaluation (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 actual existing native generator and pinned Superpowers on free Kilo"
+on:
+  push:
+    branches: [audit/f010-free-alternative-20261129]
+    paths: [trial/f010-alt/native-kilo-evaluation.mjs]
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 59b063fbddc5725a0bd9d8096a6845eb8684cecb
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Reuse native discovery packet, pinned method, complete generation and strict gates
+        run: node trial/f010-alt/native-kilo-evaluation.mjs
+      - name: Retain every partial or complete exact model receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-existing-native-kilo-${{ github.run_id }}
+          path: trial-output/f010-existing-native-kilo
+          if-no-files-found: error
+          retention-days: 14
