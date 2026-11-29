@@ -1,8 +1,8 @@
 {
-  "requestId": "free-model-catalog-20261129-02",
+  "requestId": "free-model-catalog-20261129-03",
   "scope": "metadata-only",
   "noInference": true,
   "paidFallback": false,
   "productDataUsed": false,
-  "purpose": "Fresh PR-scoped metadata-only catalogue and quota recovery check; no model inference"
+  "purpose": "Re-run metadata-only provider catalog and quota check after artifact naming correction"
 }
