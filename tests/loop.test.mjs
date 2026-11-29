@@ -112,8 +112,19 @@ test("v3 QA chain: challenger, one fix round, CPTO sign-off, then build", () => 
   assert.equal(qaChainStep({ raci, verdicts: { challenger: "approve", signoff: "changes" }, fixRounds: 0 }), "fix");
   assert.equal(qaChainStep({ raci, verdicts: { challenger: "changes", signoff: "changes" }, fixRounds: 1 }), "fix");
   assert.equal(qaChainStep({ raci, verdicts: { challenger: "approve", signoff: "changes" }, fixRounds: 2 }), "block");
-  const st = { b: [{ context: "acceptance-gate", state: "success" }] };
-  assert.deepEqual(gateStatusSince(["a", "b", "c"], (s) => st[s] || []), st.b, "handover commits after the gate do not hide its status");
+});
+test("gate status follows only same-feature handover changes", () => {
+  const pass = [{ context: "acceptance-gate", state: "success" }];
+  const prefix = "docs/contracts/course/handoffs/";
+  const lookup = sha => sha === "graded" ? pass : [];
+  const commits = ["latest", "handover", "graded"];
+  assert.deepEqual(gateStatusSince(commits, lookup, () => [prefix + "review.md"], prefix), pass);
+  for (const changed of ["src/page.ts", "package.json", "docs/contracts/course/ACCEPTANCE.md",
+    "e2e/acceptance/course.spec.ts", "docs/contracts/other/handoffs/review.md"]) {
+    assert.deepEqual(gateStatusSince(commits, lookup, before =>
+      before === "handover" ? [prefix + "review.md"] : [changed], prefix), [], changed);
+  }
+  assert.deepEqual(gateStatusSince(commits, () => pass, () => { throw Error("unneeded"); }, prefix), pass);
 });
 test("latestVerdict tells the challenger apart from the author", () => {
   const cs = [{ created_at: "2026-11-25T01:00:00Z", body: "[Quinn — QA Specialist, challenger]\nVerdict: CHANGES" },

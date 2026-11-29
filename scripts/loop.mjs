@@ -44,10 +44,17 @@ export function qaChainStep({ raci, verdicts = {}, fixRounds = 0 }) {
   if (verdicts.signoff === "changes") return fixRounds < 2 ? "fix" : "block";
   return "wait";
 }
-// Agents commit handover notes after the tests, so the branch head moves. Gate statuses are looked up on every commit
-// since the locked tests last changed (newest first), never only on the head.
-export function gateStatusSince(commitsNewestFirst = [], statusesOf = () => []) {
-  for (const sha of commitsNewestFirst) { const st = statusesOf(sha); if (st.some((s) => s.context === "acceptance-gate")) return st; }
+// A handover-only commit can inherit the preceding gate. Changes to the
+// contract, application, configuration or tests require a fresh result.
+export function gateStatusSince(commitsNewestFirst, statusesOf, pathsChanged, handoffPrefix) {
+  for (const [index, sha] of commitsNewestFirst.entries()) {
+    if (index > 0) {
+      const paths = pathsChanged(sha, commitsNewestFirst[index - 1]);
+      if (!paths.every(path => path.startsWith(handoffPrefix))) return [];
+    }
+    const statuses = statusesOf(sha);
+    if (statuses.some(status => status.context === "acceptance-gate")) return statuses;
+  }
   return [];
 }
 const IN_FLIGHT = ["ai:discovery", "ai:tests", "ai:tests-review", "ai:tests-signoff", "ai:contract", "ai:delivery", "ai:release", "ai:founder-test", "ai:build", "ai:fix", "ai:qa", "ai:review"];
@@ -391,13 +398,17 @@ function advanceContract(pr) {
   if (prComments.some((c) => new RegExp(`${MARK.buildFor} ${pr.number} [0-9a-f]{7,40}`).test(c.body || "") || ((c.body || "").includes(`${MARK.buildFor} ${pr.number}`) && !cfg().raci?.["ai:tests"]))) return log(`#${pr.number}: build already requested`);
   const slug = slugOfBranch(pr.headRefName); if (!slug) return;
   if (cfg().loop.acceptanceGate !== false) {
-    let commits = [pr.headRefOid];
+    const head = pr.headRefOid;
+    const statusesOf = sha => api(`commits/${sha}/status`)?.statuses || [];
+    let statuses;
     try {
       run("git", ["fetch", "-q", "origin", pr.headRefName]);
-      const specSha = run("git", ["log", "-1", "--format=%H", `origin/${pr.headRefName}`, "--", cfg().loop.lockedPaths]).trim();
-      if (specSha) commits = run("git", ["rev-list", `${specSha}^..origin/${pr.headRefName}`]).trim().split("\n").filter(Boolean);
-    } catch { /* fall back to the head */ }
-    const statuses = gateStatusSince(commits.slice(0, 30), (sha) => api(`commits/${sha}/status`)?.statuses || []);
+      const commits = run("git", ["rev-list", "--first-parent", "--max-count=30", head]).trim().split("\n");
+      const pathsChanged = (before, after) =>
+        run("git", ["diff", "--name-only", "-z", "--no-renames", before, after, "--"])
+          .split("\0").slice(0, -1);
+      statuses = gateStatusSince(commits, statusesOf, pathsChanged, `${cfg().docsFolder}/${slug}/handoffs/`);
+    } catch { statuses = statusesOf(head); }
     const fails = prComments.filter((c) => (c.body || "").includes(MARK.gateFail)).length;
     const d = gateDecision(statuses, fails, cfg().loop.maxAcceptanceGateRetries);
     const issue = referencedIssues(pr.body)[0];
