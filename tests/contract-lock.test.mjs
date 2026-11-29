@@ -270,3 +270,22 @@ for (const delivery of [false, true]) {
     });
   }
 }
+
+
+/* Independent Qwen review witness: supported direct assertions with regex
+ * following logical/unary operators, plus previously separate package/focus
+ * witnesses. Preserve all earlier tests and expectations.
+ */
+const regexAnd = "const actual = ')';\nassert.ok(actual && /[)]/.test(actual));\n";
+const regexNot = "const actual = 'a';\nassert.ok(!/[)]/.test(actual));\n";
+const division = "const actual = 2;\nassert.equal(actual / 2, 1);\n";
+const reviewProbes = [
+  {name:"remove direct assertion containing logical-AND regex with closing delimiter",prepare:({put})=>put(sample,regexAnd),mutate:({put})=>put(sample,"const actual = ')';\n// removed assertion\n"),ok:false,diagnostic:sample},
+  {name:"remove direct assertion containing unary-negated regex with closing delimiter",prepare:({put})=>put(sample,regexNot),mutate:({put})=>put(sample,"const actual = 'a';\n// removed assertion\n"),ok:false,diagnostic:sample},
+  {name:"division expression whitespace-only positive control",prepare:({put})=>put(sample,division),mutate:({put})=>put(sample,division.replace("actual / 2","actual/2")),ok:true},
+  {name:"full package.json deletion",mutate:({del})=>del("package.json"),ok:false,diagnostic:"package.json"},
+  {name:"focused test",mutate:({put})=>put(sample,meaningful+"test"+".only('selected',()=>{});\n"),ok:false,diagnostic:sample},
+];
+for(const delivery of [false,true]) for(const probe of reviewProbes) {
+  test("F010 independent reviewer witness "+(delivery?"delivery":"ordinary")+": "+probe.name,t=>driftProbe(t,{...probe,delivery}));
+}
