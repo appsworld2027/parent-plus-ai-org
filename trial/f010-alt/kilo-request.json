@@ -1,0 +1,16 @@
+{
+  "requestId": "F010-Maya-Kilo-anonymous-20261129-01",
+  "scope": "supervised-synthetic-development-evaluation",
+  "repository": "appsworld2027/parent-plus-ai-org",
+  "issue": 170,
+  "sourceHead": "1738fa8027e094c95aeb944916668588799123fe",
+  "priorContract": "229d47675217a1f640ef88a41b97c28117988657",
+  "task": "Owner: Maya\nStage: discovery\nFeature slug: f010-quality-drift\n\nProgramme: #82. Non-security quality-only remediation based on current main 6a6693ab41daaabe4d5138591bf9860c568c7010. Use a separate candidate and stop before merge or deployment.\n\nProblem: a deterministic probe against integrated candidate b5ed80984cdaf39649e52f0cef686db9706d425e accepted an ordinary test change containing a trivially true assertion and a reduced branch-coverage threshold. Positive controls correctly accepted normal application code and rejected skipped tests and locked-suite drift.\n\nScope: scripts/contract-lock.mjs, tests/contract-lock.test.mjs, and narrowly relevant documentation. No changes to Course, production, credentials, authorization, merge rules or security debt.\n\nAcceptance: test-first red/green evidence; clear assertion weakening/deletion and supported lowered/removed coverage thresholds cannot silently pass. Preserve normal app-only changes, added legitimate tests, unchanged/increased thresholds, no-skip and locked-test controls; cover ordinary and delivery PRs, changed/deleted/renamed paths, unrelated config, and explicit limitations of static heuristics. Ambiguous refactors require independent review, not invented semantic certainty. Run existing quality checks and bind independent reviewer evidence to the exact candidate SHA. No auto-merge or release. Use only actual free-model AI Org roles, bounded execution, existing gates and synthetic data. No paid fallback; pause on unavailable route.\n\n",
+  "evidence": "Independent coordinator red probes #179, run 46227347358 (tested exact source candidate): 26 diagnostic cases, 14 expected outcomes and 12 false accepts. Both ordinary and delivery PRs accepted a trivial true assertion, weakened equality→truthiness, deleted assertion, deleted assertion-bearing test that imports no app code, lower configured Jest branch floor, removed floor. Locked-test rename and skip were rejected in both; normal app-only, legitimate added test, unchanged/increased floor, unrelated setting accepted. No measured coverage was inferred. Existing partial model contract 229d476... is unapproved. Agent-generated research and repair must preserve existing scope and no approval/merge/release claims.",
+  "authorModels": null,
+  "reviewerModel": null,
+  "allowPaidFallback": false,
+  "productionReady": false,
+  "writeContract": false,
+  "provider": "kilo-anonymous-zero-price"
+}

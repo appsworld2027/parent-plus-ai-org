@@ -1,0 +1,36 @@
+name: F010 Kilo anonymous zero-price evaluation (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 Kilo anonymous alternative evaluation"
+on:
+  push:
+    branches:
+      - audit/f010-free-alternative-20261129
+    paths:
+      - trial/f010-alt/kilo-request.json
+permissions:
+  contents: read
+concurrency:
+  group: f010-kilo-alternative-evaluation
+  cancel-in-progress: false
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify strict zero-price and receipt gates
+        run: node --test trial/f010-alt/runner.test.mjs
+      - name: Anonymous Kilo gateway evaluation (no credentials)
+        run: node trial/f010-alt/runner.mjs kilo
+      - name: Retain exact actual model receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-kilo-alternative-${{ github.run_id }}
+          path: trial-output/f010-alt
+          if-no-files-found: warn
+          retention-days: 14
