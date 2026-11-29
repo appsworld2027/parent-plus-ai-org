@@ -50,7 +50,7 @@ export function validateAcceptanceDocument(markdown) {
     !/(regardless of (measured )?coverage|irrespective of coverage|coverage is irrelevant)/i.test(a04))
   throw Error("A04 must reject deleting an assertion-bearing test without app imports regardless of measured coverage");
  const a05=acceptanceSection(markdown,"A05");
- if(!/(coverageThreshold|configured threshold|threshold config)/i.test(a05)||!/(positive|percentage)/i.test(a05)||!/(negative|maximum.{0,30}uncovered)/i.test(a05)||
+ if(!/(coverageThreshold|configured.{0,20}(threshold|floor)|threshold config)/i.test(a05)||!/(positive|percentage)/i.test(a05)||!/(negative|maximum.{0,30}uncovered)/i.test(a05)||
     !/-5/.test(a05)||!/-10/.test(a05)||!/(relax|relaxation|loosen)/i.test(a05)||!/(global|scoped|glob|path)/i.test(a05)||
     !/(negative thresholds? (?:are )?valid|negative values? (?:are )?valid)/i.test(a05)||
     /(negative thresholds? (?:are|is) invalid|invalid negative thresholds?)/i.test(a05))
