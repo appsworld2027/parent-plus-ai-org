@@ -1,0 +1,31 @@
+name: F010 NVIDIA exact receipt diagnosis (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 NVIDIA report-only receipt diagnosis"
+on:
+  push:
+    branches:
+      - audit/f010-free-alternative-20261129
+    paths:
+      - trial/f010-alt/diagnose-nvidia.mjs
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Retrieve exact failed attempt
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: f010-free-alternative-46228370515
+          run-id: 46228370515
+          github-token: ${{ github.token }}
+          path: trial-output/prior-f010
+      - name: Inspect public synthetic output strictly as data
+        run: node trial/f010-alt/diagnose-nvidia.mjs
