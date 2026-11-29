@@ -1,0 +1,44 @@
+name: F010 native report failure diagnosis without inference (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 inspect exact retained native documents and rejected report"
+on:
+  push:
+    branches: [audit/f010-free-alternative-20261129]
+    paths: [.github/workflows/trial-f010-native-report-diagnosis.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: f010-existing-native-kilo-46234333528
+          run-id: 46234333528
+          github-token: ${{ github.token }}
+          path: first
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: f010-existing-native-kilo-resume-46234726275
+          run-id: 46234726275
+          github-token: ${{ github.token }}
+          path: second
+      - name: Verify exact hashes and inspect only document content
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const sha=s=>createHash('sha256').update(s).digest('hex'),read=(p,n)=>readFileSync(p+'/'+n,'utf8');
+          const folders=['first','second'];
+          for(const p of folders){
+            const rows=read(p,'receipts.jsonl').trim().split('\n').map(JSON.parse);
+            for(const row of rows){
+              const response=JSON.parse(read(p,row.name+'-provider.json'));
+              if(sha(JSON.stringify(response))!==row.responseHash||response.usage?.cost!==0||response.choices?.[0]?.finish_reason!=='stop')throw Error('receipt mismatch');
+              const doc=JSON.parse(response.choices[0].message.content).markdown;
+              const words=doc.trim().split(/\s+/).length;
+              console.log('NATIVE_DOC '+JSON.stringify({source:p,name:row.name,responseHash:row.responseHash,contentHash:sha(doc),words,content:doc}));
+            }
+          }
+          NODE
