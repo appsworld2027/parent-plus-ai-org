@@ -109,7 +109,7 @@ async function catalogue(key) {
   return new Set((Array.isArray(body.data) ? body.data : []).map(x => x?.id).filter(x => typeof x === 'string'));
 }
 
-async function invokeNvidia({ model, prompt, maxTokens, key }) {
+async function invokeNvidia({ model, prompt, maxTokens, key, format }) {
   let response;
   try {
     response = await fetch(NVIDIA_ENDPOINT + '/chat/completions', {
@@ -125,6 +125,8 @@ async function invokeNvidia({ model, prompt, maxTokens, key }) {
         temperature: 0.2,
         top_p: 0.95,
         max_tokens: maxTokens,
+        ...(format==='json_object'?{response_format:{type:'json_object'}}:{}),
+        ...(model.startsWith('nvidia/nemotron-3.5-')?{chat_template_kwargs:{enable_thinking:false}}:{}),
         stream: false,
       }),
       signal: AbortSignal.timeout(150000),
@@ -204,7 +206,7 @@ async function main() {
         request.fallbackAuthorModel !== FALLBACK_AUTHOR ||
         request.reviewerModel !== REVIEWER_MODEL ||
         JSON.stringify(request.patchAuthorModels) !== JSON.stringify(PATCH_MODELS) ||
-        request.maxRepairTokens !== 10500 ||
+        request.maxRepairTokens !== 10100 ||
         request.maxWalkthroughTokens !== 1800 ||
         request.maxReviewerTokens !== 3200 ||
         request.paidFallback !== false ||
@@ -343,12 +345,12 @@ async function main() {
       const originalBoard=boardHtml,originalReport=browserReport;
       for (const model of patchModels) {
         try {
-          const steps=[{path:'button.json',format:'json_object',maxTokens:3000},{path:'load.json',format:'json_object',maxTokens:3500},{path:'save.json',format:'json_object',maxTokens:4000}];
+          const steps=[{path:'button.json',format:'json_object',maxTokens:3000},{path:'load.json',format:'json_object',maxTokens:3500},{path:'save.json',format:'json_object',maxTokens:3600}];
           const partOf=step=>step.path.split('.')[0];
           const applySequence=files=>files.reduce((html,f)=>{const part=partOf(f),value=JSON.parse(f.content); rejectKnownIrisDefects(part,value); return applyIrisPatch(html,part,value);},originalBoard);
           const rr=await materializeFiles({
             root:join(outputRoot,'patch-'+model.replace(/[^a-zA-Z0-9-]/g,'-')),
-            requiredPaths:steps.map(s=>s.path),steps,model,outputBudget:10500,
+            requiredPaths:steps.map(s=>s.path),steps,model,outputBudget:10100,
             scope:canonicalHash({boardHash:sha(originalBoard),browserReport:originalReport,model,version:'iris-three-function-patches-v3-known-defect-preflight'}),
             buildPrompt:(step,files)=>{
               const part=partOf(step),current=applySequence(files);
