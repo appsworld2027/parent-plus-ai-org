@@ -3,7 +3,9 @@ run-name: "[NEVER MERGE] F010 copyedit exact 16/16 docs and re-review"
 on:
   push:
     branches: [audit/f010-free-alternative-20261129]
-    paths: [trial/f010-alt/exact-maya-copyedit-edits.json]
+    paths:
+      - trial/f010-alt/exact-maya-copyedit-edits.json
+      - trial/f010-alt/copyedit-trigger.json
 permissions:
   contents: read
   actions: read
@@ -18,18 +20,20 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Validate copyedit runner syntax before any inference
+        run: node --check trial/f010-alt/kilo-maya-copyedit.mjs
       - name: Maya targeted copyedit via exact anonymous Kilo zero-price model
         run: node trial/f010-alt/kilo-maya-copyedit.mjs author
       - name: Rex independent GLM document re-review via NVIDIA Developer Program
         if: success()
         env:
-          NVIDIA_NIM_API_KEY: \${{ secrets.NVIDIA_NIM_API_KEY }}
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
         run: node trial/f010-alt/kilo-maya-copyedit.mjs review
       - name: Preserve exact copyedited documents, provider receipts and review
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: f010-kilo-reviewed-copyedit-\${{ github.run_id }}
+          name: f010-kilo-reviewed-copyedit-${{ github.run_id }}
           path: trial-output/f010-kilo-reviewed-copyedit
           if-no-files-found: warn
           retention-days: 14
