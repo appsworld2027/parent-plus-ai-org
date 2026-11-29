@@ -162,14 +162,14 @@ function truncateUtf8(value,maxBytes) {
  }
  return result;
 }
-export function compactPriorContext(output) {
+export function compactPriorContext(output,{maxBytes=2600,rowBytes=700}={}) {
  const entries=Object.entries(output);
  if(!entries.length) return "No earlier sibling documents have been generated.";
  const rows=entries.map(([name,markdown])=>{
   const title=(markdown.match(/^#\s+(.+)$/m)?.[1]||name).trim().slice(0,100);
   const sections=[...markdown.matchAll(/^#{2,3}\s+(.+)$/gm)].slice(0,4).map(match=>match[1].trim().slice(0,60)).join("; ");
   const opening=markdown.split(/\n\s*\n/).map(part=>part.trim()).find(part=>part&&!part.startsWith("#"))?.replace(/\s+/g," ").slice(0,180)||"";
-  return truncateUtf8(name+" | sha256="+sha(markdown)+" | title="+title+" | sections="+sections+" | opening="+opening,700);
+  return truncateUtf8(name+" | sha256="+sha(markdown)+" | title="+title+" | sections="+sections+" | opening="+opening,rowBytes);
  });
  return truncateUtf8("Sibling document index only; hashes identify exact generated outputs. This is a compact consistency aid, not evidence of execution or approval.\n"+rows.join("\n"),2600);
 }
@@ -183,7 +183,7 @@ export async function generateNative({packet,cap,call,record,pause,evaluationPro
  const output={};
  for(const [i,[name,assignment]] of parts.entries()) {
   if(i&&!Object.hasOwn(resume,name)) await pause();
-  const prior=compactPriorContext(output);
+  const prior=name==="REPORT"?compactPriorContext(output,{maxBytes:900,rowBytes:260}):compactPriorContext(output);
   const documentPacket=typeof packet==="function"?packet(name):packet;
   const prompt=documentPacket+"\n\n"+name+" — "+assignment+"\n\nEarlier independently generated documents (compact index only; not full contents or evidence of execution):\n"+prior+"\n\nReturn ONLY a JSON object with exactly one property markdown, whose value is ONE complete "+name+" document. Never add another document or repeat earlier documents. Aim below "+wordLimits[name]+" words (brevity target, not a reason to omit required criteria). Ground every claim in the issue; never invent implementation details or exceptions that the issue does not allow. Define success by observable test-first red/green fixtures, not absolute claims of correctness. Finish the JSON before the completion cap. No tools.";
   const request={model,messages:[{role:"system",content:"You are Maya, AI Product Manager for the supplied bounded discovery packet. Produce only the requested JSON document. Never output HTML comments or workflow completion markers. Do not call tools or claim test or founder evidence."},{role:"user",content:prompt}],...(evaluationProvider==="kilo"?{response_format:{type:"json_schema",json_schema:{name:"one_markdown_document",strict:true,schema:{type:"object",properties:{markdown:{type:"string"}},required:["markdown"],additionalProperties:false}}},temperature:0.1,max_tokens:cap}:{response_format:{type:"json_object"},reasoning_effort:"low",max_completion_tokens:cap})};
