@@ -46,6 +46,8 @@ jobs:
           github-token: ${{ github.token }}
           path: trial-output/prior-repaired
       - name: Reproduce exact RED mutation GREEN and bounded distinct review
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
         run: node trial/concept-role-loop/q016-dev-review-replay.mjs trial-output/q016-review trial-output/prior-repaired
       - name: Retain exact replay and review decisions
         if: always()
