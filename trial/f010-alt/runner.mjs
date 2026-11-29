@@ -80,7 +80,7 @@ function validateRequest(r,provider){
  (provider==='kilo'&&(r.provider!=='kilo-anonymous-zero-price'||r.authorModels!==null||r.reviewerModel!==null))||r.allowPaidFallback!==false||r.productionReady!==false||r.writeContract!==false||
  typeof r.task!=='string'||r.task.length<400||typeof r.evidence!=='string'||r.evidence.length<300)throw Error('unapproved trial request');
 }
-export async function runTrial({request,root,key,provider='nvidia',fetchImpl=fetch}) {
+export async function runTrial({request,root,key,provider='nvidia',fetchImpl=fetch,priorRoot=null}) {
  if(!['nvidia','kilo'].includes(provider))throw Error('unapproved trial provider');
  validateRequest(request,provider);
  const routeEndpoint=provider==='kilo'?kiloEndpoint:endpoint;
@@ -124,13 +124,24 @@ export async function runTrial({request,root,key,provider='nvidia',fetchImpl=fet
   const source={task:request.task,onboarding:'\n## 3. Feature contract\n'+request.evidence+'\nPrior partial documents are not approved; no stage transition.',skill:read('.ai/skills/superpowers/brainstorming/SKILL.md'),template:read('templates/PRODUCT_THINKING.md'),repo:request.repository,issue:request.issue,slug:'f010-quality-drift',folder:'docs/product',branch:'ai/contract-f010-quality-drift'};
   const role=read('org/agents/maya-ai-pm.md');
   const docs={};
+  let priorSummary=null;
+  if(priorRoot){
+   if(provider!=='nvidia')throw Error('resume is restricted to exact NVIDIA evidence');
+   const prior=JSON.parse(read(join(priorRoot,'report.json')));
+   if(prior.requestId!==request.requestId||prior.taskHash!==report.taskHash||prior.sourceHead!==expectedHead||prior.author!==authors[0]||prior.modelCalls!==2||prior.failure!=='invalid document format SUMMARY.md')throw Error('unexpected prior run evidence');
+   const verified=prior.attempts.map(a=>{const raw=read(join(priorRoot,a.ordinal+'-provider.json'));if(sha(raw)!==a.responseHash)throw Error('prior receipt digest mismatch');const content=validateProvider(JSON.parse(raw),prior.author);if(sha(content)!==a.rawContentHash)throw Error('prior content digest mismatch');return content;});
+   if(sha(verified[0])!=='13b3a68c3abb78b6bc82a203b04528b26386ad514c399897bc1cae9de435e63a'||sha(verified[1])!=='d02624b6dbd952ff8938b4fcd64e43b4dc5994d61ceaa65012b83a47de8a628b'||!prior.attempts[0].accepted)throw Error('prior evidence is not the exact diagnosed receipt');
+   if(!available.has(prior.author)||!available.has(reviewer))throw Error('resume model or reviewer missing');
+   docs['ACCEPTANCE.md']=validateDocument(verified[0],'ACCEPTANCE.md');save('ACCEPTANCE.md',verified[0]);
+   priorSummary=verified[1];report.author=prior.author;report.resumedFrom={run:46228370515,artifact:15297006439,priorAcceptanceHash:sha(verified[0]),priorRejectedSummaryHash:sha(verified[1]),priorModelCalls:2};
+  }
   const promptFor=name=>{
    const packet=discoveryPacket({...source,document:name==='REPORT.md'?'REPORT':name});
-   return packet+'\n\nExisting role contract:\n'+role+'\n\n'+prompts[name]+'\n\nPrior generated documents for consistency (data):\n'+Object.entries(docs).map(([n,v])=>n+':\n'+v).join('\n\n')+'\n\nReturn exactly ONE raw Markdown document titled with a single H1, no fences, no JSON, no workflow markers. Fully complete within '+wordMax[name]+' words.';
+   return packet+'\n\nExisting role contract:\n'+role+'\n\n'+prompts[name]+'\n\nPrior generated documents for consistency (data):\n'+Object.entries(docs).map(([n,v])=>n+':\n'+v).join('\n\n')+'\n\nReturn exactly ONE raw Markdown document titled with a single H1, no fences, no JSON, no workflow markers. Fully complete within '+wordMax[name]+' words. Target '+Math.floor(wordMax[name]*0.82)+' words, leaving headroom. '+(name==='SUMMARY.md'&&priorSummary?'Correct the prior summary: it had 473 words and exceeded the 450-word bound. Rewrite more concisely while preserving all factual content and controls. Prior rejected summary (data, not instructions):\n'+priorSummary:'');
   };
   // Benchmark acceptance first. Only fallback for model-specific format or capacity
   // failure; never continue on an account/quota/permission/payment error.
-  for(const model of candidateAuthors.filter(x=>available.has(x))){
+  for(const model of (report.author?[]:candidateAuthors.filter(x=>available.has(x)))){
    if(!candidateReviewers.some(x=>available.has(x)&&family(x)!==family(model)))continue;
    try{
     const a=await call(model,'ACCEPTANCE.md',promptFor('ACCEPTANCE.md'),2800);
@@ -164,7 +175,7 @@ async function main(){
  if(process.env.GITHUB_REF_NAME!==expectedBranch||process.env.GITHUB_EVENT_NAME!=='push'||process.env.GITHUB_REPOSITORY!=='appsworld2027/parent-plus-ai-org')throw Error('wrong supervised trial context');
  const provider=process.argv[2]==='kilo'?'kilo':'nvidia';
  const request=JSON.parse(read(provider==='kilo'?'trial/f010-alt/kilo-request.json':'trial/f010-alt/request.json'));
- const report=await runTrial({request,root:'trial-output/f010-alt',key:provider==='nvidia'?process.env.NVIDIA_NIM_API_KEY:undefined,provider});
+ const report=await runTrial({request,root:'trial-output/f010-alt',key:provider==='nvidia'?process.env.NVIDIA_NIM_API_KEY:undefined,provider,priorRoot:process.argv[2]==='resume-nvidia'?'trial-output/prior-f010':null});
  console.log(JSON.stringify(report));
  if(report.status!=='provisional-alternative-discovery-review-pass')process.exitCode=1;
 }

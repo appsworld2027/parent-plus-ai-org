@@ -37,3 +37,9 @@ test('Kilo anonymous route requires an exact free ID and every price to be numer
  assert.deepEqual(r.authors,['deepseek/deepseek-x:free','z-ai/glm-5:free']);
  assert.equal(new Set(r.reviewers.map(x=>x.split('/')[0])).size,r.reviewers.length);
 });
+
+test('summary retains its original 450-word bound',()=>{
+ const title=lineCount=> '# Summary\n'+Array(lineCount).fill('word').join(' ');
+ assert.doesNotThrow(()=>validateDocument(title(448),'SUMMARY.md'));
+ assert.throws(()=>validateDocument(title(449),'SUMMARY.md'),/invalid document format/);
+});

@@ -1,0 +1,46 @@
+name: F010 Mistral exact receipt resume (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 Mistral bounded resume from diagnosed acceptance"
+on:
+  push:
+    branches:
+      - audit/f010-free-alternative-20261129
+    paths:
+      - trial/f010-alt/resume-nvidia.json
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: f010-nvidia-alternative-resume
+  cancel-in-progress: false
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify fixed structural gates
+        run: node --test trial/f010-alt/runner.test.mjs
+      - name: Retrieve exact prior receipt artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: f010-free-alternative-46228370515
+          run-id: 46228370515
+          github-token: ${{ github.token }}
+          path: trial-output/prior-f010
+      - name: Resume Mistral summary and remaining docs with exact acceptance
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+        run: node trial/f010-alt/runner.mjs resume-nvidia
+      - name: Preserve exact actual model receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-mistral-resume-${{ github.run_id }}
+          path: trial-output/f010-alt
+          if-no-files-found: warn
+          retention-days: 14
