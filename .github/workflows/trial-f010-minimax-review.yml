@@ -1,0 +1,38 @@
+name: F010 MiniMax streaming independent exact candidate review (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 MiniMax alternate streaming reviewer"
+on:
+  push:
+    branches:
+      - audit/f010-free-alternative-20261129
+    paths:
+      - trial/f010-alt/review-minimax-stream.mjs
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8145b1992a10f2703ccb9a9f1ac9f28d4c675a92
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Bounded streaming independent review of exact candidate
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+        run: node trial/f010-alt/review-minimax-stream.mjs
+      - name: Retain every exact stream chunk or partial receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-minimax-review-${{ github.run_id }}
+          path: trial-output/f010-minimax-review
+          if-no-files-found: error
+          retention-days: 14
