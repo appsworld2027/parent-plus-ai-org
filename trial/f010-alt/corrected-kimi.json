@@ -1,0 +1,19 @@
+{
+  "requestId": "F010-Maya-Kimi-corrected-20261129-01",
+  "scope": "supervised-synthetic-development-evaluation",
+  "repository": "appsworld2027/parent-plus-ai-org",
+  "issue": 170,
+  "sourceHead": "1738fa8027e094c95aeb944916668588799123fe",
+  "priorContract": "229d47675217a1f640ef88a41b97c28117988657",
+  "task": "Owner: Maya\nStage: discovery\nFeature slug: f010-quality-drift\n\nProgramme: #82. Non-security quality-only remediation based on current main 6a6693ab41daaabe4d5138591bf9860c568c7010. Use a separate candidate and stop before merge or deployment.\n\nProblem: a deterministic probe against integrated candidate 1738fa8027e094c95aeb944916668588799123fe accepted an ordinary test change containing a trivially true assertion and a reduced branch-coverage threshold. Positive controls correctly accepted normal application code and rejected skipped tests and locked-suite drift.\n\nScope: scripts/contract-lock.mjs, tests/contract-lock.test.mjs, and narrowly relevant documentation. No changes to Course, production, credentials, authorization, merge rules or security debt.\n\nAcceptance: test-first red/green evidence; clear assertion weakening/deletion and supported lowered/removed coverage thresholds cannot silently pass. Preserve normal app-only changes, added legitimate tests, unchanged/increased thresholds, no-skip and locked-test controls; cover ordinary and delivery PRs, changed/deleted/renamed paths, unrelated config, and explicit limitations of static heuristics. Ambiguous refactors require independent review, not invented semantic certainty. Run existing quality checks and bind independent reviewer evidence to the exact candidate SHA. No auto-merge or release. Use only actual free-model AI Org roles, bounded execution, existing gates and synthetic data. No paid fallback; pause on unavailable route.\n\n",
+  "evidence": "VERIFIED exact GitHub run 46227347358 tested head 706e2c0146a1c9d402eea3db04581257ed1b891b (its parent integrated candidate 1738fa8027e094c95aeb944916668588799123fe). Both share the guard blob b3be2886aad2abe86799951e505cea47153ae822. Cite the full exact tested head in ACCEPTANCE and SUMMARY, not the historical issue reference. Independent coordinator red probes #179, run 46227347358 (tested exact source candidate): 26 diagnostic cases, 14 expected outcomes and 12 false accepts. Both ordinary and delivery PRs accepted a trivial true assertion, weakened equality→truthiness, deleted assertion, deleted assertion-bearing test that imports no app code, lower configured Jest branch floor, removed floor. Locked-test rename and skip were rejected in both; normal app-only, legitimate added test, unchanged/increased floor, unrelated setting accepted. No measured coverage was inferred. Existing partial model contract 229d476... is unapproved. Agent-generated research and repair must preserve existing scope and no approval/merge/release claims.",
+  "authorModels": [
+    "mistralai/mistral-large-4-1t-a52b",
+    "moonshotai/kimi-k3.1-pro"
+  ],
+  "reviewerModel": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+  "allowPaidFallback": false,
+  "productionReady": false,
+  "writeContract": false,
+  "provider": "nvidia-developer-evaluation"
+}
