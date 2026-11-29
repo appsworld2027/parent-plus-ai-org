@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { parseDocument } from "yaml";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -200,4 +203,53 @@ test("read-only reporting is workflow-owned across all prompt sources", () => {
   assert.ok(prompt.includes("Never attempt to publish a read-only report"));
   assert.ok(router.includes("The workflow owns stage transitions and publishes your final assistant report."));
   assert.ok(!router.includes("Only perform the specific issue comment explicitly requested"));
+});
+
+test("test-stage handover checks fail closed and clear only the routed stage", t => {
+  const workflow = parseDocument(read("../.github/workflows/agent-worker.yml")).toJS();
+  const step = Object.values(workflow.jobs).flatMap(job => job.steps)
+    .find(candidate => candidate.name === "Handover check");
+  assert.match(step.env.STAGE, /steps\.router\.outputs\.stage/);
+
+  const root = mkdtempSync(join(tmpdir(), "worker-handover-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "agent-logs"));
+  const stubs = `
+git() {
+  case "$1" in
+    fetch) [ "$CASE" != fetch ];;
+    rev-parse) printf '%040d\n' 2;;
+    merge-base) [ "$CASE" != history ];;
+    diff)
+      if [ "$CASE" = wrong ]; then
+        echo 'docs/product/demo/handoffs/02-ai:tests-quinn-qa.md'
+      else
+        echo 'docs/product/demo/handoffs/02-ai:tests-review-quinn-qa.md'
+      fi;;
+    show) echo packet;;
+    *) return 99;;
+  esac
+}
+node() { [ "$CASE" != invalid ]; }
+gh() {
+  printf '%s\n' "$*" >> "$EVENTS"
+  [[ "$CASE" != label || "$*" != *--remove-label* ]]
+}
+touch() { :; }
+`;
+  for (const scenario of ["ok", "baseline", "fetch", "history", "wrong", "invalid", "label"]) {
+    const events = join(root, scenario);
+    const result = spawnSync("bash", ["-c", stubs + "\n" + step.run.replaceAll("/tmp/", root + "/")], {
+      encoding: "utf8",
+      env: {
+        ...process.env, CASE: scenario, EVENTS: events, NUMBER: "7", GITHUB_REPOSITORY: "fixture/example",
+        GITHUB_STEP_SUMMARY: join(root, "summary"), STAGE: "ai:tests-review", ROLE: "quinn-qa",
+        slug: "demo", contract_before: scenario === "baseline" ? "" : "1".repeat(40), docs_folder: "docs/product",
+      },
+    });
+    const calls = readFileSync(events, "utf8");
+    assert.equal(result.status, scenario === "ok" ? 0 : 1, scenario + ": " + result.stderr);
+    assert.equal(calls.includes("--remove-label ai:tests-review"), ["ok", "label"].includes(scenario), scenario);
+    assert.equal(calls.includes("--add-label ai:blocked"), scenario !== "ok", scenario);
+  }
 });

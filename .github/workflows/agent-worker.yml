@@ -240,8 +240,16 @@ jobs:
           [ "$STAGE" != "ai:discovery" ] || [ -z "$FEATURE_SLUG" ] || SLUG="$FEATURE_SLUG"
           [ -n "$SLUG" ] || SLUG="$FEATURE_SLUG"
           FEATURE=""
-          if [ -n "$SLUG" ] && git ls-remote --exit-code --heads origin "ai/contract-$SLUG" >/dev/null 2>&1; then
-            git fetch -q origin "ai/contract-$SLUG" && git worktree add -q -f --detach /tmp/feature-wt "origin/ai/contract-$SLUG" && FEATURE="/tmp/feature-wt/$docs_folder/$SLUG"
+          CONTRACT_BEFORE=""
+          if [[ "$SLUG" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] &&
+             git fetch -q --no-tags origin "refs/heads/ai/contract-$SLUG" 2>/dev/null; then
+            CONTRACT_BEFORE=$(git rev-parse --verify 'FETCH_HEAD^{commit}') || exit 1
+            git worktree add -q -f --detach /tmp/feature-wt "$CONTRACT_BEFORE" && FEATURE="/tmp/feature-wt/$docs_folder/$SLUG"
+          fi
+          if [[ "$TOOL_MODE" == standard && "$STAGE" == ai:tests* && -z "$FEATURE" ]]; then
+            echo "::error::A verified contract branch is required before the test stage runs."
+            touch /tmp/agent-logs/incomplete
+            exit 1
           fi
           rm -rf .ai-org-handbook/trial
           SINCE=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
@@ -258,8 +266,6 @@ jobs:
           cp "$ONBOARDING_FILE" /tmp/agent-logs/onboarding.md
           echo "onboarding pack: $(wc -c < "$ONBOARDING_FILE") characters for $ROLE ($STAGE, seat ${SEAT:-none}, feature ${SLUG:-none})"
           echo "slug=$SLUG" >> "$GITHUB_ENV"
-          CONTRACT_BEFORE=""
-          if [ -n "$SLUG" ]; then CONTRACT_BEFORE=$(git rev-parse -q --verify "origin/ai/contract-$SLUG" 2>/dev/null || true); fi
           echo "contract_before=$CONTRACT_BEFORE" >> "$GITHUB_ENV"
 
       - name: Pause (no engine connected)
@@ -626,27 +632,39 @@ jobs:
 
       - name: Handover check
         env:
-          STAGE: ${{ steps.item.outputs.stage }}
+          STAGE: ${{ steps.router.outputs.stage }}
+          ROLE: ${{ steps.router.outputs.role }}
         if: steps.router.outputs.action == 'run' && inputs.tool_mode != 'readonly' && startsWith(steps.router.outputs.stage, 'ai:tests')
         shell: bash --noprofile --norc {0}
         run: |
-          set -uo pipefail
-          [ -n "${slug:-}" ] || { echo "no feature slug - handover check skipped"; exit 0; }
-          git fetch -q origin "ai/contract-$slug" 2>/dev/null || { echo "no contract branch - handover check skipped"; exit 0; }
-          FROM=${contract_before:-$GITHUB_SHA}
-          NEW=$(git diff --name-only --diff-filter=A "$FROM" "origin/ai/contract-$slug" -- "$docs_folder/$slug/handoffs/" 2>/dev/null | sort | tail -1)
-          ok=1
-          if [ -z "$NEW" ]; then echo "::error::No handover packet was committed to $docs_folder/$slug/handoffs/ by this run"; ok=0
-          else
-            git show "origin/ai/contract-$slug:$NEW" > /tmp/handoff.md
-            node .ai-org-handbook/scripts/handoff.mjs validate /tmp/handoff.md | tee -a "$GITHUB_STEP_SUMMARY" /tmp/agent-logs/handover.txt; [ "${PIPESTATUS[0]}" = 0 ] || ok=0
-          fi
-          if [ "$ok" = 1 ]; then
-            gh issue edit "$NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "$STAGE" >/dev/null 2>&1 || true
-          else
+          set -euo pipefail
+          fail_handover() {
+            echo "::error::$1"
+            touch /tmp/agent-logs/incomplete
             gh issue edit "$NUMBER" --repo "$GITHUB_REPOSITORY" --add-label ai:blocked >/dev/null 2>&1 || true
             exit 1
-          fi
+          }
+
+          [[ "${slug:-}" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && "${contract_before:-}" =~ ^[0-9a-f]{40}$ ]] ||
+            fail_handover "Missing feature slug or pre-run contract commit."
+          git fetch -q --no-tags origin "refs/heads/ai/contract-$slug" ||
+            fail_handover "Could not fetch the current contract branch."
+          HEAD_SHA=$(git rev-parse --verify 'FETCH_HEAD^{commit}') ||
+            fail_handover "Could not resolve the current contract commit."
+          git merge-base --is-ancestor "$contract_before" "$HEAD_SHA" ||
+            fail_handover "The current contract does not descend from the pre-run commit."
+
+          PATHS=$(git diff --name-only --no-renames --diff-filter=A "$contract_before" "$HEAD_SHA" -- "$docs_folder/$slug/handoffs/") ||
+            fail_handover "Could not compare the contract commits."
+          NEW=$(awk -F / -v suffix="-$STAGE-$ROLE.md" 'length($NF) == length(suffix) + 2 && $NF ~ /^[0-9][0-9]/ && substr($NF, 3) == suffix' <<<"$PATHS" | sort | tail -1)
+          [ -n "$NEW" ] || fail_handover "No new handover packet for $STAGE and $ROLE."
+          git show "$HEAD_SHA:$NEW" > /tmp/handoff.md ||
+            fail_handover "Could not read the new handover packet."
+          node .ai-org-handbook/scripts/handoff.mjs validate /tmp/handoff.md |
+            tee -a "$GITHUB_STEP_SUMMARY" /tmp/agent-logs/handover.txt ||
+            fail_handover "The new handover packet is invalid."
+          gh issue edit "$NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "$STAGE" >/dev/null ||
+            fail_handover "Could not clear the completed stage label."
 
       - name: Verify and publish discovery output
         if: success() && steps.router.outputs.action == 'run' && inputs.tool_mode == 'standard' && steps.router.outputs.stage == 'ai:discovery'

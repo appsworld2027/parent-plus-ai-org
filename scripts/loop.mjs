@@ -276,6 +276,16 @@ export function createRoutedIssue({ repository, title, body, route, post, wakeWo
   wakeWorker(String(number));
   return String(number);
 }
+export function findBuildIssues(issues, contractPr) {
+  const marker = `<!-- ${MARK.buildFor} ${contractPr} -->`;
+  return issues.filter(issue =>
+    !issue.pull_request &&
+    Number.isSafeInteger(issue.number) && issue.number > 0 &&
+    (isWorkflowBot(issue) || ["OWNER", "MEMBER", "COLLABORATOR"].includes(issue.author_association)) &&
+    typeof issue.body === "string" && issue.body.split(/\r?\n/, 1)[0] === marker
+  ).map(issue => issue.number);
+}
+
 function newIssue(title, body, lbl) {
   return act(`open issue "${title}" (${lbl})`, () => createRoutedIssue({
     repository: REPO, title, body, route: lbl,
@@ -447,6 +457,12 @@ function advanceContract(pr) {
     if (step === "signoff") { comment(pr.number, `${requestMarker("signoff")}\n**[Kiran — Project Manager]** Review complete. Arjun (AI CPTO) signs off on #${issue}.`); label(issue, ["ai:tests-signoff"]); return wake(issue); }
     if (step === "block") { label(issue, ["ai:blocked"]); return comment(pr.number, "**[Kiran — Project Manager]** Sign-off still asks for changes after the fix round. Paused for the founder (`ai:blocked`)."); }
     if (step === "wait") return log(`#${pr.number}: waiting for QA verdicts`);
+  }
+  if (!DRY) {
+    const existing = findBuildIssues(apiItems("issues?state=all&per_page=100", ".[]"), pr.number);
+    if (existing.length) {
+      return log(`#${pr.number}: build issue already exists (${existing.map(n => `#${n}`).join(", ")}). Reconcile its dispatch before retrying.`);
+    }
   }
   const n = newIssue(`Build: ${pr.title.replace(/^Contract:\s*/i, "")} (stacked on #${pr.number})`, buildIssueBody({ pr: pr.number, branch: pr.headRefName, slug, docsFolder: cfg().docsFolder }), "ai:build");
   comment(pr.number, `<!-- ${MARK.buildFor} ${pr.number} ${pr.headRefOid} -->\n**[Kiran — Project Manager]** Locked tests are in${cfg().raci?.["ai:tests"] ? " and signed off" : ""}. Build issue ${n ? `#${n}` : "(opened)"} assigned to Dev, with the full handover chain in \`${cfg().docsFolder}/${slug}/handoffs/\`.`);
