@@ -15,7 +15,7 @@ const raw=p=>readFileSync(p,'utf8'),json=p=>JSON.parse(raw(p)),get=p=>json(join(
 const save=(p,v)=>{const t=join(root,p);mkdirSync(dirname(t),{recursive:true});writeFileSync(t,typeof v==='string'?v:JSON.stringify(v,null,2)+'\n')};
 const exact=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===[...keys].sort().join(',');
 const compact=x=>({status:x.status,counts:x.counts,candidateHash:x.candidateHash,lockedTestHash:x.lockedTestHash,exitCode:x.exitCode,image:x.image});
-const report={caseId:'Q-016',requestId:'Q016-review-lightning-compact-20261129-15',runId,priorRun:PRIOR,artifactHash:ART,author:A,repairAuthor:P,reviewer:R,newInferenceCalls:0,regenerated:false,qualification:false,productionReady:false,paidFallback:false,eligible:false,status:'blocked',score:0};
+const report={caseId:'Q-016',requestId:'Q016-review-lightning-direct-20261129-16',runId,priorRun:PRIOR,artifactHash:ART,author:A,repairAuthor:P,reviewer:R,newInferenceCalls:0,regenerated:false,qualification:false,productionReady:false,paidFallback:false,eligible:false,status:'blocked',score:0};
 function checkReceipt(r,model,hash){return r&&r.status==='accepted'&&r.httpStatus===200&&r.reportedModel===model&&r.finishReason==='stop'&&r.usage?.cost===0&&r.rawHash===hash}
 try{
  const request=json('trial/concept-role-loop/q016-dev-review-request.json');
@@ -42,7 +42,7 @@ try{
   const input={artifactHash:ART,criteria:cs,evidence:ev};
   save('review/packet-'+part+'.json',input);
   const prompt='Independent QA. Review only the four supplied criteria against the exact actual evidence. Return one compact JSON object only; no analysis, reasoning narrative, markdown or fences. Exact shape: {artifactHash,checks:[{id,pass,reason,evidence}],independentChallenge}. Copy the exact artifactHash and four criterion IDs in order. Use a boolean pass; keep each reason to 15-80 characters and the independentChallenge to 40-100 characters; cite only E1..E8. Do not infer missing evidence or claim production readiness. Evidence: '+JSON.stringify(input);
-  const rr=await materializeFiles({root:join(root,'independent-'+part),requiredPaths:['review.json'],steps:[{path:'review.json',format:'json_object',maxTokens:1200}],model:R,outputBudget:1200,scope:canonicalHash(input),buildPrompt:()=>prompt,invoke:args=>{report.newInferenceCalls++;return invokeFreeKilo({...args,allowed:[R]})}});
+  const rr=await materializeFiles({root:join(root,'independent-'+part),requiredPaths:['review.json'],steps:[{path:'review.json',format:'json_object',maxTokens:1200}],model:R,outputBudget:1200,scope:canonicalHash(input),buildPrompt:()=>prompt,invoke:args=>{report.newInferenceCalls++;return invokeFreeKilo({...args,allowed:[R],disableThinking:true,jsonObject:true})}});
   const v=JSON.parse(rr.files[0].content);
   if(!exact(v,['artifactHash','checks','independentChallenge'])||v.artifactHash!==ART||!Array.isArray(v.checks)||v.checks.length!==4||typeof v.independentChallenge!=='string'||v.independentChallenge.length<40||v.independentChallenge.length>500||!v.checks.every((x,i)=>exact(x,['id','pass','reason','evidence'])&&x.id===cs[i].id&&typeof x.pass==='boolean'&&typeof x.reason==='string'&&x.reason.length>=15&&x.reason.length<=300&&typeof x.evidence==='string'&&x.evidence.split(',').every(y=>/^E[1-8]$/.test(y.trim()))))throw Error('independent review schema/evidence binding invalid part '+part);
   checks.push(...v.checks);challenges.push(v.independentChallenge);save('review/decision-'+part+'.json',v);
