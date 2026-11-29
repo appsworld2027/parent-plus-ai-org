@@ -56,7 +56,7 @@ function lexicalTokens(source) {
     }
     // Treat conventional regex literals in expression-start positions as opaque.
     // Division and dynamic templates are not fully parsed by this heuristic.
-    if (c === "/" && (!tokens.length || ["=", "(", "[", "{", ",", ":", ";", "return"].includes(tokens.at(-1).value))) {
+    if (c === "/" && (!tokens.length || ["=", "(", "[", "{", ",", ":", ";", "return", "!", "&", "|", "?", "~", "^", "typeof", "void", "delete", "throw", "case", "yield", "await", "in", "instanceof"].includes(tokens.at(-1).value))) {
       const from = i++; let inClass = false;
       while (i < source.length && source[i] !== "\n" && source[i] !== "\r") {
         if (source[i] === "\\") { i += 2; continue; }
