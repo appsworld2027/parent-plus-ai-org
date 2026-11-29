@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildPack } from "../scripts/onboarding-pack.mjs";
@@ -105,9 +105,10 @@ test("pause reports the actual free-provider/quota condition without suggesting 
 });
 
 test("every canonical worker stage points to a pinned, existing Superpowers method without expanding authority", () => {
+  const policy = JSON.parse(readFileSync(new URL("../governance/STAGE_METHODS.json", import.meta.url), "utf8"));
   for (const [stage, slug] of Object.entries(STAGE_ROLE)) {
     const skill = STAGE_SUPERPOWERS[stage];
-    assert.ok(skill, stage);
+    assert.equal(skill, policy.stages[stage].skill, stage);
     assert.ok(existsSync(new URL("../.ai/skills/superpowers/" + skill + "/SKILL.md", import.meta.url)), skill);
     const prompt = buildPrompt({agent:{slug,name:"Test role",role:"Test role"}, stage, number:1, isPR:false, repo:"example/synthetic", toolMode:"readonly"});
     assert.ok(prompt.includes(".ai-org-handbook/.ai/skills/superpowers/" + skill + "/SKILL.md"));
@@ -254,4 +255,11 @@ test("A-15 worker workflow shares path configuration across route, acceptance an
     const syntax = spawnSync("bash", ["-n"], { input: step.run, encoding: "utf8" });
     assert.equal(syntax.status, 0, step.name + ": " + syntax.stderr);
   }
+});
+
+test("A-15 nested product doc path is substituted exactly once",()=>{
+  const p=buildPrompt({agent:{name:"Dev",role:"Builder",slug:"dev-coder"},number:9,isPR:false,repo:"example/second-product",stage:"ai:build",featureSlug:"demo",docsFolder:"docs/product/team"});
+  assert.match(p,/Product contract root for this run: docs\/product\/team\./);
+  assert.match(p,/docs\/product\/team\/demo\/handoffs\//);
+  assert.doesNotMatch(p,/docs\/product\/team\/team/);
 });

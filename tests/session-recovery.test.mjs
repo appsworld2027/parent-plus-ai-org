@@ -102,3 +102,11 @@ test('latest malformed checkpoint is rejected, not silently replaced by an older
   assert.throws(()=>latestProgrammeCheckpoint([{id:9,body:'<!-- ai-org:programme-recovery-v1\n{}\n-->'},comment(pointer,8)]),/invalid/)
   assert.throws(()=>latestProgrammeCheckpoint([]),/missing/)
 })
+
+test('newer unassessed programme comments require refreshed recovery evidence; pointer text grants no authority',()=>{
+  assert.throws(()=>latestProgrammeCheckpoint([comment(pointer,8),{id:9,body:"new release hold"}]),/Newer unassessed programme comments/)
+  const x=validateProgrammeRecovery(input);
+  assert.equal(x.reportedNextAction,pointer.nextAction);
+  assert.match(x.nextActionAuthority,/unverified comment/);
+  assert.equal(x.nextAction,undefined);
+})

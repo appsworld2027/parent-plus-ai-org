@@ -1,5 +1,6 @@
 // Tests for scripts/loop.mjs pure logic (AI Org outer loop). Run: node --test tests/loop.test.mjs
 import { test } from "node:test";
+import { renderVerifiedReport, discoveryFeatureSlug } from "../scripts/verify-discovery-output.mjs";
 import assert from "node:assert/strict";
 import { parseCommand, isFounder, latestVerdict, verdictEvidence, hasIndependentApproval, failRounds, checksState, latestRequiredWorkflow, parseAcceptance, nextBacklogItem, slugOfBranch, demoPack, contractState, gateDecision, qaChainStep, gateStatusSince, buildIssueBody, fixIssueBody, discoveryIssueBody, MARK } from "../scripts/loop.mjs";
 
@@ -65,15 +66,24 @@ test("demoPack is founder-readable and carries the marker, commands and AC table
   assert.match(d, /tell your AI assistant/); assert.doesNotMatch(d, /reply on this PR|notification email/);
   assert.ok(d.indexOf("https://p.vercel.app") < d.indexOf("| AC |"), "the Vercel link comes first");
 });
-test("contractState: ready only when Maya's marker is newer than the founder's last /changes", () => {
+const BOT={login:"github-actions[bot]",type:"Bot"};
+const verifiedPair = (id, slug, head, at="2026-11-28T12:00:00Z", description="Contract summary") => {
+  const candidate={id:id-1,body:description+"\n<!-- ai-org:contract-candidate "+slug+" -->",user:BOT,created_at:at};
+  const ready={id,body:renderVerifiedReport({ok:true,slug,head,commentId:String(candidate.id)},[candidate]),user:BOT,created_at:at};
+  return [candidate,ready];
+};
+test("contractState: ready only when verified workflow evidence is newer than the founder's last /changes", () => {
   const F = ["appsworld2027"], who = { login: "appsworld2027" };
-  const ready = (at) => ({ created_at: at, body: `x\n<!-- ${MARK.contractReady} fees -->`, user: { login: "github-actions[bot]" }, author_association: "NONE" });
-  const changes = (at, u = who, a = "OWNER") => ({ created_at: at, body: "/changes fix it", user: u, author_association: a });
-  assert.deepEqual(contractState([], F), { slug: null, ready: false });
-  assert.deepEqual(contractState([ready("2026-11-22T19:00:00Z")], F), { slug: "fees", ready: true });
-  assert.equal(contractState([ready("2026-11-22T19:00:00Z"), changes("2026-11-23T03:47:00Z")], F).ready, false);
-  assert.equal(contractState([ready("2026-11-22T19:00:00Z"), changes("2026-11-23T03:47:00Z"), ready("2026-11-23T03:49:00Z")], F).ready, true);
-  assert.equal(contractState([ready("2026-11-22T19:00:00Z"), changes("2026-11-23T03:47:00Z", { login: "stranger" }, "NONE")], F).ready, true, "non-founders cannot reopen a contract");
+  const head="a".repeat(40), changedHead="b".repeat(40);
+  const first=verifiedPair(2,"fees",head,"2026-11-22T19:00:00Z");
+  const next=verifiedPair(5,"fees",changedHead,"2026-11-23T03:49:00Z");
+  const changes = (at, u = who, a = "OWNER") => ({ id:3,created_at: at, body: "/changes fix it", user: u, author_association: a });
+  assert.deepEqual(contractState([], F, "fees"), { slug: null, ready: false,head:null });
+  assert.deepEqual(contractState(first, F, "fees"), { slug: "fees", ready: true,head });
+  assert.equal(contractState([...first, changes("2026-11-23T03:47:00Z")], F, "fees").ready, false);
+  assert.equal(contractState([...first, changes("2026-11-23T03:47:00Z"), ...next], F,"fees").ready, true);
+  assert.equal(contractState([...first, changes("2026-11-23T03:47:00Z", { login: "stranger" }, "NONE")], F,"fees").ready, true, "non-founders cannot reopen a contract");
+  assert.equal(contractState([...first, changes("2026-11-23T03:47:00Z"), ...verifiedPair(5,"fees",head,"2026-11-23T03:49:00Z")], F,"fees").ready,false,"replayed head cannot reset a revision");
 });
 test("issue bodies route to the right agent and keep the hard rules", () => {
   const b = buildIssueBody({ pr: 41, branch: "ai/contract-x", slug: "x" });
@@ -81,7 +91,7 @@ test("issue bodies route to the right agent and keep the hard rules", () => {
   const f = fixIssueBody({ pr: 41, branch: "ai/contract-x", slug: "x", text: "bigger", author: "appsworld2027", n: 1 });
   assert.match(f, /Owner: Dev/); assert.match(f, /bigger/); assert.match(f, /NEVER touch `e2e\/acceptance\/`/);
   const d = discoveryIssueBody({ slug: "x", title: "Thing", ref: "M2-1" });
-  assert.match(d, /^Owner: Maya/); assert.match(d, /ai-org:contract-ready x/); assert.match(d, /ai:founder-decision/);
+  assert.match(d, /^Owner: Maya/); assert.match(d, /ai-org:contract-candidate x/); assert.match(d, /ai:founder-decision/);
   assert.match(d, /NEVER commit to `main`/);
 });
 test("gateDecision: build only on a green acceptance gate; retry twice, then block", () => {
@@ -219,22 +229,22 @@ test("founder synchronization reconciles the current decision cycle", async () =
     id, body, user: { login }, author_association: association,
     created_at: `2026-11-28T12:00:${String(id).padStart(2, "0")}Z`
   });
-  const ready = entry(3, "maya", "<!-- ai-org:contract-ready demo -->");
+  const ready = verifiedPair(3,"demo","a".repeat(40),"2026-11-28T12:00:03Z");
   const a = entry(4, "Alice", "/approve");
   const b = entry(5, "Bob", "/changes: revise plan");
-  const state = (list) => founderDecisionState(list, found, "contract");
-  assert.equal(state([ready, a]).conflict, false);
-  assert.equal(state([ready, a, b]).conflict, true);
-  assert.deepEqual(state([b, ready, a]).directions.map(d => d.id), [4, 5]);
-  assert.equal(state([ready, a, entry(5, "Bob", "/approve")]).conflict, false);
-  assert.equal(state([ready, a, entry(5, "Bob", "/stop")]).conflict, true);
-  assert.equal(state([ready, a, entry(5, "Bob", "/changes", "NONE")]).conflict, false);
-  assert.equal(state([entry(1, "Bob", "/changes"), ready, a]).conflict, false);
-  assert.equal(state([ready, a, b, entry(6, "alice", "/changes: revise plan")]).conflict, false);
-  assert.deepEqual(state([ready, a, b, entry(6, "alice", "/changes: revise plan")]).directions.map(d => d.id), [5, 6]);
-  assert.equal(state([ready, entry(4, "Alice", "/changes: one"), entry(5, "Bob", "/changes: two")]).conflict, true);
-  assert.equal(state([ready, a, b, entry(6, "maya", "<!-- ai-org:contract-ready demo -->"), entry(7, "Alice", "/approve")]).conflict, false);
-  assert.equal(founderDecisionState([entry(1, "Bob", "/changes"), entry(2, "sam", "<!-- ai-org:demo-pack -->"), a], found, "demo").conflict, false);
+  const state = (list) => founderDecisionState(list, found, "contract","demo");
+  assert.equal(state([...ready, a]).conflict, false);
+  assert.equal(state([...ready, a, b]).conflict, true);
+  assert.deepEqual(state([b, ...ready, a]).directions.map(d => d.id), [4, 5]);
+  assert.equal(state([...ready, a, entry(5, "Bob", "/approve")]).conflict, false);
+  assert.equal(state([...ready, a, entry(5, "Bob", "/stop")]).conflict, true);
+  assert.equal(state([...ready, a, entry(5, "Bob", "/changes", "NONE")]).conflict, false);
+  assert.equal(state([entry(1, "Bob", "/changes"), ...ready, a]).conflict, false);
+  assert.equal(state([...ready, a, b, entry(6, "alice", "/changes: revise plan")]).conflict, false);
+  assert.deepEqual(state([...ready, a, b, entry(6, "alice", "/changes: revise plan")]).directions.map(d => d.id), [5, 6]);
+  assert.equal(state([...ready, entry(4, "Alice", "/changes: one"), entry(5, "Bob", "/changes: two")]).conflict, true);
+  assert.equal(state([...ready, a, b, ...verifiedPair(7,"demo","b".repeat(40),"2026-11-28T12:00:07Z"), entry(8, "Alice", "/approve")]).conflict, false);
+  assert.equal(founderDecisionState([entry(1, "Bob", "/changes"), {...entry(2, "github-actions[bot]", "<!-- ai-org:demo-pack -->"),user:BOT}, a], found, "demo").conflict, false);
 });
 
 test("founder conflict blocks the actual controller command before transitions", async () => {
@@ -258,31 +268,72 @@ const f = JSON.parse(process.env.FOUNDER_FIXTURE);
 const a = process.argv.slice(2);
 if (a[0] === "api" && a[1] === "--paginate") console.log(f.history.map(x => JSON.stringify(x)).join("\\n"));
 else if (a[0] === "api" && a[1].includes("issues/comments/")) console.log(JSON.stringify(f.current));
-else if (a[0] === "api" && a[1].endsWith("issues/101")) console.log(JSON.stringify(f.isPR ? {labels:[{name:"ai:founder-test"}],pull_request:{}} : {labels:[{name:"ai:founder-decision"}]}));
+else if (a[0] === "api" && a[1].endsWith("issues/101")) console.log(JSON.stringify(f.isPR ? {labels:[{name:"ai:founder-test"}],pull_request:{}} : {labels:[{name:f.label||"ai:founder-decision"}],title:"Discovery: demo [demo]",body:"Feature slug: demo"}));
+else if (a[0] === "api" && a[1].endsWith("git/ref/heads/ai/contract-demo")) console.log(JSON.stringify({ref:"refs/heads/ai/contract-demo",object:{type:"commit",sha:f.head||"a".repeat(40)}}));
 else if (a[0] === "api" && a[1].includes("issues/101/comments?")) console.log(JSON.stringify(f.history));
 else { console.error("unexpected GitHub operation", a); process.exit(3); }
 `, { mode: 0o755 });
-    const ready = entry(3, "maya", "<!-- ai-org:contract-ready demo -->");
+    const ready = verifiedPair(3,"demo","a".repeat(40),"2026-11-28T12:00:03Z");
     const a = entry(4, "alice", "/approve");
     const b = entry(5, "bob", "/changes: revise plan");
-    const execute = (current, history, isPR = false) => execFileSync(process.execPath, [controller, "command", "--repo", "test/fixture", "--dry-run"], {
-      cwd: root, encoding: "utf8", env: { PATH: `${root}:${process.env.PATH}`, COMMENT_ID: String(current.id), FOUNDER_FIXTURE: JSON.stringify({ current, history, isPR }) }
+    const execute = (current, history, isPR = false, extra = {}) => execFileSync(process.execPath, [controller, "command", "--repo", "test/fixture", "--dry-run"], {
+      cwd: root, encoding: "utf8", env: { PATH: `${root}:${process.env.PATH}`, COMMENT_ID: String(current.id), FOUNDER_FIXTURE: JSON.stringify({ current, history, isPR, ...extra }) }
     });
-    const conflict = execute(a, [ready, a, b]);
+    const conflict = execute(a, [...ready, a, b]);
     assert.match(conflict, /Founder directions differ/);
     assert.doesNotMatch(conflict, /labels|dispatch|wake|merge/);
-    const seen = execute(b, [ready, a, b, entry(6,"bot","<!-- ai-org:founder-conflict 4,5 -->")]);
+    const seen = execute(b, [...ready, a, b, entry(6,"bot","<!-- ai-org:founder-conflict 4,5 -->")]);
     assert.match(seen, /founder conflict already recorded/);
     const aligned = entry(6, "bob", "/approve");
-    assert.match(execute(b, [ready, a, b, aligned]), /obsolete founder direction/);
-    const approved = execute(aligned, [ready, a, b, aligned]);
+    assert.match(execute(b, [...ready, a, b, aligned]), /obsolete founder direction/);
+    const approved = execute(aligned, [...ready, a, b, aligned]);
     assert.match(approved, /labels \+\[ai:tests\]/);
     assert.doesNotMatch(approved, /Founder directions differ/);
-    const demo = entry(3, "sam", "<!-- ai-org:demo-pack -->");
+    assert.match(execute(aligned,[...ready,a,b,aligned],false,{head:"b".repeat(40)}),/approval held; current verified contract evidence unavailable/);
+    assert.doesNotMatch(execute(aligned,[...ready,a,b,aligned],false,{label:"ai:discovery"}),/labels \+\[ai:tests\]/,"accepted revisions cannot reuse stale readiness");
+    const spoof={...entry(3,"random-user",ready[1].body),user:{login:"random-user",type:"User"}};
+    assert.doesNotMatch(execute(a,[ready[0],spoof,a]),/labels \+\[ai:tests\]/);
+    assert.match(execute(a,[...ready,a,b,{...entry(6,"random-user","<!-- ai-org:contract-ready demo -->"),user:{login:"random-user",type:"User"}}]),/Founder directions differ/);
+    const demo = {...entry(3, "github-actions[bot]", "<!-- ai-org:demo-pack -->"),user:BOT};
     const releaseConflict = execute(a, [demo, a, b], true);
     assert.match(releaseConflict, /Founder directions differ/);
     assert.doesNotMatch(releaseConflict, /labels|dispatch|wake|merge/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("quoted candidate markers and arbitrary user ready markers never unlock contracts", () => {
+  const candidate = {id:10,body:"Do not emit ai-org:contract-ready wrong-feature.\n<!-- ai-org:contract-candidate test-feature -->",user:{login:"github-actions[bot]",type:"Bot"},created_at:"2026-11-29T10:00:00Z"};
+  const spoof = {id:11,body:"<!-- ai-org:contract-ready test-feature -->",user:{login:"random-user",type:"User"},created_at:"2026-11-29T10:01:00Z"};
+  assert.equal(contractState([candidate], [], "test-feature").ready,false);
+  assert.equal(contractState([candidate,spoof], [], "test-feature").ready,false);
+});
+test("discovery assignment explicitly binds the feature slug and delegates publication",()=>{
+  const b=discoveryIssueBody({slug:"test-feature",title:"Test feature"});
+  assert.match(b,/^Feature slug: test-feature$/m);
+  assert.match(b,/<!-- ai-org:contract-candidate test-feature -->/);
+  assert.doesNotMatch(b,/<!-- ai-org:contract-ready /);
+  assert.match(b,/workflow verifies/);
+});
+test("untrusted markers cannot clear a founder conflict",async()=>{
+  const {founderDecisionState}=await import("../scripts/loop.mjs");
+  const f=["alice","bob"];
+  const c=(id,login,body)=>({id,user:{login,type:"User"},author_association:"MEMBER",body,created_at:"2026-11-29T10:00:00Z"});
+  assert.equal(founderDecisionState([c(1,"alice","/approve"),c(2,"bob","/changes revise"),c(3,"random","<!-- ai-org:contract-ready test-feature -->")],f,"contract","test-feature").conflict,true);
+  assert.equal(founderDecisionState([c(1,"alice","/approve"),c(2,"bob","/changes revise"),c(3,"random","<!-- ai-org:demo-pack -->")],f,"demo").conflict,true);
+});
+
+test("legacy workflow-produced ready reports still work only with matching assignment and candidate evidence",()=>{
+  const head="a".repeat(40);
+  const [candidate,ready]=verifiedPair(2,"test-feature",head);
+  assert.equal(contractState([candidate,ready],[],"test-feature").ready,true);
+  assert.equal(contractState([ready],[],"test-feature").ready,false);
+  assert.equal(contractState([candidate,ready],[],"wrong-feature").ready,false);
+  assert.equal(contractState([candidate,{...ready,body:ready.body+"\nmore content"}],[],"test-feature").ready,false);
+  assert.equal(contractState([{...candidate,body:"altered\n<!-- ai-org:contract-candidate test-feature -->"},ready],[],"test-feature").ready,false);
+  assert.equal(discoveryFeatureSlug({body:"Feature slug: demo"}),"demo");
+  assert.equal(discoveryFeatureSlug({body:"Feature slug: demo\nFeature slug: wrong"}),"");
+  assert.equal(discoveryFeatureSlug({body:"Stage: discovery — backlog item `demo` (M2)",title:"Discovery: Demo [demo]"}),"demo");
+  assert.equal(discoveryFeatureSlug({body:"Stage: discovery — backlog item `demo`",title:"Discovery: Demo [wrong]"}),"");
 });

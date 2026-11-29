@@ -27,5 +27,5 @@ try{
   ])
   if([agents,charter,standard,decisions].some(x=>!x.text.trim()))throw Error('Authoritative source empty')
   const result=validateProgrammeRecovery({checkpoint,issue,mainSha:main.commit.sha,pr,run,ledger:ledger.text})
-  console.log(JSON.stringify({...result,authoritySources:[agents.sha,charter.sha,standard.sha,decisions.sha],newerComments:comments.some(c=>c.id>checkpoint.commentId),writes:'none',ownerAuthority:'retrieve live Parent Plus owner sources before Parent Plus work'},null,2))
+  console.log(JSON.stringify({...result,authoritySources:[agents.sha,charter.sha,standard.sha,decisions.sha],newerComments:false,writes:'none',ownerAuthority:'retrieve live Parent Plus owner sources before Parent Plus work'},null,2))
 }catch(e){console.error('RECOVERY HOLD: '+String(e.message).slice(0,300));process.exitCode=1}

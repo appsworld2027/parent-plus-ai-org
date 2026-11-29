@@ -35,7 +35,7 @@ on:
         type: string
         default: ""
       feature_slug:
-        description: Optional stable feature slug; blank during initial discovery
+        description: Optional feature slug; for standard discovery must match the issue assignment
         required: false
         type: string
         default: ""
@@ -151,6 +151,14 @@ jobs:
           if [ -z "$FEATURE_SLUG" ]; then
             FEATURE_SLUG=$(sed -nE 's/^[[:space:]]*Feature slug:[[:space:]]*([a-z0-9]+(-[a-z0-9]+)*)[[:space:]]*$/\1/p' /tmp/body.md | head -1)
           fi
+          if [ "$TOOL_MODE" = "standard" ] && [ "$STAGE" = "ai:discovery" ]; then
+            ASSIGNED_SLUG=$(node .ai-org-handbook/scripts/verify-discovery-output.mjs slug /tmp/item.json) || { echo "::error::Standard discovery requires an unambiguous stable issue feature slug."; exit 1; }
+            if [ -n "$INPUT_FEATURE_SLUG" ] && [ "$INPUT_FEATURE_SLUG" != "$ASSIGNED_SLUG" ]; then
+              echo "::error::Feature slug override does not match the discovery issue assignment."
+              exit 1
+            fi
+            FEATURE_SLUG="$ASSIGNED_SLUG"
+          fi
           if [ -n "$FEATURE_SLUG" ] && ! [[ "$FEATURE_SLUG" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
             echo "::error::Invalid feature slug: $FEATURE_SLUG"
             exit 1
@@ -210,7 +218,7 @@ jobs:
         if: steps.router.outputs.action == 'run'
         shell: bash --noprofile --norc {0}
         env:
-          STAGE: ${{ steps.item.outputs.stage }}
+          STAGE: ${{ steps.router.outputs.stage }}
           ROLE: ${{ steps.router.outputs.role }}
           SEAT: ${{ steps.router.outputs.seat }}
           TOOL_MODE: ${{ inputs.tool_mode }}
@@ -229,6 +237,7 @@ jobs:
           if [ -z "$SLUG" ]; then
             SLUG=$(jq -r '.title' /tmp/item.json | sed -nE 's/.*\[([a-z0-9-]+)\]$/\1/p')
           fi
+          [ "$STAGE" != "ai:discovery" ] || [ -z "$FEATURE_SLUG" ] || SLUG="$FEATURE_SLUG"
           [ -n "$SLUG" ] || SLUG="$FEATURE_SLUG"
           FEATURE=""
           if [ -n "$SLUG" ] && git ls-remote --exit-code --heads origin "ai/contract-$SLUG" >/dev/null 2>&1; then
@@ -292,7 +301,7 @@ jobs:
           AGENT_NAME: ${{ steps.router.outputs.agent_name }}
           AGENT_ROLE: ${{ steps.router.outputs.agent_role }}
           METHOD_ROLE: ${{ steps.router.outputs.role }}
-          STAGE: ${{ steps.item.outputs.stage }}
+          STAGE: ${{ steps.router.outputs.stage }}
           TOOL_MODE: ${{ inputs.tool_mode }}
           FEATURE_SLUG: ${{ steps.item.outputs.feature_slug }}
           STAGE_OVERRIDE: ${{ inputs.stage_override }}
@@ -455,7 +464,10 @@ jobs:
             fi
           fi
           if [ "$TOOL_MODE" = "standard" ] && [ "$STAGE" = "ai:discovery" ]; then
+            ASSIGNED_SLUG=$(node .ai-org-handbook/scripts/verify-discovery-output.mjs slug /tmp/item.json) || { echo "::error::Discovery feature assignment unavailable"; touch /tmp/agent-logs/incomplete; exit 1; }
+            [ "$FEATURE_SLUG" = "$ASSIGNED_SLUG" ] || { echo "::error::Discovery feature slug mismatch"; touch /tmp/agent-logs/incomplete; exit 1; }
             gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/discovery-comments-before.json || { echo "::error::Discovery baseline comments unavailable"; exit 1; }
+            node .ai-org-handbook/scripts/verify-discovery-output.mjs snapshot "$FEATURE_SLUG" > /tmp/discovery-contract-before.json || { echo "::error::Discovery baseline contract unavailable"; touch /tmp/agent-logs/incomplete; exit 1; }
             PROMPT="$PROMPT
           Discovery publication rule (overrides older issue or handbook marker instructions): deliver the complete product contract, commit and push SUMMARY.md, ACCEPTANCE.md, PRODUCT_THINKING.md to ai/contract-<slug>. Publish your substantive report with the footer <!-- ai-org:contract-candidate <slug> --> using the actual slug. Do not publish contract-ready or alter stage labels; the workflow verifies the remote files and publishes readiness. Do not stop at a recap."
           fi
@@ -625,7 +637,7 @@ jobs:
           set -euo pipefail
           cd "$GITHUB_WORKSPACE"
           gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/discovery-comments-after.json || { touch /tmp/agent-logs/incomplete; exit 1; }
-          node .ai-org-handbook/scripts/verify-discovery-output.mjs /tmp/discovery-comments-before.json /tmp/discovery-comments-after.json "$FEATURE_SLUG" /tmp/discovery-verified-report.md > /tmp/agent-logs/discovery-proof.json || { cat /tmp/agent-logs/discovery-proof.json; touch /tmp/agent-logs/incomplete; exit 1; }
+          node .ai-org-handbook/scripts/verify-discovery-output.mjs /tmp/discovery-comments-before.json /tmp/discovery-comments-after.json "$FEATURE_SLUG" /tmp/discovery-verified-report.md /tmp/discovery-contract-before.json > /tmp/agent-logs/discovery-proof.json || { cat /tmp/agent-logs/discovery-proof.json; touch /tmp/agent-logs/incomplete; exit 1; }
           cat /tmp/agent-logs/discovery-proof.json | tee -a "$GITHUB_STEP_SUMMARY"
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/discovery-verified-report.md || { touch /tmp/agent-logs/incomplete; exit 1; }
       - name: Save agent logs

@@ -257,23 +257,10 @@ const ROLE_QUALITY_METHOD = Object.freeze({
 });
 
 // Stage-specific pinned Superpowers methods; scope and founder charter still win.
-export const STAGE_SUPERPOWERS = Object.freeze({
-  "ai:discovery": "brainstorming",
-  "ai:plan": "writing-plans",
-  "ai:lane-a": "writing-plans",
-  "ai:lane-b": "writing-plans",
-  "ai:design": "brainstorming",
-  "ai:database": "test-driven-development",
-  "ai:integration": "test-driven-development",
-  "ai:tests": "test-driven-development",
-  "ai:tests-review": "verification-before-completion",
-  "ai:tests-signoff": "verification-before-completion",
-  "ai:build": "test-driven-development",
-  "ai:fix": "systematic-debugging",
-  "ai:qa": "verification-before-completion",
-  "ai:review": "verification-before-completion",
-  "ai:release-ops": "verification-before-completion"
-});
+const STAGE_METHOD_POLICY = JSON.parse(readFileSync(new URL("../governance/STAGE_METHODS.json", import.meta.url), "utf8"));
+export const STAGE_SUPERPOWERS = Object.freeze(Object.fromEntries(
+  Object.entries(STAGE_METHOD_POLICY.stages).map(([stage, entry]) => [stage, entry.skill])
+));
 
 export function buildPrompt({ agent, number, isPR, repo, stage = "", toolMode = "standard", featureSlug = "", executionStrategy = null, docsFolder = DEFAULT_PRODUCT_DOCS_FOLDER }) {
   const kind = isPR ? "pull request" : "issue";
@@ -283,7 +270,7 @@ export function buildPrompt({ agent, number, isPR, repo, stage = "", toolMode = 
   docsFolder = normalizeProductDocsFolder(docsFolder);
   return [
     `You are ${agent.name}, the ${agent.role} of the AppsWorld AI Organization, running as a background worker in GitHub Actions on ${repo}.`,
-    `Product contract root for this run: ${docsFolder}. Use this root for contract documents and handovers; shared handbook example paths are defaults.`,
+    `Product contract root for this run: docs/product. Use this root for contract documents and handovers; shared handbook example paths are defaults.`,
     `1. Read the onboarding pack first. It contains your role card and RACI. Consult only relevant sections of the canonical role file .ai-org-handbook/org/agents/${agent.slug}.md${extra} and the Founder Operating Charter when needed; do not load entire handbooks or reread the role card.`,
     `1a. Feature slug: ${featureSlug || "not assigned"}. Never use literal "_none_". If no valid feature slug is assigned, do not create a handoff or write under docs/product/_none_.`,
     `2. Read ${kind} #${number} metadata and body only using ${cli} view ${number} --json title,body,labels,assignees. Read comments only when a retry or explicit task requires history.`,
@@ -307,7 +294,7 @@ export function buildPrompt({ agent, number, isPR, repo, stage = "", toolMode = 
     ...(toolMode !== "readonly" && stage === "ai:tests-review" ? ["", challengeBrief(number)] : []),
     ...(toolMode !== "readonly" && stage === "ai:tests-signoff" ? ["", signoffBrief(number)] : []),
     ...(toolMode !== "readonly" && (stage === "ai:build" || stage === "ai:fix") && !isPR ? ["", buildBrief(number)] : []),
-  ].join("\n").replaceAll("docs/product/", `${docsFolder}/`);
+  ].join("\n").replaceAll(/docs\/product(?=\/|\.)/g, docsFolder);
 }
 
 export const PAUSE_MARKER = "<!-- ai-org:paused -->";

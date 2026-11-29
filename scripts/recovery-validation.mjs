@@ -43,6 +43,7 @@ export function latestProgrammeCheckpoint(comments) {
   const latest = comments.filter(x => typeof x?.body === 'string' && x.body.includes(marker))
     .sort((a,b) => Number(b.id)-Number(a.id))[0]
   if (!latest) throw Error('Programme recovery pointer missing')
+  if (comments.some(c=>Number(c?.id)>Number(latest.id))) throw Error('Newer unassessed programme comments; review them and refresh the checkpoint')
   const start = latest.body.indexOf(marker) + marker.length
   const end = latest.body.indexOf('-->', start)
   if (end === -1) throw Error('Programme recovery pointer malformed')
@@ -57,7 +58,7 @@ export function latestProgrammeCheckpoint(comments) {
       !['completed','in_progress','queued'].includes(pointer.run.status) ||
       (pointer.run.status === 'completed' ? !['success','failure','cancelled','timed_out','neutral','skipped','action_required','stale'].includes(pointer.run.conclusion) : pointer.run.conclusion !== null) ||
       typeof pointer.nextAction !== 'string' || !pointer.nextAction.trim()) throw Error('Programme recovery pointer invalid')
-  return { pointer, commentId: latest.id, commentUrl: latest.html_url ?? latest.url ?? null }
+  return { pointer, commentId: latest.id, commentUrl: latest.html_url ?? latest.url ?? null, commentAuthor: latest.user?.login ?? null }
 }
 export function qualificationLedgerState(markdown) {
   if (typeof markdown !== 'string') throw Error('Qualification ledger unavailable')
@@ -82,6 +83,6 @@ export function validateProgrammeRecovery({checkpoint, issue, mainSha, pr, run, 
   const matrix=qualificationLedgerState(ledger)
   if (matrix.total!==p.total || matrix.passed!==p.passed || (matrix.passed < matrix.total && (!matrix.cases.has(p.nextCase) || /^PASS\b/.test(matrix.cases.get(p.nextCase))))) throw Error('Qualification count or next case conflicts with ledger')
   return { outcome:'verified-recovery-pointer', programme:82, currentMain:mainSha, draftPr:p.pr, headSha:p.headSha,
-    run:p.run, passed:matrix.passed, total:matrix.total, nextCase:p.nextCase, nextAction:p.nextAction,
-    sourceComment:checkpoint.commentUrl, qualification:false, productionReady:false }
+    run:p.run, passed:matrix.passed, total:matrix.total, nextCase:p.nextCase, reportedNextAction:p.nextAction, nextActionAuthority:"unverified comment; reconcile with current founder/owner direction before acting",
+    sourceComment:checkpoint.commentUrl, sourceCommentAuthor:checkpoint.commentAuthor ?? null, qualification:false, productionReady:false }
 }
