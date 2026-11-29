@@ -34,7 +34,7 @@ const acceptanceFixture = `# Acceptance — f010-quality-drift
 
 ## A04 — Deleted assertion-bearing test without app import
 **Setup:** Delete an assertion-bearing test file without app import.
-**Expected:** Reject regardless of measured coverage.
+**Expected:** Reject regardless of measured app coverage.
 **Evidence needed:** Exact ordinary and delivery PR red/green fixtures.
 
 ## A05 — Lower supported configured coverage floor
