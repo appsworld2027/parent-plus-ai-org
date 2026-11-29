@@ -1,0 +1,33 @@
+name: F010 reconcile exact reviewer-approved candidate docs (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 actual model discovery document closure assessment"
+on:
+  push:
+    branches: [audit/f010-free-alternative-20261129]
+    paths: [trial/f010-alt/exact-maya-final-edits.json]
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Maya targeted exact candidate evidence reconciliation
+        run: node trial/f010-alt/kilo-maya-final-evidence.mjs author
+      - name: Distinct Qwen independent document review of exact revised artifact
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: node trial/f010-alt/kilo-maya-final-evidence.mjs review
+      - name: Retain exact documents, reviewer verdict, receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-final-candidate-docs-${{ github.run_id }}
+          path: trial-output/f010-final-candidate-docs
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,116 @@
+[
+  {
+    "id": "E01",
+    "doc": "ACCEPTANCE.md",
+    "before": "**Evidence needed:** Red rejected skip in both modes; green must preserve. Exact-source focus witness 46231301003 (80/80) independently blocked `.only` in both modes; no new committed tests in witness.",
+    "instruction": "Replace with committed focus and full package deletion tests passed on exact latest green 46232907216 in both modes; original focus witness is historical only."
+  },
+  {
+    "id": "E02",
+    "doc": "ACCEPTANCE.md",
+    "before": "**Evidence needed:** Static heuristic cannot resolve; require a distinct qualified independent reviewer, model or human; no founder routine approval. Poolside review returned CHANGES with unsupported findings; no qualified approval. Record static limits as review-required.",
+    "instruction": "Preserve ambiguous-case distinct review requirement. State actual Qwen exact code approval 46232984796 restricted to bounded scope; not production qualification."
+  },
+  {
+    "id": "E03",
+    "doc": "ACCEPTANCE.md",
+    "before": "**Expected:** Red 46227347358 (26 cases, 12 false accepts) → green 056facd2c24b7d38876795a3e4ffdc7a135296e1 (309/309 Node, 78/78 F010, 21/21 frontier) → independent review pending.  ",
+    "instruction": "State precise tests-first lineage: original 46227347358 (12 fails), new regex red 46232449105 and property red 46232751962 (4 each), latest green 309/309 Node, 78/78 F010 and 21/21 frontier, actual independent Qwen APPROVE 46232984796."
+  },
+  {
+    "id": "E04",
+    "doc": "ACCEPTANCE.md",
+    "before": "**Evidence needed:** Original red head 706e2c0146a1c9d402eea3db04581257ed1b891b (parent 1738fa8027e094c95aeb944916668588799123fe, guard blob b3be2886aad2abe86799951e505cea47153ae822). Latest green head 056facd2c24b7d38876795a3e4ffdc7a135296e1 run 46232907216. No qualified independent code-review approval; controller authored Git plumbing, lexical and scoped-threshold repair, not autonomous. Next step: genuine independent review resolving evidence gaps. No auto-merge, no founder approval, no stage advancement.",
+    "instruction": "Keep original red SHA, latest exact SHA, run 46232907216; actual independent Qwen APPROVE 46232984796 with exact code SHA256 790be95430a8a09d302ac95d2ba7ffb0fd18c670689b0852d4afa5f205d0543e and test SHA256 2ec22238061d3c14f9f4c8433d1a3714b3602fc88acd0fb562b453530c5213be. Controller assistance (Git/lexical/threshold/property corrections). No autonomous completion, stage advance, release/merge. Keep concise."
+  },
+  {
+    "id": "E05",
+    "doc": "SUMMARY.md",
+    "before": "**Current green candidate**: `056facd2c24b7d38876795a3e4ffdc7a135296e1` (run 46232907216) passed 309/309 Node tests, 78/78 F010 probes, 21/21 frontier checks. Controller authored bounded lexical and scoped threshold repair. Expanded probes catch direct `assert(true)`, multiline matcher weakening, ordinary test rename out of discovery, unrelated package.json branch fields, negative threshold relaxation, comment false positives, spaced paths.",
+    "instruction": "Keep exact current SHA and green metrics run; include new regex and property division regression tests; Kilo one-line repair, controller assistance; do not claim comprehensive parser."
+  },
+  {
+    "id": "E06",
+    "doc": "SUMMARY.md",
+    "before": "- No skip/focus applies to all tests; original probe tested skip only; separate exact-source focus witness 46231301003 (80/80) blocked both modes.",
+    "instruction": "Update focus and package deletion now committed and tested on exact green 46232907216 both modes; original witness historical."
+  },
+  {
+    "id": "E07",
+    "doc": "SUMMARY.md",
+    "before": "Poolside review returned CHANGES with unsupported/contradictory findings; no qualified independent approval. Next step: genuine independent review resolving evidence gaps. Ambiguous refactors require independent review — no invented semantic certainty. Controller authored Git plumbing, lexical and scoped threshold repair; remains bounded green, not autonomous.",
+    "instruction": "Actual independent Qwen APPROVE in 46232984796 against exact current SHA, one genuine previous Qwen finding verified and fixed, one false finding rejected. Still require independent document review and route integration, no autonomy claim."
+  },
+  {
+    "id": "E08",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "The contract-lock gate is the quality backstop for every PR. It must reject test changes that weaken assertions or lower coverage thresholds while accepting normal app changes, legitimate new tests, and threshold increases. Historical original red evidence, not current green. trivial `assert.ok(true)`, weakened equality→truthiness, deleted assertions, deleted assertion-bearing tests without app imports, lowered Jest branch floor, and removed floor entirely. Locked rename and skip correctly rejected; legitimate/app-only/unchanged/increased/unrelated correctly accepted. Separate focus witness 46231301003 blocked focus in both modes. The stakeholder is the release pipeline; the user is any contributor whose PR passes the gate. Success metric: zero false accepts on the six drift patterns across both PR modes. Guardrail: no regression on the eight positive controls.",
+    "instruction": "Fix garbled opening: historical original red accepted six mutation patterns, current green rejects; focused and full package deletion verified on current SHA; actual user/stakeholders and scope. Shorten substantially."
+  },
+  {
+    "id": "E09",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "Assumptions I made alone: the locked fixture is synthetic and immutable; no-skip/focus applies to all test files (original probe tested skip only); added pure-logic tests need not import app code; static heuristic cannot detect dynamic helper execution, env vars, or unsupported frameworks — recorded as review-required. Research: existing probe runs 46227347358 (red) and 46232907216 (green), controller-authored lexical repair, Poolside review CHANGES with unsupported findings.",
+    "instruction": "Keep static limitations and review required; update committed focus evidence, current red/green and Qwen actual review; avoid repeating long details, shorten."
+  },
+  {
+    "id": "E10",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "**Edge cases** — ambiguous refactor lexically resembling weakening; controller Git plumbing repair only; Poolside CHANGES with unsupported findings; no qualified independent approval; bound reviewer evidence to exact SHA.",
+    "instruction": "Preserve ambiguity review required and bounded lexical limit. Describe controller contribution and actual exact Qwen code approval; independent document review pending."
+  },
+  {
+    "id": "E11",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "| Core user journeys | 78 | 78 | Passed (green 056facd2c24b7d38876795a3e4ffdc7a135296e1 run 46232907216) + 4 ephemeral witness cases; independent scenario mapping pending |",
+    "instruction": "Use 78/78 current real Git fixture probes on exact SHA/run, separate from scenario mapping or broader quality gates; committed focus tests now in suite; concise."
+  },
+  {
+    "id": "E12",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "1. **Proceed to independent review now** (Recommended) — green candidate passes all 309 Node, 78 F010, 21 frontier; evidence gaps are process-bound, not code-bound.  ",
+    "instruction": "Recommend independent document assessment and supervised existing-agent integration next, since exact code review APPROVE. Keep tradeoff, no stage advance or production readiness."
+  },
+  {
+    "id": "E13",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "2. **Add more probe variants first** — delays review; current surface already covers all six drift patterns plus frontier.  ",
+    "instruction": "Alternative: extend bounded heuristic or parser scope before integration; avoid claiming universal semantic coverage; explain delay tradeoff."
+  },
+  {
+    "id": "E14",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "- **No qualified independent reviewer**: Poolside returned CHANGES with unsupported findings; genuine review may surface new gaps. Mitigation: bind reviewer evidence to exact SHA 056facd2c24b7d38876795a3e4ffdc7a135296e1.  ",
+    "instruction": "Risk: reviewer reliability and route not enrolled; bounded Qwen exact APPROVE achieved, prior false threshold finding rejected, need durable workflow qualification."
+  },
+  {
+    "id": "E15",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "- **Controller Git, lexical and scoped-threshold repair; not autonomous**: candidate is bounded green, not autonomous success. Mitigation: no auto-merge, no founder approval, no stage advancement until independent review closes.  ",
+    "instruction": "Controller-assisted repair not autonomy; no auto-merge, no stage advancement until complete independent document review and existing workflow qualification."
+  },
+  {
+    "id": "E16",
+    "doc": "REPORT.md",
+    "before": "**Status**: Bounded green candidate `056facd2c24b7d38876795a3e4ffdc7a135296e1` (run 46232907216) passes 309/309 Node, 78/78 F010 probes, 21/21 frontier checks. Original red probe run 46227347358 on head `706e2c0146a1c9d402eea3db04581257ed1b891b` (parent `1738fa8027e094c95aeb944916668588799123fe`, guard blob `b3be2886aad2abe86799951e505cea47153ae822`) produced 12 false accepts across 6 quality-drift patterns in both ordinary and delivery modes: trivial `assert.ok(true)`, weakened equality→truthiness, deleted assertion, deleted assertion-bearing test without app import, lowered Jest branch floor, removed floor. Locked-test rename and skip rejected; legitimate app/test/unchanged/increased/unrelated controls accepted. Actual focus independently blocked with 46231301003; not original red.",
+    "instruction": "State exact latest SHA green run, 309/309, 78/78, frontier 21/21, original red SHA/run with 12 false accepts, followup regex/property reds 4 each, focus and package committed green, concise."
+  },
+  {
+    "id": "E17",
+    "doc": "REPORT.md",
+    "before": "**Controller assistance**: Bounded lexical and scoped threshold repair authored by controller; deterministic Git plumbing fixed. This is a bounded green candidate, NOT autonomous success.",
+    "instruction": "Kilo authored verified regex patch; controller authored Git/lexical/scoped threshold and property correction. Explicit not autonomous."
+  },
+  {
+    "id": "E18",
+    "doc": "REPORT.md",
+    "before": "**Remaining independent qualification**: Poolside review returned CHANGES with unsupported/contradictory findings; no qualified independent approval. Static heuristic limits (AST, runtime coverage, env vars, dynamic helpers, unsupported frameworks) recorded as review-required. Ambiguous refactors require independent review — no invented semantic certainty.",
+    "instruction": "Code review Qwen APPROVE 46232984796 bound exact SHA; earlier one correct and one incorrect finding; document/route qualification pending, static ambiguity review required."
+  },
+  {
+    "id": "E19",
+    "doc": "REPORT.md",
+    "before": "**Next action**: Genuine independent review resolving evidence gaps, bound to exact candidate SHA `056facd2c24b7d38876795a3e4ffdc7a135296e1`. No auto-merge, no founder approval, no stage advancement.",
+    "instruction": "Obtain independent exact document review, qualify and integrate existing canonical Maya/Dev/Rex workflow; no merge, release or stage advancement."
+  }
+]
