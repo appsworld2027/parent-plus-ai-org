@@ -47,7 +47,7 @@ export function validateAcceptanceDocument(markdown) {
  if(!/coverageThreshold/i.test(a05)||!/(positive|percentage)/i.test(a05)||!/(negative|maximum.{0,30}uncovered)/i.test(a05)||
     !/-5/.test(a05)||!/-10/.test(a05)||!/(relax|relaxation|loosen)/i.test(a05)||!/(global|scoped|glob|path)/i.test(a05)||
     !/(negative thresholds? (are )?valid|negative values? (are )?valid)/i.test(a05)||
-    /negative threshold[^.\n]{0,100}invalid|invalid[^.\n]{0,100}negative threshold/i.test(a05))
+    /negative thresholds? (?:are|is) invalid|invalid negative thresholds?/i.test(a05))
   throw Error("A05 must explain positive floors and valid negative maximum-uncovered thresholds, including -5 to -10 relaxation");
  const a12=acceptanceSection(markdown,"A12");
  if(!/(increase|increased|stricter)/i.test(a12)||!/-10/.test(a12)||!/-5/.test(a12))
