@@ -1,12 +1,15 @@
 {
-  "requestId": "Q016-dev-normal-tests-first-20261129-01",
+  "requestId": "Q016-dev-test-repair-direct-20261129-02",
   "scope": "isolated-synthetic-evidence-only",
   "caseId": "Q-016",
   "role": "dev-coder",
   "variant": "normal",
   "sourceSha": "cf041948862dd5523d55c527109a02c20169cdff",
-  "author": "poolside/laguna-xs-2.1",
+  "author": "nvidia/nemotron-3.5-lightning-30b-a3b",
   "reviewer": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
   "paidFallback": false,
-  "productionReady": false
+  "productionReady": false,
+  "priorRun": 46229587315,
+  "priorArtifactId": 15296783115,
+  "priorTestHash": "43fc1b13a6680d06c900a32258405595703bbbcdf17fdfb94b0117f99e14061a"
 }
