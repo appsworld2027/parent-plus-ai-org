@@ -1,4 +1,4 @@
-name: Q012 targeted NVIDIA repair and independent review (NEVER MERGE)
+name: Q012 targeted Groq repair and independent review (NEVER MERGE)
 run-name: "[NEVER MERGE] Q012 targeted synthetic repair"
 on:
   push:
@@ -27,7 +27,7 @@ jobs:
           node --test $(find trial -name '*.test.mjs' | sort)
       - name: One bounded synthetic author repair and distinct reviewer
         env:
-          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -euo pipefail
           mkdir -p trial-output
