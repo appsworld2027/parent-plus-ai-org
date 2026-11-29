@@ -306,7 +306,7 @@ test("native pilot requires all four provider-authored JSON documents, retains p
   let calls=0,pauses=0,receipts=0;
   const output=await generateNative({packet:name=>"One target "+name,cap:1400,call:async(req,name)=>{
     assert.ok(req.messages[1].content.startsWith("One target "+name));assert.equal(req.model,"openai/gpt-oss-120b");assert.equal(req.max_completion_tokens,1400);assert.equal(req.tools,undefined);assert.equal(req.response_format.type,"json_object");
-    if(calls++)assert.match(req.messages[1].content,/Earlier independently generated documents/);return responseFor(name);
+    assert.ok(Buffer.byteLength(JSON.stringify(req))<=26000,"every native provider request must stay within the byte bound");if(calls++){assert.match(req.messages[1].content,/Earlier independently generated documents \(compact index only/);assert.match(req.messages[1].content,/SUMMARY.md/);}return responseFor(name);
   },record:()=>receipts++,pause:async()=>pauses++});
   assert.equal(calls,4);assert.equal(receipts,4);assert.equal(pauses,3);
  const mixed={...response,choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:md+"\n# Another document\nMore content"})}}]};
@@ -352,6 +352,27 @@ test("native adapter explicit Kilo evaluation uses exact zero-priced model, reta
  await assert.rejects(generateNative({packet:"Task",cap:1000,evaluationProvider:"paid"}),/Unapproved native evaluation provider/);
 });
 
+
+test("native generation keeps the final REPORT request bounded without copying prior documents",async()=>{
+ const {generateNative,compactPriorContext}=await import("../scripts/discovery-native.mjs");
+ const id="nvidia/nemotron-3-ultra-550b-a55b:free",requests=[];
+ const longBody="UNIQUE_PRIOR_BODY_"+ "x".repeat(5000);
+ const make=name=>({model:id,usage:{cost:0},choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:name==="ACCEPTANCE.md"?acceptanceFixture:(name==="REPORT"?"":"# "+name+"\n\n")+longBody})}}]});
+ await generateNative({
+  packet:name=>"Authoritative packet for "+name+"\n"+"x".repeat(11000),
+  cap:5000,evaluationProvider:"kilo",
+  call:async(request)=>{requests.push(request);assert.ok(Buffer.byteLength(JSON.stringify(request))<=26000);return make(request.messages[1].content.match(/\n\n(.*?) — /s)?.[1]||"SUMMARY.md");},
+  record:()=>{},pause:async()=>{}
+ });
+ assert.equal(requests.length,4);
+ const reportPrompt=requests[3].messages[1].content;
+ assert.match(reportPrompt,/Earlier independently generated documents \(compact index only/);
+ assert.match(reportPrompt,/SUMMARY.md/);
+ assert.match(reportPrompt,/sha256=/);
+ assert.equal(reportPrompt.includes(longBody),false,"the full prior document body must not be copied into the next request");
+ const compact=compactPriorContext({"SUMMARY.md":"# Summary\n\n"+longBody,"ACCEPTANCE.md":acceptanceFixture,"PRODUCT_THINKING.md":"# Thinking\n\n"+longBody});
+ assert.ok(Buffer.byteLength(compact)<=2600);
+});
 
 test("native discovery resumes only exact validated prefix and never repeats earlier provider work",async()=>{
  const {generateNative}=await import("../scripts/discovery-native.mjs");
@@ -410,6 +431,10 @@ test("native acceptance validator rejects criterion-ID drift, test-deletion exem
 **Expected:** Reject a threshold drop.
 **Evidence needed:** A test run.`);
  assert.throws(()=>validateAcceptanceDocument(badA16),/A16/);
+ const badA14=acceptanceFixture.replace("| 12 | Delivery | renamed | legitimate | accept | green receipt + import diff |","| 12 | Delivery | renamed | legitimate | reject | |");
+ assert.throws(()=>validateAcceptanceDocument(badA14),/A14/);
+ const wrongA14=acceptanceFixture.replace("| 1 | Ordinary | changed | drift | reject | red test receipt + diff |","| 1 | Ordinary | changed | drift | accept | red test receipt + diff |");
+ assert.throws(()=>validateAcceptanceDocument(wrongA14),/A14/);
  const missingPositive=acceptanceFixture.replace("## P09 — Delivery PR positive controls","## P10 — Incorrect extra identifier");
  assert.throws(()=>validateAcceptanceDocument(missingPositive),/P09/);
  const badResponse={model:"nvidia/nemotron-3-ultra-550b-a55b:free",usage:{cost:0},choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:badA05})}}]};
