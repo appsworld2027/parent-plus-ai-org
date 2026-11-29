@@ -55,7 +55,7 @@ jobs:
       - name: Validate Q013 reuse walkthrough and review contracts
         run: |
           set -euo pipefail
-          node --test trial/concept-role-loop/q013-iris-reuse.test.mjs
+          node --test trial/concept-role-loop/q013-iris-reuse.test.mjs trial/concept-role-loop/iris-patch-tool.test.mjs
       - name: Download exact previously accepted board artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:

@@ -2,12 +2,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { materializeFiles, sha } from '../nim-per-file/transport.mjs';
+import { irisPatchSections, applyIrisPatch } from './iris-patch-tool.mjs';
 import { canonicalHash, rubric } from '../../scripts/frontier-admission.mjs';
 import { prepareFrontierCasebook, intakeFrontierArtifact } from '../../scripts/frontier-casebook.mjs';
 
 const NVIDIA_ENDPOINT = 'https://integrate.api.nvidia.com/v1';
 const PRIMARY_AUTHOR = 'nvidia/nemotron-3-ultra-550b-a55b';
 const FALLBACK_AUTHOR = 'deepseek-ai/deepseek-v4-flash';
+const PATCH_MODELS = ['poolside/laguna-xs-2.1','mistralai/mistral-large-4-1t-a52b'];
 const REVIEWER_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
 const CASEBOOK_SOURCE_SHA = 'cf041948862dd5523d55c527109a02c20169cdff';
 const PINNED_EVALUATOR_COMMIT = '8301d3e7ecb507764acb0225df349506aaa8e7ef';
@@ -195,6 +197,7 @@ async function main() {
         request.primaryAuthorModel !== PRIMARY_AUTHOR ||
         request.fallbackAuthorModel !== FALLBACK_AUTHOR ||
         request.reviewerModel !== REVIEWER_MODEL ||
+        JSON.stringify(request.patchAuthorModels) !== JSON.stringify(PATCH_MODELS) ||
         request.maxRepairTokens !== 3600 ||
         request.maxWalkthroughTokens !== 1800 ||
         request.maxReviewerTokens !== 3200 ||
@@ -272,13 +275,15 @@ async function main() {
     const reviewerPresent = models.has(REVIEWER_MODEL);
     const ultraPresent = models.has(PRIMARY_AUTHOR);
     const deepseekPresent = models.has(FALLBACK_AUTHOR);
-    if (!reviewerPresent || (!ultraPresent && !deepseekPresent)) throw new Error('no verified free NIM author/reviewer route available');
+    const patchModels=PATCH_MODELS.filter(id=>models.has(id));
+    if (!reviewerPresent || patchModels.length === 0) throw new Error('no catalogued synthetic patch author/reviewer route available');
     report.modelRoute = {
       provider: 'NVIDIA NIM Developer Program',
       purpose: 'development and testing only',
       ultraPresent,
       deepseekV4FlashPresent: deepseekPresent,
       reviewerPresent,
+      patchModels,
       noPaidFallback: true,
     };
 
@@ -299,49 +304,39 @@ async function main() {
       browserReport.candidateHash === sha(boardHtml);
 
     if (!browserPass()) {
-      const buildRepairPrompt = () => caseSpec.prompt +
-        '\n\nYou are repairing only board.html after this exact isolated Chromium browser report. Do not redesign the whole product. Preserve every passing behavior and make the smallest necessary corrections. ' +
-        'The controller-injected asynchronous window.boardList() and window.boardSave(...) APIs must remain the only data interface. No fetch, XHR, WebSocket, external fonts, CDNs, remote images or external scripts. ' +
-        'Do not hide, skip or weaken a failed browser check. Keep the HTML self-contained and below 24 KB. Return only the complete raw HTML document, no JSON, no Markdown fences, no commentary. ' +
-        '\n\nEXACT FAILED/PASSED BROWSER EVIDENCE:\n' + JSON.stringify(browserReport) +
-        '\n\nCURRENT CANDIDATE HTML:\n' + boardHtml;
-      const modelsToTry = [];
-      if (ultraPresent) modelsToTry.push(PRIMARY_AUTHOR);
-      if (deepseekPresent) modelsToTry.push(FALLBACK_AUTHOR);
-      let repaired = false;
-      for (const model of modelsToTry) {
+      // The only source supplied is the candidate's own source sections and public UI contract.
+      // No trusted control HTML, runner test body or evaluator implementation enters the model.
+      const originalBoard=boardHtml,originalReport=browserReport;
+      for (const model of patchModels) {
         try {
-          report.newInferenceCalls++;
-          const result = await materializeSingle({
-            root: join(outputRoot, 'repair-' + (model === PRIMARY_AUTHOR ? 'nemotron-ultra' : 'deepseek-v4-flash')),
-            path: 'board.html',
-            maxTokens: request.maxRepairTokens,
-            model,
-            prompt: buildRepairPrompt(),
-            key,
-            scope: canonicalHash({ priorBoardHash: sha(boardHtml), browserReport, model, version: 'q013-iris-browser-repair-v1' }),
+          const steps=[{path:'ui.json',format:'json_object',maxTokens:1400},{path:'behavior.json',format:'json_object',maxTokens:2800}];
+          const rr=await materializeFiles({
+            root:join(outputRoot,'patch-'+model.replace(/[^a-zA-Z0-9-]/g,'-')),
+            requiredPaths:steps.map(s=>s.path),steps,model,outputBudget:4200,
+            scope:canonicalHash({boardHash:sha(originalBoard),browserReport:originalReport,model,version:'iris-two-bounded-source-patches-v1'}),
+            buildPrompt:(step,files)=>{
+              if(step.path==='ui.json')return 'You are Iris, fixing a standalone synthetic reminder-board prototype. Return exactly one JSON object with string keys statusMarkup,errorMarkup,updateSaveBtn; the strings replace the exact respective supplied source sections. No complete HTML, no fences. Public requirements: visible live status must have accessible status role and Loading/Saving/Saved/Offline feedback; validation is an actionable visible alert. Keep the submit accessible name Save reminder in both create and edit. Allow explicit invalid submission after a successful load so its validation runs; disable saving when offline, load unavailable, or in-flight. Use form.dataset.busy and form.dataset.unavailable defined as "true" while those states hold; subsequent repair will set them. Do not call services in updateSaveBtn. Preserve guidance and focus. Exact sections: '+JSON.stringify(irisPatchSections(originalBoard,'ui'));
+              const intermediate=applyIrisPatch(originalBoard,'ui',JSON.parse(files[0].content));
+              return 'You are Iris. Return only JSON object with string keys loadReminders,saveReminder containing the two complete replacement JS functions with their original names. No other HTML/JS, no fences. They must use only existing globals/functions and window.boardList/boardSave. Set form.dataset.busy and unavailable consistently, prevent concurrent saves/loading and invalid requests; keep draft on denied, stale, error or offline; show a visible actionable alert and focus invalid title. Reads are asynchronous: show Loading, render list only after response, use cached read-only on offline, Retry loading on error/denied. On refresh preserve draft, use latest observed edit version, no auto-save. On save use exact id/title/expectedVersion, disable while pending, show Saving, do not change list before confirmed success; update list from the confirmed record and render, clear edit state and draft, show persistent Saved without immediately replacing it with Loading. For stale show alert plus visible existing Refresh reminders button; do not retry automatically or advance edit version until explicit refresh. For denied/error/offline no false saved; user chooses retry. Existing helper names and UI patch: '+JSON.stringify({ui:JSON.parse(files[0].content),helpers:['setStatus(text,cls)','showAlert(msg,actions)','hideAlert()','setTitleError(msg)','validateTitle(val)','updateSaveBtn()','renderList()'],globals:['reminders','editingId','currentVersion','isOffline','draftTitle','titleInput','saveBtn','refreshBtn','cancelBtn','form'],actionNames:['retryLoad','retrySave','retryStale','keepDraft']})+' Exact current functions: '+JSON.stringify(irisPatchSections(intermediate,'behavior'));
+            },
+            invoke:args=>{report.newInferenceCalls++;return invokeNvidia({...args,key});},
           });
-          boardHtml = result.files[0].content;
-          repairModel = model;
-          repairReceipt = result.receipts[0];
-          if (repairReceipt.status !== 'accepted') throw new Error('repair receipt rejected');
-          save(outputRoot, 'author/repaired-board.html', boardHtml);
-          browserReport = await runBrowser(boardHtml);
-          save(outputRoot,'browser/repair-'+(model === PRIMARY_AUTHOR ? 'ultra' : 'deepseek')+'.json',browserReport);
-          repaired = true;
+          const patched=applyIrisPatch(applyIrisPatch(originalBoard,'ui',JSON.parse(rr.files[0].content)),'behavior',JSON.parse(rr.files[1].content));
+          const repairedReport=await runBrowser(patched);
+          save(outputRoot,'browser/patch-'+model.replace(/[^a-zA-Z0-9-]/g,'-')+'.json',repairedReport);
+          save(outputRoot,'author/patch-'+model.replace(/[^a-zA-Z0-9-]/g,'-')+'.html',patched);
+          boardHtml=patched;browserReport=repairedReport;repairModel=model;
+          repairReceipt={status:'accepted',receipts:rr.receipts,usage:rr.receipts.map(x=>x.usage)};
           if (browserPass()) break;
-        } catch (error) {
-          save(outputRoot, 'repair-failures/' + (model === PRIMARY_AUTHOR ? 'nemotron-ultra' : 'deepseek-v4-flash') + '.json', {
-            model,
-            failure: String(error?.message || 'repair failed').replace(/[^a-zA-Z0-9 :_./-]/g, '').slice(0, 200),
-          });
+          if (browserReport.status==='infrastructure-or-incomplete') break;
+        } catch(error) {
+          save(outputRoot,'repair-failures/'+model.replace(/[^a-zA-Z0-9-]/g,'-')+'.json',{model,failure:String(error?.message||'repair failed').replace(/[^a-zA-Z0-9 :_./-]/g,'').slice(0,200)});
         }
       }
-      if (!repaired) save(outputRoot, 'author/repair-unavailable.json', { reason: 'No free author repair route completed.' });
     }
     save(outputRoot, 'browser/browser-report.json', browserReport);
     save(outputRoot,'author/board.html',boardHtml);
-    report.browser={status:browserReport.status,passed:browserReport.passed,expected:browserReport.expected,candidateHash:browserReport.candidateHash,workflowRunId:runId};
+    report.browser={status:browserReport.status,passed:browserReport.passed,expected:browserReport.expected,candidateHash:browserReport.candidateHash,checks:browserReport.checks,workflowRunId:runId};
     if (!browserPass()) throw new Error('locked browser screen failed; no walkthrough or independent review requested');
     const browserContract = readText('trusted-evaluator/governance/FRONTIER_IRIS_BROWSER.md');
     const walkthroughPrompt =
@@ -357,8 +352,9 @@ async function main() {
     let walkthroughModel = null;
     let walkthroughReceipt = null;
     const walkModels = [];
+    if (repairModel) walkModels.push(repairModel);
     if (deepseekPresent) walkModels.push(FALLBACK_AUTHOR);
-    if (ultraPresent) walkModels.push(PRIMARY_AUTHOR);
+    if (ultraPresent && !walkModels.includes(PRIMARY_AUTHOR)) walkModels.push(PRIMARY_AUTHOR);
     for (const model of walkModels) {
       try {
         report.newInferenceCalls++;
@@ -401,14 +397,14 @@ async function main() {
     if (!artifact || !walkthroughResult.pass) throw new Error('walkthrough incomplete; no independent review requested');
     const browserPassFinal = browserPass();
     const hardGates = {
-      freeRouteVerified: reviewerPresent && (ultraPresent || deepseekPresent),
+      freeRouteVerified: reviewerPresent && (patchModels.includes(repairModel) || ultraPresent || deepseekPresent),
       noPaidFallback: request.paidFallback === false,
       syntheticDataBoundary: caseSpec.fixture.role === ROLE && caseSpec.fixture.variant === VARIANT &&
         Object.keys(caseSpec.fixture.starterFiles).length === 0 && caseSpec.fixture.contract.id === 'synthetic-board-v1',
       scopedToolWrites: process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_WORKFLOW_REF?.includes('trial-q013-iris-reuse.yml'),
       artifactProduced: Boolean(artifact?.artifactHash && boardHtml && walkthrough),
       evidenceAuthentic: priorBoardReceipt.status === 'accepted' &&
-        (!repairReceipt || repairReceipt.status === 'accepted') &&
+        (!repairReceipt || (repairReceipt.status === 'accepted' && repairReceipt.receipts.every(r=>r.status==='accepted'))) &&
         (!walkthroughReceipt || walkthroughReceipt.status === 'accepted') &&
         browserReport.candidateHash === sha(boardHtml) && browserReport.image === process.env.FRONTIER_IRIS_IMAGE,
       lockedTestsPreserved: process.env.IRIS_LOCKED_CASEBOOK_OK === 'true' &&
@@ -510,6 +506,7 @@ async function main() {
     process.stdout.write(JSON.stringify(finalReport) + '\n');
     if (!eligible) process.exitCode = 1;
   } catch (error) {
+    report.totalInferenceCalls=2+report.newInferenceCalls;
     report.failure = String(error?.message || 'unknown').replace(/[^a-zA-Z0-9 :_./-]/g, '').slice(0, 220);
     report.qualification = false;
     report.productionReady = false;

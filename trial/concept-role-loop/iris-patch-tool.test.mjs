@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {irisPatchSections,applyIrisPatch} from './iris-patch-tool.mjs';
+const html='<div id="status" aria-live="polite">Loading</div>\n<div id="title-error" hidden></div>\n'+
+'function updateSaveBtn(){ a(); }\n\nfunction renderList(){ }\n\nasync function loadReminders(){ a(); }\n\nasync function saveReminder(){ b(); }\n\nfunction startEdit(id){ }';
+test('applies only explicitly selected exact sections without changing untouched content',()=>{
+ const ui={...irisPatchSections(html,'ui'),statusMarkup:'<div id="status" role="status">Loading</div>'};
+ const changed=applyIrisPatch(html,'ui',ui);
+ assert.match(changed,/role="status"/);assert.match(changed,/function renderList\(\)\{ \}/);
+ assert.equal(irisPatchSections(changed,'behavior').saveReminder,irisPatchSections(html,'behavior').saveReminder);
+});
+test('refuses incomplete, ambiguous or out-of-bound patches',()=>{
+ const ui=irisPatchSections(html,'ui');
+ assert.throws(()=>applyIrisPatch(html,'ui',{...ui,extra:'x'}),/exact patch/);
+ assert.throws(()=>applyIrisPatch(html,'ui',{...ui,updateSaveBtn:'function updateSaveBtn(){}</script>'}),/script boundary/);
+ assert.throws(()=>irisPatchSections(html+'\n'+ui.statusMarkup,'ui'),/ambiguous/);
+});

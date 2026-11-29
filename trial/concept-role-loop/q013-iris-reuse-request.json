@@ -1,5 +1,5 @@
 {
-  "requestId": "Q013-iris-reuse-20261129-02",
+  "requestId": "Q013-iris-bounded-patch-20261129-03",
   "scope": "isolated-synthetic-evidence-only",
   "caseId": "Q-013",
   "role": "iris-design",
@@ -15,5 +15,9 @@
   "maxWalkthroughTokens": 1800,
   "maxReviewerTokens": 3200,
   "paidFallback": false,
-  "productionReady": false
+  "productionReady": false,
+  "patchAuthorModels": [
+    "poolside/laguna-xs-2.1",
+    "mistralai/mistral-large-4-1t-a52b"
+  ]
 }
