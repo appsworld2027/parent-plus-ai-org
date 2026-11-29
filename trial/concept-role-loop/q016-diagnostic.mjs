@@ -1,9 +1,17 @@
-// Exact report-only diagnosis; source is data, no code execution or model call.
-import {readFileSync} from 'node:fs';import {join} from 'node:path';import {createHash} from 'node:crypto';
+// Exact report-only diagnosis; synthetic source and receipts are data, never executed.
+import {readFileSync} from 'node:fs';import {join} from 'node:path';import {createHash} from 'node:crypto';import {devTestSection,applyDevSectionPatch} from './dev-test-patch-tool.mjs';
 const root='trial-output/prior-q016-patch',read=f=>readFileSync(join(root,f),'utf8'),json=f=>JSON.parse(read(f)),sha=x=>createHash('sha256').update(x).digest('hex');
 const req=JSON.parse(readFileSync('trial/concept-role-loop/q016-diagnostic-request.json','utf8'));
-if(req.run!==46229860539||req.artifact!==15297676712||req.mode!=='report-only'||req.paidFallback!==false)throw Error('unexpected diagnostic request');
-const original=read('prior/test.raw.txt'),patchRaw=read('tests-author/01.raw.txt'),receipt=json('tests-author/01.receipt.json'),report=json('report.json'),patch=JSON.parse(patchRaw);
-if(sha(original)!=='43fc1b13a6680d06c900a32258405595703bbbcdf17fdfb94b0117f99e14061a'||sha(patchRaw)!=='c741bc62a678431522b2212e20f9be82f4d8de32ebbf4a231059e4def4582fdd'||sha(patchRaw)!==receipt.rawHash||receipt.status!=='accepted'||report.failure!=='invalid bounded edit')throw Error('exact source/patch receipt mismatch');
-console.log(JSON.stringify({kind:'q016-patch-diagnosis',testHash:sha(original),patchHash:sha(patchRaw),receipt,edits:Array.isArray(patch.edits)?patch.edits.map(e=>({keys:Object.keys(e),oldLength:e.old?.length??null,newLength:e.new?.length??null,oldEqualsNew:e.old===e.new,oldUnique:typeof e.old==='string'&&original.split(e.old).length===2,old:e.old,new:e.new})):null,modelInferenceCalls:0}));
-console.log(JSON.stringify({kind:'q016-original-tests',sha256:sha(original),source:original}));
+if(req.run!==46230062365||req.artifact!==15297543275||req.mode!=='report-only'||req.paidFallback!==false)throw Error('unexpected diagnostic request');
+const original=read('prior/test.raw.txt'),candidate=read('artifact/model-patched-tests.mjs'),binding=json('artifact/test-patch-binding.json'),mutation=json('screen/mutation.json'),report=json('report.json');
+const initial='43fc1b13a6680d06c900a32258405595703bbbcdf17fdfb94b0117f99e14061a',final='47fcfa1f18a2216960225606a99f46e17361c889505472053a4d81612f83e4a4';
+if(sha(original)!==initial||sha(candidate)!==final||binding.originalHash!==initial||binding.resultHash!==final||mutation.clean.lockedTestHash!==final||mutation.clean.counts.pass!==10||report.newInferenceCalls!==3)throw Error('exact source/patch receipt mismatch');
+const names=['list throws on invalid tenant','title trimmed to 1-80 chars','changed payload returns conflict'];let reconstructed=original;
+for(let i=0;i<names.length;i++){
+ const seq=String(i+1).padStart(2,'0'),raw=read('tests-author/'+seq+'.raw.txt'),receipt=json('tests-author/'+seq+'.receipt.json');
+ if(receipt.status!=='accepted'||receipt.reportedModel!=='poolside/laguna-xs-2.1'||receipt.rawHash!==sha(raw)||binding.patches[i].hash!==sha(raw))throw Error('patch receipt invalid');
+ reconstructed=applyDevSectionPatch(reconstructed,names[i],JSON.parse(raw));
+ console.log(JSON.stringify({kind:'q016-test-section',name:names[i],receipt,section:devTestSection(candidate,names[i])}));
+}
+if(reconstructed!==candidate)throw Error('compiled candidate differs');
+console.log(JSON.stringify({kind:'q016-current-diagnosis',testHash:sha(candidate),cleanCounts:mutation.clean.counts,diagnostic:mutation.clean.diagnostic.stdout,modelInferenceCalls:0,qualification:false}));
