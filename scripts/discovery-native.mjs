@@ -124,6 +124,21 @@ export function validateAcceptanceDocument(markdown) {
  return markdown;
 }
 
+export function validateReportDocument(markdown) {
+ const lines=markdown.trim().split(/\r?\n/).filter(line=>line.trim());
+ const labels=["Problem","Recommendation","Evidence","Tradeoff","Founder decision"];
+ if(lines.length!==5) throw Error("REPORT must contain exactly five labelled bullets");
+ const actual=lines.map(line=>/^\s*-\s+\*\*([^*]+)\*\*:\s*(.+)$/.exec(line));
+ if(actual.some((match,index)=>!match||match[1]!==labels[index])) throw Error("REPORT labels/order must be Problem, Recommendation, Evidence, Tradeoff, Founder decision");
+ const evidence=actual[2][2];
+ if(!/(not executed|not run|no tests (?:were )?run|no acceptance scenarios (?:have been )?executed)/i.test(evidence))
+  throw Error("REPORT Evidence must explicitly state that no acceptance scenarios or implementation tests were executed");
+ if(/test receipts? for .* (?:show|showing|prove)|(?:scenarios?|tests?) (?:have )?(?:passed|are green|were executed)/i.test(evidence))
+  throw Error("REPORT must not claim unexecuted test evidence");
+ if(!/(PENDING_IMPLEMENTATION_COMMIT|no implementation candidate)/i.test(markdown))
+  throw Error("REPORT must state that no implementation candidate exists yet");
+ return markdown;
+}
 export function parseNativeDocument(response,name,{evaluationProvider}={}) {
  const {model}=nativeRoute(evaluationProvider);
  const choice=response?.choices?.[0];
@@ -133,6 +148,7 @@ export function parseNativeDocument(response,name,{evaluationProvider}={}) {
  if(!value||Object.keys(value).length!==1||typeof value.markdown!=="string"||value.markdown.trim().length<100||/<!--\s*ai-org:/i.test(value.markdown)||/^\s*```/.test(value.markdown)) throw Error("Missing substantive Markdown or forbidden marker for "+name);
  if(name!=="REPORT"&&!/^#\s+\S/m.test(value.markdown)) throw Error("Missing document title for "+name);
  if(name==="ACCEPTANCE.md") validateAcceptanceDocument(value.markdown);
+ if(name==="REPORT") validateReportDocument(value.markdown);
  if((value.markdown.match(/^#\s+\S/gm)||[]).length>1) throw Error("Mixed document output for "+name);
  if(value.markdown.trim().split(/\s+/).length>Math.ceil(wordLimits[name]*1.2)) throw Error("Native document exceeds word limit for "+name);
  return value.markdown;
