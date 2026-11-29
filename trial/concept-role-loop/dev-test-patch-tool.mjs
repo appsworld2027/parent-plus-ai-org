@@ -26,3 +26,17 @@ export function applyDevSectionPatch(source,name,value){
  if(!next.startsWith("test('"+name+"',")||!next.endsWith('});')||/\btest\.(?:skip|todo|only)\b/.test(next)||next.includes("\n\ntest("))throw Error('test replacement crosses target or skips coverage');
  return applyDevTestPatch(source,{edits:[{old,new:next}]});
 }
+
+export function devSaveSection(source){
+ const marker='save(input) {',start=source.indexOf(marker),end=source.indexOf('\n  };',start+marker.length);
+ if(start<0||end<0||source.indexOf(marker,start+marker.length)>=0)throw Error('save method missing or ambiguous');
+ const old=source.slice(start,end);
+ if(!old.trimEnd().endsWith('}'))throw Error('save method boundary invalid');
+ return old;
+}
+export function applyDevSavePatch(source,value){
+ if(!value||Object.keys(value).join(',')!=='replacement'||typeof value.replacement!=='string')throw Error('exact save method replacement required');
+ const old=devSaveSection(source),next=value.replacement.trim();
+ if(!next.startsWith('save(input) {')||!next.endsWith('}')||next.includes('\n  };'))throw Error('save replacement crosses method boundary');
+ return applyDevTestPatch(source,{edits:[{old,new:next}]});
+}
