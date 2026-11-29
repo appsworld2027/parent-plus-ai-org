@@ -338,7 +338,6 @@ async function main() {
     ]);
     if (!groqIds.has(AUTHOR_MODEL) || !nvidiaIds.has(REVIEWER_MODEL)) throw new Error('selected model missing from live catalogue');
 
-    const priorPatch = { ...priorPatch };
     const graphPrompt =
       'Repair only the graphRationale field in this synthetic architecture artifact. Return exactly JSON with one key graphRationale, 40-350 characters. ' +
       'The compiled graph IDs and dependencies are authoritative: ' + JSON.stringify(toolFields.graph) + '. ' +
