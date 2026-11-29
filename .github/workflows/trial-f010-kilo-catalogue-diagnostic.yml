@@ -1,0 +1,28 @@
+name: F010 live anonymous Kilo free catalogue diagnostic (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 zero-inference Kilo free catalogue screen"
+on:
+  push:
+    branches: [audit/f010-free-alternative-20261129]
+    paths: [trial/f010-alt/kilo-catalogue-request.json]
+permissions:
+  contents: read
+jobs:
+  catalogue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Read exact anonymous catalogue and zero-price candidates (no inference)
+        run: node trial/f010-alt/kilo-catalogue-diagnostic.mjs
+      - name: Retain exact catalogue snapshot
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-kilo-catalogue-${{ github.run_id }}
+          path: trial-output/kilo-catalogue-diagnostic/result.json
+          if-no-files-found: error
+          retention-days: 14
