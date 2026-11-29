@@ -22,38 +22,6 @@ const SKIP_PATTERNS = [
 ];
 const TEST_FILE = /(\.(test|spec)\.[cm]?[jt]sx?$)|(^|\/)(e2e|tests?|__tests__)\//;
 
-// Patterns that indicate a false/tautological assertion (added lines) - exclude comments
-const FALSE_ASSERTION_PATTERNS = [
-  /\bassert\.ok\(\s*true\s*\)/,
-  /\bassert\.strictEqual\(\s*([^,]+)\s*,\s*\1\s*\)/,
-  /\bassert\.deepStrictEqual\(\s*([^,]+)\s*,\s*\1\s*\)/,
-  /\bexpect\(\s*true\s*\)\s*\.\s*toBe\(\s*true\s*\)/,
-  /\bexpect\(\s*([^)]+)\s*\)\s*\.\s*toBe\(\s*\1\s*\)/,
-  /\bexpect\(\s*([^)]+)\s*\)\s*\.\s*toEqual\(\s*\1\s*\)/,
-  /\bassert\.equal\(\s*([^,]+)\s*,\s*\1\s*\)/,
-  /\bassert\(true\)/,
-];
-
-// Patterns that indicate a meaningful assertion (removed lines - heuristic) - exclude comments
-const MEANINGFUL_ASSERTION_PATTERNS = [
-  /\bassert\.(?:equal|strictEqual|deepEqual|deepStrictEqual|notEqual|notStrictEqual|notDeepEqual|notDeepStrictEqual)\s*\(/,
-  /\bexpect\([^)]+\)\s*\.\s*(?:toBe|toEqual|toStrictEqual|toMatch|toContain|toHaveLength|toBeGreaterThan|toBeLessThan|toBeTruthy|toBeFalsy|toBeNull|toBeUndefined|toBeDefined|toThrow|toMatchObject|toHaveProperty)\s*\(/,
-  /\bassert\.(?:ok|fail|ifError|doesNotThrow|throws|rejects|doesNotReject)\s*\(/,
-];
-
-// Patterns that indicate assertion weakening (removed strong, added weak)
-const WEAKENING_PATTERNS = {
-  removed: [
-    /\bassert\.(?:equal|strictEqual|deepEqual|deepStrictEqual)\s*\(/,
-    /\bexpect\([^)]+\)\s*\.\s*(?:toBe|toEqual|toStrictEqual)\s*\(/,
-  ],
-  added: [
-    /\bassert\.ok\s*\(/,
-    /\bexpect\([^)]+\)\s*\.\s*toBeTruthy\s*\(/,
-    /\bexpect\([^)]+\)\s*\.\s*toBeFalsy\s*\(/,
-  ],
-};
-
 const under = (path, prefixes) => prefixes.some((p) => path.startsWith(p));
 
 // changes: [{ status, path }]; addedLines: { [path]: string[] }; removedLines: { [path]: string[] }; labels: string[]
@@ -62,235 +30,176 @@ const under = (path, prefixes) => prefixes.some((p) => path.startsWith(p));
 export const isContractCommit = (files, lockedPaths, docsFolder = DEFAULT_PRODUCT_DOCS_FOLDER) =>
   files.length > 0 && files.some((f) => under(f, lockedPaths)) && files.every((f) => under(f, lockedPaths) || under(f, contractDocPaths(docsFolder)));
 
-function stripComments(text) {
-  // Remove single-line comments and inline comments, preserve string literals
-  return text
-    .replace(/\/\/.*$/gm, '')
-    .replace(/\/\*[\s\S]*?\*\//g, '');
+// Bounded lexical heuristic for direct Node assert and expect matcher calls.
+// This deliberately does not attempt to prove test semantics or evaluate code.
+// A changed/disappeared recognized assertion requires independent review.
+function lexicalTokens(source) {
+  const tokens = [];
+  for (let i = 0; i < source.length;) {
+    const c = source[i], next = source[i + 1];
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === "/" && next === "/") {
+      i += 2; while (i < source.length && source[i] !== "\n" && source[i] !== "\r") i++;
+      continue;
+    }
+    if (c === "/" && next === "*") {
+      const end = source.indexOf("*/", i + 2);
+      i = end === -1 ? source.length : end + 2; continue;
+    }
+    if (c === "'" || c === '"' || c === "\x60") {
+      const from = i++; 
+      while (i < source.length) {
+        if (source[i] === "\\") { i += 2; continue; }
+        if (source[i++] === c) break;
+      }
+      tokens.push({ kind: "literal", value: source.slice(from, i) }); continue;
+    }
+    // Treat conventional regex literals in expression-start positions as opaque.
+    // Division and dynamic templates are not fully parsed by this heuristic.
+    if (c === "/" && (!tokens.length || ["=", "(", "[", "{", ",", ":", ";", "return"].includes(tokens.at(-1).value))) {
+      const from = i++; let inClass = false;
+      while (i < source.length && source[i] !== "\n" && source[i] !== "\r") {
+        if (source[i] === "\\") { i += 2; continue; }
+        if (source[i] === "[") inClass = true;
+        if (source[i] === "]") inClass = false;
+        if (source[i++] === "/" && !inClass) { while (/[a-z]/i.test(source[i] || "")) i++; break; }
+      }
+      tokens.push({ kind: "literal", value: source.slice(from, i) }); continue;
+    }
+    const identifier = /^[A-Za-z_$][\w$]*/.exec(source.slice(i));
+    if (identifier) { tokens.push({kind:"id",value:identifier[0]}); i += identifier[0].length; continue; }
+    const number = /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(source.slice(i));
+    if (number) { tokens.push({kind:"literal",value:number[0]}); i += number[0].length; continue; }
+    tokens.push({kind:"punct",value:c}); i++;
+  }
+  return tokens;
 }
 
-function normalizeAssertionChain(text) {
-  // Normalize whitespace and extract complete expect/assert chains
-  return text
-    .replace(/\s+/g, ' ')
-    .replace(/\.\s+/g, '.')
-    .replace(/\s*\(\s*/g, '(')
-    .replace(/\s*\)\s*/g, ')')
-    .replace(/\s*,\s*/g, ',')
-    .trim();
+const canonical = tokens => JSON.stringify(tokens.map(t => [t.kind,t.value]));
+function matchingEnd(t, start) {
+  if (t[start]?.value !== "(") return -1;
+  const stack = [")"], close = {"(":")","[":"]","{":"}"};
+  for (let i = start+1; i < t.length; i++) {
+    if (t[i].kind !== "punct") continue;
+    const v = t[i].value;
+    if (Object.hasOwn(close,v)) stack.push(close[v]);
+    else if ([")","]","}"].includes(v)) {
+      if (stack.pop() !== v) return -1;
+      if (!stack.length) return i;
+    }
+  }
+  return -1;
 }
-
-function extractAssertionChains(source) {
-  // Extract complete assertion chains from test source (expect(...).toBe(...), assert.equal(...), etc.)
-  // Handles multiline chains by normalizing whitespace first
-  const normalized = normalizeAssertionChain(source);
-  const chains = [];
-  
-  // Match expect(...).matcher(...) chains (including chained matchers like .toBe().toEqual())
-  const expectRegex = /expect\([^)]+\)(?:(?:\.\w+\([^)]*\))+)/g;
-  let match;
-  while ((match = expectRegex.exec(normalized)) !== null) {
-    chains.push(match[0]);
+function argsOf(tokens) {
+  const out = [[]]; let depth = 0;
+  for (const t of tokens) {
+    if (t.kind === "punct") {
+      if (["(","[","{"].includes(t.value)) depth++;
+      if ([")","]","}"].includes(t.value)) depth--;
+      if (t.value === "," && depth === 0) { out.push([]); continue; }
+    }
+    out.at(-1).push(t);
   }
-  
-  // Match assert.method(...) calls
-  const assertRegex = /\bassert\.\w+\([^)]+\)/g;
-  while ((match = assertRegex.exec(normalized)) !== null) {
-    chains.push(match[0]);
-  }
-  
-  return chains;
+  return out;
 }
-
-function checkAssertionIntegrity(addedLines, removedLines, path, lockedPaths, baseRef, headRef, git) {
-  const violations = [];
-  const isTestFile = TEST_FILE.test(path) || under(path, lockedPaths);
-  if (!isTestFile) return violations;
-
-  // For test files, get full source at base and head for accurate comparison
-  let baseSource = "", headSource = "";
-  try {
-    baseSource = git("show", `${baseRef}:${path}`).trim();
-  } catch { /* file may not exist at base */ }
-  try {
-    headSource = git("show", `${headRef}:${path}`).trim();
-  } catch { /* file may not exist at head */ }
-
-  const baseStripped = stripComments(baseSource);
-  const headStripped = stripComments(headSource);
-
-  // 1. Detect false/tautological assertions in added lines (non-comment code only)
-  const addedRaw = (addedLines[path] || []).join("\n");
-  const added = stripComments(addedRaw);
-  for (const pattern of FALSE_ASSERTION_PATTERNS) {
-    if (pattern.test(added)) {
-      violations.push(`False/tautological assertion added in ${path} (independent review needed)`);
-      break;
+function simpleSame(a,b) {
+  return a?.length === 1 && b?.length === 1 &&
+    (a[0].kind === "id" || a[0].kind === "literal") && canonical(a) === canonical(b);
+}
+const directTrue = t => t?.length === 1 && t[0].kind === "id" && t[0].value === "true";
+function extractAssertions(source) {
+  const t = lexicalTokens(source), result = [];
+  const simpleEquality = new Set(["equal","strictEqual","deepEqual","deepStrictEqual","toBe","toEqual","toStrictEqual"]);
+  for (let i = 0; i < t.length; i++) {
+    if (t[i].kind !== "id" || !["assert","expect"].includes(t[i].value) ||
+      [".","function","class"].includes(t[i-1]?.value)) continue;
+    const api = t[i].value;
+    let j=i+1, method=null, modifiers=[], matcherArgs=null;
+    if (api === "assert" && t[j]?.value === "." && t[j+1]?.kind === "id") {
+      method=t[j+1].value; j+=2;
     }
-  }
-
-  // 2. For multiline matcher weakening: compare full assertion chains between base and head
-  if (baseSource || headSource) {
-    const baseChains = extractAssertionChains(baseStripped);
-    const headChains = extractAssertionChains(headStripped);
-    
-    // Count occurrences of each chain type
-    const baseCounts = new Map();
-    const headCounts = new Map();
-    
-    for (const chain of baseChains) {
-      baseCounts.set(chain, (baseCounts.get(chain) || 0) + 1);
-    }
-    for (const chain of headChains) {
-      headCounts.set(chain, (headCounts.get(chain) || 0) + 1);
-    }
-    
-    // Check for disappeared assertions (present in base, absent or reduced in head)
-    for (const [chain, baseCount] of baseCounts) {
-      const headCount = headCounts.get(chain) || 0;
-      if (headCount < baseCount) {
-        // Check if this looks like weakening (strong matcher replaced by weak)
-        const isStrong = WEAKENING_PATTERNS.removed.some(rp => rp.test(chain));
-        const hasWeakReplacement = WEAKENING_PATTERNS.added.some(ap => 
-          headChains.some(hc => ap.test(hc))
-        );
-        
-        if (isStrong && hasWeakReplacement) {
-          violations.push(`Assertion weakened in ${path} (independent review needed)`);
-        } else if (headCount === 0) {
-          violations.push(`Meaningful assertion removed in ${path} (independent review needed)`);
-        } else {
-          violations.push(`Assertion count reduced in ${path} (independent review needed)`);
+    const callEnd=matchingEnd(t,j);
+    if (callEnd===-1) continue;
+    const args=argsOf(t.slice(j+1,callEnd));
+    let last=callEnd;
+    if (api === "expect") {
+      j=callEnd+1;
+      while (t[j]?.value==="." && t[j+1]?.kind==="id") {
+        const name=t[j+1].value; j+=2;
+        if (t[j]?.value==="(") {
+          const end=matchingEnd(t,j); if(end===-1)break;
+          method=name; matcherArgs=argsOf(t.slice(j+1,end)); last=end; break;
         }
-        break; // One violation per file is enough
+        modifiers.push(name);
       }
+      if (!method || !matcherArgs) continue;
     }
-    
-    // Also check for weakening via line-based patterns as fallback
-    const removedRaw = (removedLines[path] || []).join("\n");
-    const removed = stripComments(removedRaw);
-    let hadMeaningfulAssertion = false;
-    for (const pattern of MEANINGFUL_ASSERTION_PATTERNS) {
-      if (pattern.test(removed)) {
-        hadMeaningfulAssertion = true;
-        break;
-      }
-    }
-    if (hadMeaningfulAssertion && !violations.some(v => v.includes(path))) {
-      let weakeningDetected = false;
-      for (const rp of WEAKENING_PATTERNS.removed) {
-        if (rp.test(removed)) {
-          for (const ap of WEAKENING_PATTERNS.added) {
-            if (ap.test(added)) {
-              weakeningDetected = true;
-              break;
-            }
-          }
-          if (weakeningDetected) break;
-        }
-      }
-      if (weakeningDetected) {
-        violations.push(`Assertion weakened in ${path} (independent review needed)`);
-      } else {
-        violations.push(`Meaningful assertion removed in ${path} (independent review needed)`);
-      }
-    }
+    const trivial = api==="assert"
+      ? ((!method || method==="ok") && directTrue(args[0])) ||
+        (simpleEquality.has(method) && simpleSame(args[0],args[1]))
+      : !modifiers.includes("not") && simpleEquality.has(method) && simpleSame(args[0],matcherArgs[0]);
+    result.push({ signature:canonical(t.slice(i,last+1)), trivial });
   }
-
+  return result;
+}
+function counts(assertions) {
+  const map=new Map();
+  for(const a of assertions)map.set(a.signature,(map.get(a.signature)||0)+1);
+  return map;
+}
+function checkAssertionIntegrity(addedLines,removedLines,path,lockedPaths,baseRef,headRef,git,status) {
+  if (!TEST_FILE.test(path) && !under(path,lockedPaths)) return [];
+  let before=(removedLines[path]||[]).join("\n"), after=(addedLines[path]||[]).join("\n");
+  // Git failures other than known absence are not silently treated as empty files.
+  if (git && baseRef && headRef) {
+    before=status==="A"?"":git("show",baseRef+":"+path);
+    after=status==="D"?"":git("show",headRef+":"+path);
+  }
+  const oldAssertions=extractAssertions(before), newAssertions=extractAssertions(after);
+  const oldCounts=counts(oldAssertions), newCounts=counts(newAssertions), violations=[];
+  if (newAssertions.some(a=>a.trivial && (newCounts.get(a.signature)||0)>(oldCounts.get(a.signature)||0)))
+    violations.push("Trivial assertion added in "+path+" (independent review needed)");
+  if ([...oldCounts].some(([signature,count])=>(newCounts.get(signature)||0)<count))
+    violations.push("Recognized assertion changed or removed in "+path+" (independent review needed)");
   return violations;
 }
 
-function parseJestThresholds(packageJsonText) {
-  try {
-    const pkg = JSON.parse(packageJsonText);
-    const thresholds = pkg?.jest?.coverageThreshold?.global;
-    if (!thresholds || typeof thresholds !== 'object') return null;
-    const result = {};
-    for (const key of ['branches', 'lines', 'functions', 'statements']) {
-      const val = thresholds[key];
-      if (typeof val === 'number') result[key] = val;
+const metrics=["branches","lines","functions","statements"];
+function parseJestThresholds(text) {
+  if (!text) return new Map();
+  const config=JSON.parse(text)?.jest?.coverageThreshold;
+  const values=new Map();
+  if(!config || typeof config!=="object" || Array.isArray(config))return values;
+  for (const [scope,limits] of Object.entries(config)) {
+    if (!limits || typeof limits!=="object" || Array.isArray(limits)) continue;
+    for (const metric of metrics) {
+      const value=limits[metric];
+      if(typeof value==="number" && Number.isFinite(value))
+        values.set(JSON.stringify([scope,metric]),{scope,metric,value});
     }
-    return Object.keys(result).length > 0 ? result : null;
-  } catch {
-    return null;
   }
+  return values;
 }
-
-function checkPackageJsonThresholds(addedLines, removedLines, path, baseRef, headRef, git) {
-  const violations = [];
-  if (path !== "package.json") return violations;
-
-  // Get actual package.json at base and head
-  let basePkg = "", headPkg = "";
-  try {
-    basePkg = git("show", `${baseRef}:package.json`).trim();
-  } catch { /* file may not exist at base */ }
-  try {
-    headPkg = git("show", `${headRef}:package.json`).trim();
-  } catch { /* file may not exist at head */ }
-
-  const baseThresholds = parseJestThresholds(basePkg);
-  const headThresholds = parseJestThresholds(headPkg);
-
-  if (!baseThresholds && !headThresholds) return violations;
-
-  const allKeys = new Set([...Object.keys(baseThresholds || {}), ...Object.keys(headThresholds || {})]);
-  for (const key of allKeys) {
-    const baseVal = baseThresholds?.[key];
-    const headVal = headThresholds?.[key];
-
-    if (baseVal !== undefined && headVal === undefined) {
-      violations.push(`Jest coverage threshold "${key}" removed in package.json (independent review needed)`);
-    } else if (baseVal !== undefined && headVal !== undefined) {
-      // Negative threshold = maximum uncovered, more negative = weaker (less strict)
-      // Positive threshold = minimum covered, more positive = stronger
-      const baseAbs = Math.abs(baseVal);
-      const headAbs = Math.abs(headVal);
-      const baseSign = Math.sign(baseVal);
-      const headSign = Math.sign(headVal);
-
-      if (baseSign !== headSign) {
-        // Sign change - conservative: flag for review
-        violations.push(`Jest coverage threshold "${key}" sign changed from ${baseVal} to ${headVal} in package.json (independent review needed)`);
-      } else if (baseSign > 0) {
-        // Positive: minimum coverage, lower is weaker
-        if (headVal < baseVal) {
-          violations.push(`Jest coverage threshold "${key}" lowered from ${baseVal} to ${headVal} in package.json (independent review needed)`);
-        }
-      } else if (baseSign < 0) {
-        // Negative: maximum uncovered, more negative (larger absolute) is weaker
-        if (headAbs > baseAbs) {
-          violations.push(`Jest coverage threshold "${key}" relaxed from ${baseVal} to ${headVal} in package.json (independent review needed)`);
-        }
-      }
-      // Zero threshold - treat as positive (minimum 0% coverage)
-    }
+function checkPackageJsonThresholds(path,baseRef,headRef,git,status) {
+  if(path!=="package.json" || !git || !baseRef || !headRef)return [];
+  const before=parseJestThresholds(status==="A"?"":git("show",baseRef+":package.json"));
+  const after=parseJestThresholds(status==="D"?"":git("show",headRef+":package.json"));
+  const violations=[];
+  for(const [key,old] of before){
+    const current=after.get(key);
+    const name="Jest coverage threshold "+old.scope+"."+old.metric+" in package.json";
+    if(!current)violations.push(name+" removed (independent review needed)");
+    else if((old.value<0)!==(current.value<0))
+      violations.push(name+" changed threshold units (independent review needed)");
+    else if(current.value<old.value)
+      // Percent minimum and a negative maximum-uncovered-count both weaken as the number decreases.
+      violations.push(name+" lowered/relaxed from "+old.value+" to "+current.value+" (independent review needed)");
   }
   return violations;
 }
-
-function checkTestFileDeletion(changes, addedLines, removedLines, lockedPaths) {
-  const violations = [];
-  for (const { status, path } of changes) {
-    if (status === "D" && (TEST_FILE.test(path) || under(path, lockedPaths))) {
-      // Check if the deleted file had meaningful assertions (from removed lines)
-      const removedRaw = (removedLines[path] || []).join("\n");
-      const removed = stripComments(removedRaw);
-      let hadAssertion = false;
-      for (const pattern of MEANINGFUL_ASSERTION_PATTERNS) {
-        if (pattern.test(removed)) {
-          hadAssertion = true;
-          break;
-        }
-      }
-      if (hadAssertion) {
-        violations.push(`Assertion-bearing test file deleted: ${path} (independent review needed)`);
-      } else {
-        violations.push(`Test file deleted: ${path} (independent review needed)`);
-      }
-    }
-  }
-  return violations;
+function checkTestFileDeletion(changes, lockedPaths) {
+  return changes.filter(({status,path})=>status==="D"&&(TEST_FILE.test(path)||under(path,lockedPaths)))
+    .map(({path})=>"Test file deleted or moved out of its prior path: "+path+" (independent review needed)");
 }
 
 export function checkContractLock({ changes, addedLines = {}, removedLines = {}, labels = [], lockedPaths = DEFAULT_LOCKED_PATHS, commits = [], lockedDrift = [], docsFolder = DEFAULT_PRODUCT_DOCS_FOLDER, baseRef, headRef, git }) {
@@ -331,15 +240,15 @@ export function checkContractLock({ changes, addedLines = {}, removedLines = {},
   }
 
   // Assertion integrity checks
+  const statusByPath = new Map(changes.map(c=>[c.path,c.status]));
   for (const path of new Set([...Object.keys(addedLines), ...Object.keys(removedLines)])) {
-    violations.push(...checkAssertionIntegrity(addedLines, removedLines, path, lockedPaths, baseRef, headRef, git));
-    if (baseRef && headRef && git) {
-      violations.push(...checkPackageJsonThresholds(addedLines, removedLines, path, baseRef, headRef, git));
-    }
+    const status=statusByPath.get(path);
+    violations.push(...checkAssertionIntegrity(addedLines, removedLines, path, lockedPaths, baseRef, headRef, git,status));
+    violations.push(...checkPackageJsonThresholds(path,baseRef,headRef,git,status));
   }
 
   // Test file deletion check
-  violations.push(...checkTestFileDeletion(changes, addedLines, removedLines, lockedPaths));
+  violations.push(...checkTestFileDeletion(changes, lockedPaths));
 
   return { ok: violations.length === 0, isContractPR, isDeliveryPR, violations };
 }
