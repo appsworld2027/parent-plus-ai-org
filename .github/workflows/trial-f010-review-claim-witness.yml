@@ -1,0 +1,28 @@
+name: F010 deterministic reviewer claim witness (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 exact green guard full package deletion witness"
+on:
+  push:
+    branches:
+      - audit/f010-free-alternative-20261129
+    paths:
+      - trial/f010-alt/verify-review-claim.mjs
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8145b1992a10f2703ccb9a9f1ac9f28d4c675a92
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Test entire package deletion on exact unmodified guard
+        run: node trial/f010-alt/verify-review-claim.mjs
