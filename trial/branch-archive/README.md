@@ -4,7 +4,7 @@ The branches below kept alternative workflows, unqualified provider routes, pilo
 The current runtime and isolated Course harness remain at their normal entry points. These patches store each branch’s exact delta for inspection and reproduction.
 Patch files have no workflow trigger. Source commits are retained in the consolidation merge history.
 
-| Source branch | Patch base | Verified source tree | Patch |
+| Source branch | Patch base | Source commit | Patch |
 |---|---|---|---|
 | `review/frontier-admission-20261127` | `83167caa99d9f5c10d165ec510ea4f066d271b85` | `ccef1b77dc7f9ca8c3ec3e0dc26bb6a59b39074b` | [review__frontier-admission-20261127.patch](review__frontier-admission-20261127.patch) |
 | `review/frontier-dev-artifact-20261127` | `2d1a0248cd3f5c4f6491f7868c662ce37f1c4c70` | `b2f78aeaf3306c7a24528f843e73cf65a69bf9a9` | [review__frontier-dev-artifact-20261127.patch](review__frontier-dev-artifact-20261127.patch) |
