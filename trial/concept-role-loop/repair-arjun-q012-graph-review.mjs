@@ -33,7 +33,10 @@ export function validGraphRationale(value) {
   const g = value.toLowerCase().replace(/[\u2010-\u2015\u2212]/g, '-');
   const ids = ['contract','architecture','locked-tests','test-challenge','test-signoff','database','api','ui','integration','qa','review','release'];
   const positions = ids.map(id => g.indexOf(id));
-  if (positions.some(p => p < 0) || positions.some((p, i) => i > 0 && p <= positions[i - 1])) return false;
+  if (positions.some(p => p < 0)) return false;
+  const prefix = ['contract','architecture','locked-tests','test-challenge','test-signoff'].map(id => g.indexOf(id));
+  const terminal = ['qa','review','release'].map(id => g.indexOf(id));
+  if (prefix.some((p, i) => i > 0 && p <= prefix[i - 1]) || terminal.some((p, i) => i > 0 && p <= terminal[i - 1])) return false;
   const apiAfterDatabase =
     /api.{0,100}(after|once|following|waits? until|only after).{0,80}database/i.test(g) ||
     /database.{0,100}(before|precedes|complete before|completes before).{0,80}api/i.test(g);
