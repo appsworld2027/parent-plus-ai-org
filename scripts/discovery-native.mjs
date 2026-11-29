@@ -90,6 +90,7 @@ export function validateAcceptanceDocument(markdown) {
   combinations.add(key);
   if(natureType.toLowerCase()==="drift"&&expected.toLowerCase()!=="reject") throw Error("A14 drift scenarios must be rejected");
   if(natureType.toLowerCase()==="legitimate"&&expected.toLowerCase()!=="accept") throw Error("A14 legitimate scenarios must be accepted");
+  if(pathChange.toLowerCase()==="deleted"&&natureType.toLowerCase()==="legitimate"&&!/(non-test|non test file|not a test file)/i.test(nature)) throw Error("A14 legitimate deleted-path scenarios must delete non-test files; test-file deletion remains rejected by the current gate");
  }
  const expectedCombinations=new Set(["ordinary","delivery"].flatMap(type=>["changed","deleted","renamed"].flatMap(change=>["drift","legitimate"].map(nature=>type+"|"+change+"|"+nature))));
  if(combinations.size!==12||[...expectedCombinations].some(key=>!combinations.has(key))||rowNumbers.size!==12)
