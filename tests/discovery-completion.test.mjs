@@ -428,11 +428,11 @@ test("native acceptance validator rejects criterion-ID drift, test-deletion exem
 **Setup**: No implementation candidate exists yet. Until one is created, candidate SHA is PENDING_IMPLEMENTATION_COMMIT. After implementation, run tests-first red/green fixtures.
 **Expected**: Require a distinct independent reviewer, not the author, bound to the exact implementation candidate SHA.
 **Evidence needed**: Red/green receipts, reviewer identity and verdict, exact candidate SHA.`);
- const a14Lines=modelStyle.split("\\n");
+ const a14Lines=modelStyle.split("\n");
  const a14Start=a14Lines.findIndex(line=>line.startsWith("## A14 "));
  const a15Start=a14Lines.findIndex((line,index)=>index>a14Start&&line.startsWith("## A15 "));
  if(a14Start<0||a15Start<0)throw new Error("A14 model-style fixture boundaries missing");
- const a14Model=a14Lines.slice(a14Start,a15Start).join("\\n").replaceAll(" | drift | "," | Drift (weakened assertion) | ").replaceAll(" | legitimate | "," | Legitimate (positive control) | ");
+ const a14Model=a14Lines.slice(a14Start,a15Start).join("\n").replaceAll(" | drift | "," | Drift (weakened assertion) | ").replaceAll(" | legitimate | "," | Legitimate (positive control) | ");
  modelStyle=replaceSection(modelStyle,"A14",a14Model);
  assert.equal(validateAcceptanceDocument(modelStyle),modelStyle,"model-style output with descriptive A14 labels and explicit A04/A05/A12/A16 semantics must pass");
 
