@@ -1,0 +1,35 @@
+name: F010 bounded per-document Maya recovery (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 Maya one document at a time on exact free Kilo route"
+on:
+  push:
+    branches:
+      - audit/f010-free-alternative-20261129
+    paths:
+      - trial/f010-alt/kilo-maya-per-doc.mjs
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 26
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Generate one exact document at a time, stop on format failure
+        run: node trial/f010-alt/kilo-maya-per-doc.mjs author
+      - name: Independent GLM document review
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+        run: node trial/f010-alt/kilo-maya-per-doc.mjs review
+      - name: Retain exact partial or complete receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-kilo-per-doc-${{ github.run_id }}
+          path: trial-output/f010-kilo-per-doc-discovery
+          if-no-files-found: warn
+          retention-days: 14
