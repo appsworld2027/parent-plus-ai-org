@@ -171,7 +171,7 @@ export function compactPriorContext(output,{maxBytes=2600,rowBytes=700}={}) {
   const opening=markdown.split(/\n\s*\n/).map(part=>part.trim()).find(part=>part&&!part.startsWith("#"))?.replace(/\s+/g," ").slice(0,180)||"";
   return truncateUtf8(name+" | sha256="+sha(markdown)+" | title="+title+" | sections="+sections+" | opening="+opening,rowBytes);
  });
- return truncateUtf8("Sibling document index only; hashes identify exact generated outputs. This is a compact consistency aid, not evidence of execution or approval.\n"+rows.join("\n"),2600);
+ return truncateUtf8("Sibling document index only; hashes identify exact generated outputs. This is a compact consistency aid, not evidence of execution or approval.\n"+rows.join("\n"),maxBytes);
 }
 export async function generateNative({packet,cap,call,record,pause,evaluationProvider,resume={},onReuse=()=>{}}) {
  const {model,maxCap}=nativeRoute(evaluationProvider);
