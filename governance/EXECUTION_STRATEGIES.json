@@ -87,6 +87,14 @@
         "maxAcceptanceGateRetries": 2,
         "checkpointMode": "packet",
         "compaction": "fresh-context"
+      },
+      "taskModelAdjustments": {
+        "review": {
+          "groq/openai/gpt-oss-120b": {
+            "completionTokenLimit": 1800,
+            "reasoningEffort": "medium"
+          }
+        }
       }
     },
     "frontier-loop": {

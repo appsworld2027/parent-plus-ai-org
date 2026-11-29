@@ -139,6 +139,13 @@ test("scan deletes output holding the key or a link", () => {
   assert.equal(run("scan.sh", [clean], { NVIDIA_NIM_API_KEY: "sk-test-value" }).status, 0);
 });
 
+test("isolated judge has both canonical policy and execution strategy when importing the router", () => {
+  const prepare = read("scripts/safe-trial/prepare.sh");
+  for (const name of ["AUTONOMY_POLICY.json", "EXECUTION_STRATEGIES.json"]) {
+    assert.ok(prepare.includes(`cp "$HB/governance/${name}" "$ROOT/judge/governance/${name}"`), name);
+  }
+});
+
 test("apply checks the paths really changed by the patch", () => {
   const root = mkdtempSync(join(tmpdir(), "apply-")); const product = join(root, "product");
   mkdirSync(join(product, "src"), { recursive: true }); mkdirSync(join(product, ".claude"));
