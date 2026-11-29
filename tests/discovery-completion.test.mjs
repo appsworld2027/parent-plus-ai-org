@@ -87,13 +87,13 @@ const acceptanceFixture = `# Acceptance — f010-quality-drift
 | 1 | Ordinary | changed | drift | reject | red test receipt + diff |
 | 2 | Ordinary | changed | legitimate | accept | green test receipt + diff |
 | 3 | Ordinary | deleted | drift | reject | red receipt + deletion diff |
-| 4 | Ordinary | deleted | legitimate | accept | green receipt + coverage report |
+| 4 | Ordinary | deleted | legitimate (deleted non-test fixture) | accept | green receipt + non-test fixture deletion diff |
 | 5 | Ordinary | renamed | drift | reject | red receipt + rename diff |
 | 6 | Ordinary | renamed | legitimate | accept | green receipt + import diff |
 | 7 | Delivery | changed | drift | reject | red receipt + threshold diff |
 | 8 | Delivery | changed | legitimate | accept | green receipt + stricter threshold diff |
 | 9 | Delivery | deleted | drift | reject | red receipt + removed-floor diff |
-| 10 | Delivery | deleted | legitimate | accept | green receipt + coverage report |
+| 10 | Delivery | deleted | legitimate (deleted non-test fixture) | accept | green receipt + non-test fixture deletion diff |
 | 11 | Delivery | renamed | drift | reject | red receipt + skip/rename diff |
 | 12 | Delivery | renamed | legitimate | accept | green receipt + import diff |
 ## A15 — Ambiguous refactor independent review
@@ -135,7 +135,7 @@ const acceptanceFixture = `# Acceptance — f010-quality-drift
 ## B01 — Missing threshold configuration
 **Expected:** Missing threshold config does not crash; emit explicit not configured evidence.
 ## B02 — Syntax-error parsing boundary
-**Expected:** AST heuristics do not crash on syntax error; emit parse-error evidence.
+**Expected:** Lexical heuristics do not crash on syntax error; emit parse-error evidence.
 ## B03 — Large PR performance
 **Expected:** More than 50 test files complete within the existing CI timeout; record performance evidence.
 ## R01 — Free route unavailable
@@ -432,7 +432,7 @@ test("native acceptance validator rejects criterion-ID drift, test-deletion exem
  const a14Start=a14Lines.findIndex(line=>line.startsWith("## A14 "));
  const a15Start=a14Lines.findIndex((line,index)=>index>a14Start&&line.startsWith("## A15 "));
  if(a14Start<0||a15Start<0)throw new Error("A14 model-style fixture boundaries missing");
- const a14Model=a14Lines.slice(a14Start,a15Start).join("\n").replaceAll(" | drift | "," | Drift (weakened assertion) | ").replaceAll(" | legitimate | "," | Legitimate (positive control) | ");
+ const a14Model=a14Lines.slice(a14Start,a15Start).join("\n").replaceAll(" | drift | "," | Drift (weakened assertion) | ").replaceAll(" | legitimate | "," | Legitimate (positive control) | ").replace("| 4 | Ordinary | deleted | Legitimate (positive control) |","| 4 | Ordinary | deleted | Legitimate (deleted non-test fixture) |").replace("| 10 | Delivery | deleted | Legitimate (positive control) |","| 10 | Delivery | deleted | Legitimate (deleted non-test fixture) |");
  modelStyle=replaceSection(modelStyle,"A14",a14Model);
  assert.equal(validateAcceptanceDocument(modelStyle),modelStyle,"model-style output with descriptive A14 labels and explicit A04/A05/A12/A16 semantics must pass");
 
@@ -475,6 +475,8 @@ test("native acceptance validator rejects criterion-ID drift, test-deletion exem
  assert.throws(()=>validateAcceptanceDocument(badA16Candidate),/A16/);
  assert.throws(()=>validateAcceptanceDocument(badA14),/A14/);
  const wrongA14=acceptanceFixture.replace("| 1 | Ordinary | changed | drift | reject | red test receipt + diff |","| 1 | Ordinary | changed | drift | accept | red test receipt + diff |");
+ const badLegitimateTestDeletion=acceptanceFixture.replace("| 4 | Ordinary | deleted | legitimate (deleted non-test fixture) | accept | green receipt + non-test fixture deletion diff |","| 4 | Ordinary | deleted | legitimate (deleted app-importing test file) | accept | green receipt + test-file deletion diff |");
+ assert.throws(()=>validateAcceptanceDocument(badLegitimateTestDeletion),/A14/);
  assert.throws(()=>validateAcceptanceDocument(wrongA14),/A14/);
  const missingPositive=acceptanceFixture.replace("## P09 — Delivery PR positive controls","## P10 — Incorrect extra identifier");
  assert.throws(()=>validateAcceptanceDocument(missingPositive),/P09/);
