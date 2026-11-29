@@ -1,0 +1,8 @@
+{
+  "requestId": "F010-KILO-CATALOGUE-20261129-01",
+  "scope": "catalogue-only-no-inference",
+  "repository": "appsworld2027/parent-plus-ai-org",
+  "paidFallback": false,
+  "modelCalls": 0,
+  "purpose": "Determine whether the live anonymous Kilo catalogue currently exposes a zero-priced model from a distinct provider family for independent synthetic document review. Do not invoke any model."
+}
