@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { assertNoCurrentAuthorityConflicts, currentAuthorityConflicts, latestExecutionCheckpoint, validateCheckpointFreshness } from '../scripts/recovery-validation.mjs'
+import { assertNoCurrentAuthorityConflicts, currentAuthorityConflicts, latestExecutionCheckpoint, validateCheckpointFreshness, latestProgrammeCheckpoint, qualificationLedgerState, validateProgrammeRecovery } from '../scripts/recovery-validation.mjs'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const instructions = read('AGENTS.md')
@@ -17,9 +17,12 @@ test('fresh-session recovery reads authority, durable checkpoint, live PR eviden
   assert.match(instructions, /governance\/SESSION_RECOVERY\.md/)
 })
 
-test('recovery points to existing ledger, Command Centre, and authoritative Parent Plus owner source', () => {
+test('recovery points to the active programme, treats old branch as historical and retains owner authority', () => {
   assert.match(recovery, /appsworld2027\/parent-plus-ai-org/)
+  assert.match(recovery, /issue #82/)
+  assert.match(recovery, /ai-org:programme-recovery-v1/)
   assert.match(recovery, /codex\/phase3a-execution/)
+  assert.match(recovery, /not an active recovery dependency/)
   assert.match(recovery, /governance\/phase3a-execution\.json/)
   assert.match(recovery, /governance\/PHASE_3A_CHECKPOINT\.md/)
   assert.match(recovery, /appsworld2027\/Parent-plus-/)
@@ -75,4 +78,35 @@ test('current ledger continuation supersedes a historical completed batch action
     dashboard: `test-sprint ${continuation.taskId} ${continuation.nextAction}`,
   }), continuation)
   assert.throws(() => latestExecutionCheckpoint({ ...ledger, continuation: { taskId: 'worker-auth-audit' } }), /no actionable continuation checkpoint/)
+})
+
+const A='a'.repeat(40),B='b'.repeat(40),C='c'.repeat(40)
+const pointer={schema:1,programme:82,mainSha:A,pr:178,headSha:B,ledgerPath:'trial/qualification-matrix.md',
+  passed:12,total:33,nextCase:'Q-013',run:{id:42,headSha:C,status:'completed',conclusion:'failure'},nextAction:'Repair Q-013 from exact browser evidence'}
+const comment=(p,id=3)=>({id,body:'<!-- ai-org:programme-recovery-v1\n'+JSON.stringify(p)+'\n-->'})
+const fixtureLedger=Array.from({length:11},(_,i)=>'| Role '+(i+1)+' | '+Array.from({length:3},(_,j)=>{const n=i*3+j+1;return 'Q-'+String(n).padStart(3,'0')+(n<=12?' PASS 10/10':' PENDING')}).join(' | ')+' |').join('\n')
+const input={checkpoint:latestProgrammeCheckpoint([comment(pointer)]),issue:{number:82,state:'open'},mainSha:A,
+  pr:{number:178,state:'open',draft:true,head:{sha:B,ref:'trial-branch'}},run:{id:42,head_sha:C,head_branch:'trial-branch',status:'completed',conclusion:'failure'},ledger:fixtureLedger}
+test('programme recovery uses newest marked checkpoint and exact current remote evidence',()=>{
+  assert.equal(latestProgrammeCheckpoint([comment(pointer,8),comment({...pointer,passed:11},7)]).commentId,8)
+  const x=validateProgrammeRecovery(input);assert.equal(x.passed,12);assert.equal(x.nextCase,'Q-013');assert.equal(x.qualification,false)
+})
+test('programme recovery does not trust stale main, PR, workflow or conflicting case counts',()=>{
+  assert.throws(()=>validateProgrammeRecovery({...input,mainSha:C}),/main advanced/)
+  assert.throws(()=>validateProgrammeRecovery({...input,pr:{...input.pr,head:{...input.pr.head,sha:C}}}),/PR changed/)
+  assert.throws(()=>validateProgrammeRecovery({...input,run:{...input.run,conclusion:'success'}}),/Workflow evidence changed/)
+  assert.throws(()=>validateProgrammeRecovery({...input,ledger:fixtureLedger.replace('Q-013 PENDING','Q-013 PASS 10/10')}),/conflicts/)
+  assert.throws(()=>qualificationLedgerState(fixtureLedger.replace('Q-033','Q-032')),/duplicate/)
+})
+test('latest malformed checkpoint is rejected, not silently replaced by an older one',()=>{
+  assert.throws(()=>latestProgrammeCheckpoint([{id:9,body:'<!-- ai-org:programme-recovery-v1\n{}\n-->'},comment(pointer,8)]),/invalid/)
+  assert.throws(()=>latestProgrammeCheckpoint([]),/missing/)
+})
+
+test('newer unassessed programme comments require refreshed recovery evidence; pointer text grants no authority',()=>{
+  assert.throws(()=>latestProgrammeCheckpoint([comment(pointer,8),{id:9,body:"new release hold"}]),/Newer unassessed programme comments/)
+  const x=validateProgrammeRecovery(input);
+  assert.equal(x.reportedNextAction,pointer.nextAction);
+  assert.match(x.nextActionAuthority,/unverified comment/);
+  assert.equal(x.nextAction,undefined);
 })
