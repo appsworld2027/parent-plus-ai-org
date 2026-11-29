@@ -1,0 +1,42 @@
+name: F010 Maya evidence correction and GLM independent review (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 Kilo Maya defect repair and distinct GLM reviewer"
+on:
+  push:
+    branches:
+      - audit/f010-free-alternative-20261129
+    paths:
+      - trial/f010-alt/kilo-maya-repair.mjs
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: f010-kilo-maya-46229322218
+          run-id: 46229322218
+          github-token: ${{ github.token }}
+          path: trial-output/prior-kilo-maya
+      - name: Repair exact Maya documents based on concrete defects
+        run: node trial/f010-alt/kilo-maya-repair.mjs author
+      - name: Independent GLM reviewer with documented low reasoning setting
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+        run: node trial/f010-alt/kilo-maya-repair.mjs review
+      - name: Preserve exact documents and receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-kilo-maya-repair-${{ github.run_id }}
+          path: trial-output/f010-kilo-discovery-repaired
+          if-no-files-found: warn
+          retention-days: 14
