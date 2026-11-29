@@ -1,0 +1,40 @@
+name: F010 scoped GLM code-review qualification (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 bounded independent scoped code review"
+on:
+  push:
+    branches: [audit/f010-free-alternative-20261129]
+    paths: [trial/f010-alt/review-glm-scoped.mjs]
+permissions:
+  contents: read
+jobs:
+  review:
+    strategy:
+      fail-fast: false
+      matrix:
+        section: [assertions, thresholds, git]
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8145b1992a10f2703ccb9a9f1ac9f28d4c675a92
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Review bounded exact source excerpt
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+        run: node trial/f010-alt/review-glm-scoped.mjs ${{ matrix.section }}
+      - name: Preserve exact provider and verdict
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-glm-scoped-${{ matrix.section }}-${{ github.run_id }}
+          path: trial-output/f010-glm-scoped-${{ matrix.section }}
+          if-no-files-found: error
+          retention-days: 14
