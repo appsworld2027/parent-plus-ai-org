@@ -1,0 +1,64 @@
+name: Q012 cached graph repair and independent NVIDIA review (NEVER MERGE)
+run-name: "[NEVER MERGE] Q012 independent graph adjudication"
+on:
+  push:
+    branches:
+      - review/openrouter-free-exact-review-20261128
+    paths:
+      - trial/concept-role-loop/q012-review-only-request.json
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: q012-graph-review-only
+  cancel-in-progress: false
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Reuse exact accepted GPT-OSS author response
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: q012-targeted-repair-46215943028
+          run-id: 46215943028
+          github-token: ${{ github.token }}
+          path: trial-output/prior-author
+      - name: Reuse previous Qwen review and screened artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: q012-cached-author-review-46216200940
+          run-id: 46216200940
+          github-token: ${{ github.token }}
+          path: trial-output/prior-review
+      - name: Reuse accepted GPT-OSS graph-only response
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: q012-graph-repair-46216707045
+          run-id: 46216707045
+          github-token: ${{ github.token }}
+          path: trial-output/prior-graph
+      - name: Offline graph contract and full regression tests
+        run: |
+          set -euo pipefail
+          node --test trial/concept-role-loop/repair-arjun-q012-review-only.test.mjs
+          node --test $(find trial -name '*.test.mjs' | sort)
+      - name: One independent free-trial NVIDIA review; no author regeneration
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p trial-output
+          node trial/concept-role-loop/repair-arjun-q012-review-only.mjs trial/concept-role-loop/q012-review-only-request.json trial-output/q012-review-only trial-output/prior-author trial-output/prior-review trial-output/prior-graph
+      - name: Retain exact graph, reviewer and failure receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: q012-independent-review-${{ github.run_id }}
+          path: trial-output/q012-review-only
+          if-no-files-found: warn
+          retention-days: 14
