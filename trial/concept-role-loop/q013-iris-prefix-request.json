@@ -1,0 +1,9 @@
+{
+  "requestId": "Q013-accepted-prefix-replay-20261129-08",
+  "scope": "isolated-synthetic-report-only",
+  "priorRun": 46231823332,
+  "priorArtifact": 15298645875,
+  "baselineHash": "5c1c19f9c5d4570cbb811ebec2946f5c277d0c5046d5ab1cfead6f7e896b7a70",
+  "noInference": true,
+  "paidFallback": false
+}
