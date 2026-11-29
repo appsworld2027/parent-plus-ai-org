@@ -1,0 +1,34 @@
+name: Q013 exact artifact diagnosis (NEVER MERGE)
+run-name: "[NEVER MERGE] Q013 report-only evidence diagnosis"
+on:
+  push:
+    branches:
+      - review/openrouter-free-exact-review-20261128
+    paths:
+      - trial/concept-role-loop/q013-diagnostic-request.json
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: q013-iris-diagnostic
+  cancel-in-progress: false
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Download exact Q013 artifact from failed bounded run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: q013-iris-reuse-46227486245
+          run-id: 46227486245
+          github-token: ${{ github.token }}
+          path: trial-output/prior-q013-repair
+      - name: Inspect synthetic browser reports and content as data only
+        run: node trial/concept-role-loop/q013-diagnostic.mjs
