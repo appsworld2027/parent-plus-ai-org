@@ -196,3 +196,26 @@ test("native pilot requires all four provider-authored JSON documents, retains p
   assert.throws(()=>parseNativeDocument({...response,choices:[{finish_reason:"stop",message:{content:'{"markdown":"recap"}'}}]},"SUMMARY.md"),/Missing substantive Markdown/);
  }finally{rmSync(root,{recursive:true,force:true});}
 });
+
+
+test("native adapter explicit Kilo evaluation uses exact zero-priced model, retains all four document gates",async()=>{
+ const {generateNative,parseNativeDocument}=await import("../scripts/discovery-native.mjs");
+ const id="nvidia/nemotron-3-ultra-550b-a55b:free",requests=[],receipts=[];
+ const make=(name,usage={cost:0})=>({model:id,usage,choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:(name==="REPORT"?"":"# "+name+"\n")+"Practical bounded evaluation with explicit acceptance, test-first evidence, no fabricated execution, and independent review required."})}}]});
+ const result=await generateNative({packet:name=>"Exact supervised evaluation: "+name,cap:5000,evaluationProvider:"kilo",call:async(req,name)=>{requests.push(req);return make(name);},record:(name,hash,res)=>receipts.push([name,hash,res.model]),pause:async()=>{}});
+ assert.equal(Object.keys(result).length,4);
+ assert.equal(receipts.length,4);
+ for(const req of requests){
+   assert.equal(req.model,id);
+   assert.equal(req.max_tokens,5000);
+   assert.equal(req.max_completion_tokens,undefined);
+   assert.equal(req.response_format.type,"json_schema");
+ }
+ assert.throws(()=>parseNativeDocument(make("SUMMARY.md",{cost:0}),"SUMMARY.md"),/boundary invalid/);
+ for(const usage of [{cost:0.001},{}])assert.throws(()=>parseNativeDocument(make("SUMMARY.md",usage),"SUMMARY.md",{evaluationProvider:"kilo"}),/zero.cost/i);
+ assert.throws(()=>parseNativeDocument({...make("SUMMARY.md"),model:"paid/model"},"SUMMARY.md",{evaluationProvider:"kilo"}),/boundary invalid/);
+ for(const choice of [{finish_reason:"length",message:make("SUMMARY.md").choices[0].message},{finish_reason:"stop",message:{...make("SUMMARY.md").choices[0].message,tool_calls:[{}]}}])assert.throws(()=>parseNativeDocument({...make("SUMMARY.md"),choices:[choice]},"SUMMARY.md",{evaluationProvider:"kilo"}),/boundary invalid/);
+ await assert.rejects(generateNative({packet:"Task",cap:5000}),/Invalid free native packet completion cap/);
+ await assert.rejects(generateNative({packet:"Task",cap:8001,evaluationProvider:"kilo"}),/Invalid free native packet completion cap/);
+ await assert.rejects(generateNative({packet:"Task",cap:1000,evaluationProvider:"paid"}),/Unapproved native evaluation provider/);
+});
