@@ -223,9 +223,11 @@ test("native adapter explicit Kilo evaluation uses exact zero-priced model, reta
 
 test("native discovery resumes only exact validated prefix and never repeats earlier provider work",async()=>{
  const {generateNative}=await import("../scripts/discovery-native.mjs");
+ const {createHash}=await import("node:crypto");
+ const hash=o=>createHash("sha256").update(JSON.stringify(o)).digest("hex");
  const id="nvidia/nemotron-3-ultra-550b-a55b:free",names=["SUMMARY.md","ACCEPTANCE.md","PRODUCT_THINKING.md","REPORT"],receipts={};
  const make=name=>({model:id,usage:{cost:0},choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:(name==="REPORT"?"":"# "+name+"\n")+"This is a bounded discovery document with concrete scope, test-first evidence requirements, and explicit independent review gates."})}}]});
- const args={packet:name=>"Exact stable source "+name,cap:5000,evaluationProvider:"kilo",call:async(req,name)=>make(name),record:(name,requestSha,response)=>{receipts[name]={requestSha,response};},pause:async()=>{}};
+ const args={packet:name=>"Exact stable source "+name,cap:5000,evaluationProvider:"kilo",call:async(req,name)=>make(name),record:(name,requestSha,response)=>{receipts[name]={requestSha,response,responseHash:hash(response)};},pause:async()=>{}};
  const initial=await generateNative(args);
  const resume=Object.fromEntries(names.slice(0,3).map(n=>[n,receipts[n]])),calls=[],recorded=[],reused=[];
  const result=await generateNative({...args,resume,call:async(req,name)=>{calls.push(name);return make(name);},record:name=>recorded.push(name),onReuse:name=>reused.push(name)});
@@ -237,7 +239,9 @@ test("native discovery resumes only exact validated prefix and never repeats ear
  const guarded={...args,call:async()=>{unexpected++;throw Error("unexpected inference");}};
  await assert.rejects(generateNative({...guarded,resume:{"ACCEPTANCE.md":receipts["ACCEPTANCE.md"]}}),/contiguous prefix/);
  await assert.rejects(generateNative({...guarded,resume:{"SUMMARY.md":{...receipts["SUMMARY.md"],requestSha:"0".repeat(64)}}}),/resume request hash mismatch/i);
- await assert.rejects(generateNative({...guarded,resume:{"SUMMARY.md":{...receipts["SUMMARY.md"],response:{...receipts["SUMMARY.md"].response,usage:{cost:1}}}}}),/zero.cost/i);
+ const badCost={...receipts["SUMMARY.md"].response,usage:{cost:1}};
+ await assert.rejects(generateNative({...guarded,resume:{"SUMMARY.md":{...receipts["SUMMARY.md"],response:badCost,responseHash:hash(badCost)}}}),/zero.cost/i);
+ await assert.rejects(generateNative({...guarded,resume:{"SUMMARY.md":{...receipts["SUMMARY.md"],responseHash:"0".repeat(64)}}}),/resume response hash mismatch/i);
  await assert.rejects(generateNative({...guarded,resume,packet:name=>"changed source "+name}),/resume request hash mismatch/i);
  assert.equal(unexpected,0);
 });
