@@ -1,0 +1,42 @@
+name: Q012 targeted NVIDIA repair and independent review (NEVER MERGE)
+run-name: "[NEVER MERGE] Q012 targeted synthetic repair"
+on:
+  push:
+    branches:
+      - review/openrouter-free-exact-review-20261128
+    paths:
+      - trial/concept-role-loop/q012-repair-request.json
+permissions:
+  contents: read
+concurrency:
+  group: q012-targeted-repair
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Offline regression and repair-contract tests
+        run: |
+          set -euo pipefail
+          node --test trial/concept-role-loop/repair-arjun-adversarial-nvidia.test.mjs
+          node --test $(find trial -name '*.test.mjs' | sort)
+      - name: One bounded synthetic author repair and distinct reviewer
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p trial-output
+          node trial/concept-role-loop/repair-arjun-adversarial-nvidia.mjs trial/concept-role-loop/q012-repair-request.json trial-output/q012-repair
+      - name: Retain exact author, reviewer and failure receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: q012-targeted-repair-${{ github.run_id }}
+          path: trial-output/q012-repair
+          if-no-files-found: warn
+          retention-days: 14
