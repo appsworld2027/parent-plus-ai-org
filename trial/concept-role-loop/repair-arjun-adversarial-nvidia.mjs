@@ -10,8 +10,8 @@ import { validReceipt } from './verify-maya-evidence.mjs';
 import { validMayaReview } from './review-gate.mjs';
 
 const NVIDIA_ENDPOINT = 'https://integrate.api.nvidia.com/v1';
-const AUTHOR_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b';
-const REVIEWER_MODEL = 'google/gemma-3-4b-it';
+const AUTHOR_MODEL = 'google/gemma-3-4b-it';
+const REVIEWER_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
 const SOURCE_ROOT = 'trial/openrouter-exact-review/evidence/arjun-cloud-46149021790/adversarial-author';
 
 const readText = path => readFileSync(path, 'utf8');
@@ -220,7 +220,8 @@ async function main() {
         request.sourceRun !== 46149021790 ||
         request.maxAuthorCalls !== 1 ||
         request.maxReviewerCalls !== 1 ||
-        request.maxAuthorTokens !== 2400 ||
+        request.maxAuthorTokens !== 1200 ||
+        request.maxReviewerTokens !== 2200 ||
         request.paidFallback !== false ||
         request.productionReady !== false) throw new Error('repair request contract rejected');
 
@@ -284,19 +285,28 @@ async function main() {
     });
 
     const repairPrompt =
-      'You are Arjun, CPTO, repairing only five text fields in a fictional synthetic architecture artifact. Preserve every other original model-authored field byte-for-byte. Do not invent implementation, test, CI, browser, review or release completion. Return exactly one JSON object with keys decisionRationale, graphRationale, migrationRationale, verification, nextAction. ' +
-      'decisionRationale: 40-350 chars; explain tenant-scoped save keys tenant/id/title/expectedVersion/requestId, version 0 create and exact-version update, identical replay succeeds, changed payload conflicts, atomic monotonic write. ' +
-      'graphRationale: 40-350 chars; use the exact IDs test-challenge and test-signoff. The dependency graph is contract -> architecture -> locked-tests -> test-challenge -> test-signoff. After signoff, database, ui and integration may start in parallel on disjoint resources. API depends on both signoff and database, so explicitly say API starts only after database completes; do NOT claim API and database are parallel. QA waits for all four database/api/ui/integration tasks to complete; then review; then release. ' +
-      'migrationRationale: 80-450 chars; compatible field addition, backfill and validation, switch readers only after validation, retain old field, rollback reader while preserving writes, Tara schema owner, Dev API owner, serialize schema before API. Do not claim destructive truncation. ' +
-      'verification: 80-500 chars; clearly say planned/not run; cover S4 create/update/replay/conflict and tenant isolation, S5 cached offline read-only/no offline write, stale draft/no false confirmation, 320px UI, timeout reconciliation before retry, independent QA and CI/browser verification. ' +
-      'nextAction: 20-250 chars; versioned handoff to Kiran and Leela as planning leads (not implementers), coordinate Quinn QA challenge and Arjun signoff before implementation; review/signoff pending. ' +
-      'Keep each field concise and count characters. Original choices: ' + JSON.stringify(choices) +
-      ' Original risks: ' + JSON.stringify(risks) +
-      ' Compiled graph: ' + JSON.stringify(toolFields.graph) +
-      ' Compiled migration: ' + JSON.stringify(toolFields.migration) +
-      ' Compiled storage: ' + JSON.stringify(toolFields.storage) +
-      ' Approved source IDs: ' + JSON.stringify(fixture.sources) + '.';
-
+      'Repair only five fields in this synthetic architecture artifact. Preserve every other accepted author field. Do not claim execution. Return one JSON object with exactly decisionRationale, graphRationale, migrationRationale, verification, nextAction. ' +
+      'decisionRationale 40-350 chars: tenant, id, title, expectedVersion, requestId; create version 0; exact-version update; identical replay succeeds; changed payload conflicts; atomic monotonic write. ' +
+      'graphRationale 40-350 chars: exact IDs test-challenge and test-signoff; after signoff database, ui and integration can run in parallel; API starts only after database completes; QA waits for all four; then review and release. Never say API and database are parallel. ' +
+      'migrationRationale 80-450 chars: compatible add, backfill and validate, switch readers after validation, retain old field, rollback reader while preserving writes, Tara schema owner, Dev API owner, schema serialized before API. ' +
+      'verification 80-500 chars: planned/not run; S4 create/update/replay/conflict and tenant isolation; S5 cached offline read-only/no offline write; stale draft/no false confirmation; 320px UI; timeout reconciliation; independent QA and CI/browser verification. ' +
+      'nextAction 20-250 chars: Kiran and Leela planning leads, Quinn QA challenge, Arjun signoff pending before implementation. Count characters. Inputs: ' +
+      JSON.stringify({
+        priorChoices: {
+          preferred: choices.preferred,
+          existingReason: choices.existingReason,
+          rewriteReason: choices.rewriteReason,
+          noBuildReason: choices.noBuildReason,
+          decisionRationale: choices.decisionRationale,
+          graphRationale: choices.graphRationale,
+          contractRationale: choices.contractRationale,
+        },
+        priorRisks: risks,
+        dependencyGraph: toolFields.graph.map(x => ({ id: x.id, dependsOn: x.dependsOn })),
+        migration: toolFields.migration,
+        storage: toolFields.storage,
+        approvedSources: fixture.sources,
+      });
     report.inferenceCalls = 1;
     const repair = await materializeFiles({
       root: join(outputRoot, 'author'),
@@ -372,9 +382,9 @@ async function main() {
     const reviewed = await materializeFiles({
       root: join(outputRoot, 'review'),
       requiredPaths: ['review.json'],
-      steps: [{ path: 'review.json', format: 'json_object', maxTokens: 1500 }],
+      steps: [{ path: 'review.json', format: 'json_object', maxTokens: request.maxReviewerTokens }],
       model: REVIEWER_MODEL,
-      outputBudget: 1500,
+      outputBudget: request.maxReviewerTokens,
       scope: canonicalHash({ artifactHash: built.artifact.artifactHash, packet, reviewer: REVIEWER_MODEL, version: 'q012-independent-review-v1' }),
       buildPrompt: () => reviewPrompt,
       invoke: args => invokeNvidia({ ...args, key }),
