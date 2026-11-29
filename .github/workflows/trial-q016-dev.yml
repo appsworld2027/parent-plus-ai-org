@@ -62,7 +62,7 @@ jobs:
       - name: Tests-first Dev artifact and independent evidence review
         env:
           NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
-        run: node trial/concept-role-loop/q016-dev-runner.mjs trial/concept-role-loop/q016-dev-request.json trial-output/q016-dev trial-output/prior-q016 trial-output/prior-q016-repair
+        run: node trial/concept-role-loop/q016-dev-runner.mjs trial/concept-role-loop/q016-dev-request.json trial-output/q016-dev trial-output/prior-q016 trial-output/prior-q016-repair trial-output/prior-q016-best
       - name: Retain every exact artifact, RED, mutation, GREEN and review receipt
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
