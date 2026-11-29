@@ -1,0 +1,16 @@
+{
+  "requestId": "Q012-review-only-20261129-01",
+  "scope": "isolated-synthetic-evidence-only",
+  "sourceRun": 46149021790,
+  "priorAuthorRun": 46215943028,
+  "priorReviewRun": 46216200940,
+  "priorGraphRepairRun": 46216707045,
+  "authorSourceRequestId": "Q012-targeted-repair-20261129-04",
+  "reviewSourceRequestId": "Q012-targeted-review-20261129-05",
+  "graphSourceRequestId": "Q012-graph-repair-20261129-04",
+  "maxAuthorCalls": 0,
+  "maxReviewerCalls": 1,
+  "maxReviewerTokens": 2600,
+  "paidFallback": false,
+  "productionReady": false
+}
