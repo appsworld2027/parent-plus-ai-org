@@ -346,15 +346,23 @@ export function checkContractLock({ changes, addedLines = {}, removedLines = {},
 
 export function parseNameStatus(text) {
   const changes = [];
-  // Parse NUL-separated output from git diff --name-status -z --no-renames
-  // Format: status\0path\0 (for renames: status\0oldpath\0newpath\0)
-  const parts = text.split('\0').filter(Boolean);
-  for (let i = 0; i < parts.length; ) {
-    const status = parts[i++];
-    if (i >= parts.length) break;
-    const path = parts[i++];
-    changes.push({ status: status[0], path });
-    // With --no-renames, renames appear as D (delete) + A (add), not R
+  for (const raw of text.split("\n")) {
+    if (!raw.trim()) continue;
+    const [status, ...paths] = raw.split("\t");
+    for (const path of paths) changes.push({ status: status[0], path });
+  }
+  return changes;
+}
+
+// CLI output uses NUL delimiters and --no-renames: each record has one path.
+function parseNameStatusZ(text) {
+  if (!text) return [];
+  const parts = text.split("\0");
+  if (parts.pop() !== "" || parts.length % 2 !== 0) throw Error("Unexpected git name-status format");
+  const changes = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    if (!/^[AMDUTX]$/.test(parts[i]) || !parts[i+1]) throw Error("Unexpected git status record");
+    changes.push({ status: parts[i], path: parts[i+1] });
   }
   return changes;
 }
@@ -390,7 +398,7 @@ export function parseRemovedLines(diffText) {
 function getChangedTestPaths(changes, lockedPaths) {
   const testPaths = new Set();
   for (const { status, path } of changes) {
-    if (TEST_FILE.test(path) || under(path, lockedPaths)) {
+    if (path === 'package.json' || TEST_FILE.test(path) || under(path, lockedPaths)) {
       testPaths.add(path);
     }
   }
@@ -398,34 +406,22 @@ function getChangedTestPaths(changes, lockedPaths) {
 }
 
 function buildDiffMapsForPaths(paths, baseRef, headRef, git) {
-  const addedLines = {};
-  const removedLines = {};
-  
+  const addedLines = Object.create(null);
+  const removedLines = Object.create(null);
   for (const path of paths) {
-    try {
-      // Use per-path diff with -U0 (no context) and --no-renames
-      const diffText = git("diff", "--no-renames", "-U0", `${baseRef}...${headRef}`, "--", path);
-      const added = parseAddedLines(diffText);
-      const removed = parseRemovedLines(diffText);
-      Object.assign(addedLines, added);
-      Object.assign(removedLines, removed);
-    } catch (e) {
-      // File may not exist at one side; try to get content from the side that exists
-      try {
-        const headContent = git("show", `${headRef}:${path}`).trim();
-        if (headContent) {
-          addedLines[path] = headContent.split('\n');
-        }
-      } catch {}
-      try {
-        const baseContent = git("show", `${baseRef}:${path}`).trim();
-        if (baseContent) {
-          removedLines[path] = baseContent.split('\n');
-        }
-      } catch {}
+    // Use the exact NUL-delimited name, not the quoted or tab-terminated diff header.
+    const diffText = git("--literal-pathspecs", "diff", "--no-renames", "--no-ext-diff", "--no-color", "-U0", baseRef, headRef, "--", path);
+    const added = [], removed = [];
+    let inHunk = false;
+    for (const line of diffText.split("\n")) {
+      if (line.startsWith("@@ ")) { inHunk = true; continue; }
+      if (!inHunk) continue;
+      if (line.startsWith("+")) added.push(line.slice(1));
+      else if (line.startsWith("-")) removed.push(line.slice(1));
     }
+    addedLines[path] = added;
+    removedLines[path] = removed;
   }
-  
   return { addedLines, removedLines };
 }
 
@@ -447,7 +443,7 @@ function main() {
   
   // Use -z --no-renames for reliable path parsing (renames become D+A)
   const nameStatusText = git("diff", "--name-status", "-z", "--no-renames", `${mergeBase}...${head}`);
-  const changes = parseNameStatus(nameStatusText);
+  const changes = parseNameStatusZ(nameStatusText);
   
   // Build diff maps only for test/locked paths using per-path diffs
   const testPaths = getChangedTestPaths(changes, lockedPaths);
@@ -456,16 +452,10 @@ function main() {
   let commits = [], lockedDrift = [];
   if (labels.includes("ai:delivery")) {
     const shas = git("log", "--no-merges", "--format=%H", `${mergeBase}..${head}`).split("\n").filter(Boolean);
-    commits = shas.map((sha) => ({ sha, files: git("diff-tree", "--no-commit-id", "--name-only", "-r", sha).split("\n").filter(Boolean) }));
+    commits = shas.map((sha) => ({ sha, files: git("diff-tree", "--no-commit-id", "--name-only", "-z", "--no-renames", "-r", sha).split("\0").filter(Boolean) }));
     const contract = commits.find((c) => isContractCommit(c.files, lockedPaths, docsFolder));
     if (contract) {
-      // Use unrestricted diff (no --diff-filter) to catch all changes including additions, deletions, renames
-      // Split into separate calls to avoid "unknown change class comma" error
-      const deleted = git("diff", "--name-only", "--diff-filter=D", contract.sha, head, "--", ...lockedPaths).split("\n").filter(Boolean);
-      const renamed = git("diff", "--name-only", "--diff-filter=R", contract.sha, head, "--", ...lockedPaths).split("\n").filter(Boolean);
-      const modified = git("diff", "--name-only", "--diff-filter=M", contract.sha, head, "--", ...lockedPaths).split("\n").filter(Boolean);
-      const added = git("diff", "--name-only", "--diff-filter=A", contract.sha, head, "--", ...lockedPaths).split("\n").filter(Boolean);
-      lockedDrift.push(...deleted, ...renamed, ...modified, ...added);
+      lockedDrift = git("diff", "--name-only", "-z", "--no-renames", contract.sha, head, "--", ...lockedPaths).split("\0").filter(Boolean);
     }
   }
   
