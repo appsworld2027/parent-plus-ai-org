@@ -15,7 +15,7 @@ const raw=p=>readFileSync(p,'utf8'),json=p=>JSON.parse(raw(p)),get=p=>json(join(
 const save=(p,v)=>{const t=join(root,p);mkdirSync(dirname(t),{recursive:true});writeFileSync(t,typeof v==='string'?v:JSON.stringify(v,null,2)+'\n')};
 const exact=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===[...keys].sort().join(',');
 const compact=x=>({status:x.status,counts:x.counts,candidateHash:x.candidateHash,lockedTestHash:x.lockedTestHash,exitCode:x.exitCode,image:x.image});
-const report={caseId:'Q-016',requestId:'Q016-review-lightning-exact-20261129-13',runId,priorRun:PRIOR,artifactHash:ART,author:A,repairAuthor:P,reviewer:R,newInferenceCalls:0,regenerated:false,qualification:false,productionReady:false,paidFallback:false,eligible:false,status:'blocked',score:0};
+const report={caseId:'Q-016',requestId:'Q016-review-lightning-compact-20261129-15',runId,priorRun:PRIOR,artifactHash:ART,author:A,repairAuthor:P,reviewer:R,newInferenceCalls:0,regenerated:false,qualification:false,productionReady:false,paidFallback:false,eligible:false,status:'blocked',score:0};
 function checkReceipt(r,model,hash){return r&&r.status==='accepted'&&r.httpStatus===200&&r.reportedModel===model&&r.finishReason==='stop'&&r.usage?.cost===0&&r.rawHash===hash}
 try{
  const request=json('trial/concept-role-loop/q016-dev-review-request.json');
