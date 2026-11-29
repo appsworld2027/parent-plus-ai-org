@@ -11,3 +11,18 @@ export function applyDevTestPatch(original,patch){
  if(Buffer.byteLength(next)>24000||next===original)throw Error('invalid patched test source');
  return next;
 }
+
+export function devTestSection(source,name){
+ const marker="test('"+name+"',";
+ const start=source.indexOf(marker),end=source.indexOf("\n\ntest(",start+marker.length);
+ if(start<0||source.indexOf(marker,start+marker.length)>=0)throw Error('target test section missing or ambiguous');
+ const section=source.slice(start,end<0?source.length:end);
+ if(!section.trimEnd().endsWith('});'))throw Error('target test boundary invalid');
+ return section;
+}
+export function applyDevSectionPatch(source,name,value){
+ if(!value||Object.keys(value).join(',')!=='replacement'||typeof value.replacement!=='string')throw Error('exact single test replacement required');
+ const old=devTestSection(source,name),next=value.replacement.trimEnd();
+ if(!next.startsWith("test('"+name+"',")||!next.endsWith('});')||/\btest\.(?:skip|todo|only)\b/.test(next)||next.includes("\n\ntest("))throw Error('test replacement crosses target or skips coverage');
+ return applyDevTestPatch(source,{edits:[{old,new:next}]});
+}

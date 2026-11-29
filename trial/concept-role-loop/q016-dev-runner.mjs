@@ -5,9 +5,9 @@ import {canonicalHash,rubric} from '../../scripts/frontier-admission.mjs';
 import {prepareFrontierCasebook,intakeFrontierArtifact} from '../../scripts/frontier-casebook.mjs';
 import {evaluateBoardCode,evaluateReviewReproduction,evaluateQuinnTests} from '../../scripts/frontier-board-evaluator.mjs';
 import {materializeFiles,sha} from '../nim-per-file/transport.mjs';
-import {applyDevTestPatch} from './dev-test-patch-tool.mjs';
+import {applyDevTestPatch,devTestSection,applyDevSectionPatch} from './dev-test-patch-tool.mjs';
 const SOURCE='cf041948862dd5523d55c527109a02c20169cdff',ROLE='dev-coder',VARIANT='normal';
-const A='nvidia/nemotron-3.5-lightning-30b-a3b',R='nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',ENDPOINT='https://integrate.api.nvidia.com/v1';
+const A='poolside/laguna-xs-2.1',R='nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',ENDPOINT='https://integrate.api.nvidia.com/v1';
 const read=p=>readFileSync(p,'utf8'),json=p=>JSON.parse(read(p));
 const [requestPath,root,priorRoot,priorRepairRoot]=process.argv.slice(2);
 if(!requestPath||!root||existsSync(root))throw Error('fresh trial request/output required');
@@ -65,13 +65,24 @@ try{
  const failures=priorMutation.clean.diagnostic.stdout.slice(0,16000);
  console.log(JSON.stringify({kind:'q016-prior-test-diagnosis',testHash:sha(priorTest),cleanCounts:priorMutation.clean.counts,diagnostic:failures}));
  const priorRepairReport=json(join(priorRepairRoot,'report.json')),priorRepairReceipt=json(join(priorRepairRoot,'tests-author/01.receipt.json')),priorRepairTest=read(join(priorRepairRoot,'tests-author/01.raw.txt')),priorRepairRed=json(join(priorRepairRoot,'screen/authored-red.json'));
- if(priorRepairReport.requestId!=='Q016-dev-test-repair-direct-20261129-02'||priorRepairReport.fixtureHash!==fixtureHash||priorRepairReport.authoredRed.counts.tests!==1||priorRepairReceipt.status!=='accepted'||priorRepairReceipt.reportedModel!==A||priorRepairReceipt.rawHash!==sha(priorRepairTest)||sha(priorRepairTest)!=='e6c3b05ad1833fc8a8a8719de867b537cff73f5c6267028ca50a087c74700f2d'||priorRepairRed.lockedTestHash!==sha(priorRepairTest)||typeof priorRepairRed.diagnostic?.stdout!=='string')throw Error('prior whole-suite repair evidence invalid');
+ if(priorRepairReport.requestId!=='Q016-dev-test-repair-direct-20261129-02'||priorRepairReport.fixtureHash!==fixtureHash||priorRepairReport.authoredRed.counts.tests!==1||priorRepairReceipt.status!=='accepted'||priorRepairReceipt.reportedModel!=='nvidia/nemotron-3.5-lightning-30b-a3b'||priorRepairReceipt.rawHash!==sha(priorRepairTest)||sha(priorRepairTest)!=='e6c3b05ad1833fc8a8a8719de867b537cff73f5c6267028ca50a087c74700f2d'||priorRepairRed.lockedTestHash!==sha(priorRepairTest)||typeof priorRepairRed.diagnostic?.stdout!=='string')throw Error('prior whole-suite repair evidence invalid');
  save('prior/failed-whole-suite.raw.txt',priorRepairTest);save('prior/failed-whole-suite.receipt.json',priorRepairReceipt);save('prior/failed-whole-suite-red.json',priorRepairRed);
  console.log(JSON.stringify({kind:'q016-whole-suite-diagnosis',testHash:sha(priorRepairTest),counts:priorRepairRed.counts,diagnostic:priorRepairRed.diagnostic.stdout.slice(0,4000)}));
- const tests=await single('tests-author','test-patch.json',A,2200,canonicalHash({scope,priorTestHash:sha(priorTest),priorMutation:priorMutation.clean.stdoutHash,mode:'bounded-assertion-edits'}),
- 'You are Dev fixing 3 false assertions in valid 12-case node:test code. Return only JSON {"edits":[{"old":"exact literal existing text","new":"replacement source"}]}. Do not rewrite the suite or return code fences. 1–6 minimal exact edits, old text unique and verbatim (can include multiline), preserve every test case and valid assertions. Public contract: '+JSON.stringify(fixture.contract)+' Exact clean-control observations: list throws on invalid tenant but message text is unspecified (not guaranteed /tenant/i); title-boundary test dereferenced undefined record after an unsuccessful save; changed payload test got stale, not conflict, so ensure the prior requestId was actually successfully saved with a distinct payload before testing conflict. Other nine tests passed trusted clean control. No guessing reference implementation, no weakening assertions, no skip. Exact original source:\\n'+priorTest);
- const testCode=applyDevTestPatch(priorTest,JSON.parse(tests.files[0].content));
- save('artifact/model-patched-tests.mjs',testCode);save('artifact/test-patch-binding.json',{originalHash:sha(priorTest),patchHash:sha(tests.files[0].content),resultHash:sha(testCode),receipt:tests.receipts[0]});
+ const targets=[
+ {path:'invalid-tenant.json',name:'list throws on invalid tenant',maxTokens:600,rule:'The contract requires throwing for invalid tenant, NOT any exact exception message. Preserve the three invalid inputs and assert that each throws without requiring /tenant/i.'},
+ {path:'title-boundary.json',name:'title trimmed to 1-80 chars',maxTokens:900,rule:'The contract accepts trimmed title 1..80 characters, rejects >80 as invalid rather than truncating, and trims surrounding whitespace. Preserve the short whitespace case, make the boundary exact: assert 100 rejected and 80 accepted using nonconflicting IDs/requestIds. Verify success before reading a record.'},
+ {path:'conflict.json',name:'changed payload returns conflict',maxTokens:700,rule:'A repeated successful tenant/requestId with changed payload returns conflict; distinct requestId with stale version is stale, not conflict. Verify the setup save succeeded, then reuse the same requestId with a changed title and confirm conflict without changing stored record.'}
+ ];
+ const steps=targets.map(x=>({path:x.path,format:'json_object',maxTokens:x.maxTokens}));
+ const tests=await materializeFiles({root:join(root,'tests-author'),requiredPaths:steps.map(x=>x.path),steps,model:A,outputBudget:2200,
+ scope:canonicalHash({scope,priorTestHash:sha(priorTest),priorMutation:priorMutation.clean.stdoutHash,mode:'three-targeted-test-sections',priorNoOpHash:'c741bc62a678431522b2212e20f9be82f4d8de32ebbf4a231059e4def4582fdd'}),
+ buildPrompt:(step,prior)=>{
+   const target=targets.find(x=>x.path===step.path);
+   return 'Repair exactly ONE existing node:test case. Return JSON {"replacement":"complete test case source"} only, not the entire file. Use existing imported test, assert, createBoard. Preserve exact test name and meaningful assertions; no skip or new helper. Requirement: '+target.rule+' Exact current case:\\n'+devTestSection(priorTest,target.name);
+ },invoke});
+ let testCode=priorTest;
+ for(const f of tests.files){const target=targets.find(x=>x.path===f.path);testCode=applyDevSectionPatch(testCode,target.name,JSON.parse(f.content));}
+ save('artifact/model-patched-tests.mjs',testCode);save('artifact/test-patch-binding.json',{originalHash:sha(priorTest),patches:tests.files.map(x=>({path:x.path,hash:sha(x.content)})),resultHash:sha(testCode),receipts:tests.receipts});
  const authoredRed=await evaluateReviewReproduction(starter,testCode,{image});save('screen/authored-red.json',authoredRed);report.authoredRed=compact(authoredRed);
  if(authoredRed.status!=='behavior-fail'||authoredRed.counts.fail<1||authoredRed.counts.tests<12)throw Error('model-authored tests did not reproduce intended RED');
  const mutation=await evaluateQuinnTests(testCode,{image,clean:control('normal'),mutants:[control('edge'),control('adversarial')]});save('screen/mutation.json',mutation);

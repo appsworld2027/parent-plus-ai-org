@@ -1,11 +1,11 @@
 {
-  "requestId": "Q016-dev-three-assertion-patch-20261129-03",
+  "requestId": "Q016-dev-three-targeted-one-test-sections-20261129-04",
   "scope": "isolated-synthetic-evidence-only",
   "caseId": "Q-016",
   "role": "dev-coder",
   "variant": "normal",
   "sourceSha": "cf041948862dd5523d55c527109a02c20169cdff",
-  "author": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "author": "poolside/laguna-xs-2.1",
   "reviewer": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
   "paidFallback": false,
   "productionReady": false,
