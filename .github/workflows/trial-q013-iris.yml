@@ -1,0 +1,72 @@
+name: Q013 Iris normal case — free NIM + isolated browser evaluation (NEVER MERGE)
+run-name: "[NEVER MERGE] Q013 Iris normal browser qualification"
+on:
+  push:
+    branches:
+      - review/openrouter-free-exact-review-20261128
+    paths:
+      - trial/concept-role-loop/q013-iris-request.json
+permissions:
+  contents: read
+concurrency:
+  group: q013-iris-normal
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8301d3e7ecb507764acb0225df349506aaa8e7ef
+          path: trusted-evaluator
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify locked casebook inputs and previously verified browser evaluator revision
+        run: |
+          set -euo pipefail
+          test "$(git -C trusted-evaluator rev-parse HEAD)" = "8301d3e7ecb507764acb0225df349506aaa8e7ef"
+          git cat-file -e cf041948862dd5523d55c527109a02c20169cdff^{commit}
+          git diff --exit-code cf041948862dd5523d55c527109a02c20169cdff -- scripts/frontier-casebook.mjs scripts/frontier-admission.mjs governance/FRONTIER_ARTIFACT_RUBRIC.json org/agents/iris-design.md
+          echo "IRIS_LOCKED_CASEBOOK_OK=true" >> "$GITHUB_ENV"
+          echo "IRIS_EVALUATOR_COMMIT=8301d3e7ecb507764acb0225df349506aaa8e7ef" >> "$GITHUB_ENV"
+          echo "IRIS_EVALUATOR_PATH=trusted-evaluator/scripts/frontier-iris-evaluator.mjs" >> "$GITHUB_ENV"
+          echo "IRIS_LOCKED_EVALUATOR_OK=true" >> "$GITHUB_ENV"
+      - name: Build the pinned isolated Chromium runner
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 -t frontier-iris-ci -f trusted-evaluator/fixtures/frontier/iris-runner/Dockerfile trusted-evaluator/fixtures/frontier/iris-runner
+          IMAGE="$(docker image inspect --format '{{.Id}}' frontier-iris-ci)"
+          echo "FRONTIER_IRIS_IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - name: Verify trusted reference and seeded defect controls
+        working-directory: trusted-evaluator
+        run: |
+          set -euo pipefail
+          node --test --test-name-pattern='trusted reference' tests/frontier-iris-evaluator.test.mjs
+          node --test --test-name-pattern='strict receipt|unsafe input|reject' tests/frontier-iris-evaluator.test.mjs
+      - name: Validate Q013 walkthrough and review contracts
+        run: |
+          set -euo pipefail
+          node --test trial/concept-role-loop/q013-iris-case.test.mjs
+      - name: Generate, exercise in isolated Chromium, and independently review Q013
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p trial-output
+          node trial/concept-role-loop/q013-iris-runner.mjs trial/concept-role-loop/q013-iris-request.json trial-output/q013-iris
+      - name: Retain model, artifact, browser and reviewer receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: q013-iris-normal-${{ github.run_id }}
+          path: trial-output/q013-iris
+          if-no-files-found: warn
+          retention-days: 14
