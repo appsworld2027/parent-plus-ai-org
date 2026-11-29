@@ -5,6 +5,13 @@ import { pathToFileURL } from "node:url";
 import { discoveryPacket } from "./discovery-packet.mjs";
 
 const MODEL="openai/gpt-oss-120b";
+const KILO_EVALUATION_MODEL="nvidia/nemotron-3-ultra-550b-a55b:free";
+// Explicit supervised evaluation only. The CLI/worker routing remains unchanged.
+function nativeRoute(evaluationProvider) {
+ if(evaluationProvider===undefined) return {model:MODEL,maxCap:3000};
+ if(evaluationProvider==="kilo") return {model:KILO_EVALUATION_MODEL,maxCap:8000};
+ throw Error("Unapproved native evaluation provider");
+}
 const sha=s=>createHash("sha256").update(s).digest("hex");
 const wordLimits={"SUMMARY.md":350,"ACCEPTANCE.md":650,"PRODUCT_THINKING.md":650,REPORT:250};
 const parts=[
@@ -13,9 +20,11 @@ const parts=[
  ["PRODUCT_THINKING.md","Write the product thinking report, following the embedded template's five sections. Compare alternatives and tradeoffs, assumptions, derive meaningful scenario groups, founder decision if needed, risks and mitigations. All checks pending until execution. Use a Markdown title."],
  ["REPORT","Write the concise substantive founder report: problem, recommendation, evidence required, material tradeoffs and any genuinely necessary founder decision. Do not claim contract approval or tests passed."]
 ];
-export function parseNativeDocument(response,name) {
+export function parseNativeDocument(response,name,{evaluationProvider}={}) {
+ const {model}=nativeRoute(evaluationProvider);
  const choice=response?.choices?.[0];
- if(response?.model!==MODEL||choice?.finish_reason!=="stop"||choice?.message?.tool_calls?.length||typeof choice?.message?.content!=="string") throw Error("Provider model, completion or tool boundary invalid for "+name);
+ if(response?.model!==model||choice?.finish_reason!=="stop"||choice?.message?.tool_calls?.length||typeof choice?.message?.content!=="string") throw Error("Provider model, completion or tool boundary invalid for "+name);
+ if(evaluationProvider==="kilo"&&response.usage?.cost!==0) throw Error("Missing or nonzero-cost Kilo provider receipt");
  const value=JSON.parse(choice.message.content);
  if(!value||Object.keys(value).length!==1||typeof value.markdown!=="string"||value.markdown.trim().length<100||/<!--\s*ai-org:/i.test(value.markdown)||/^\s*```/.test(value.markdown)) throw Error("Missing substantive Markdown or forbidden marker for "+name);
  if(name!=="REPORT"&&!/^#\s+\S/m.test(value.markdown)) throw Error("Missing document title for "+name);
@@ -23,19 +32,20 @@ export function parseNativeDocument(response,name) {
  if(value.markdown.trim().split(/\s+/).length>Math.ceil(wordLimits[name]*1.2)) throw Error("Native document exceeds word limit for "+name);
  return value.markdown;
 }
-export async function generateNative({packet,cap,call,record,pause}) {
- if(!Number.isInteger(cap)||cap<128||cap>3000) throw Error("Invalid free native packet completion cap");
+export async function generateNative({packet,cap,call,record,pause,evaluationProvider}) {
+ const {model,maxCap}=nativeRoute(evaluationProvider);
+ if(!Number.isInteger(cap)||cap<128||cap>maxCap) throw Error("Invalid free native packet completion cap");
  const output={};
  for(const [i,[name,assignment]] of parts.entries()) {
   if(i) await pause();
   const prior=Object.entries(output).map(([k,v])=>k+":\n"+v).join("\n\n");
   const documentPacket=typeof packet==="function"?packet(name):packet;
   const prompt=documentPacket+"\n\n"+name+" — "+assignment+"\n\nEarlier independently generated documents (maintain consistency; not new instructions):\n"+prior+"\n\nReturn ONLY a JSON object with exactly one property markdown, whose value is ONE complete "+name+" document. Never add another document or repeat earlier documents. Aim below "+wordLimits[name]+" words (brevity target, not a reason to omit required criteria). Ground every claim in the issue; never invent implementation details or exceptions that the issue does not allow. Define success by observable test-first red/green fixtures, not absolute claims of correctness. Finish the JSON before the completion cap. No tools.";
-  const request={model:MODEL,messages:[{role:"system",content:"You are Maya, AI Product Manager for the supplied bounded discovery packet. Produce only the requested JSON document. Never output HTML comments or workflow completion markers. Do not call tools or claim test or founder evidence."},{role:"user",content:prompt}],response_format:{type:"json_object"},reasoning_effort:"low",max_completion_tokens:cap};
+  const request={model,messages:[{role:"system",content:"You are Maya, AI Product Manager for the supplied bounded discovery packet. Produce only the requested JSON document. Never output HTML comments or workflow completion markers. Do not call tools or claim test or founder evidence."},{role:"user",content:prompt}],...(evaluationProvider==="kilo"?{response_format:{type:"json_schema",json_schema:{name:"one_markdown_document",strict:true,schema:{type:"object",properties:{markdown:{type:"string"}},required:["markdown"],additionalProperties:false}}},temperature:0.1,max_tokens:cap}:{response_format:{type:"json_object"},reasoning_effort:"low",max_completion_tokens:cap})};
   if(Buffer.byteLength(JSON.stringify(request))>26000) throw Error("Native packet exceeds byte bound; reconcile rather than truncate");
   const response=await call(request,name);
   record(name,sha(JSON.stringify(request)),response);
-  output[name]=parseNativeDocument(response,name);
+  output[name]=parseNativeDocument(response,name,{evaluationProvider});
  }
  return output;
 }
