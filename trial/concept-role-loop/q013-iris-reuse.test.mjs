@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateIrisWalkthrough, validateIrisReview } from './q013-iris-reuse-runner.mjs';
+import {sha} from '../nim-per-file/transport.mjs';
+import { validateIrisWalkthrough, validateIrisReview, validatePriorBoardReceipt } from './q013-iris-reuse-runner.mjs';
 
 const rubric = {
   checks: [
@@ -55,4 +56,20 @@ test('rejects a reviewer that skips a criterion or cites invalid evidence', () =
   const invalid = structuredClone(review);
   invalid.checks[0].evidence = 'E9';
   assert.equal(validateIrisReview(invalid, rubric), false);
+});
+
+test('reuses only the exact accepted prior board receipt, not a different scope or changed bytes', () => {
+  const raw='<!doctype html><html lang="en"><title>Board</title></html>';
+  const scope='a'.repeat(64), model='nvidia/nemotron-3-ultra-550b-a55b';
+  const attempt={schema:1,scope,model,path:'board.html',format:'text',maxTokens:3600,promptHash:'b'.repeat(64),priorHashes:[]};
+  const receipt={...attempt,status:'accepted',httpStatus:200,reportedModel:model,finishReason:'stop',failure:null,responseHash:'c'.repeat(64),rawHash:sha(raw)};
+  assert.equal(validatePriorBoardReceipt(raw,attempt,receipt,scope),true);
+  assert.equal(validatePriorBoardReceipt(raw+' ',attempt,receipt,scope),false);
+  assert.equal(validatePriorBoardReceipt(raw,attempt,receipt,'d'.repeat(64)),false);
+  assert.equal(validatePriorBoardReceipt(raw,attempt,{...receipt,finishReason:'length'},scope),false);
+  assert.equal(validatePriorBoardReceipt(raw,attempt,{...receipt,reportedModel:'other'},scope),false);
+});
+
+test('a conventional final newline does not invalidate the unchanged Markdown artifact', () => {
+  assert.equal(validateIrisWalkthrough(walkthrough+'\n',browser).pass,true);
 });

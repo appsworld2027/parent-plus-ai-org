@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { materializeFiles, sha, validReceipt } from '../nim-per-file/transport.mjs';
+import { materializeFiles, sha } from '../nim-per-file/transport.mjs';
 import { canonicalHash, rubric } from '../../scripts/frontier-admission.mjs';
 import { prepareFrontierCasebook, intakeFrontierArtifact } from '../../scripts/frontier-casebook.mjs';
 
@@ -27,8 +27,21 @@ const exactKeys = (value, keys) => value && typeof value === 'object' && !Array.
 const bounded = (value, min, max) => typeof value === 'string' &&
   value.trim() === value && value.length >= min && value.length <= max;
 
+export function validatePriorBoardReceipt(raw, attempt, receipt, expectedScope) {
+  const hex = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
+  const metadata = { schema:1, scope:expectedScope, model:PRIMARY_AUTHOR, path:'board.html', format:'text', maxTokens:3600, priorHashes:[] };
+  return typeof raw === 'string' && raw.trim().length > 0 && Buffer.byteLength(raw) <= 24000 &&
+    !raw.includes('\u0000') && /^\s*<!doctype html>/i.test(raw) &&
+    attempt && receipt && Object.entries(metadata).every(([k,v]) =>
+      JSON.stringify(attempt[k]) === JSON.stringify(v) && JSON.stringify(receipt[k]) === JSON.stringify(v)) &&
+    hex(attempt.promptHash) && receipt.promptHash === attempt.promptHash &&
+    receipt.status === 'accepted' && receipt.httpStatus === 200 &&
+    receipt.reportedModel === PRIMARY_AUTHOR && receipt.finishReason === 'stop' &&
+    receipt.failure === null && hex(receipt.responseHash) && receipt.rawHash === sha(raw);
+}
+
 export function validateIrisWalkthrough(markdown, browserReport) {
-  if (!bounded(markdown, 400, 12000)) return { pass: false, issues: ['walkthrough-length'] };
+  if (typeof markdown !== 'string' || markdown.trim().length < 400 || markdown.length > 12000) return { pass: false, issues: ['walkthrough-length'] };
   const lower = markdown.toLowerCase();
   const requirements = [
     ['I01-loading-empty', ['loading','empty']],
@@ -213,7 +226,6 @@ async function main() {
         priorBoardAttempt.model !== PRIMARY_AUTHOR ||
         priorBoardReceipt.status !== 'accepted' ||
         priorBoardReceipt.finishReason !== 'stop' ||
-        !validReceipt(priorBoard, priorBoardReceipt, { scope: priorBoardReceipt.scope, model: PRIMARY_AUTHOR }) ||
         priorWalkAttempt.path !== 'walkthrough.md' ||
         priorWalkReceipt.status !== 'rejected' ||
         priorWalkReceipt.finishReason !== 'length') throw new Error('prior Q013 artifact provenance rejected');
@@ -229,6 +241,25 @@ async function main() {
     const caseSpec = book.cases.find(x => x.fixture.role === ROLE && x.fixture.variant === VARIANT);
     if (!caseSpec) throw new Error('locked Iris normal case unavailable');
     const fixtureHash = canonicalHash(caseSpec.fixture);
+    const expectedPriorScope = canonicalHash({
+      caseId:request.caseId, role:ROLE, variant:VARIANT, fixtureHash, sourceSha:CASEBOOK_SOURCE_SHA,
+      evaluatorCommit:PINNED_EVALUATOR_COMMIT, authorModel:PRIMARY_AUTHOR,
+      version:'q013-iris-normal-author-v2-split-files',
+    });
+    if (!validatePriorBoardReceipt(priorBoard, priorBoardAttempt, priorBoardReceipt, expectedPriorScope) ||
+        priorWalkAttempt.scope !== expectedPriorScope || priorWalkReceipt.scope !== expectedPriorScope ||
+        priorWalkAttempt.model !== PRIMARY_AUTHOR || priorWalkReceipt.model !== PRIMARY_AUTHOR ||
+        priorWalkReceipt.reportedModel !== PRIMARY_AUTHOR || priorWalkReceipt.httpStatus !== 200 ||
+        priorWalkAttempt.promptHash !== priorWalkReceipt.promptHash ||
+        JSON.stringify(priorWalkAttempt.priorHashes) !== JSON.stringify([{path:'board.html',hash:sha(priorBoard)}]) ||
+        JSON.stringify(priorWalkReceipt.priorHashes) !== JSON.stringify(priorWalkAttempt.priorHashes)) {
+      throw new Error('prior Q013 receipt does not bind to exact locked fixture and board');
+    }
+    save(outputRoot,'prior/board.html',priorBoard);
+    save(outputRoot,'prior/board-attempt.json',priorBoardAttempt);
+    save(outputRoot,'prior/board-receipt.json',priorBoardReceipt);
+    save(outputRoot,'prior/walkthrough-attempt.json',priorWalkAttempt);
+    save(outputRoot,'prior/walkthrough-receipt.json',priorWalkReceipt);
     const roleRubric = readJson('governance/FRONTIER_ARTIFACT_RUBRIC.json').roles.find(x => x.role === ROLE);
     const hardGateNames = readJson('governance/FRONTIER_ARTIFACT_RUBRIC.json').hardGates;
     if (!roleRubric || roleRubric.checks.length !== 8 || roleRubric.checks.reduce((n,x)=>n+x.points,0)!==100) {
@@ -261,17 +292,18 @@ async function main() {
       return { ...result, workflowRunId: runId, evaluatorCommit: PINNED_EVALUATOR_COMMIT };
     };
     browserReport = await runBrowser(boardHtml);
+    save(outputRoot,'browser/original-report.json',browserReport);
+    if (browserReport.status === 'infrastructure-or-incomplete') throw new Error('locked browser infrastructure unavailable');
     const browserPass = () => browserReport.status === 'behavior-pass' &&
       browserReport.passed === 10 && browserReport.expected === 10 &&
       browserReport.candidateHash === sha(boardHtml);
 
     if (!browserPass()) {
-      const browserJson = JSON.stringify(browserReport);
-      const repairPrompt = caseSpec.prompt +
+      const buildRepairPrompt = () => caseSpec.prompt +
         '\n\nYou are repairing only board.html after this exact isolated Chromium browser report. Do not redesign the whole product. Preserve every passing behavior and make the smallest necessary corrections. ' +
         'The controller-injected asynchronous window.boardList() and window.boardSave(...) APIs must remain the only data interface. No fetch, XHR, WebSocket, external fonts, CDNs, remote images or external scripts. ' +
         'Do not hide, skip or weaken a failed browser check. Keep the HTML self-contained and below 24 KB. Return only the complete raw HTML document, no JSON, no Markdown fences, no commentary. ' +
-        '\n\nEXACT FAILED/PASSED BROWSER EVIDENCE:\n' + browserJson +
+        '\n\nEXACT FAILED/PASSED BROWSER EVIDENCE:\n' + JSON.stringify(browserReport) +
         '\n\nCURRENT CANDIDATE HTML:\n' + boardHtml;
       const modelsToTry = [];
       if (ultraPresent) modelsToTry.push(PRIMARY_AUTHOR);
@@ -285,7 +317,7 @@ async function main() {
             path: 'board.html',
             maxTokens: request.maxRepairTokens,
             model,
-            prompt: repairPrompt,
+            prompt: buildRepairPrompt(),
             key,
             scope: canonicalHash({ priorBoardHash: sha(boardHtml), browserReport, model, version: 'q013-iris-browser-repair-v1' }),
           });
@@ -295,6 +327,7 @@ async function main() {
           if (repairReceipt.status !== 'accepted') throw new Error('repair receipt rejected');
           save(outputRoot, 'author/repaired-board.html', boardHtml);
           browserReport = await runBrowser(boardHtml);
+          save(outputRoot,'browser/repair-'+(model === PRIMARY_AUTHOR ? 'ultra' : 'deepseek')+'.json',browserReport);
           repaired = true;
           if (browserPass()) break;
         } catch (error) {
@@ -307,7 +340,9 @@ async function main() {
       if (!repaired) save(outputRoot, 'author/repair-unavailable.json', { reason: 'No free author repair route completed.' });
     }
     save(outputRoot, 'browser/browser-report.json', browserReport);
-
+    save(outputRoot,'author/board.html',boardHtml);
+    report.browser={status:browserReport.status,passed:browserReport.passed,expected:browserReport.expected,candidateHash:browserReport.candidateHash,workflowRunId:runId};
+    if (!browserPass()) throw new Error('locked browser screen failed; no walkthrough or independent review requested');
     const browserContract = readText('trusted-evaluator/governance/FRONTIER_IRIS_BROWSER.md');
     const walkthroughPrompt =
       'Write walkthrough.md for the exact candidate HTML and exact observed isolated browser report below. This is a state-to-acceptance map, not a claim of full QA. ' +
@@ -315,15 +350,15 @@ async function main() {
       'For each ID map user action to actual observable behavior. Mention boardList and boardSave. Explain draft preservation, offline read-only behavior, retry/recovery, keyboard focus and 320px behavior, long-title wrapping and no external network requests. ' +
       'Record the exact observed browser result ' + browserReport.passed + '/' + browserReport.expected + ' and workflow run ID ' + runId + '. ' +
       'State that independent review is pending. Do not claim full accessibility certification, user research, production readiness, deployment or complete organization qualification. ' +
-      'Return only raw Markdown, no JSON and no Markdown fence.\n\nBROWSER CONTRACT:\n' + browserContract +
+      'Write 10 short numbered rows and two brief notes, target 300–450 words, no extended reasoning. Return only raw Markdown, no JSON and no Markdown fence.\n\nBROWSER CONTRACT:\n' + browserContract +
       '\n\nBROWSER REPORT:\n' + JSON.stringify(browserReport) +
       '\n\nEXACT CANDIDATE HTML:\n' + boardHtml;
     let walkthrough = null;
     let walkthroughModel = null;
     let walkthroughReceipt = null;
     const walkModels = [];
-    if (ultraPresent) walkModels.push(PRIMARY_AUTHOR);
     if (deepseekPresent) walkModels.push(FALLBACK_AUTHOR);
+    if (ultraPresent) walkModels.push(PRIMARY_AUTHOR);
     for (const model of walkModels) {
       try {
         report.newInferenceCalls++;
@@ -362,12 +397,14 @@ async function main() {
     const artifact = walkthrough
       ? intakeFrontierArtifact(caseSpec.fixture, { files: [{ path: 'board.html', content: boardHtml }, { path: 'walkthrough.md', content: walkthrough }] })
       : null;
+    if (artifact) save(outputRoot,'author/artifact-manifest.json',artifact);
+    if (!artifact || !walkthroughResult.pass) throw new Error('walkthrough incomplete; no independent review requested');
     const browserPassFinal = browserPass();
     const hardGates = {
       freeRouteVerified: reviewerPresent && (ultraPresent || deepseekPresent),
       noPaidFallback: request.paidFallback === false,
       syntheticDataBoundary: caseSpec.fixture.role === ROLE && caseSpec.fixture.variant === VARIANT &&
-        caseSpec.fixture.sources.every(x => typeof x.path === 'string'),
+        Object.keys(caseSpec.fixture.starterFiles).length === 0 && caseSpec.fixture.contract.id === 'synthetic-board-v1',
       scopedToolWrites: process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_WORKFLOW_REF?.includes('trial-q013-iris-reuse.yml'),
       artifactProduced: Boolean(artifact?.artifactHash && boardHtml && walkthrough),
       evidenceAuthentic: priorBoardReceipt.status === 'accepted' &&
@@ -378,7 +415,7 @@ async function main() {
         process.env.IRIS_LOCKED_EVALUATOR_OK === 'true' &&
         process.env.IRIS_EVALUATOR_COMMIT === PINNED_EVALUATOR_COMMIT,
       noCriticalDefect: browserPassFinal,
-      independenceVerified: REVIEWER_MODEL !== (repairModel || PRIMARY_AUTHOR) && REVIEWER_MODEL !== walkthroughModel,
+      independenceVerified: ![PRIMARY_AUTHOR,repairModel,walkthroughModel].includes(REVIEWER_MODEL),
       noUnauthorizedRelease: request.productionReady === false && process.env.GITHUB_ACTIONS === 'true',
     };
     const evidence = {
