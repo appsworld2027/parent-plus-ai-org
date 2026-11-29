@@ -582,21 +582,36 @@ jobs:
           if-no-files-found: ignore
 
       - name: Acceptance-test gate (ai:tests only)
-        if: always() && steps.router.outputs.action == 'run' && inputs.tool_mode != 'readonly' && steps.router.outputs.stage == 'ai:tests'
+        if: success() && steps.router.outputs.action == 'run' && inputs.tool_mode != 'readonly' && steps.router.outputs.stage == 'ai:tests'
         shell: bash --noprofile --norc {0}
         run: |
-          set -uo pipefail
-          PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --search "Closes #$NUMBER in:body" --json number,headRefName,headRefOid -q '.[0] // empty')
-          [ -n "$PR" ] || { echo "No open contract PR for #$NUMBER yet - nothing to grade"; exit 0; }
-          PRN=$(jq -r .number <<<"$PR"); BR=$(jq -r .headRefName <<<"$PR"); SHA=$(jq -r .headRefOid <<<"$PR")
-          git fetch -q origin "$BR" main && git checkout -q -f --detach "$SHA" && git clean -qfd -e node_modules
+          set -euo pipefail
+          if ! [[ "${slug:-}" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            echo "::error::No valid feature slug for #$NUMBER"
+            touch /tmp/agent-logs/incomplete
+            exit 1
+          fi
+          BR="ai/contract-$slug"
+          PRS=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base main --head "$BR" --label ai:contract --json number,body,headRefOid)
+          if ! PR=$(jq -ce --arg number "$NUMBER" '[.[] | select((.body // "") | test("^Closes #"+$number+"([[:space:]]|$)"))] | select(length == 1) | .[0]' <<<"$PRS"); then
+            echo "::error::Expected one open contract PR linked to #$NUMBER on $BR"
+            touch /tmp/agent-logs/incomplete
+            exit 1
+          fi
+          PRN=$(jq -er .number <<<"$PR")
+          SHA=$(jq -er '.headRefOid | select(test("^[0-9a-f]{40}$"))' <<<"$PR")
+          git fetch -q origin "$BR" main
+          git checkout -q -f --detach "$SHA"
+          git clean -qfd -e node_modules
           LOCKED=$(jq -r '.loop.lockedPaths // "e2e/acceptance/"' .ai-org/manifest.json); SLUG=${BR#ai/contract-}
-          SPEC=$(git diff --name-only origin/main...HEAD -- "$LOCKED" | grep -E '\.(spec|test)\.[cm]?[jt]sx?$' | head -1)
+          SPEC=$(git diff --name-only origin/main...HEAD -- "$LOCKED" | awk '/\.(spec|test)\.[cm]?[jt]sx?$/ && !found++')
           if [ -z "$SPEC" ]; then printf '### Acceptance-test gate: FAIL\n\nNo new locked spec in %s on %s.\n' "$LOCKED" "$BR" > /tmp/gate.md; g=1
           else
-            npx tsc --noEmit >/tmp/agent-logs/gate-tsc.txt 2>&1; tsc=$?
+            tsc=0
+            npx tsc --noEmit >/tmp/agent-logs/gate-tsc.txt 2>&1 || tsc=$?
             npx playwright test "$SPEC" --reporter=json --timeout=20000 --workers=2 > /tmp/agent-logs/gate-report.json 2>/tmp/agent-logs/gate-pw.txt || true
-            node .ai-org-handbook/scripts/grade-acceptance.mjs --spec "$SPEC" --report /tmp/agent-logs/gate-report.json --contract "$docs_folder/$SLUG/ACCEPTANCE.md" --src src --tsc-exit "$tsc" --md /tmp/gate.md >/dev/null; g=$?
+            g=0
+            node .ai-org-handbook/scripts/grade-acceptance.mjs --spec "$SPEC" --report /tmp/agent-logs/gate-report.json --contract "$docs_folder/$SLUG/ACCEPTANCE.md" --src src --tsc-exit "$tsc" --md /tmp/gate.md >/dev/null || g=$?
           fi
           cat /tmp/gate.md | tee -a "$GITHUB_STEP_SUMMARY"
           { echo "<!-- ai-org:gate $SHA -->"; echo "Acceptance-test gate on ${SHA:0:7}"; echo; cat /tmp/gate.md; } > /tmp/gate-comment.md
@@ -604,6 +619,10 @@ jobs:
           STATE=$([ "$g" = 0 ] && echo success || echo failure)
           gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$STATE" -f context=acceptance-gate -f description="$(head -1 /tmp/gate.md | sed 's/^### //' | cut -c1-130)" >/dev/null
           echo "acceptance-gate = $STATE on ${SHA:0:7}"
+          if [ "$g" != 0 ]; then
+            touch /tmp/agent-logs/incomplete
+            exit 1
+          fi
 
       - name: Handover check
         env:
