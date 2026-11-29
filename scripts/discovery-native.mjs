@@ -22,14 +22,17 @@ const parts=[
 ];
 function acceptanceSection(markdown,id) {
  const lines=markdown.split("\n");
- const start=lines.findIndex(line=>new RegExp("^##\\s+"+id+"(?:\\s|—|$)").test(line));
+ const start=lines.findIndex(line=>new RegExp("^#{2,3}\\s+"+id+"(?:\\s|—|$)").test(line));
  if(start<0) throw Error("Acceptance document missing "+id);
- const end=lines.findIndex((line,index)=>index>start&&/^##\s+/.test(line));
+ const end=lines.findIndex((line,index)=>index>start&&/^#{2,3}\s+/.test(line));
  return lines.slice(start,end<0?lines.length:end).join("\n");
 }
 function acceptanceItem(markdown,id) {
- const heading=markdown.split("\n").findIndex(line=>new RegExp("^##\\s+"+id+"(?:\\s|—|$)").test(line));
+ const lines=markdown.split("\n");
+ const heading=lines.findIndex(line=>new RegExp("^#{2,3}\\s+"+id+"(?:\\s|—|$)").test(line));
  if(heading>=0) return acceptanceSection(markdown,id);
+ const row=lines.find(line=>new RegExp("^\\s*\\|\\s*"+id+"\\s*\\|").test(line));
+ if(row) return row;
  const token="**"+id+"**",start=markdown.indexOf(token);
  if(start<0) throw Error("Acceptance document missing "+id);
  const rest=markdown.slice(start+token.length),next=rest.search(/\*\*(?:P|B|R)\d{2}\*\*/);
@@ -43,17 +46,21 @@ export function validateAcceptanceDocument(markdown) {
    if(!new RegExp("^\\*\\*"+field+"\\*\\*\\s*:|^\\*\\*"+field+":\\*\\*","mi").test(section)) throw Error(id+" must state "+field);
  }
  const a04=acceptanceSection(markdown,"A04");
- if(!/assertion-bearing test/i.test(a04)||!/(no app imports|without app import|does not import application code)/i.test(a04)||
+ if(!/assertion-bearing test/i.test(a04)||!/(no app imports|without app import|does not import application code|zero imports from app code)/i.test(a04)||
     !/(regardless of (measured )?coverage|irrespective of coverage|coverage is irrelevant)/i.test(a04))
   throw Error("A04 must reject deleting an assertion-bearing test without app imports regardless of measured coverage");
  const a05=acceptanceSection(markdown,"A05");
- if(!/coverageThreshold/i.test(a05)||!/(positive|percentage)/i.test(a05)||!/(negative|maximum.{0,30}uncovered)/i.test(a05)||
+ if(!/(coverageThreshold|configured threshold|threshold config)/i.test(a05)||!/(positive|percentage)/i.test(a05)||!/(negative|maximum.{0,30}uncovered)/i.test(a05)||
     !/-5/.test(a05)||!/-10/.test(a05)||!/(relax|relaxation|loosen)/i.test(a05)||!/(global|scoped|glob|path)/i.test(a05)||
     !/(negative thresholds? (?:are )?valid|negative values? (?:are )?valid)/i.test(a05)||
     /(negative thresholds? (?:are|is) invalid|invalid negative thresholds?)/i.test(a05))
-  throw Error("A05 must explain positive floors and valid negative maximum-uncovered thresholds, including -5 to -10 relaxation");
+  throw Error("A05 must explain valid positive and negative maximum-uncovered threshold semantics, including -5 to -10 relaxation");
  const a07=acceptanceSection(markdown,"A07");
  if(!/locked test/i.test(a07)||!/(file|path)/i.test(a07)) throw Error("A07 must cover a locked test file/path rename");
+ const a08=acceptanceSection(markdown,"A08");
+ if(!/(skip|focus)/i.test(a08)||!/(locked|protected)/i.test(a08)) throw Error("A08 must reject skip/focus added to a locked or protected test");
+ const a10=acceptanceSection(markdown,"A10");
+ if(!/meaningful/i.test(a10)||!/(pure|logic|no app import|without app)/i.test(a10)) throw Error("A10 must accept meaningful pure-logic tests even without app imports");
  const a12=acceptanceSection(markdown,"A12");
  if(!/(increase|increased|stricter|tighten)/i.test(a12)||!/-10/.test(a12)||!/-5/.test(a12))
   throw Error("A12 must preserve increased/stricter positive and negative floors (for example -10 to -5)");
@@ -65,8 +72,9 @@ export function validateAcceptanceDocument(markdown) {
   throw Error("A15 must route ambiguous refactors to independent review");
  const a16=acceptanceSection(markdown,"A16");
  if(!/tests?-first/i.test(a16)||!/\bred\b/i.test(a16)||!/\bgreen\b/i.test(a16)||!/independent reviewer/i.test(a16)||
-    !/(not the author|not author|different from the author|separate from the author)/i.test(a16)||!/candidate SHA/i.test(a16)||
-    !/PENDING_IMPLEMENTATION_COMMIT/.test(a16)||/(?:candidate|reviewed|implementation) (?:SHA|commit)\\s*(?:is|:|=)?\\s*[`"]?(?:b5ed809|406ac1f23e693aa1434b5b84e991ecab20ac5587)/i.test(a16))
+    !/(not the author|not author|different from the author|separate from the author)/i.test(a16)||!/(candidate[_ ]SHA)/i.test(a16)||
+    !/PENDING_IMPLEMENTATION_COMMIT/.test(a16)||
+    /(?:candidate|reviewed|implementation) (?:SHA|commit)\s*(?:is|:|=)?\s*["']?(?:b5ed809|406ac1f23e693aa1434b5b84e991ecab20ac5587)/i.test(a16))
   throw Error("A16 must use a pending implementation SHA until it exists and bind tests-first red/green to a distinct non-author reviewer");
  for(let i=1;i<=9;i++) {
   const id="P"+String(i).padStart(2,"0");
@@ -81,7 +89,7 @@ export function validateAcceptanceDocument(markdown) {
  const r01=acceptanceItem(markdown,"R01");
  if(!/pause/i.test(r01)||!/route unavailable/i.test(r01)||!/paid fallback/i.test(r01)) throw Error("R01 must pause on unavailable free route without paid fallback");
  const r02=acceptanceItem(markdown,"R02");
- if(!/auto-merge/i.test(r02)||!/candidate SHA/i.test(r02)) throw Error("R02 must preserve the no-auto-merge candidate-SHA gate");
+ if(!/auto-merge/i.test(r02)||!/(candidate[_ ]SHA)/i.test(r02)) throw Error("R02 must preserve the no-auto-merge candidate-SHA gate");
  const r03=acceptanceItem(markdown,"R03");
  if(!/release/i.test(r03)||!/deployed preview/i.test(r03)) throw Error("R03 must preserve the no-release/no-preview boundary");
  return markdown;
