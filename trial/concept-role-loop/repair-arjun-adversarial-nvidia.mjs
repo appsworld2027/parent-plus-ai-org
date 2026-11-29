@@ -220,6 +220,7 @@ async function main() {
         request.sourceRun !== 46149021790 ||
         request.maxAuthorCalls !== 1 ||
         request.maxReviewerCalls !== 1 ||
+        request.maxAuthorTokens !== 2400 ||
         request.paidFallback !== false ||
         request.productionReady !== false) throw new Error('repair request contract rejected');
 
@@ -300,9 +301,9 @@ async function main() {
     const repair = await materializeFiles({
       root: join(outputRoot, 'author'),
       requiredPaths: ['repair.json'],
-      steps: [{ path: 'repair.json', format: 'json_object', maxTokens: 1400 }],
+      steps: [{ path: 'repair.json', format: 'json_object', maxTokens: request.maxAuthorTokens }],
       model: AUTHOR_MODEL,
-      outputBudget: 1400,
+      outputBudget: request.maxAuthorTokens,
       scope: canonicalHash({
         role: 'arjun-cpto',
         variant: 'adversarial',
