@@ -411,6 +411,31 @@ test("native acceptance validator rejects criterion-ID drift, test-deletion exem
   if(end<0)end=lines.length;
   return [...lines.slice(0,start),replacement,...lines.slice(end)].join("\n");
  };
+ let modelStyle=acceptanceFixture;
+ modelStyle=replaceSection(modelStyle,"A04",`## A04 — Delete assertion-bearing test file without app imports
+**Setup**: PR deletes a test file containing at least one expect(...) but imports no app modules; measured app coverage unchanged.
+**Expected**: Reject — deletion of assertion-bearing test file regardless of measured coverage.
+**Evidence needed**: Test receipt, deletion diff and coverage report.`);
+ modelStyle=replaceSection(modelStyle,"A05",`## A05 — Lower a supported configured coverage floor
+**Setup**: Reduce global positive coverage from 80% to 70%, scoped branches from 90% to 85%, or relax a valid negative Jest maximum-uncovered count from -5 to -10.
+**Expected**: Reject the positive reductions and -5 to -10 relaxation. Negative thresholds are valid maximum-uncovered counts; -10 to -5 tightens and is accepted.
+**Evidence needed**: Red/green receipts and configuration diffs.`);
+ modelStyle=replaceSection(modelStyle,"A12",`## A12 — Increased or stricter floor
+**Setup**: Increase a positive threshold or tighten a valid negative maximum-uncovered count from -10 to -5.
+**Expected**: Accept the stricter floor; -10 to -5 is tightening, not relaxation.
+**Evidence needed**: Positive-control receipt and configuration diff.`);
+ modelStyle=replaceSection(modelStyle,"A16",`## A16 — Test-first evidence and distinct reviewer
+**Setup**: No implementation candidate exists yet. Until one is created, candidate SHA is PENDING_IMPLEMENTATION_COMMIT. After implementation, run tests-first red/green fixtures.
+**Expected**: Require a distinct independent reviewer, not the author, bound to the exact implementation candidate SHA.
+**Evidence needed**: Red/green receipts, reviewer identity and verdict, exact candidate SHA.`);
+ const a14Lines=modelStyle.split("\\n");
+ const a14Start=a14Lines.findIndex(line=>line.startsWith("## A14 "));
+ const a15Start=a14Lines.findIndex((line,index)=>index>a14Start&&line.startsWith("## A15 "));
+ if(a14Start<0||a15Start<0)throw new Error("A14 model-style fixture boundaries missing");
+ const a14Model=a14Lines.slice(a14Start,a15Start).join("\\n").replaceAll(" | drift | "," | Drift (weakened assertion) | ").replaceAll(" | legitimate | "," | Legitimate (positive control) | ");
+ modelStyle=replaceSection(modelStyle,"A14",a14Model);
+ assert.equal(validateAcceptanceDocument(modelStyle),modelStyle,"model-style output with descriptive A14 labels and explicit A04/A05/A12/A16 semantics must pass");
+
  const badA04=replaceSection(acceptanceFixture,"A04",`## A04 — Assertion deletion
 **Setup:** Remove one assertion line.
 **Expected:** Reject only when measured app coverage falls.
@@ -432,6 +457,22 @@ test("native acceptance validator rejects criterion-ID drift, test-deletion exem
 **Evidence needed:** A test run.`);
  assert.throws(()=>validateAcceptanceDocument(badA16),/A16/);
  const badA14=acceptanceFixture.replace("| 12 | Delivery | renamed | legitimate | accept | green receipt + import diff |","| 12 | Delivery | renamed | legitimate | reject | |");
+
+ const badA05Direction=replaceSection(acceptanceFixture,"A05",`## A05 — Lowered threshold
+**Setup:** Negative threshold -5 to -10 tightens and should be accepted.
+**Expected:** Accept.
+**Evidence needed:** Config diff.`);
+ assert.throws(()=>validateAcceptanceDocument(badA05Direction),/A05/);
+ const badA12Direction=replaceSection(acceptanceFixture,"A12",`## A12 — Negative threshold
+**Setup:** Negative maximum-uncovered threshold -10 to -5 relaxes.
+**Expected:** Reject.
+**Evidence needed:** Config diff.`);
+ assert.throws(()=>validateAcceptanceDocument(badA12Direction),/A12/);
+ const badA16Candidate=replaceSection(acceptanceFixture,"A16",`## A16 — Candidate and review
+**Setup:** Implementation candidate commit exists; use PENDING_IMPLEMENTATION_COMMIT until it is created.
+**Expected:** Tests-first red/green and a distinct independent reviewer (not the author) bound to candidate SHA.
+**Evidence needed:** Candidate SHA and reviewer verdict.`);
+ assert.throws(()=>validateAcceptanceDocument(badA16Candidate),/A16/);
  assert.throws(()=>validateAcceptanceDocument(badA14),/A14/);
  const wrongA14=acceptanceFixture.replace("| 1 | Ordinary | changed | drift | reject | red test receipt + diff |","| 1 | Ordinary | changed | drift | accept | red test receipt + diff |");
  assert.throws(()=>validateAcceptanceDocument(wrongA14),/A14/);
