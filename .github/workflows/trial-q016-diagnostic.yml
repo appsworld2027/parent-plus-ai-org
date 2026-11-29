@@ -1,0 +1,30 @@
+name: Q016 exact test-patch diagnosis (NEVER MERGE)
+run-name: "[NEVER MERGE] Q016 report-only exact patch diagnosis"
+on:
+  push:
+    branches:
+      - review/openrouter-free-exact-review-20261128
+    paths:
+      - trial/concept-role-loop/q016-diagnostic-request.json
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: q016-dev-46229860539
+          run-id: 46229860539
+          github-token: ${{ github.token }}
+          path: trial-output/prior-q016-patch
+      - name: Verify and examine exact patch as data
+        run: node trial/concept-role-loop/q016-diagnostic.mjs
