@@ -82,8 +82,7 @@ const acceptanceFixture = `# Acceptance — f010-quality-drift
 **Evidence needed:** Passing positive control.
 
 ## A14 — Ordinary and delivery PR path variants
-**Setup/Expected/Evidence:** Cross product of ordinary and delivery PRs, changed/deleted/renamed test paths, and drift/legitimate changes. Each combination has a dedicated fixture.
-| Row | PR Type | Path Change | Nature | Expected | Evidence Needed |
+| Row | PR Type | Path Change | Change Nature | Expected | Evidence Needed |
 |-----|---------|-------------|--------|----------|-----------------|
 | 1 | Ordinary | changed | drift | reject | red test receipt + diff |
 | 2 | Ordinary | changed | legitimate | accept | green test receipt + diff |
