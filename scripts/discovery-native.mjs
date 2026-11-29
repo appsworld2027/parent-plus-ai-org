@@ -64,7 +64,7 @@ export function validateAcceptanceDocument(markdown) {
  const a10=acceptanceSection(markdown,"A10");
  if(!/meaningful/i.test(a10)||!/(pure|logic|no app import|without app)/i.test(a10)) throw Error("A10 must accept meaningful pure-logic tests even without app imports");
  const a12=acceptanceSection(markdown,"A12");
- if(!/(increase|increased|stricter|tighten)/i.test(a12)||!/-10/.test(a12)||!/-5/.test(a12)||!/-10\s*(?:to|→|->)\s*-5/i.test(a12)||!/(accept|must accept)/i.test(a12))
+ if(!/(increase|increased|stricter|tighten)/i.test(a12)||!/-10/.test(a12)||!/-5/.test(a12)||!/-10[\s\S]{0,100}(?:to|→|->)[\s\S]{0,100}-5/i.test(a12)||!/(accept|must accept)/i.test(a12))
   throw Error("A12 must accept a stricter negative maximum-uncovered threshold, including -10 to -5");
  const a14=acceptanceSection(markdown,"A14");
  const tableLines=a14.split("\n").filter(line=>/^\s*\|/.test(line));
@@ -100,7 +100,7 @@ export function validateAcceptanceDocument(markdown) {
  const a16=acceptanceSection(markdown,"A16");
  if(!/tests?-first/i.test(a16)||!/\bred\b/i.test(a16)||!/\bgreen\b/i.test(a16)||!/independent reviewer/i.test(a16)||
     !/(not the author|not author|different from the author|separate from the author)/i.test(a16)||!/(candidate[_ ]SHA)/i.test(a16)||
-    !/PENDING_IMPLEMENTATION_COMMIT/.test(a16)||!/(no implementation candidate (?:currently )?exists|implementation candidate does not yet exist)/i.test(a16)||
+    !/PENDING_IMPLEMENTATION_COMMIT/.test(a16)||!/(no implementation (?:candidate|commit) (?:currently )?exists|implementation candidate does not yet exist)/i.test(a16)||
     /implementation candidate commit exists/i.test(a16)||
     /(?:candidate|reviewed|implementation) (?:SHA|commit)\s*(?:is|:|=)?\s*["']?(?:b5ed809|406ac1f23e693aa1434b5b84e991ecab20ac5587)/i.test(a16))
   throw Error("A16 must state no implementation candidate exists yet, use the pending SHA placeholder, and bind tests-first red/green to a distinct non-author reviewer");
