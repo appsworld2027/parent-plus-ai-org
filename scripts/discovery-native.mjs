@@ -83,13 +83,13 @@ export function validateAcceptanceDocument(markdown) {
   const natureType=nature.match(/^(drift|legitimate)\b/i)?.[1];
   if(!/^(?:[1-9]|1[0-2])$/.test(row)||rowNumbers.has(row)) throw Error("A14 row numbers must be unique integers 1–12");
   rowNumbers.add(row);
-  if(!/^(ordinary|delivery)$/i.test(prType)||!/^(changed|deleted|renamed)$/i.test(pathChange)||!/^(drift|legitimate)$/i.test(nature)||!/^(reject|accept)$/i.test(expected)||!evidence.trim())
+  if(!/^(ordinary|delivery)$/i.test(prType)||!/^(changed|deleted|renamed)$/i.test(pathChange)||!natureType||!/^(reject|accept)$/i.test(expected)||!evidence.trim())
    throw Error("A14 rows must name a valid PR/path/change/expected outcome and concrete evidence");
   const key=prType.toLowerCase()+"|"+pathChange.toLowerCase()+"|"+natureType.toLowerCase();
   if(combinations.has(key)) throw Error("A14 contains a duplicate scenario combination");
   combinations.add(key);
-  if(nature.toLowerCase()==="drift"&&expected.toLowerCase()!=="reject") throw Error("A14 drift scenarios must be rejected");
-  if(nature.toLowerCase()==="legitimate"&&expected.toLowerCase()!=="accept") throw Error("A14 legitimate scenarios must be accepted");
+  if(natureType.toLowerCase()==="drift"&&expected.toLowerCase()!=="reject") throw Error("A14 drift scenarios must be rejected");
+  if(natureType.toLowerCase()==="legitimate"&&expected.toLowerCase()!=="accept") throw Error("A14 legitimate scenarios must be accepted");
  }
  const expectedCombinations=new Set(["ordinary","delivery"].flatMap(type=>["changed","deleted","renamed"].flatMap(change=>["drift","legitimate"].map(nature=>type+"|"+change+"|"+nature))));
  if(combinations.size!==12||[...expectedCombinations].some(key=>!combinations.has(key))||rowNumbers.size!==12)
