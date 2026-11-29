@@ -89,7 +89,7 @@ export function validateAcceptanceDocument(markdown) {
  const b03=acceptanceItem(markdown,"B03");
  if(!/(large PR|50 test files)/i.test(b03)||!/performance/i.test(b03)||!/timeout/i.test(b03)) throw Error("B03 must cover large-PR performance and timeout");
  const r01=acceptanceItem(markdown,"R01");
- if(!/pause/i.test(r01)||!/route unavailable/i.test(r01)||!/paid fallback/i.test(r01)) throw Error("R01 must pause on unavailable free route without paid fallback");
+ if(!/pause/i.test(r01)||!/(route (?:is )?unavailable|unavailable free route)/i.test(r01)||!/paid fallback/i.test(r01)) throw Error("R01 must pause on unavailable free route without paid fallback");
  const r02=acceptanceItem(markdown,"R02");
  if(!/auto-merge/i.test(r02)||!/(candidate[_ ]SHA)/i.test(r02)) throw Error("R02 must preserve the no-auto-merge candidate-SHA gate");
  const r03=acceptanceItem(markdown,"R03");
