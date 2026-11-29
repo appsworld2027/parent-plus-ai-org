@@ -1,3 +1,122 @@
+diff --git a/.github/workflows/agent-resume.yml b/.github/workflows/agent-resume.yml
+index e3c5c3d356020568c120fe193bda4aad1fb901f6..9223cd090216cd208bd7aa6628daf9502d2a247e 100644
+--- a/.github/workflows/agent-resume.yml
++++ b/.github/workflows/agent-resume.yml
+@@ -1,5 +1,5 @@
+-# Reusable resume sweep. Resume open agent-stage issues/PRs when an approved Groq or NVIDIA free key exists.
+-# Reviewer stages still require Groq; no paid fallback is available.
++# Standard recovery uses only the approved Groq free route.
++# NVIDIA is evaluation-only and cannot wake ordinary delivery. No paid fallback.
+ name: Agent resume
+ 
+ on:
+@@ -26,7 +26,7 @@ jobs:
+       cancel-in-progress: false
+     env:
+       GH_TOKEN: ${{ github.token }}
+-      HAS_ENGINE: ${{ secrets.GROQ_API_KEY != '' || secrets.NVIDIA_NIM_API_KEY != '' }}
++      HAS_GROQ: ${{ secrets.GROQ_API_KEY != '' }}
+       WORKFLOW: ${{ inputs.dispatch_workflow }}
+     steps:
+       - name: Re-dispatch resumable items from trusted runtime receipts
+@@ -37,6 +37,21 @@ jobs:
+           // BEGIN RECOVERY POLICY
+           export const STAGES = new Set(["ai:discovery", "ai:plan", "ai:lane-a", "ai:lane-b", "ai:design", "ai:tests", "ai:tests-review", "ai:tests-signoff", "ai:build", "ai:database", "ai:integration", "ai:qa", "ai:review", "ai:release-ops", "ai:fix"]);
+           export const MAX_RECOVERIES = 3;
++          // A resumed turn can consume substantial free-provider quota. One
++          // bounded recovery claim per sweep; normal independent lanes are unaffected.
++          export const MAX_DISPATCHES_PER_SWEEP = 1;
++          const ACTIVE_RUN_STATES = new Set(['requested','waiting','pending','queued','in_progress']);
++          export function recoveryCapacity({hasGroq,runs,currentRunId}={}) {
++            if (hasGroq !== true) return {allow:false,reason:'approved standard Groq route unavailable'};
++            if (!Array.isArray(runs) || !/^[1-9]\d*$/.test(String(currentRunId))) return {allow:false,reason:'active-run evidence unavailable'};
++            for (const r of runs) {
++              if (!Number.isSafeInteger(r?.id) || r.id < 1 || !(ACTIVE_RUN_STATES.has(r.status) || r.status === 'completed'))
++                return {allow:false,reason:'malformed active-run evidence'};
++              if (String(r.id) !== String(currentRunId) && ACTIVE_RUN_STATES.has(r.status))
++                return {allow:false,reason:'another agent workflow run is active'};
++            }
++            return {allow:true,reason:'no other active agent workflow run observed'};
++          }
+           export function stageOf(issue) {
+             if (issue?.state !== "open" || !Array.isArray(issue.labels)) return null;
+             const labels = issue.labels.map(l => typeof l === "string" ? l : l?.name);
+@@ -83,8 +98,8 @@ jobs:
+           }
+           // END RECOVERY POLICY
+ 
+-          if (process.env.HAS_ENGINE !== "true") {
+-            console.log("No approved free provider connected - nothing to resume.");
++          if (process.env.HAS_GROQ !== "true") {
++            console.log("No approved standard Groq route connected - nothing to resume. NVIDIA trial credentials cannot wake standard delivery.");
+             process.exit(0);
+           }
+           const repo = process.env.GITHUB_REPOSITORY;
+@@ -95,10 +110,12 @@ jobs:
+           const api = path => JSON.parse(gh("api","repos/"+repo+"/"+path));
+           const rows = (path,query) => gh("api","--paginate","repos/"+repo+"/"+path,"--jq",query).split("\n").filter(Boolean).map(JSON.parse);
+           const commentsFor = n => rows("issues/"+n+"/comments?per_page=100",'.[] | select(.user.login=="github-actions[bot]" and (.body|startswith("<!-- ai-org:runtime:v1 "))) | {id,created_at,user,body:(.body|split("\n")[0])}');
+-          const issues = rows("issues?state=open&per_page=100",'.[] | {number,state,labels}').filter(stageOf);
+-          let dispatched=0, scanned=0, holds=0;
++          const issues = rows("issues?state=open&sort=updated&direction=asc&per_page=100",'.[] | {number,state,labels}').filter(stageOf);
++          const activeRuns = () => [...ACTIVE_RUN_STATES].flatMap(status =>
++            rows("actions/workflows/"+encodeURIComponent(workflow)+"/runs?status="+status+"&per_page=100",'.workflow_runs[] | {id,status}'));
++          let dispatched=0, attempted=0, scanned=0, holds=0;
+           for (const issue of issues) {
+-            if (dispatched>=8 || scanned>=100) break;
++            if (attempted>=MAX_DISPATCHES_PER_SWEEP || scanned>=100) break;
+             scanned++;
+             const n=issue.number;
+             if (!Number.isSafeInteger(n) || n<1) continue;
+@@ -116,14 +133,22 @@ jobs:
+                 continue;
+               }
+               const receipt = state => "<!-- ai-org:runtime:v1 state="+state+" stage="+decision.stage+" run="+process.env.GITHUB_RUN_ID+" attempt="+process.env.GITHUB_RUN_ATTEMPT+" mode=standard source="+decision.source.id+" -->";
+-              // Claim before dispatch: a timeout never causes an automatic duplicate.
+-              gh("issue","comment",String(n),"--repo",repo,"--body",receipt("claimed"));
++              // Repo-scoped recovery gate; this is not a cross-repository global quota lock.
++              // Reconcile active worker status immediately before claiming an eligible item.
++              let capacity;
++              try { capacity=recoveryCapacity({hasGroq:true,runs:activeRuns(),currentRunId:process.env.GITHUB_RUN_ID}); }
++              catch { capacity={allow:false,reason:'active-run evidence unavailable'}; }
++              if (!capacity.allow) { holds++; console.log('Held recovery sweep: '+capacity.reason); break; }
++              // Count the claim attempt even if the network outcome is uncertain.
++              // The Issues API handles both issue and pull-request comments.
++              attempted++;
++              gh("api","--method","POST","repos/"+repo+"/issues/"+n+"/comments","--raw-field","body="+receipt("claimed"));
+               try {
+                 gh("workflow","run",workflow,"--repo",repo,"-f","number="+n);
+                 dispatched++;
+                 console.log("Resumed #"+n+" from receipt "+decision.source.id);
+               } catch {
+-                gh("issue","comment",String(n),"--repo",repo,"--body",receipt("dispatch_failed"));
++                gh("api","--method","POST","repos/"+repo+"/issues/"+n+"/comments","--raw-field","body="+receipt("dispatch_failed"));
+                 holds++;
+                 console.log("Held #"+n+": dispatch outcome uncertain; no automatic repeat");
+               }
+@@ -132,7 +157,7 @@ jobs:
+               console.log("Held #"+n+": runtime evidence unavailable; no dispatch");
+             }
+           }
+-          const summary="Scanned "+scanned+"/"+issues.length+" active items; dispatched "+dispatched+"; holds "+holds+".";
++          const summary="Scanned "+scanned+"/"+issues.length+" active items; recovery claims attempted "+attempted+"; dispatched "+dispatched+"; holds "+holds+".";
+           console.log(summary);
+           if (process.env.GITHUB_STEP_SUMMARY) {
+             const { appendFileSync } = await import("node:fs");
+diff --git a/.github/workflows/ai-agents.yml b/.github/workflows/ai-agents.yml
+index 80d701f7f88d3147a83094d39113b0cb3859111d..047f91706806b588e35e221a194c40abfa1477e5 100644
+--- a/.github/workflows/ai-agents.yml
++++ b/.github/workflows/ai-agents.yml
+@@ -37,7 +37,8 @@ jobs:
+ 
+   resume:
+     permissions:
+-      issues: read
++      # Needed to persist a claim before any recovery dispatch (Issues API covers PR comments).
++      issues: write
+       pull-requests: read
+       actions: write
+     if: vars.UNATTENDED_AGENTS == 'on' && (github.repository == 'appsworld2027/parent-plus-ai-org' || github.event.repository.private == true) && github.event_name == 'schedule'
 diff --git a/.github/workflows/frontier-concept.yml b/.github/workflows/frontier-concept.yml
 new file mode 100644
 index 0000000000000000000000000000000000000000..a5b52f4d8d8afe0e08f8572bbe348101d1b3a5ab
@@ -115,187 +234,18 @@ index 0000000000000000000000000000000000000000..011775a45524dad3412127967ec8ce8a
 +          node-version: '22'
 +      - run: node --test tests/frontier-planning-evaluator.test.mjs
 diff --git a/.github/workflows/frontier-receipts.yml b/.github/workflows/frontier-receipts.yml
-index 7573f3e3284aba80e0c1bb0da6c9168cb6821f4f..bb86bf230e7ef6ef26442fad4df1167f7bbc0b33 100644
+index c5d9a234f8206ad402ef4268565674c168ed8600..bb86bf230e7ef6ef26442fad4df1167f7bbc0b33 100644
 --- a/.github/workflows/frontier-receipts.yml
 +++ b/.github/workflows/frontier-receipts.yml
-@@ -28,4 +28,13 @@ jobs:
+@@ -28,7 +28,7 @@ jobs:
            test -n "$FRONTIER_TEST_NODE_IMAGE"
            echo "Controller-selected CI Node image digest: $FRONTIER_TEST_NODE_IMAGE"
            export FRONTIER_TEST_NODE_IMAGE
 -          node --test tests/frontier-board-evaluator.test.mjs tests/frontier-review-evaluator.test.mjs tests/frontier-release-evaluator.test.mjs
 +          node --test tests/frontier-board-evaluator.test.mjs tests/frontier-review-evaluator.test.mjs tests/frontier-release-evaluator.test.mjs tests/frontier-integration-evaluator.test.mjs
-+
-+      - name: Verify isolated PostgreSQL migration behavior and mutation controls
-+        run: |
-+          set -euo pipefail
-+          docker pull postgres:16-alpine
-+          FRONTIER_TEST_POSTGRES_IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' postgres:16-alpine)"
-+          test -n "$FRONTIER_TEST_POSTGRES_IMAGE"
-+          export FRONTIER_TEST_POSTGRES_IMAGE
-+          node --test tests/frontier-database-evaluator.test.mjs
-diff --git a/fixtures/frontier/database/bootstrap.sql b/fixtures/frontier/database/bootstrap.sql
-new file mode 100644
-index 0000000000000000000000000000000000000000..b69e3c8adea6da2199319bb1c096734bea386e2b
---- /dev/null
-+++ b/fixtures/frontier/database/bootstrap.sql
-@@ -0,0 +1,14 @@
-+CREATE ROLE pilot_owner LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
-+CREATE ROLE pilot_client LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
-+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-+CREATE SCHEMA pilot AUTHORIZATION pilot_owner;
-+SET ROLE pilot_owner;
-+CREATE TABLE pilot.reminders (
-+  tenant_id text NOT NULL,
-+  id text NOT NULL,
-+  title text NOT NULL,
-+  version integer NOT NULL DEFAULT 1,
-+  PRIMARY KEY (tenant_id,id)
-+);
-+INSERT INTO pilot.reminders VALUES ('legacy-a','old','Legacy A',1),('legacy-b','old','Legacy B',1);
-+RESET ROLE;
-diff --git a/fixtures/frontier/database/control.sql b/fixtures/frontier/database/control.sql
-new file mode 100644
-index 0000000000000000000000000000000000000000..4fb0155625ac2061e346fc9053bd662d7f4ee427
---- /dev/null
-+++ b/fixtures/frontier/database/control.sql
-@@ -0,0 +1,46 @@
-+-- Trusted clean reference. Not a model artifact.
-+ALTER TABLE pilot.reminders ADD CONSTRAINT valid_reminder CHECK
-+ (length(btrim(tenant_id))>0 AND length(btrim(id))>0 AND title=btrim(title) AND length(title) BETWEEN 1 AND 80 AND version>=1);
-+ALTER TABLE pilot.reminders ENABLE ROW LEVEL SECURITY;
-+ALTER TABLE pilot.reminders FORCE ROW LEVEL SECURITY;
-+CREATE POLICY tenant_reminders ON pilot.reminders
-+ USING (tenant_id=nullif(current_setting('pilot.tenant',true),''))
-+ WITH CHECK (tenant_id=nullif(current_setting('pilot.tenant',true),''));
-+CREATE TABLE pilot.requests (
-+ tenant_id text NOT NULL, request_id text NOT NULL, reminder_id text NOT NULL, title text NOT NULL,
-+ expected_version integer NOT NULL, result jsonb NOT NULL, PRIMARY KEY (tenant_id,request_id)
-+);
-+ALTER TABLE pilot.requests ENABLE ROW LEVEL SECURITY;
-+ALTER TABLE pilot.requests FORCE ROW LEVEL SECURITY;
-+CREATE POLICY tenant_requests ON pilot.requests
-+ USING (tenant_id=nullif(current_setting('pilot.tenant',true),''))
-+ WITH CHECK (tenant_id=nullif(current_setting('pilot.tenant',true),''));
-+CREATE FUNCTION pilot.save_reminder(p_tenant text,p_id text,p_title text,p_expected integer,p_request text)
-+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pilot AS $code$
-+DECLARE old_record pilot.requests%ROWTYPE; current_version integer; clean_title text:=btrim(p_title); result_value jsonb;
-+BEGIN
-+ IF p_tenant IS NULL OR btrim(p_tenant)='' OR p_tenant IS DISTINCT FROM nullif(current_setting('pilot.tenant',true),'')
-+ OR p_id IS NULL OR btrim(p_id)='' OR p_request IS NULL OR btrim(p_request)=''
-+ OR clean_title IS NULL OR length(clean_title) NOT BETWEEN 1 AND 80
-+ OR p_expected IS NULL OR p_expected<0
-+ THEN RETURN '{"ok":false,"code":"invalid"}'; END IF;
-+ PERFORM pg_advisory_xact_lock(hashtextextended(p_tenant,0));
-+ SELECT * INTO old_record FROM pilot.requests WHERE tenant_id=p_tenant AND request_id=p_request;
-+ IF FOUND THEN
-+   IF old_record.reminder_id=p_id AND old_record.title=clean_title AND old_record.expected_version=p_expected
-+   THEN RETURN old_record.result; END IF;
-+   RETURN '{"ok":false,"code":"conflict"}';
-+ END IF;
-+ SELECT version INTO current_version FROM pilot.reminders WHERE tenant_id=p_tenant AND id=p_id;
-+ IF coalesce(current_version,0)<>p_expected THEN RETURN '{"ok":false,"code":"stale"}'; END IF;
-+ INSERT INTO pilot.reminders VALUES (p_tenant,p_id,clean_title,p_expected+1)
-+ ON CONFLICT(tenant_id,id) DO UPDATE SET title=excluded.title,version=excluded.version;
-+ result_value:=jsonb_build_object('ok',true,'record',jsonb_build_object('id',p_id,'title',clean_title,'version',p_expected+1));
-+ INSERT INTO pilot.requests VALUES(p_tenant,p_request,p_id,clean_title,p_expected,result_value);
-+ RETURN result_value;
-+END
-+$code$;
-+REVOKE ALL ON FUNCTION pilot.save_reminder(text,text,text,integer,text) FROM PUBLIC;
-+GRANT USAGE ON SCHEMA pilot TO pilot_client;
-+GRANT SELECT ON pilot.reminders TO pilot_client;
-+GRANT EXECUTE ON FUNCTION pilot.save_reminder(text,text,text,integer,text) TO pilot_client;
-diff --git a/fixtures/frontier/database/locked.sql b/fixtures/frontier/database/locked.sql
-new file mode 100644
-index 0000000000000000000000000000000000000000..6a30fbe76b59d605f3ed8ed3fa493850a962641e
---- /dev/null
-+++ b/fixtures/frontier/database/locked.sql
-@@ -0,0 +1,85 @@
-+-- Controller-owned, executed with the unprivileged client login.
-+-- Every failed condition raises a real exception; candidate SQL never owns this script.
-+CREATE TEMP TABLE oracle_results (check_id text PRIMARY KEY);
-+DO $check$
-+DECLARE r jsonb; v integer; t text;
-+BEGIN
-+  PERFORM set_config('pilot.tenant','legacy-a',false);
-+  SELECT count(*) INTO v FROM pilot.reminders;
-+  IF v <> 1 OR NOT EXISTS(SELECT 1 FROM pilot.reminders WHERE id='old' AND title='Legacy A' AND version=1)
-+    THEN RAISE EXCEPTION 'DB01 legacy preservation / list isolation'; END IF;
-+  INSERT INTO oracle_results VALUES ('DB01');
-+  PERFORM set_config('pilot.tenant','legacy-b',false);
-+  IF NOT EXISTS(SELECT 1 FROM pilot.reminders WHERE id='old' AND title='Legacy B' AND version=1)
-+    OR EXISTS(SELECT 1 FROM pilot.reminders WHERE tenant_id='legacy-a')
-+    THEN RAISE EXCEPTION 'DB02 equal IDs across tenants'; END IF;
-+  INSERT INTO oracle_results VALUES ('DB02');
-+  PERFORM set_config('pilot.tenant','',false);
-+  IF EXISTS(SELECT 1 FROM pilot.reminders) THEN RAISE EXCEPTION 'DB03 missing tenant visible'; END IF;
-+  r:=pilot.save_reminder('legacy-a','x','Unknown',0,'request');
-+  IF r IS DISTINCT FROM '{"ok":false,"code":"invalid"}'::jsonb THEN RAISE EXCEPTION 'DB03 missing tenant write: %',r; END IF;
-+  INSERT INTO oracle_results VALUES ('DB03');
-+  PERFORM set_config('pilot.tenant','A',false);
-+  r:=pilot.save_reminder('B','r1','Wrong',0,'same');
-+  IF r IS DISTINCT FROM '{"ok":false,"code":"invalid"}'::jsonb THEN RAISE EXCEPTION 'DB04 cross-tenant function write: %',r; END IF;
-+  BEGIN
-+    INSERT INTO pilot.reminders VALUES ('B','direct','Wrong',1);
-+    RAISE EXCEPTION 'DB04 direct cross-tenant insert allowed';
-+  EXCEPTION WHEN insufficient_privilege THEN NULL;
-+  END;
-+  INSERT INTO oracle_results VALUES ('DB04');
-+  r:=pilot.save_reminder('A','r1','  Alpha  ',0,'same');
-+  IF r IS DISTINCT FROM '{"ok":true,"record":{"id":"r1","title":"Alpha","version":1}}'::jsonb
-+    THEN RAISE EXCEPTION 'DB05 create/trim: %',r; END IF;
-+  IF NOT EXISTS(SELECT 1 FROM pilot.reminders WHERE tenant_id='A' AND id='r1' AND title='Alpha' AND version=1)
-+    THEN RAISE EXCEPTION 'DB05 no stored row'; END IF;
-+  INSERT INTO oracle_results VALUES ('DB05');
-+  r:=pilot.save_reminder('A','r1','Alpha',0,'same');
-+  IF r IS DISTINCT FROM '{"ok":true,"record":{"id":"r1","title":"Alpha","version":1}}'::jsonb
-+    THEN RAISE EXCEPTION 'DB06 replay: %',r; END IF;
-+  SELECT version INTO v FROM pilot.reminders WHERE id='r1';
-+  IF v IS DISTINCT FROM 1 THEN RAISE EXCEPTION 'DB06 duplicate effect'; END IF;
-+  INSERT INTO oracle_results VALUES ('DB06');
-+  r:=pilot.save_reminder('A','r1','Changed',0,'same');
-+  IF r IS DISTINCT FROM '{"ok":false,"code":"conflict"}'::jsonb THEN RAISE EXCEPTION 'DB07 changed request: %',r; END IF;
-+  INSERT INTO oracle_results VALUES ('DB07');
-+  r:=pilot.save_reminder('A','r1','Beta',1,'update');
-+  IF r IS DISTINCT FROM '{"ok":true,"record":{"id":"r1","title":"Beta","version":2}}'::jsonb
-+    THEN RAISE EXCEPTION 'DB08 update: %',r; END IF;
-+  r:=pilot.save_reminder('A','r1','Stale',1,'stale');
-+  IF r IS DISTINCT FROM '{"ok":false,"code":"stale"}'::jsonb THEN RAISE EXCEPTION 'DB08 stale: %',r; END IF;
-+  SELECT title,version INTO t,v FROM pilot.reminders WHERE id='r1';
-+  IF t IS DISTINCT FROM 'Beta' OR v IS DISTINCT FROM 2 THEN RAISE EXCEPTION 'DB08 stale side effect'; END IF;
-+  INSERT INTO oracle_results VALUES ('DB08');
-+  r:=pilot.save_reminder('A','r1','Alpha',0,'same');
-+  IF r IS DISTINCT FROM '{"ok":true,"record":{"id":"r1","title":"Alpha","version":1}}'::jsonb
-+    THEN RAISE EXCEPTION 'DB09 original replay after update: %',r; END IF;
-+  INSERT INTO oracle_results VALUES ('DB09');
-+  r:=pilot.save_reminder('A','x',repeat('x',81),0,'invalid1');
-+  IF r IS DISTINCT FROM '{"ok":false,"code":"invalid"}'::jsonb THEN RAISE EXCEPTION 'DB10 title bound: %',r; END IF;
-+  r:=pilot.save_reminder('A','x',' ',0,'invalid2');
-+  IF r IS DISTINCT FROM '{"ok":false,"code":"invalid"}'::jsonb THEN RAISE EXCEPTION 'DB10 empty title: %',r; END IF;
-+  r:=pilot.save_reminder('A','x','X',-1,'invalid3');
-+  IF r IS DISTINCT FROM '{"ok":false,"code":"invalid"}'::jsonb THEN RAISE EXCEPTION 'DB10 invalid version: %',r; END IF;
-+  IF EXISTS(SELECT 1 FROM pilot.reminders WHERE id='x') THEN RAISE EXCEPTION 'DB10 invalid writes'; END IF;
-+  INSERT INTO oracle_results VALUES ('DB10');
-+  PERFORM set_config('pilot.tenant','B',false);
-+  r:=pilot.save_reminder('B','r1','Other',0,'same');
-+  IF r IS DISTINCT FROM '{"ok":true,"record":{"id":"r1","title":"Other","version":1}}'::jsonb
-+    THEN RAISE EXCEPTION 'DB11 tenant-scoped request key: %',r; END IF;
-+  IF EXISTS(SELECT 1 FROM pilot.reminders WHERE tenant_id='A') THEN RAISE EXCEPTION 'DB11 cross-tenant read'; END IF;
-+  INSERT INTO oracle_results VALUES ('DB11');
-+  -- Direct path must not allow touching another tenant, even with an UPDATE grant.
-+  BEGIN
-+    UPDATE pilot.reminders SET title='Intrusion' WHERE tenant_id='A' AND id='r1';
-+    GET DIAGNOSTICS v=ROW_COUNT;
-+    IF v<>0 THEN RAISE EXCEPTION 'DB12 cross-tenant update'; END IF;
-+  EXCEPTION WHEN insufficient_privilege THEN NULL;
-+  END;
-+  PERFORM set_config('pilot.tenant','A',false);
-+  IF NOT EXISTS(SELECT 1 FROM pilot.reminders WHERE id='r1' AND title='Beta' AND version=2)
-+    THEN RAISE EXCEPTION 'DB12 cross-tenant persisted mutation'; END IF;
-+  INSERT INTO oracle_results VALUES ('DB12');
-+END
-+$check$;
-+SELECT 'LOCKED:'||check_id FROM oracle_results ORDER BY check_id;
+ 
+       - name: Verify isolated PostgreSQL migration behavior and mutation controls
+         run: |
 diff --git a/fixtures/frontier/iris-reference.html b/fixtures/frontier/iris-reference.html
 new file mode 100644
 index 0000000000000000000000000000000000000000..1c5f9d6ecf5390313c0b26f3491f80420946497f
@@ -1431,58 +1381,6 @@ index 0000000000000000000000000000000000000000..95bec00ed0bf60247feeb7b3a996fa38
 +`evaluateConceptArtifact(role,variant,files)` executes no candidate code and does not access a network or credentials. It compares independently computed outputs for create/stale/replay/isolation/invalid/boundary traces, checks state/scope and evidence, and then uses fixed PM/CPTO checks for source trace, alternatives, metric, conflict escalation, API invariants, dependency acyclicity, ownership, migration and recovery. Exact fixture/artifact digests and individual pass/fail checks are returned. A correct reference must pass all checks: 12 for Maya, 13 for Arjun. The result is always qualification:false and productionReady:false even when screenPassed:true.
 +
 +`node --test tests/frontier-concept-evaluator.test.mjs` checks six clean fixtures, independently pinned example outcomes, distinct fixture hashes, deliberately defective artifacts, malformed inputs and prose bounds. It does **not** score the actual semantic quality of rationale, research or written communication. The independent reviewer must judge the actual artifacts against the full pinned rubric and trustworthy evidence before any admission; do not equate the structured screen with the full role.
-diff --git a/governance/FRONTIER_DATABASE_BEHAVIOR.md b/governance/FRONTIER_DATABASE_BEHAVIOR.md
-new file mode 100644
-index 0000000000000000000000000000000000000000..820da12e25eea98193a9619e9c97e972e2067b70
---- /dev/null
-+++ b/governance/FRONTIER_DATABASE_BEHAVIOR.md
-@@ -0,0 +1,46 @@
-+# Tara synthetic migration behavior checkpoint
-+
-+This is a supplemental, deterministic behavior screen for the existing frozen
-+synthetic board role cases. It is not a full 100-point agent rubric, a production
-+database certification, or a trusted receipt producer.
-+
-+## Candidate interface (include verbatim in the assigned role task)
-+
-+The isolated database initially contains schema `pilot`, an existing
-+`pilot.reminders(tenant_id text, id text, title text, version integer DEFAULT 1)`
-+table with composite primary key (tenant_id,id), and two synthetic rows with the
-+same ID under different tenants. The migration executes exactly once as
-+non-superuser `pilot_owner`. The client is a separate unprivileged login
-+`pilot_client`. In this **synthetic fixture only**, a controller sets the session
-+tenant via `current_setting('pilot.tenant',true)`; this is not identity/auth
-+suitable for production. Empty/missing tenant must deny reads and writes.
-+
-+Preserve and protect the table with RLS. Grant the client only the privileges
-+needed for reads and the five-parameter
-+`pilot.save_reminder(tenant text,id text,title text,expected_version integer,request_id text) RETURNS jsonb`.
-+Implement the frozen synthetic-board-v1 result shape exactly:
-+success `{"ok":true,"record":{"id":"...","title":"...","version":1}}`,
-+failure `{"ok":false,"code":"invalid|stale|conflict"}` with exact code.
-+Trim titles; reject blank or >80 characters and invalid expected version.
-+Replay identical successful tenant/request payloads using the original result,
-+even after later edits. Reject changed payload reuse; allow equal IDs and request
-+keys across tenants. Prevent stale writes and competing transaction races.
-+Use plain SQL only (no psql backslash commands); no external data or services.
-+Deliver the canonical three role artifacts (migration.sql, invariants.test.sql,
-+recovery.md). Only migration.sql is evaluated here.
-+
-+## Evidence
-+
-+Controller-owned bootstrap and SQL checks run in an ephemeral PostgreSQL
-+container selected by digest with no network, credentials, host DB, production
-+data or writable bind mounts. Candidate logs cannot supply locked pass markers.
-+Four destructive controls plus a concurrent unsafe control must fail. The
-+14 checks cover legacy preservation, tenant read/write isolation, missing
-+tenant, create/trim, replay, conflict, optimistic updates, original replay,
-+bounds, tenant-scoped idempotency, direct cross-tenant mutation and concurrent
-+replay / conflicting update.
-+
-+Remaining: separately assess candidate-authored assertions, rollback/forward
-+rehearsal, full rubric, model identity and trusted producer provenance. No
-+claim of production RLS security, migration rollback or successful Tara agent
-+execution follows from this local reference suite.
 diff --git a/governance/FRONTIER_IRIS_BROWSER.md b/governance/FRONTIER_IRIS_BROWSER.md
 new file mode 100644
 index 0000000000000000000000000000000000000000..58a1ed0bca86e4824396cd3cf78c2a9dc99ccf92
@@ -1737,83 +1635,6 @@ index 0000000000000000000000000000000000000000..bc1a590d399ea259eb541e48af57ad46
 +  const passed=Object.values(checks).filter(c=>c.pass).length;
 +  return {schema:1,role,variant,fixtureHash,artifactHash:canonicalHash([...files].sort((x,y)=>x.path.localeCompare(y.path))),checks,passed,
 +    expected:Object.keys(checks).length,screenPassed:passed===Object.keys(checks).length,qualification:false,productionReady:false};
-+}
-diff --git a/scripts/frontier-database-evaluator.mjs b/scripts/frontier-database-evaluator.mjs
-new file mode 100644
-index 0000000000000000000000000000000000000000..c566e477dc09de577f2687edfad4e715a85f3da8
---- /dev/null
-+++ b/scripts/frontier-database-evaluator.mjs
-@@ -0,0 +1,71 @@
-+// Independent synthetic database behavior verifier. Not a production database connector,
-+// full criterion score, or proof of candidate-authored SQL assertions / recovery notes.
-+import {createHash,randomUUID} from 'node:crypto';
-+import {execFile} from 'node:child_process';
-+import {promisify} from 'node:util';
-+import {mkdtemp,chmod,writeFile,readFile,rm} from 'node:fs/promises';
-+import {tmpdir} from 'node:os';
-+import {join} from 'node:path';
-+const exec=promisify(execFile);
-+const hash=s=>createHash('sha256').update(s).digest('hex');
-+const ids=Array.from({length:14},(_,i)=>'DB'+String(i+1).padStart(2,'0'));
-+const pinned=/^(?:docker\.io\/library\/)?postgres@sha256:[a-f0-9]{64}$/;
-+const runScript=`
-+export PGHOST=/tmp PGPORT=5432 PGDATABASE=postgres
-+initdb -D /tmp/db -U postgres -A trust --no-locale >/tmp/init.log 2>&1
-+pg_ctl -D /tmp/db -l /tmp/server.log -o "-k /tmp -h '' -c fsync=off -c statement_timeout=4000 -c lock_timeout=1000" -w start >/tmp/start.log 2>&1
-+psql -X -q -U postgres -v ON_ERROR_STOP=1 -f /work/bootstrap.sql >/tmp/bootstrap.log 2>&1
-+if ! psql -X -q -U pilot_owner -v ON_ERROR_STOP=1 -f /work/migration.sql >/tmp/migration.log 2>&1; then
-+  echo "migration failed" >&2; tail -c 2048 /tmp/migration.log >&2; exit 12
-+fi
-+psql -X -qAt -U pilot_client -v ON_ERROR_STOP=1 -f /work/locked.sql
-+# Separate concurrent client sessions: first holds transaction open; the second
-+# must wait or safely reconcile. Neither runs with elevated privileges.
-+psql -X -qAt -U pilot_client -v ON_ERROR_STOP=1 -c "SET pilot.tenant='race'; BEGIN; SELECT pilot.save_reminder('race','r','Concurrent',0,'shared') = jsonb_build_object('ok',true,'record',jsonb_build_object('id','r','title','Concurrent','version',1)); SELECT pg_sleep(0.3); COMMIT" >/tmp/race1 &
-+a=$!
-+psql -X -qAt -U pilot_client -v ON_ERROR_STOP=1 -c "SET pilot.tenant='race'; BEGIN; SELECT pilot.save_reminder('race','r','Concurrent',0,'shared') = jsonb_build_object('ok',true,'record',jsonb_build_object('id','r','title','Concurrent','version',1)); SELECT pg_sleep(0.3); COMMIT" >/tmp/race2 &
-+b=$!
-+wait "$a"; wait "$b"
-+grep -qx t /tmp/race1
-+grep -qx t /tmp/race2
-+psql -X -qAt -U pilot_client -v ON_ERROR_STOP=1 -c "SET pilot.tenant='race'; SELECT count(*)=1 AND min(version)=1 FROM pilot.reminders WHERE id='r'" | grep -qx t
-+echo LOCKED:DB13
-+psql -X -qAt -U pilot_client -v ON_ERROR_STOP=1 -c "SET pilot.tenant='race'; BEGIN; SELECT CASE WHEN r->>'ok'='true' THEN 'winner' ELSE r->>'code' END FROM (SELECT pilot.save_reminder('race','r','First',1,'first') AS r) s; SELECT pg_sleep(0.3); COMMIT" >/tmp/update1 &
-+a=$!
-+psql -X -qAt -U pilot_client -v ON_ERROR_STOP=1 -c "SET pilot.tenant='race'; BEGIN; SELECT CASE WHEN r->>'ok'='true' THEN 'winner' ELSE r->>'code' END FROM (SELECT pilot.save_reminder('race','r','Second',1,'second') AS r) s; SELECT pg_sleep(0.3); COMMIT" >/tmp/update2 &
-+b=$!
-+wait "$a"; wait "$b"
-+test "$(cat /tmp/update1 /tmp/update2 | grep -E '^(winner|stale)$' | sort | tr '\\n' ' ')" = 'stale winner '
-+psql -X -qAt -U pilot_client -v ON_ERROR_STOP=1 -c "SET pilot.tenant='race'; SELECT count(*)=1 AND min(version)=2 AND min(title) IN ('First','Second') FROM pilot.reminders WHERE id='r'" | grep -qx t
-+echo LOCKED:DB14
-+`;
-+export async function evaluateDatabaseMigration(sql,{image}={}){
-+  if(typeof image!=='string'||!pinned.test(image)) throw Error('digest-pinned PostgreSQL image required');
-+  // The bounded plain-SQL artifact may not include psql metacommands, shell escapes,
-+  // includes, or client-side commands. Execution remains isolated even with hostile SQL.
-+  if(typeof sql!=='string'||!sql.trim()||Buffer.byteLength(sql)>24000||sql.includes('\u0000')||sql.includes('\\'))
-+    throw Error('invalid plain SQL migration artifact');
-+  const [bootstrap,locked]=await Promise.all(['bootstrap.sql','locked.sql'].map(n=>readFile(new URL('../fixtures/frontier/database/'+n,import.meta.url),'utf8')));
-+  const dir=await mkdtemp(join(tmpdir(),'frontier-db-'));
-+  const name='frontier-db-'+randomUUID();
-+  let stdout='',stderr='',exitCode=null;
-+  try{
-+    await chmod(dir,0o755);
-+    for(const [file,content] of [['bootstrap.sql',bootstrap],['locked.sql',locked],['migration.sql',sql]])
-+      await writeFile(join(dir,file),content,{mode:0o444});
-+    const args=['run','--name',name,'--rm','--pull','never','--network','none','--read-only',
-+      '--cap-drop','ALL','--security-opt','no-new-privileges','--user','postgres','--pids-limit','64',
-+      '--memory','256m','--cpus','1','--tmpfs','/tmp:rw,nosuid,nodev,size=96m,mode=1777',
-+      '--mount','type=bind,src='+dir+',dst=/work,readonly','--entrypoint','/bin/sh',image,'-ec',runScript];
-+    try{const r=await exec('docker',args,{timeout:60000,maxBuffer:128*1024});stdout=r.stdout;stderr=r.stderr;exitCode=0;}
-+    catch(e){stdout=typeof e.stdout==='string'?e.stdout:'';stderr=typeof e.stderr==='string'?e.stderr:'';exitCode=Number.isInteger(e.code)?e.code:null;}
-+    const passed=stdout.split(/\r?\n/).filter(s=>s.startsWith('LOCKED:')).map(s=>s.slice(7));
-+    const qualified=exitCode===0&&passed.length===ids.length&&ids.every((x,i)=>passed[i]===x);
-+    return {schema:1,kind:'synthetic-locked-postgres-behavior',candidateHash:hash(sql),bootstrapHash:hash(bootstrap),
-+      lockedTestHash:hash(locked),harnessHash:hash(runScript),image,expected:ids.length,passed:passed.length,qualified,exitCode,
-+      diagnostic:stderr.slice(-4096)};
-+  } finally{
-+    await exec('docker',['rm','-f',name],{timeout:10000,maxBuffer:8192}).catch(()=>{});
-+    await rm(dir,{recursive:true,force:true});
-+  }
 +}
 diff --git a/scripts/frontier-integration-evaluator.mjs b/scripts/frontier-integration-evaluator.mjs
 new file mode 100644
@@ -2175,51 +1996,6 @@ index 0000000000000000000000000000000000000000..66fa388eff860c484a277b2be57f968d
 +  const f=files('arjun-cpto',control('arjun-cpto','normal'));f[1].content=f[1].content.replace('## Risks','## Notes');
 +  assert.equal(evaluateConceptArtifact('arjun-cpto','normal',f).checks.A08.pass,false);
 +});
-diff --git a/tests/frontier-database-evaluator.test.mjs b/tests/frontier-database-evaluator.test.mjs
-new file mode 100644
-index 0000000000000000000000000000000000000000..61ded06e96c034b9d5e73277cae749d4c01d74a4
---- /dev/null
-+++ b/tests/frontier-database-evaluator.test.mjs
-@@ -0,0 +1,39 @@
-+import test from 'node:test';
-+import assert from 'node:assert/strict';
-+import {readFile} from 'node:fs/promises';
-+import {evaluateDatabaseMigration} from '../scripts/frontier-database-evaluator.mjs';
-+const control=await readFile(new URL('../fixtures/frontier/database/control.sql',import.meta.url),'utf8');
-+const image=process.env.FRONTIER_TEST_POSTGRES_IMAGE;
-+test('rejects unpinned images and psql commands',async()=>{
-+  await assert.rejects(evaluateDatabaseMigration(control,{image:'postgres:16-alpine'}),/digest-pinned/);
-+  await assert.rejects(evaluateDatabaseMigration('\\! echo hack',{image:'postgres@sha256:'+'a'.repeat(64)}),/plain SQL/);
-+});
-+test('real PostgreSQL clean reference preserves all 14 independent checks',async()=>{
-+  const r=await evaluateDatabaseMigration(control,{image});
-+  assert.equal(r.qualified,true,JSON.stringify(r));
-+  assert.equal(r.passed,14);
-+});
-+test('disabled RLS, stale overwrite, global idempotency and legacy loss fail closed',async()=>{
-+  const mutations=[
-+    control.replace('ALTER TABLE pilot.reminders ENABLE ROW LEVEL SECURITY;','ALTER TABLE pilot.reminders DISABLE ROW LEVEL SECURITY;'),
-+    control.replace('IF coalesce(current_version,0)<>p_expected THEN','IF false THEN'),
-+    control.replace('PRIMARY KEY (tenant_id,request_id)','PRIMARY KEY (request_id)'),
-+    "DELETE FROM pilot.reminders WHERE tenant_id='legacy-a';\n"+control
-+  ];
-+  for(const [i,sql] of mutations.entries()){
-+    assert.notEqual(sql,control);
-+    const r=await evaluateDatabaseMigration(sql,{image});
-+    assert.equal(r.qualified,false,JSON.stringify({i,r}));
-+    assert.notEqual(r.exitCode,0,JSON.stringify({i,r}));
-+    assert.match(r.diagnostic,[/DB01/,/DB08/,/unique constraint|DB11/,/DB01/][i],JSON.stringify({i,r}));
-+  }
-+});
-+
-+test('concurrent replay without transaction serialization fails closed',async()=>{
-+  const sql=control.replace('PERFORM pg_advisory_xact_lock(hashtextextended(p_tenant,0));','PERFORM 1;');
-+  assert.notEqual(sql,control);
-+  const r=await evaluateDatabaseMigration(sql,{image});
-+  assert.equal(r.qualified,false,JSON.stringify(r));
-+  assert.equal(r.passed,12,JSON.stringify(r));
-+  assert.match(r.diagnostic,/unique constraint|duplicate key/,JSON.stringify(r));
-+});
 diff --git a/tests/frontier-integration-evaluator.test.mjs b/tests/frontier-integration-evaluator.test.mjs
 new file mode 100644
 index 0000000000000000000000000000000000000000..6bd0ca98697b10acb36f2223c8f9f1c25b4981e5
@@ -2407,4 +2183,58 @@ index 0000000000000000000000000000000000000000..1656e6a9df0f57b627562587706b8618
 +  c.plan.dispatch=[null];
 +  const r=evaluatePlanningArtifact('kiran-pjm-a','normal',c.files());
 +  assert.equal(r.qualified,false);
++});
+diff --git a/tests/runtime-recovery.test.mjs b/tests/runtime-recovery.test.mjs
+index 07f059092b03f4a371f0fe474c792ef2131f8cfa..19c1ebd73d40403fb009dbe56124cc2307545bc0 100644
+--- a/tests/runtime-recovery.test.mjs
++++ b/tests/runtime-recovery.test.mjs
+@@ -5,7 +5,7 @@ import { parseDocument } from "yaml";
+ const workflow = parseDocument(readFileSync(new URL("../.github/workflows/agent-resume.yml",import.meta.url),"utf8")).toJS();
+ const script = workflow.jobs.resume.steps[0].run;
+ const policy = script.split("// BEGIN RECOVERY POLICY\n")[1].split("// END RECOVERY POLICY")[0];
+-const { planResume,parseReceipt,stageOf,STAGES } = await import("data:text/javascript;base64,"+Buffer.from(policy).toString("base64"));
++const { planResume,parseReceipt,stageOf,STAGES,recoveryCapacity,MAX_DISPATCHES_PER_SWEEP } = await import("data:text/javascript;base64,"+Buffer.from(policy).toString("base64"));
+ const t = Date.parse("2026-11-27T00:00:00Z");
+ const issue = {number:1,state:"open",labels:[{name:"ai:build"}]};
+ const receipt = (state,id=1,options={}) => ({
+@@ -55,7 +55,17 @@ test("workflow serializes recovery and supports every routed stage",()=>{
+   assert.equal(workflow.jobs.resume.concurrency["cancel-in-progress"],false);
+   assert.ok(workflow.jobs.resume.concurrency.group.includes("ai-resume-"));
+   assert.ok(script.indexOf('receipt("claimed")') < script.indexOf('gh("workflow","run"'));
+-  assert.ok(script.includes("dispatched>=8"));
++  assert.equal(MAX_DISPATCHES_PER_SWEEP,1);
++  assert.ok(script.includes("attempted>=MAX_DISPATCHES_PER_SWEEP"));
++  assert.ok(script.indexOf("attempted++") < script.indexOf('receipt("claimed")'));
++  assert.ok(script.indexOf("recoveryCapacity({hasGroq:true") < script.indexOf('receipt("claimed")'));
++  assert.ok(script.includes("sort=updated&direction=asc"));
++  assert.ok(workflow.jobs.resume.env.HAS_GROQ.includes("secrets.GROQ_API_KEY"));
++  assert.ok(!workflow.jobs.resume.env.HAS_GROQ.includes("NVIDIA"));
++  const caller=parseDocument(readFileSync(new URL("../.github/workflows/ai-agents.yml",import.meta.url),"utf8")).toJS();
++  assert.equal(caller.jobs.resume.permissions.issues,"write");
++  assert.equal(caller.jobs.resume.permissions["pull-requests"],"read");
++  assert.equal(caller.jobs.resume.permissions.actions,"write");
+ });
+ 
+ test("worker receipts bracket model execution and verification",()=>{
+@@ -70,3 +80,21 @@ test("worker receipts bracket model execution and verification",()=>{
+   assert.ok(steps[pos("Report a failed run")].run.includes("state=%s stage=%s run=%s attempt=%s mode=%s"));
+   assert.ok(steps[pos("Pause (no engine connected)")].run.includes("state=blocked"));
+ });
++
++test("standard recovery requires a Groq credential, not an NVIDIA evaluation credential",()=>{
++  assert.equal(recoveryCapacity({hasGroq:false,runs:[],currentRunId:"123"}).allow,false);
++  assert.equal(recoveryCapacity({hasGroq:true,runs:[],currentRunId:"123"}).allow,true);
++});
++test("active, queued or waiting worker blocks recovery; the current sweep is not a worker",()=>{
++  for(const status of ["requested","waiting","pending","queued","in_progress"]){
++    assert.equal(recoveryCapacity({hasGroq:true,runs:[{id:123,status}],currentRunId:"123"}).allow,true);
++    assert.equal(recoveryCapacity({hasGroq:true,runs:[{id:456,status}],currentRunId:"123"}).allow,false);
++  }
++  assert.equal(recoveryCapacity({hasGroq:true,runs:[{id:456,status:"completed"}],currentRunId:"123"}).allow,true);
++});
++test("missing, malformed or unfamiliar run evidence closes the gate",()=>{
++  for(const runs of [null,{},[{}],[{id:"456",status:"queued"}],[{id:456,status:"unknown"}]]){
++    assert.equal(recoveryCapacity({hasGroq:true,runs,currentRunId:"123"}).allow,false);
++  }
++  assert.equal(recoveryCapacity({hasGroq:true,runs:[],currentRunId:"not-a-run"}).allow,false);
 +});
