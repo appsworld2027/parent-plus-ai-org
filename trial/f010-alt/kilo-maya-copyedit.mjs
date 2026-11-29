@@ -37,7 +37,7 @@ async function author(){
  const oldManifest=JSON.parse(read(prior+'/manifest.json'));
  if(oldManifest.artifactHash!=='9132e222a897e87a5a17008856f52d68f74f625ba0b66495efa106edeee0c038'||sha(JSON.stringify(oldManifest.manifest))!==oldManifest.artifactHash)throw Error('wrong prior exact manifest');
  const docs=Object.fromEntries(names.map(n=>[n,read(prior+'/'+n)]));
- for(const n of names)if(sha(docs[n])!==oldManifest.manifest[n==='REPORT.md'?'REPORT':n])throw Error('wrong prior doc hash');
+ for(const n of names)if(sha(docs[n])!==oldManifest.manifest[n])throw Error('wrong prior doc hash '+n);
  const edits=JSON.parse(read('trial/f010-alt/exact-maya-copyedit-edits.json'));
  const keys=edits.map(e=>e.id);
  const prompt="You are Maya, the existing AI Product Manager role. Perform copyediting only on the exact previously reviewed f010-quality-drift discovery documents. Do not reauthor or change the acceptance rubric, product scope, metrics, code evidence, test outcomes, candidate SHA or founder gates. Return exactly one JSON object with keys "+keys.join(", ")+" and one concise Markdown replacement string for each. No prose or fences. Preserve original meaning and surrounding format. Correct only the targeted wording in the supplied edit table. Do not introduce new facts, cost claims, or approval claims. The source artifact already received 16/16 independent document approval; this copyedit must be reviewed again before adoption. Keep no stage advancement, no merge/release, no production readiness, no paid fallback and security debt deferred. Exact source docs: "+JSON.stringify(docs)+"\nEdit table: "+JSON.stringify(edits);
