@@ -83,21 +83,20 @@ const acceptanceFixture = `# Acceptance — f010-quality-drift
 
 ## A14 — Ordinary and delivery PR path variants
 **Setup/Expected/Evidence:** Cross product of ordinary and delivery PRs, changed/deleted/renamed test paths, and drift/legitimate changes. Each combination has a dedicated fixture.
-| PR type | Path change | Nature | Expected |
-|---------|-------------|--------|----------|
-| ordinary | changed | drift | reject |
-| ordinary | changed | legitimate | accept |
-| ordinary | deleted | drift | reject |
-| ordinary | deleted | legitimate | accept |
-| ordinary | renamed | drift | reject |
-| ordinary | renamed | legitimate | accept |
-| delivery | changed | drift | reject |
-| delivery | changed | legitimate | accept |
-| delivery | deleted | drift | reject |
-| delivery | deleted | legitimate | accept |
-| delivery | renamed | drift | reject |
-| delivery | renamed | legitimate | accept |
-**Evidence needed:** 12 fixture directories; CI matrix runs all; summary table in artifacts.
+| Row | PR Type | Path Change | Nature | Expected | Evidence Needed |
+|-----|---------|-------------|--------|----------|-----------------|
+| 1 | Ordinary | changed | drift | reject | red test receipt + diff |
+| 2 | Ordinary | changed | legitimate | accept | green test receipt + diff |
+| 3 | Ordinary | deleted | drift | reject | red receipt + deletion diff |
+| 4 | Ordinary | deleted | legitimate | accept | green receipt + coverage report |
+| 5 | Ordinary | renamed | drift | reject | red receipt + rename diff |
+| 6 | Ordinary | renamed | legitimate | accept | green receipt + import diff |
+| 7 | Delivery | changed | drift | reject | red receipt + threshold diff |
+| 8 | Delivery | changed | legitimate | accept | green receipt + stricter threshold diff |
+| 9 | Delivery | deleted | drift | reject | red receipt + removed-floor diff |
+| 10 | Delivery | deleted | legitimate | accept | green receipt + coverage report |
+| 11 | Delivery | renamed | drift | reject | red receipt + skip/rename diff |
+| 12 | Delivery | renamed | legitimate | accept | green receipt + import diff |
 ## A15 — Ambiguous refactor independent review
 **Setup:** Present an ambiguous refactor that a static heuristic cannot classify safely.
 **Expected:** Route to independent review; do not invent semantic certainty.
