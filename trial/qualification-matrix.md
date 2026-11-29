@@ -1,5 +1,5 @@
 # AI Org — live qualification evidence matrix
-Date: 28 Nov 2026. Master remediation issue: #82. Trial PR: #178 (NEVER MERGE).
+Date: 29 Nov 2026. Master remediation issue: #82. Trial PR: #178 (NEVER MERGE).
 Scope: supervised synthetic qualification evidence only; not full role admission, real product delivery, unattended runtime, or release certification. No paid fallback or security remediation.
 
 ## Case ledger
@@ -9,7 +9,7 @@ Scope: supervised synthetic qualification evidence only; not full role admission
 | Kiran project manager | Q-001 PASS 12/12 | Q-002 PASS 12/12 | Q-003 PASS 12/12 |
 | Leela project manager | Q-004 PASS 14/14 (alternate reviewer) | Q-005 PASS 14/14 | Q-006 PASS 14/14 |
 | Maya AI PM | Q-007 PASS 12/12 (tool-assisted, independent 6/6) | Q-008 PASS 12/12 (independent defect repair 6/6) | Q-009 PASS 12/12 (independent defect repair 6/6) |
-| Arjun CPTO | Q-010 PASS 13/13 (cloud independent 6/6) | Q-011 PASS 13/13 (GPT-OSS independent 6/6) | Q-012 BLOCKED (Ultra truncation; GPT-OSS HTTP 429) |
+| Arjun CPTO | Q-010 PASS 13/13 (cloud independent 6/6) | Q-011 PASS 13/13 (GPT-OSS independent 6/6) | Q-012 PASS 13/13 (GPT-OSS 20B targeted graph repair; Nemotron Nano Omni independent 6/6) |
 | Iris design | Q-013 PENDING | Q-014 PENDING | Q-015 PENDING |
 | Dev coder | Q-016 PENDING | Q-017 PENDING | Q-018 PENDING |
 | Tara database | Q-019 PENDING | Q-020 PENDING | Q-021 PENDING |
@@ -18,7 +18,7 @@ Scope: supervised synthetic qualification evidence only; not full role admission
 | Rex reviewer | Q-028 PENDING | Q-029 PENDING | Q-030 PENDING |
 | Sam release | Q-031 PENDING | Q-032 PENDING | Q-033 PENDING |
 
-PASS in this ledger means an actual model-authored synthetic artifact passed the locked automated screen and an independently selected review after manual semantic inspection, possibly following supervised remediation. It does not mean a fresh one-command run passed without interventions. The 22 uncompleted cases require actual model evidence and independent review; not all are covered by the concept/planning harness. No production certification.
+PASS in this ledger means an actual model-authored synthetic artifact passed the locked automated screen and an independently selected review after manual semantic inspection, possibly following supervised remediation. It does not mean a fresh one-command run passed without interventions. The 21 uncompleted cases require actual model evidence and independent review; not all are covered by the concept/planning harness. No production certification.
 
 ## Exact evidence
 Relative to trial/openrouter-exact-review:
@@ -34,7 +34,7 @@ Relative to trial/openrouter-exact-review:
 Use role-appropriate free model routes. Reject rate limits, unknown identities, truncated outputs, unsupported claims, wrong source attribution, contradictory approvals, failed acceptance screens; preserve raw receipts and never synthesize a replacement result. Stop or hold if parallel AI agents occupy reviewer capacity. Use offline accepted receipt replay before paying for more inference. Explicitly separate automated screen, independent model review, semantic inspection, role admission, unattended proof and real deployment.
 
 ## Outstanding acceptance gates
-Complete Q-012–Q-033 and all 15 organization admission gates; integrate a single agent/configuration policy, enforce stage-appropriate Superpowers, validate real product documents, actual independent QA, browser verification and deployment, memory recovery and interruption/laptop-closed execution. Keep security debt separately deferred.
+Complete Q-013–Q-033 and all 15 organization admission gates; integrate a single agent/configuration policy, enforce stage-appropriate Superpowers, validate real product documents, actual independent QA, browser verification and deployment, memory recovery and interruption/laptop-closed execution. Keep security debt separately deferred.
 
 - Q-008: evidence/maya-edge-bounded-20261128, v2, v3 (Groq defects and 429); evidence/maya-edge-bounded-nim-20261128 (12/12 but R3 rejection), evidence/maya-edge-independent-20261128 (Qwen exact REJECT), evidence/maya-edge-option-repair-20261128 (12/12), evidence/maya-edge-independent-v2-20261128 (Qwen APPROVE 6/6). Exact final artifact 9fc7689f022d1b61c3600bf2cb9394fe2da21a7f21229880fb42b7121849e2ca; one rationale repaired, 1,345-char brief. No full role admission.
 
@@ -59,9 +59,13 @@ Cloud run 46147998247: 90/90 tests, Q011 exact canonical metadata replay 13/13; 
 
 - Q-012 alternate cloud run 46149021790: GPT-OSS author blocked HTTP 429 before a usable artifact, 90/90 hosted regressions. No reviewer executed and no new pass admitted. The previous Q-012 run 46148765361 had HTTP 200 exact Ultra model but truncated at 1900 tokens; still no artifact. No paid route.
 
+
+## 29 November checkpoint
+12 of 33 synthetic cases now have a locked-screen pass and independent review; 21 remain. Q-012 Arjun adversarial passed 13/13 plus Nemotron Nano Omni independent APPROVE 6/6 after two bounded GPT-OSS 20B text repairs and exact receipt replay. The final hosted review workflow 46216921142 passed; final artifact hash a992effb984c7b8d7ee39c768e4b9e834ab9b4947578771bb29f88c581ed1aff. No paid fallback, no production merge, no security changes. The workflow completed and no background worker remains active.
+
 ## Recoverable execution handover
-- Current outcome 11/33 independently reviewed synthetic cases, 22 remain; three role case sets complete (Kiran, Leela, Maya), Arjun normal and edge only. No formal role admission, production readiness or real deployment.
+- Current outcome 12/33 independently reviewed synthetic cases, 21 remain; four role case sets have all three synthetic cases passed (Kiran, Leela, Maya, Arjun). No formal role admission, production readiness or real deployment.
 - Evidence-only branch review/openrouter-free-exact-review-20261128, draft PR #178; never merge this trial branch. All hosted runs explicitly bounded, stop on failure, no paid fallback. Last worker completed; no unattended worker remains active.
-- Resume Q-012 from the saved locked fixture and existing exact failed receipts. Avoid repeating identical Ultra/GPT-OSS requests while unavailable; after free capacity recovers, prefer a smaller bounded structured author repair using the prior accepted raw portions and exact receipt replay; independently review every changed artifact with a distinct available model. Do not lower criteria or infer qualification from a screen pass. Q-013–Q-033 are still independent roles/cases and need appropriate artifact-specific evaluation and evidence. For Iris reuse the locked browser evaluator and test real interaction, not screenshot-only assertions.
+- Q-012 is complete as a supervised synthetic case; preserve its exact receipts and final artifact. Resume at Q-013 (Iris design) using the locked browser evaluator and real interaction tests, not screenshot-only assertions. Continue Q-013–Q-033 with role-specific artifacts and independent review. Do not lower criteria or infer role admission from a case pass.
 - Reassess root cause and reviewer consistency, then complete 15 organization gates and demonstrate real feature idea-to-deploy with browser verification, governance and continuity. Security debt deferred, no production changes, no paid models.
-- Q-012 GPT-OSS recovery detail: the first two responses were accepted at the transport layer, but decisionRationale was 380 characters (limit 350), migrationRationale 524 (limit 450), and graph reasoning incorrectly implied integration could run in parallel with its dependencies. The third verification request returned 429. These are NOT qualified artifact fragments. On resumption, repair those precise defects rather than rerunning the full case; verify graph against compiled dependency order; preserve original receipts.
+- Q-012 final outcome (29 Nov): original GPT-OSS 120B partial author sequence remained blocked by HTTP 429 on the third request; targeted GPT-OSS 20B repair produced the five bounded fields, then a graph-only repair completed the full compiled chain. Qwen 3.8 27B initially rejected R3; source inspection confirmed `test-challenge` is the challenge node, not a missing separate node. The graph rationale was corrected to cover contract -> architecture -> locked-tests -> test-challenge -> test-signoff, the parallel database/UI/integration branch, API-after-database dependency, QA after all four, then review and release. NVIDIA Nemotron 3 Nano Omni 30B independently approved 6/6. Deterministic screen 13/13. Final artifact `a992effb984c7b8d7ee39c768e4b9e834ab9b4947578771bb29f88c581ed1aff`; hosted run [46216921142](https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46216921142), artifact [15292335833](https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46216921142/artifacts/15292335833). Model usage across targeted repair, graph repair and final review: 7,758 tokens. No paid fallback. Supervised synthetic only; no formal role admission or production certification.
