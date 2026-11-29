@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {applyDevTestPatch,devTestSection,applyDevSectionPatch,devSaveSection,applyDevSavePatch} from './dev-test-patch-tool.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {applyDevTestPatch,devTestSection,applyDevSectionPatch,devSaveSection,applyDevSavePatch,devCacheSections,applyDevCachePatch} from './dev-test-patch-tool.mjs';
 test('precise patch preserves every unrelated assertion',()=>assert.equal(applyDevTestPatch('one\ntwo\nthree',{edits:[{old:'two',new:'corrected'}]}),'one\ncorrected\nthree'));
 test('patch refuses missing/ambiguous spans, empty deletion and schema escape',()=>{
  assert.throws(()=>applyDevTestPatch('a a',{edits:[{old:'a',new:'b'}]}),/not unique/);
@@ -21,4 +21,12 @@ test('exact save method replacement retains surrounding implementation',()=>{
  const next=applyDevSavePatch(source,{replacement:'save(input) { return true; }'});
  assert.equal(next,"return {\n    list(tenant) { return []; },\n    save(input) { return true; }\n  };");
  assert.throws(()=>applyDevSavePatch(source,{replacement:'list(input) { return true; }'}),/method boundary/);
+});
+
+test('two exact cache scopes preserve unrelated code and replace both success writes',()=>{
+ const code='const cacheKey = old;\n      if (old) return old;\n\n      const record = x;\n      tenantData.requestCache.set(cacheKey, result);\n      tenantData.requestCache.set(cacheKey, result);';
+ const sections=devCacheSections(code);assert.match(sections.lookup,/old/);
+ const next=applyDevCachePatch(code,{lookup:'const fingerprint = newer;',store:'tenantData.requestCache.set(requestId, result);'});
+ assert.match(next,/const record = x/);assert.equal(next.split('tenantData.requestCache.set(requestId, result);').length,3);
+ assert.throws(()=>applyDevCachePatch(code,{lookup:sections.lookup,store:'x();'}),/no-op/);
 });

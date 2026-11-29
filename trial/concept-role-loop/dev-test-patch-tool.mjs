@@ -40,3 +40,20 @@ export function applyDevSavePatch(source,value){
  if(!next.startsWith('save(input) {')||!next.endsWith('}')||next.includes('\n  };'))throw Error('save replacement crosses method boundary');
  return applyDevTestPatch(source,{edits:[{old,new:next}]});
 }
+
+export function devCacheSections(source){
+ const marker='const cacheKey = ',start=source.indexOf(marker),end=source.indexOf('\n\n      const record =',start);
+ const store='tenantData.requestCache.set(cacheKey, result);';
+ if(start<0||end<0||source.indexOf(marker,start+marker.length)>=0||source.split(store).length!==3)throw Error('exact cache source sections missing');
+ return {lookup:source.slice(start,end),store};
+}
+export function applyDevCachePatch(source,value){
+ if(!value||Object.keys(value).sort().join(',')!=='lookup,store'||typeof value.lookup!=='string'||typeof value.store!=='string'||!value.lookup.trim()||!value.store.trim()||value.lookup.length>1400||value.store.length>600)throw Error('invalid exact cache patch');
+ const previous=devCacheSections(source);
+ if(value.lookup===previous.lookup||value.store===previous.store||value.lookup.includes(previous.store)||value.store.includes(previous.lookup))throw Error('cache patch no-op or boundary escape');
+ let code=source.replace(previous.lookup,()=>value.lookup.trim());
+ if(code.split(previous.store).length!==3)throw Error('successful cache write count changed');
+ code=code.split(previous.store).join(value.store.trim());
+ if(code===source||Buffer.byteLength(code)>24000)throw Error('invalid cache patched code');
+ return code;
+}

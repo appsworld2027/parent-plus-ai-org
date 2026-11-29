@@ -1,5 +1,5 @@
 {
-  "requestId": "Q016-dev-kilo-save-conflict-repair-20261129-09",
+  "requestId": "Q016-dev-kilo-lightning-cache-snippets-20261129-10",
   "scope": "isolated-synthetic-evidence-only",
   "caseId": "Q-016",
   "role": "dev-coder",
@@ -19,5 +19,6 @@
   "priorSpecRun": 46230691010,
   "priorSpecArtifactId": 15298050943,
   "priorCodeRun": 46230923134,
-  "priorCodeArtifactId": 15296894691
+  "priorCodeArtifactId": 15296894691,
+  "repairAuthor": "nvidia/nemotron-3.5-lightning:free"
 }
