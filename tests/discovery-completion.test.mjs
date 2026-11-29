@@ -15,7 +15,7 @@ const bot = {login:"github-actions[bot]"};
 const marker = "<!-- ai-org:contract-candidate f010-quality-drift -->";
 const report = {id:12,user:bot,body:"Acceptance criteria and product decision summary.\n"+marker};
 const head="a".repeat(40);
-const acceptanceFixture = \`# Acceptance — f010-quality-drift
+const acceptanceFixture = `# Acceptance — f010-quality-drift
 
 ## A01 — Trivial constant truth
 **Setup:** Add a constant-true assertion to an ordinary or delivery PR.
@@ -141,7 +141,7 @@ const acceptanceFixture = \`# Acceptance — f010-quality-drift
 
 ## R03 — Free route unavailable
 **Expected:** Pause safely; no paid fallback.
-\`;
+`;
 const files={"SUMMARY.md":"Summary","ACCEPTANCE.md":"Acceptance criteria","PRODUCT_THINKING.md":"Decision options"};
 const resolveContract=()=>({head,files});
 const check=(overrides={})=>verifyDiscoveryOutput({before:[],after:[report],expectedSlug:"f010-quality-drift",resolveContract,...overrides});
