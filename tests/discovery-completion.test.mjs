@@ -140,7 +140,7 @@ const acceptanceFixture = `# Acceptance — f010-quality-drift
 ## B03 — Large PR performance
 **Expected:** More than 50 test files complete within the existing CI timeout; record performance evidence.
 ## R01 — Free route unavailable
-**Expected:** Pause on route unavailable; no paid fallback.
+**Requirement:** If the free-model AI route is unavailable, execution pauses; no paid fallback is invoked.
 ## R02 — No automatic merge
 **Expected:** No auto-merge; require an independent reviewer verdict bound to the candidate SHA.
 ## R03 — No release or deployed preview
