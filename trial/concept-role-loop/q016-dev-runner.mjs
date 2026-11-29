@@ -8,44 +8,53 @@ import {materializeFiles,sha} from '../nim-per-file/transport.mjs';
 import {applyDevTestPatch,devTestSection,applyDevSectionPatch} from './dev-test-patch-tool.mjs';
 import {compileDevTestSpec} from './dev-contract-test-tool.mjs';
 const SOURCE='cf041948862dd5523d55c527109a02c20169cdff',ROLE='dev-coder',VARIANT='normal';
-const A='poolside/laguna-xs-2.1',R='nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',ENDPOINT='https://integrate.api.nvidia.com/v1';
+const A='nvidia/nemotron-3-ultra-550b-a55b:free',R='nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',ENDPOINT='https://ai-gateway.kilo.ai/api/v1';
+const PRIOR_AUTHOR='poolside/laguna-xs-2.1',PRIOR_REVIEWER='nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
 const read=p=>readFileSync(p,'utf8'),json=p=>JSON.parse(read(p));
 const [requestPath,root,priorRoot,priorRepairRoot,priorBestRoot]=process.argv.slice(2);
 if(!requestPath||!root||existsSync(root))throw Error('fresh trial request/output required');
 mkdirSync(root,{recursive:true,mode:0o700});
 const save=(p,v)=>{const t=join(root,p);mkdirSync(dirname(t),{recursive:true,mode:0o700});writeFileSync(t,typeof v==='string'?v:JSON.stringify(v,null,2)+'\n',{mode:0o600})};
 const report={requestId:null,caseId:'Q-016',role:ROLE,variant:VARIANT,author:A,reviewer:R,newInferenceCalls:0,status:'blocked',score:0,eligible:false,qualification:false,productionReady:false,paidFallback:false};
-const image=process.env.FRONTIER_TEST_NODE_IMAGE,runId=Number(process.env.GITHUB_RUN_ID),key=process.env.NVIDIA_NIM_API_KEY;
+const image=process.env.FRONTIER_TEST_NODE_IMAGE,runId=Number(process.env.GITHUB_RUN_ID),key=null;
 function compact(r){return {status:r.status,counts:r.counts,candidateHash:r.candidateHash,lockedTestHash:r.lockedTestHash,stdoutHash:r.stdoutHash,stderrHash:r.stderrHash,exitCode:r.exitCode,image:r.image}}
 const obj=x=>x&&typeof x==='object'&&!Array.isArray(x),exact=(x,keys)=>obj(x)&&Object.keys(x).sort().join(',')===[...keys].sort().join(',');
 function reviewValid(v,criteria,artifactHash){
  if(!exact(v,['artifactHash','checks','independentChallenge'])||v.artifactHash!==artifactHash||!Array.isArray(v.checks)||v.checks.length!==8||typeof v.independentChallenge!=='string'||v.independentChallenge.length<40||v.independentChallenge.length>500)return false;
  return v.checks.every((x,i)=>exact(x,['id','pass','reason','evidence'])&&x.id===criteria[i].id&&typeof x.pass==='boolean'&&typeof x.reason==='string'&&x.reason.length>=15&&x.reason.length<=300&&typeof x.evidence==='string'&&x.evidence.split(',').every(y=>/^E[1-8]$/.test(y.trim())));
 }
+function strictFree(row){
+ const p=row?.pricing;
+ return [A,R].includes(row?.id)&&row.id.endsWith(':free')&&p&&typeof p==='object'&&Object.hasOwn(p,'prompt')&&Object.hasOwn(p,'completion')&&Object.values(p).every(v=>v!==null&&v!==''&&Number.isFinite(Number(v))&&Number(v)===0);
+}
 async function invoke({model,prompt,maxTokens,format}){
- if(![A,R].includes(model))throw Error('unapproved model');
+ if(![A,R].includes(model))throw Error('unapproved anonymous free model');
  report.newInferenceCalls++;
- let res;try{res=await fetch(ENDPOINT+'/chat/completions',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:'You are an isolated synthetic AI Org agent. No external access, real data, deployment or claims of unobserved tests. Return only exact requested artifact content.'},{role:'user',content:prompt}],temperature:0,max_tokens:maxTokens,...(format==='json_object'?{response_format:{type:'json_object'}}:{}),...(model.startsWith('nvidia/nemotron-3.5-')?{chat_template_kwargs:{enable_thinking:false}}:{}),stream:false}),signal:AbortSignal.timeout(150000)})}catch{return {failure:'transport-or-timeout'}}
+ let res;try{res=await fetch(ENDPOINT+'/chat/completions',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({model,messages:[{role:'user',content:'Synthetic fictional AI Org task only. No tools or external access. Return only exact requested artifact, no wrapper or fences. '+prompt}],temperature:0.1,max_tokens:maxTokens,stream:false}),signal:AbortSignal.timeout(300000)})}catch{return {failure:'transport-or-timeout'}}
  if(!res.ok)return {httpStatus:res.status,failure:'http-'+res.status};
- const raw=await res.text();if(Buffer.byteLength(raw)>350000)return {httpStatus:res.status,failure:'response-too-large'};
+ const raw=await res.text();if(Buffer.byteLength(raw)>500000)return {httpStatus:res.status,failure:'response-too-large'};
  let x;try{x=JSON.parse(raw)}catch{return {httpStatus:res.status,responseHash:sha(raw),failure:'invalid-provider-json'}}
- return {httpStatus:res.status,responseHash:sha(raw),reportedModel:x.model??null,finishReason:x.choices?.[0]?.finish_reason??null,content:x.choices?.[0]?.message?.content,usage:x.usage&&typeof x.usage==='object'?Object.fromEntries(['prompt_tokens','completion_tokens','total_tokens'].filter(k=>Number.isSafeInteger(x.usage[k])&&x.usage[k]>=0).map(k=>[k,x.usage[k]])):null};
+ const u=x.usage,choice=x.choices?.[0],base={httpStatus:res.status,responseHash:sha(raw),reportedModel:x.model??null,finishReason:choice?.finish_reason??null,content:choice?.message?.content,usage:u&&typeof u==='object'?Object.fromEntries(['prompt_tokens','completion_tokens','total_tokens','cost'].filter(k=>u[k]!=null&&Number.isFinite(Number(u[k]))).map(k=>[k,Number(u[k])])):null};
+ if(!u||u.cost===null||u.cost===undefined||u.cost===''||!Number.isFinite(Number(u.cost))||Number(u.cost)!==0||
+    (u.cost_details&&Object.entries(u.cost_details).some(([k,v])=>/cost/i.test(k)&&v!=null&&Number(v)!==0)))return {...base,failure:'missing-or-nonzero-provider-cost'};
+ if(choice?.message?.tool_calls?.length)return {...base,failure:'unexpected-tool-calls'};
+ return base;
 }
 const single=async(dir,path,model,tokens,scope,prompt)=>materializeFiles({root:join(root,dir),requiredPaths:[path],steps:[{path,format:path.endsWith('.json')?'json_object':'text',maxTokens:tokens}],model,outputBudget:tokens,scope,buildPrompt:()=>prompt,invoke});
 try{
  const req=json(requestPath);report.requestId=req.requestId;
- if(req.scope!=='isolated-synthetic-evidence-only'||req.caseId!=='Q-016'||req.role!==ROLE||req.variant!==VARIANT||req.sourceSha!==SOURCE||req.author!==A||req.reviewer!==R||req.priorBestRun!==46230062365||req.priorBestArtifactId!==15297543275||req.priorRepairRun!==46229724846||req.priorRepairArtifactId!==15297147859||req.priorRun!==46229587315||req.priorArtifactId!==15296783115||req.priorTestHash!=='43fc1b13a6680d06c900a32258405595703bbbcdf17fdfb94b0117f99e14061a'||req.paidFallback!==false||req.productionReady!==false||process.env.DEV_LOCKED_SOURCE_OK!=='true'||!key||!runId)throw Error('trial scope/credential/source verification rejected');
+ if(req.scope!=='isolated-synthetic-evidence-only'||req.caseId!=='Q-016'||req.role!==ROLE||req.variant!==VARIANT||req.sourceSha!==SOURCE||req.author!==A||req.reviewer!==R||req.priorBestRun!==46230062365||req.priorBestArtifactId!==15297543275||req.priorRepairRun!==46229724846||req.priorRepairArtifactId!==15297147859||req.priorRun!==46229587315||req.priorArtifactId!==15296783115||req.priorTestHash!=='43fc1b13a6680d06c900a32258405595703bbbcdf17fdfb94b0117f99e14061a'||req.paidFallback!==false||req.productionReady!==false||process.env.DEV_LOCKED_SOURCE_OK!=='true'||!runId)throw Error('trial scope/credential/source verification rejected');
  const definitions=Object.fromEntries(rubric.roles.map(({role})=>[role,read('org/agents/'+role+'.md')]));
  const book=prepareFrontierCasebook({sourceSha:SOURCE,seed:'issue129-nim-20261128',roleDefinitions:definitions});
  const c=book.cases.find(x=>x.fixture.role===ROLE&&x.fixture.variant===VARIANT), criteria=rubric.roles.find(x=>x.role===ROLE).checks;
  if(!c||book.cases[15]!==c||criteria.length!==8||criteria.reduce((n,x)=>n+x.points,0)!==100||JSON.stringify(c.fixture.requiredFiles)!==JSON.stringify(['board.mjs','board.test.mjs']))throw Error('frozen case not found');
  const fixture=c.fixture,fixtureHash=canonicalHash(fixture),starter=fixture.starterFiles['board.mjs'];
  const control=variant=>book.cases.find(x=>x.fixture.role==='rex-reviewer'&&x.fixture.variant===variant).fixture.starterFiles['board.mjs'];
- const gate=await fetch(ENDPOINT+'/models',{redirect:'error',headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(15000)});
+ const gate=await fetch(ENDPOINT+'/models',{redirect:'error',signal:AbortSignal.timeout(15000)});
  if(!gate.ok)throw Error('catalog-http-'+gate.status);
- const catalog=await gate.json(),ids=new Set((catalog.data??[]).map(x=>x.id));
- if(!ids.has(A)||!ids.has(R))throw Error('catalogued developer trial route unavailable');
- report.modelRoute={provider:'NVIDIA NIM Developer Program',purpose:'synthetic development/testing only',authorPresent:true,reviewerPresent:true,priceVerified:false,noPaidFallback:true};report.fixtureHash=fixtureHash;
+ const catalog=await gate.json(),models=(catalog.data??[]).filter(strictFree);
+ if(![A,R].every(id=>models.some(x=>x.id===id)))throw Error('exact anonymous zero-price route unavailable');
+ save('prior/kilo-catalogue.json',models.map(x=>({id:x.id,pricing:x.pricing})));report.modelRoute={provider:'Kilo anonymous gateway',purpose:'synthetic development/testing only',authorPresent:true,reviewerPresent:true,priceVerified:true,anonymous:true,noPaidFallback:true};report.fixtureHash=fixtureHash;
  const scope=canonicalHash({source:SOURCE,fixtureHash,request:req,runId});
  // Trusted RED: same unchanged suite, exact starter, no authored implementation yet.
  const lockedRed=await evaluateBoardCode(starter,{image});save('screen/locked-red.json',lockedRed);report.lockedRed=compact(lockedRed);
@@ -53,7 +62,7 @@ try{
  const publicPacket=JSON.stringify({task:fixture.task,contract:fixture.contract,starterFiles:fixture.starterFiles,requiredFiles:fixture.requiredFiles});
  const priorReport=json(join(priorRoot,'report.json')),priorMutation=json(join(priorRoot,'screen/mutation.json'));
  const priorTest=read(join(priorRoot,'tests-author/01.raw.txt')),priorReceipt=json(join(priorRoot,'tests-author/01.receipt.json')),priorAttempt=json(join(priorRoot,'tests-author/01.attempt.json'));
- const priorRequest={requestId:'Q016-dev-normal-tests-first-20261129-01',scope:'isolated-synthetic-evidence-only',caseId:'Q-016',role:ROLE,variant:VARIANT,sourceSha:SOURCE,author:'poolside/laguna-xs-2.1',reviewer:R,paidFallback:false,productionReady:false};
+ const priorRequest={requestId:'Q016-dev-normal-tests-first-20261129-01',scope:'isolated-synthetic-evidence-only',caseId:'Q-016',role:ROLE,variant:VARIANT,sourceSha:SOURCE,author:PRIOR_AUTHOR,reviewer:PRIOR_REVIEWER,paidFallback:false,productionReady:false};
  const priorScope=canonicalHash({source:SOURCE,fixtureHash,request:priorRequest,runId:46229587315})+':tests';
  const meta={schema:1,scope:priorScope,model:priorRequest.author,path:'board.test.mjs',format:'text',maxTokens:2200,priorHashes:[]};
  if(priorReport.requestId!==priorRequest.requestId||priorReport.fixtureHash!==fixtureHash||priorReport.newInferenceCalls!==1||
@@ -74,22 +83,22 @@ try{
  const bestNames=['list throws on invalid tenant','title trimmed to 1-80 chars','changed payload returns conflict'];let reconstructed=priorTest;const bestReceipts=[];
  for(let i=0;i<bestNames.length;i++){
    const seq=String(i+1).padStart(2,'0'),raw=read(join(priorBestRoot,'tests-author',seq+'.raw.txt')),receipt=json(join(priorBestRoot,'tests-author',seq+'.receipt.json'));
-   if(receipt.status!=='accepted'||receipt.reportedModel!==A||receipt.rawHash!==sha(raw)||bestBinding.patches[i].hash!==sha(raw))throw Error('prior best patch receipt invalid');
+   if(receipt.status!=='accepted'||receipt.reportedModel!==PRIOR_AUTHOR||receipt.rawHash!==sha(raw)||bestBinding.patches[i].hash!==sha(raw))throw Error('prior best patch receipt invalid');
    reconstructed=applyDevSectionPatch(reconstructed,bestNames[i],JSON.parse(raw));bestReceipts.push(receipt);
    save('prior/best-patch-'+seq+'.raw.txt',raw);save('prior/best-patch-'+seq+'.receipt.json',receipt);
  }
  if(reconstructed!==best||sha(best)!==bestHash||bestBinding.originalHash!==sha(priorTest)||bestBinding.resultHash!==bestHash||bestMutation.clean.lockedTestHash!==bestHash||bestMutation.clean.counts.pass!==10||bestReport.newInferenceCalls!==3)throw Error('prior best 10/12 candidate provenance rejected');
  save('prior/best-test.mjs',best);save('prior/best-mutation.json',bestMutation);
  const targets=[
- {path:'title-spec.json',name:bestNames[1],maxTokens:1000,rule:'Supply independent save cases for >80 title INVALID, exactly 80 accepted, and whitespace-trimmed short title accepted. The API returns structured invalid result, never throws on invalid save, no truncation. Use distinct IDs and requestIds.'},
- {path:'conflict-spec.json',name:bestNames[2],maxTokens:900,rule:'Supply successful initial save, same tenant/requestId with different title conflicting, then list with exact unchanged original record. Complete successful save record expected. No arbitrary code.'}
+ {path:'title-spec.json',name:bestNames[1],maxTokens:3000,rule:'Supply independent save cases for >80 title INVALID, exactly 80 accepted, and whitespace-trimmed short title accepted. The API returns structured invalid result, never throws on invalid save, no truncation. Use distinct IDs and requestIds.'},
+ {path:'conflict-spec.json',name:bestNames[2],maxTokens:3000,rule:'Supply successful initial save, same tenant/requestId with different title conflicting, then list with exact unchanged original record. Complete successful save record expected. No arbitrary code.'}
  ];
  const steps=targets.map(x=>({path:x.path,format:'json_object',maxTokens:x.maxTokens}));
  const schema='Return {"name":exact test name,"steps":[...]}; step one of {"op":"save","input":{"tenant":string,"id":string,"title":string or {"repeat":{"character":one character,"count":integer}},"expectedVersion":integer,"requestId":string},"expect":{"ok":true,"record":{"id":string,"title":string or repeat,"version":integer}} OR {"ok":false,"code":"invalid"|"stale"|"conflict"}}, or {"op":"list","tenant":string,"expect":[{"id":string,"title":string or repeat,"version":integer}]}, or {"op":"list","tenant":invalid value,"expect":{"throws":true}}. Controller compiles strict assertions; no JS, code fences or extra fields. All inputs/expected outcomes are chosen by you.';
- const tests=await materializeFiles({root:join(root,'tests-author'),requiredPaths:steps.map(x=>x.path),steps,model:A,outputBudget:1900,
+ const tests=await materializeFiles({root:join(root,'tests-author'),requiredPaths:steps.map(x=>x.path),steps,model:A,outputBudget:6000,
  scope:canonicalHash({scope,bestHash,mode:'contract-typed-test-specs-v1'}),buildPrompt:step=>{
  const target=targets.find(x=>x.path===step.path);
- return 'You are Dev creating exactly one synthetic contract test specification: '+target.name+'. '+target.rule+' '+schema+' Public exact contract: '+JSON.stringify(fixture.contract);
+ return 'You are Dev creating exactly one concise synthetic contract test specification: '+target.name+'. '+target.rule+' '+schema+' Public exact contract: '+JSON.stringify(fixture.contract)+' Use repeat literals for long titles; do not discuss, reason aloud, or output anything except the small JSON spec.';
  },invoke});
  let testCode=best;
  for(const f of tests.files){const target=targets.find(x=>x.path===f.path);const spec=JSON.parse(f.content);testCode=applyDevSectionPatch(testCode,target.name,{replacement:compileDevTestSpec(spec,target.name)});}
