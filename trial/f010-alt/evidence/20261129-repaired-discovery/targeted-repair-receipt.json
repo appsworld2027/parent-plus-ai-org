@@ -1,0 +1,36 @@
+{
+  "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "promptHash": "6700d2765ad288282bb96cff26e6a93b187caba1438db7129abea9e7965739a9",
+  "maxTokens": 6000,
+  "modelCalls": 1,
+  "paidFallback": false,
+  "httpStatus": 200,
+  "responseHash": "2a2f3c82666c4c9e252c3cb7804e0b22f0b84c42d8f3a30c8f2d1ad3c45dc73d",
+  "reportedModel": "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "finishReason": "stop",
+  "usage": {
+    "prompt_tokens": 6237,
+    "completion_tokens": 1913,
+    "total_tokens": 8150,
+    "cost": 0,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0,
+      "upstream_inference_prompt_cost": 0,
+      "upstream_inference_completions_cost": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 1202,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  },
+  "contentHash": "ea8bda7b965f5eae4cf9c09975914346eac137fe66e4aa251aefa0269f26a124",
+  "status": "valid-provider-response"
+}

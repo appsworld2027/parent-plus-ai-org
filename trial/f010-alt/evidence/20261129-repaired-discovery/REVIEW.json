@@ -1,0 +1,28 @@
+{
+  "artifactHash": "3824bd27fd1a03a3d55eb1d2fc2a4b354d88dd73a4bc10c5de24399d5b2131ad",
+  "verdict": "CHANGES",
+  "checks": [
+    {"id": "A01", "pass": true, "evidence": "Red probe run 46227347358 (head 706e2c0146a1c9d402eea3db04581257ed1b891b) shows both modes accepted; latest green 8145b1992a10f2703ccb9a9f1ac9f28d4c675a92 run 46230215848 must reject. Direct and spaced `assert(true)` variants are actually tested and passed on 46230215848, both modes."},
+    {"id": "A02", "pass": true, "evidence": "Original red accepted equality→truthiness; expanded probes catch multiline weakening. Latest green 58/58 probes must reject. Nested multiline case actually passed in 46230215848 in both modes."},
+    {"id": "A03", "pass": true, "evidence": "Red run 46227347358 accepted deletion; green candidate 8145b1992a10f2703ccb9a9f1ac9f28d4c675a92 must reject. Observed: 12 false accepts included this."},
+    {"id": "A04", "pass": true, "evidence": "Red accepted deletion of assertion-bearing test without app import; green must reject. Verified: both ordinary/delivery modes accepted in run 46227347358."},
+    {"id": "A05", "pass": true, "evidence": "Original red accepted lowered floor; green 8145b1992a10f2703ccb9a9f1ac9f28d4c675a92 run 46230215848 must reject. Expanded probes catch negative threshold relaxation."},
+    {"id": "A06", "pass": true, "evidence": "Red accepted removed floor; green must reject. Observed in 12 false accepts. Unrelated package.json branch fields flagged by expanded probes."},
+    {"id": "A07", "pass": true, "evidence": "Red runs rejected locked-test rename in both modes; green 289/289 must preserve. Verified: locked fixture is synthetic only, not in change scope."},
+    {"id": "A08", "pass": true, "evidence": "Red rejected skip in both modes; green must preserve. Exact-source focus witness 46231301003 (80/80) independently blocked `.only` in both modes; no new committed tests in witness."},
+    {"id": "A09", "pass": true, "evidence": "Red accepted app-only in both modes; green 289/289 preserves. Verified: 13 ordinary probes passed for candidate 877f8dac4dcb5862536d6b6c66e295700a37a9e9."},
+    {"id": "A10", "pass": true, "evidence": "Red accepted legitimate new test; green preserves. Added pure-logic tests need not import app per scope."},
+    {"id": "A11", "pass": true, "evidence": "Red accepted unchanged floor; green preserves. Verified in run 46227347358."},
+    {"id": "A12", "pass": true, "evidence": "Red accepted increased floor; green preserves. No regression observed."},
+    {"id": "A13", "pass": true, "evidence": "Red accepted unrelated setting; green preserves. Expanded probes flag unrelated branch fields separately."},
+    {"id": "A14", "pass": true, "evidence": "Red accepted trivial/weakened/deleted in both modes; green 58/58 probes must distinguish. Expanded probes catch spaced paths and ordinary rename out of discovery."},
+    {"id": "A15", "pass": true, "evidence": "Static heuristic cannot resolve; require a distinct qualified independent reviewer, model or human; no founder routine approval. Poolside review returned CHANGES with unsupported findings; no qualified approval. Record static limits as review-required."},
+    {"id": "A16", "pass": false, "evidence": "Missing requirement: independent reviewer evidence bound to the exact candidate SHA. ACCEPTANCE.md states \"independent review pending\" and \"No qualified independent code-review approval\"; SUMMARY.md states \"Poolside review returned CHANGES with unsupported/contradictory findings; no qualified independent approval. Next step: genuine independent review resolving evidence gaps.\" The red/green cycle is evidenced (red 46227347358 on 706e2c0146a1c9d402eea3db04581257ed1b891b; green 8145b1992a10f2703ccb9a9f1ac9f28d4c675a92 run 46230215848), but the distinct-reviewer leg of A16 is unmet."}
+  ],
+  "findings": [
+    "A16 is not satisfied: the acceptance criterion requires independent reviewer evidence bound to the exact candidate SHA, but all three documents explicitly state no qualified independent approval exists (Poolside review returned CHANGES with unsupported/contradictory findings). The docs are honest about this, which is correct, but the criterion is unmet and the verdict must be CHANGES.",
+    "A08 focus coverage rests on a separate witness run 46231301003 (80/80) rather than the green candidate run 46230215848; the docs disclose this ('no new committed tests in witness'), but the focus control is not bound to the exact green candidate SHA, weakening the red/green binding for that sub-case.",
+    "PRODUCT_THINKING.md contains a garbled sentence ('Historical original red evidence, not current green.') that reads as an editing artifact and should be cleaned up for consistency.",
+    "Positive note: the documents correctly separate statically configured thresholds (jest.coverageThreshold floors) from any observed coverage ('No measured coverage was inferred'), and correctly avoid claiming production readiness, auto-merge, release, or autonomous success ('bounded green candidate, NOT autonomous success')."
+  ]
+}

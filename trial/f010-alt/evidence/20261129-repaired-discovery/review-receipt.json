@@ -1,0 +1,24 @@
+{
+  "model": "z-ai/glm-5.3-flash",
+  "promptHash": "53f5aba7274b05c28409153e659245e84fdcbf7352430a3808402f706f41cdf3",
+  "maxTokens": 10000,
+  "modelCalls": 1,
+  "paidFallback": false,
+  "httpStatus": 200,
+  "responseHash": "3bba0e1573aefe3dae8183e664b827ea845c73101e5c2efa9309883ca6cefa36",
+  "reportedModel": "z-ai/glm-5.3-flash",
+  "finishReason": "stop",
+  "usage": {
+    "prompt_tokens": 5494,
+    "completion_tokens": 1559,
+    "total_tokens": 7053,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 174
+    }
+  },
+  "contentHash": "ab0412402cbe9b2564de764093f94d9e352ecadb3ef208ca5e13e023946269de",
+  "status": "valid-provider-response"
+}
