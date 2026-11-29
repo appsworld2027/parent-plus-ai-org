@@ -1,5 +1,5 @@
 {
-  "requestId": "Q016-dev-test-repair-direct-20261129-02",
+  "requestId": "Q016-dev-three-assertion-patch-20261129-03",
   "scope": "isolated-synthetic-evidence-only",
   "caseId": "Q-016",
   "role": "dev-coder",
@@ -11,5 +11,7 @@
   "productionReady": false,
   "priorRun": 46229587315,
   "priorArtifactId": 15296783115,
-  "priorTestHash": "43fc1b13a6680d06c900a32258405595703bbbcdf17fdfb94b0117f99e14061a"
+  "priorTestHash": "43fc1b13a6680d06c900a32258405595703bbbcdf17fdfb94b0117f99e14061a",
+  "priorRepairRun": 46229724846,
+  "priorRepairArtifactId": 15297147859
 }
