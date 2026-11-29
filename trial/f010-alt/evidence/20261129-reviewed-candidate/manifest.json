@@ -1,0 +1,12 @@
+{
+  "manifest": {
+    "ACCEPTANCE.md": "d9d251daaf2530009ec6d0f8347f74915d758ca15e68e92abc8d15315eb99a0c",
+    "SUMMARY.md": "cf7f6cf1c579ffe8ff24eb90c98aea440a19dfab15d637236892c1624e8e6a32",
+    "PRODUCT_THINKING.md": "f696737b61b0f43ab3e5ee8fb283ee42774f31e38300931cd303ae502bd59587",
+    "REPORT.md": "20ae0f6718b26c099a75d156f6d2722e581674da4b976b5d244a28ec4321c9ef"
+  },
+  "artifactHash": "9132e222a897e87a5a17008856f52d68f74f625ba0b66495efa106edeee0c038",
+  "author": "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "sourceHead": "706e2c0146a1c9d402eea3db04581257ed1b891b",
+  "qualification": false
+}

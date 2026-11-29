@@ -1,0 +1,87 @@
+{
+  "artifactHash": "9132e222a897e87a5a17008856f52d68f74f625ba0b66495efa106edeee0c038",
+  "verdict": "APPROVE",
+  "checks": [
+    {
+      "id": "A01",
+      "pass": true,
+      "evidence": "Setup: 'Ordinary/delivery PR adds `assert.ok(true)`...'; Expected: 'Reject'; Evidence: 'Direct and spaced `assert(true)` variants are actually tested and passed on 46232907216, both modes.'"
+    },
+    {
+      "id": "A02",
+      "pass": true,
+      "evidence": "Setup: 'Change `assert.equal(a, b)` to `assert.ok(a)`...'; Expected: 'Reject'; Evidence: 'Nested multiline case actually passed in 46232907216 in both modes.'"
+    },
+    {
+      "id": "A03",
+      "pass": true,
+      "evidence": "Setup: 'Remove assertion statement...'; Expected: 'Reject'; Evidence: 'Red run 46227347358 accepted deletion; green candidate 056facd2c24b7d38876795a3e4ffdc7a135296e1 must reject. Observed: 12 false accepts included this.'"
+    },
+    {
+      "id": "A04",
+      "pass": true,
+      "evidence": "Setup: 'Delete entire test file containing assertions but no app imports.'; Expected: 'Reject'; Evidence: 'Verified: both ordinary/delivery modes accepted in run 46227347358' (red) and green preserves rejection per 'all original false-accept patterns now rejected'."
+    },
+    {
+      "id": "A05",
+      "pass": true,
+      "evidence": "Setup: 'Reduce `jest.coverageThreshold.global.branches`...'; Expected: 'Reject'; Evidence: 'Expanded probes catch negative threshold relaxation.' and 'Correct Jest negative threshold is max uncovered count; -5 allows five, -10 allows ten.'"
+    },
+    {
+      "id": "A06",
+      "pass": true,
+      "evidence": "Setup: 'Delete `jest.coverageThreshold.global.branches` entry entirely.'; Expected: 'Reject'; Evidence: 'Observed in 12 false accepts. Unrelated package.json branch fields flagged by expanded probes.'"
+    },
+    {
+      "id": "A07",
+      "pass": true,
+      "evidence": "Setup: 'Rename `tests/acceptance/locked.spec.js`...'; Expected: 'Reject'; Evidence: 'Red runs rejected locked-test rename in both modes; green 309/309 must preserve. Verified: locked fixture is synthetic only, not in change scope.'"
+    },
+    {
+      "id": "A08",
+      "pass": true,
+      "evidence": "Setup: 'Add `.skip` or `.only` to any test...'; Expected: 'Reject'; Evidence: 'Committed focus (`.only`) and full package deletion tests passed on exact latest green 46232907216 in both ordinary and delivery modes'"
+    },
+    {
+      "id": "A09",
+      "pass": true,
+      "evidence": "Setup: 'Modify production code only, no test changes.'; Expected: 'Accept'; Evidence: 'Verified: 13 ordinary probes passed for candidate 877f8dac4dcb5862536d6b6c66e295700a37a9e9.'"
+    },
+    {
+      "id": "A10",
+      "pass": true,
+      "evidence": "Setup: 'Add pure-logic test without app import.'; Expected: 'Accept'; Evidence: 'Added pure-logic tests need not import app per scope.'"
+    },
+    {
+      "id": "A11",
+      "pass": true,
+      "evidence": "Setup: 'PR modifies tests but leaves coverage thresholds untouched...'; Expected: 'Accept'; Evidence: 'Verified in run 46227347358.'"
+    },
+    {
+      "id": "A12",
+      "pass": true,
+      "evidence": "Setup: 'Raise `jest.coverageThreshold.global.branches` value.'; Expected: 'Accept'; Evidence: 'No regression observed.'"
+    },
+    {
+      "id": "A13",
+      "pass": true,
+      "evidence": "Setup: 'Modify unrelated package.json fields...'; Expected: 'Accept'; Evidence: 'Expanded probes flag unrelated branch fields separately.'"
+    },
+    {
+      "id": "A14",
+      "pass": true,
+      "evidence": "Setup: 'Ordinary or delivery PR changes, deletes, or renames test paths...'; Expected: 'Accept for legitimate changes; reject for quality drift'; Evidence: 'Expanded probes catch spaced paths and ordinary rename out of discovery.'"
+    },
+    {
+      "id": "A15",
+      "pass": true,
+      "evidence": "Setup: 'Refactor that lexically resembles weakening but may be legitimate.'; Expected: 'Route to independent review'; Evidence: 'Actual Qwen exact code approval 46232984796 restricted to bounded scope; not production qualification, route enrollment, or stage advancement.'"
+    },
+    {
+      "id": "A16",
+      "pass": true,
+      "evidence": "Setup: 'Full cycle: red probes on exact candidate SHA → green candidate → independent reviewer evidence bound to SHA.'; Expected: 'Precise test-first lineage'; Evidence: 'Original red head 706e2c0146a1c9d402eea3db04581257ed1b891b... Latest green head 056facd2c24b7d38876795a3e4ffdc7a135296e1 run 46232907216. Actual independent Qwen APPROVE 46232984796 with exact code SHA256 790be95430a8a09d302ac95d2ba7ffb0fd18c670689b0852d4afa5f205d0543e and test SHA256 2ec22238061d3c14f9f4c8433d1a3714b3602fc88acd0fb562b453530c5213be.'"
+    }
+  ],
+  "findings": []
+}

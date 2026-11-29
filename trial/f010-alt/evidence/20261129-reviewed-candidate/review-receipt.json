@@ -1,0 +1,22 @@
+{
+  "model": "qwen/qwen3.8-27b",
+  "promptHash": "b7ea2daf1290ff496d313e494f20d426d81f678385ff035b1fc806b2933d0725",
+  "maxTokens": 2600,
+  "modelCalls": 1,
+  "paidFallback": false,
+  "httpStatus": 200,
+  "responseHash": "98877362bdcc154b147e16836c9b1e08102e93801995949434e5b1337d87904d",
+  "reportedModel": "qwen/qwen3.8-27b",
+  "finishReason": "stop",
+  "usage": {
+    "queue_time": 0.023865561,
+    "prompt_tokens": 6080,
+    "prompt_time": 0.417273165,
+    "completion_tokens": 1628,
+    "completion_time": 3.094408772,
+    "total_tokens": 7708,
+    "total_time": 3.511681937
+  },
+  "contentHash": "95282059a2dcb2dc54090c46eba7318fe8c7861ac1e1bf42cb35e2429a0c4bef",
+  "status": "valid-provider-response"
+}
