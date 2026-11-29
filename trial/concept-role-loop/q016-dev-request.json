@@ -1,5 +1,5 @@
 {
-  "requestId": "Q016-dev-verified-kilo-anonymous-contract-compiler-20261129-07",
+  "requestId": "Q016-dev-kilo-exact-spec-replay-20261129-08",
   "scope": "isolated-synthetic-evidence-only",
   "caseId": "Q-016",
   "role": "dev-coder",
@@ -15,5 +15,7 @@
   "priorRepairRun": 46229724846,
   "priorRepairArtifactId": 15297147859,
   "priorBestRun": 46230062365,
-  "priorBestArtifactId": 15297543275
+  "priorBestArtifactId": 15297543275,
+  "priorSpecRun": 46230691010,
+  "priorSpecArtifactId": 15298050943
 }

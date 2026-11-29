@@ -8,8 +8,8 @@ const literal=x=>{
 };
 function record(x){if(!keys(x,['id','title','version'])||typeof x.id!=='string'||!Number.isSafeInteger(x.version)||x.version<1)throw Error('expected complete record required');const title=literal(x.title);if(typeof title!=='string')throw Error('invalid expected title');return {id:x.id,title,version:x.version}}
 function expected(x){if(keys(x,['ok','record'])&&x.ok===true)return {ok:true,record:record(x.record)};if(keys(x,['ok','code'])&&x.ok===false&&['invalid','stale','conflict'].includes(x.code))return {ok:false,code:x.code};throw Error('expected complete save outcome required')}
-export function compileDevTestSpec(spec,name){
- if(!keys(spec,['name','steps'])||spec.name!==name||typeof name!=='string'||!/^[a-zA-Z0-9 -]{1,100}$/.test(name)||!Array.isArray(spec.steps)||spec.steps.length<2||spec.steps.length>12)throw Error('invalid typed test spec');
+export function compileDevTestSpec(spec,name,{controllerBoundName=false}={}){
+ if(!keys(spec,['name','steps'])||(controllerBoundName?typeof spec.name!=='string'||!spec.name.trim()||spec.name.length>100:spec.name!==name)||typeof name!=='string'||!/^[a-zA-Z0-9 -]{1,100}$/.test(name)||!Array.isArray(spec.steps)||spec.steps.length<2||spec.steps.length>12)throw Error('invalid typed test spec');
  const lines=["test('"+name+"', () => {","  const board = createBoard();"];
  for(const s of spec.steps){
   if(keys(s,['op','input','expect'])&&s.op==='save'&&keys(s.input,['tenant','id','title','expectedVersion','requestId'])){

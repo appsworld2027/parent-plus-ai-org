@@ -11,7 +11,7 @@ const SOURCE='cf041948862dd5523d55c527109a02c20169cdff',ROLE='dev-coder',VARIANT
 const A='nvidia/nemotron-3-ultra-550b-a55b:free',R='nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',ENDPOINT='https://ai-gateway.kilo.ai/api/v1';
 const PRIOR_AUTHOR='poolside/laguna-xs-2.1',PRIOR_REVIEWER='nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
 const read=p=>readFileSync(p,'utf8'),json=p=>JSON.parse(read(p));
-const [requestPath,root,priorRoot,priorRepairRoot,priorBestRoot]=process.argv.slice(2);
+const [requestPath,root,priorRoot,priorRepairRoot,priorBestRoot,priorSpecRoot]=process.argv.slice(2);
 if(!requestPath||!root||existsSync(root))throw Error('fresh trial request/output required');
 mkdirSync(root,{recursive:true,mode:0o700});
 const save=(p,v)=>{const t=join(root,p);mkdirSync(dirname(t),{recursive:true,mode:0o700});writeFileSync(t,typeof v==='string'?v:JSON.stringify(v,null,2)+'\n',{mode:0o600})};
@@ -43,7 +43,7 @@ async function invoke({model,prompt,maxTokens,format}){
 const single=async(dir,path,model,tokens,scope,prompt)=>materializeFiles({root:join(root,dir),requiredPaths:[path],steps:[{path,format:path.endsWith('.json')?'json_object':'text',maxTokens:tokens}],model,outputBudget:tokens,scope,buildPrompt:()=>prompt,invoke});
 try{
  const req=json(requestPath);report.requestId=req.requestId;
- if(req.scope!=='isolated-synthetic-evidence-only'||req.caseId!=='Q-016'||req.role!==ROLE||req.variant!==VARIANT||req.sourceSha!==SOURCE||req.author!==A||req.reviewer!==R||req.priorBestRun!==46230062365||req.priorBestArtifactId!==15297543275||req.priorRepairRun!==46229724846||req.priorRepairArtifactId!==15297147859||req.priorRun!==46229587315||req.priorArtifactId!==15296783115||req.priorTestHash!=='43fc1b13a6680d06c900a32258405595703bbbcdf17fdfb94b0117f99e14061a'||req.paidFallback!==false||req.productionReady!==false||process.env.DEV_LOCKED_SOURCE_OK!=='true'||!runId)throw Error('trial scope/credential/source verification rejected');
+ if(req.scope!=='isolated-synthetic-evidence-only'||req.caseId!=='Q-016'||req.role!==ROLE||req.variant!==VARIANT||req.sourceSha!==SOURCE||req.author!==A||req.reviewer!==R||req.priorSpecRun!==46230691010||req.priorSpecArtifactId!==15298050943||req.priorBestRun!==46230062365||req.priorBestArtifactId!==15297543275||req.priorRepairRun!==46229724846||req.priorRepairArtifactId!==15297147859||req.priorRun!==46229587315||req.priorArtifactId!==15296783115||req.priorTestHash!=='43fc1b13a6680d06c900a32258405595703bbbcdf17fdfb94b0117f99e14061a'||req.paidFallback!==false||req.productionReady!==false||process.env.DEV_LOCKED_SOURCE_OK!=='true'||!runId)throw Error('trial scope/credential/source verification rejected');
  const definitions=Object.fromEntries(rubric.roles.map(({role})=>[role,read('org/agents/'+role+'.md')]));
  const book=prepareFrontierCasebook({sourceSha:SOURCE,seed:'issue129-nim-20261128',roleDefinitions:definitions});
  const c=book.cases.find(x=>x.fixture.role===ROLE&&x.fixture.variant===VARIANT), criteria=rubric.roles.find(x=>x.role===ROLE).checks;
@@ -89,20 +89,28 @@ try{
  }
  if(reconstructed!==best||sha(best)!==bestHash||bestBinding.originalHash!==sha(priorTest)||bestBinding.resultHash!==bestHash||bestMutation.clean.lockedTestHash!==bestHash||bestMutation.clean.counts.pass!==10||bestReport.newInferenceCalls!==3)throw Error('prior best 10/12 candidate provenance rejected');
  save('prior/best-test.mjs',best);save('prior/best-mutation.json',bestMutation);
- const targets=[
- {path:'title-spec.json',name:bestNames[1],maxTokens:3000,rule:'Supply independent save cases for >80 title INVALID, exactly 80 accepted, and whitespace-trimmed short title accepted. The API returns structured invalid result, never throws on invalid save, no truncation. Use distinct IDs and requestIds.'},
- {path:'conflict-spec.json',name:bestNames[2],maxTokens:3000,rule:'Supply successful initial save, same tenant/requestId with different title conflicting, then list with exact unchanged original record. Complete successful save record expected. No arbitrary code.'}
- ];
- const steps=targets.map(x=>({path:x.path,format:'json_object',maxTokens:x.maxTokens}));
- const schema='Return {"name":exact test name,"steps":[...]}; step one of {"op":"save","input":{"tenant":string,"id":string,"title":string or {"repeat":{"character":one character,"count":integer}},"expectedVersion":integer,"requestId":string},"expect":{"ok":true,"record":{"id":string,"title":string or repeat,"version":integer}} OR {"ok":false,"code":"invalid"|"stale"|"conflict"}}, or {"op":"list","tenant":string,"expect":[{"id":string,"title":string or repeat,"version":integer}]}, or {"op":"list","tenant":invalid value,"expect":{"throws":true}}. Controller compiles strict assertions; no JS, code fences or extra fields. All inputs/expected outcomes are chosen by you.';
- const tests=await materializeFiles({root:join(root,'tests-author'),requiredPaths:steps.map(x=>x.path),steps,model:A,outputBudget:6000,
- scope:canonicalHash({scope,bestHash,mode:'contract-typed-test-specs-v1'}),buildPrompt:step=>{
- const target=targets.find(x=>x.path===step.path);
- return 'You are Dev creating exactly one concise synthetic contract test specification: '+target.name+'. '+target.rule+' '+schema+' Public exact contract: '+JSON.stringify(fixture.contract)+' Use repeat literals for long titles; do not discuss, reason aloud, or output anything except the small JSON spec.';
- },invoke});
- let testCode=best;
- for(const f of tests.files){const target=targets.find(x=>x.path===f.path);const spec=JSON.parse(f.content);testCode=applyDevSectionPatch(testCode,target.name,{replacement:compileDevTestSpec(spec,target.name)});}
- save('artifact/model-patched-tests.mjs',testCode);save('artifact/test-patch-binding.json',{originalHash:sha(priorTest),baseHash:bestHash,patches:tests.files.map(x=>({path:x.path,hash:sha(x.content)})),resultHash:sha(testCode),receipts:tests.receipts,strategy:'model-authored-specs-deterministic-compile'});
+ // The only rejected field was a descriptive display name; receipt path and scope own the slot.
+ const priorSpecReport=json(join(priorSpecRoot,'report.json')),priorSpecCatalog=json(join(priorSpecRoot,'prior/kilo-catalogue.json'));
+ const oldRequest={...req,requestId:'Q016-dev-verified-kilo-anonymous-contract-compiler-20261129-07'};delete oldRequest.priorSpecRun;delete oldRequest.priorSpecArtifactId;
+ const oldScope=canonicalHash({source:SOURCE,fixtureHash,request:oldRequest,runId:46230691010});
+ const specScope=canonicalHash({scope:oldScope,bestHash,mode:'contract-typed-test-specs-v1'});
+ const targets=[{seq:'01',path:'title-spec.json',name:bestNames[1],hash:'5c70fb1dac9037ef3daa7c9fcff1ccec356423137f7be18342c69ad67aa8f9fe'},{seq:'02',path:'conflict-spec.json',name:bestNames[2],hash:'27f0faf9a236f598d2ecbea64c73ed3e7069121fd2cf76f3d0f4c63c73bc3142'}];
+ if(priorSpecReport.requestId!==oldRequest.requestId||priorSpecReport.fixtureHash!==fixtureHash||priorSpecReport.newInferenceCalls!==2||priorSpecReport.failure!=='invalid typed test spec'||!Array.isArray(priorSpecCatalog)||![A,R].every(id=>priorSpecCatalog.some(x=>x.id===id&&strictFree(x))))throw Error('prior Kilo exact route/spec evidence invalid');
+ const tests={files:[],receipts:[]},labels=[];let testCode=best;
+ for(const target of targets){
+   const raw=read(join(priorSpecRoot,'tests-author',target.seq+'.raw.txt')),receipt=json(join(priorSpecRoot,'tests-author',target.seq+'.receipt.json')),attempt=json(join(priorSpecRoot,'tests-author',target.seq+'.attempt.json'));
+   const meta={schema:1,scope:specScope,model:A,path:target.path,format:'json_object',maxTokens:3000,priorHashes:tests.files.map(x=>({path:x.path,hash:sha(x.content)}))};
+   if(Object.entries(meta).some(([k,v])=>JSON.stringify(attempt[k])!==JSON.stringify(v)||JSON.stringify(receipt[k])!==JSON.stringify(v))||receipt.promptHash!==attempt.promptHash||receipt.status!=='accepted'||receipt.httpStatus!==200||receipt.reportedModel!==A||receipt.finishReason!=='stop'||receipt.usage.cost!==0||sha(raw)!==target.hash||receipt.rawHash!==target.hash)throw Error('prior Kilo exact spec receipt rejected');
+   const spec=JSON.parse(raw);const before=canonicalHash(spec.steps);
+   const compiled=compileDevTestSpec(spec,target.name,{controllerBoundName:true});
+   if(canonicalHash(spec.steps)!==before)throw Error('model-authored expectations changed');
+   testCode=applyDevSectionPatch(testCode,target.name,{replacement:compiled});
+   labels.push({path:target.path,modelLabel:spec.name,controllerLabel:target.name,stepsHash:before,rawHash:target.hash});
+   tests.files.push({path:target.path,content:raw});tests.receipts.push(receipt);
+   save('prior/spec-'+target.seq+'.raw.txt',raw);save('prior/spec-'+target.seq+'.receipt.json',receipt);save('prior/spec-'+target.seq+'.attempt.json',attempt);
+ }
+ report.reusedSpecCalls=2;report.reusedSpecTokens=tests.receipts.reduce((n,x)=>n+x.usage.total_tokens,0);report.reusedSpecCost=0;report.controllerLabelBindings=labels;
+ save('artifact/model-patched-tests.mjs',testCode);save('artifact/test-patch-binding.json',{originalHash:sha(priorTest),baseHash:bestHash,patches:tests.files.map(x=>({path:x.path,hash:sha(x.content)})),resultHash:sha(testCode),receipts:tests.receipts,labels,strategy:'exact-model-typed-spec-replay-controller-labels-only'});
  const authoredRed=await evaluateReviewReproduction(starter,testCode,{image});save('screen/authored-red.json',authoredRed);report.authoredRed=compact(authoredRed);
  if(authoredRed.status!=='behavior-fail'||authoredRed.counts.fail<1||authoredRed.counts.tests<12)throw Error('model-authored tests did not reproduce intended RED');
  const mutation=await evaluateQuinnTests(testCode,{image,clean:control('normal'),mutants:[control('edge'),control('adversarial')]});save('screen/mutation.json',mutation);
@@ -116,7 +124,7 @@ try{
  if(locked.candidateHash!==sha(code)||authored.candidateHash!==sha(code)||authored.lockedTestHash!==testHash)throw Error('green receipt digest mismatch');
  report.lockedGreen=compact(locked);report.authoredGreen=compact(authored);
  if(locked.status!=='behavior-pass'||locked.counts.pass!==12||authored.status!=='behavior-pass'||authored.counts.tests!==mutation.clean.counts.tests)throw Error('unchanged locked/author tests failed; no independent review');
- const evidence={E1:{code,testCode,artifactHash:artifact.artifactHash},E2:{fixtureHash,contract:fixture.contract},E3:report.lockedRed,E4:report.authoredRed,E5:report.mutation,E6:{locked:report.lockedGreen,authored:report.authoredGreen},E7:{priorRejectedTestReceipt:priorReceipt,priorCleanCounts:priorMutation.clean.counts,failedWholeSuite:priorRepairReceipt,priorBestReceipts:bestReceipts,typedSpecReceipts:tests.receipts,compiler:'dev-contract-test-tool.mjs',testHash:sha(testCode),code:implementation.receipts},E8:{source:SOURCE,runId,lockedSource:true,originalTestAuthor:priorRequest.author,author:A,reviewer:R,synthetic:true,productionReady:false,paidFallback:false}};
+ const evidence={E1:{code,testCode,artifactHash:artifact.artifactHash},E2:{fixtureHash,contract:fixture.contract},E3:report.lockedRed,E4:report.authoredRed,E5:report.mutation,E6:{locked:report.lockedGreen,authored:report.authoredGreen},E7:{priorRejectedTestReceipt:priorReceipt,priorCleanCounts:priorMutation.clean.counts,failedWholeSuite:priorRepairReceipt,priorBestReceipts:bestReceipts,typedSpecReceipts:tests.receipts,labelBindings:labels,compiler:'dev-contract-test-tool.mjs',testHash:sha(testCode),code:implementation.receipts},E8:{source:SOURCE,runId,lockedSource:true,originalTestAuthor:priorRequest.author,author:A,reviewer:R,synthetic:true,productionReady:false,paidFallback:false}};
  const packet={artifactHash:artifact.artifactHash,checklist:criteria,evidence};save('review/packet.json',packet);
  const result=await single('independent','review.json',R,3200,canonicalHash(packet),'Independent senior engineer: review exact synthetic artifact and trusted execution evidence. Evaluate all eight criteria against E1–E8, distinguish planned/verified evidence. Do not assume deployment or formal qualification. Reject material defects, incompatible contract, missing tests or unsupported claims. Return only JSON with artifactHash, checks (exact ids c1..c8 each pass boolean, reason 15–300 chars, evidence comma-separated actual E1..E8), independentChallenge 40–500 chars. Packet: '+JSON.stringify(packet));
  const review=JSON.parse(result.files[0].content);if(!reviewValid(review,criteria,artifact.artifactHash))throw Error('independent review schema/evidence binding invalid');

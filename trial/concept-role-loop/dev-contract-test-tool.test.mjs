@@ -10,3 +10,11 @@ test('rejects incomplete success, arbitrary JS, extra fields or invented result 
  assert.throws(()=>compileDevTestSpec({...base,steps:[{op:'eval',code:'x'},{op:'list',tenant:'t',expect:[]}]},'boundary'),/unsupported test step/);
  assert.throws(()=>compileDevTestSpec({...base,extra:true},'boundary'),/invalid typed/);
 });
+
+test('receipt-scoped controller label can differ without changing model-authored input or expectations',()=>{
+ const spec={name:'descriptive_model_name',steps:[{op:'save',input,expect:{ok:false,code:'invalid'}},{op:'list',tenant:'t',expect:[]}]};const before=JSON.stringify(spec);
+ assert.throws(()=>compileDevTestSpec(spec,'boundary'),/invalid typed/);
+ const code=compileDevTestSpec(spec,'boundary',{controllerBoundName:true});
+ assert.ok(code.startsWith("test('boundary',"));assert.equal(JSON.stringify(spec),before);assert.ok(code.includes('"ok":false,"code":"invalid"'));
+ assert.throws(()=>compileDevTestSpec({...spec,steps:[{op:'save',input,expect:{ok:true}},spec.steps[1]]},'boundary',{controllerBoundName:true}),/complete save outcome/);
+});
