@@ -295,18 +295,26 @@ test("compact discovery packet retains authoritative task, pinned method, templa
 
 });
 
+const validReport=[
+ "- **Problem**: Contract-lock can allow quality drift.",
+ "- **Recommendation**: Add bounded static checks and preserve positive controls.",
+ "- **Evidence**: No acceptance scenarios or implementation tests were executed; all A/P/B/R evidence remains pending; no implementation candidate exists.",
+ "- **Tradeoff**: Ambiguous refactors still need independent review.",
+ "- **Founder decision**: None for routine internal remediation."
+].join("\n");
+
 test("REPORT validator rejects false test-evidence claims and requires pending execution status",async()=>{
  const {validateReportDocument}=await import("../scripts/discovery-native.mjs");
- const good=[
-  "- **Problem**: Contract-lock can allow quality drift.",
-  "- **Recommendation**: Add bounded static checks and preserve positive controls.",
-  "- **Evidence**: No acceptance scenarios or implementation tests were executed; all A/P/B/R evidence remains pending; no implementation candidate exists.",
-  "- **Tradeoff**: Ambiguous refactors still need independent review.",
-  "- **Founder decision**: None for routine internal remediation."
- ].join("\n");
+ const good=validReport;
  assert.equal(validateReportDocument(good),good);
  const falseEvidence=good.replace("No acceptance scenarios or implementation tests were executed; all A/P/B/R evidence remains pending; no implementation candidate exists.","Test receipts for P01–P09 show all positive scenarios passed.");
  assert.throws(()=>validateReportDocument(falseEvidence),/no acceptance scenarios or implementation tests were executed/);
+ const contradictory=good.replace("all A/P/B/R evidence remains pending", "implementation tests passed");
+ assert.throws(()=>validateReportDocument(contradictory),/must not claim/);
+ for(const claim of ["A01–A16 passed","all 16 tests successfully passed","implementation tests were all run","P01 was green"]){
+  const falseClaim=good.replace("all A/P/B/R evidence remains pending",claim);
+  assert.throws(()=>validateReportDocument(falseClaim),/must not claim/);
+ }
  const missingCandidate=good.replace("; no implementation candidate exists","");
  assert.throws(()=>validateReportDocument(missingCandidate),/no implementation candidate exists/);
 });
@@ -316,7 +324,7 @@ test("native pilot requires all four provider-authored JSON documents, retains p
  const root=mkdtempSync(join(tmpdir(),"ai-org-native-packet-"));
  try{
   const md="# Feature\n"+"Detailed independently generated evidence and edge cases. ".repeat(4);
-  const markdownFor=name=>name==="ACCEPTANCE.md"?acceptanceFixture:md;
+  const markdownFor=name=>name==="ACCEPTANCE.md"?acceptanceFixture:name==="REPORT"?validReport:md;
   const responseFor=name=>({model:"openai/gpt-oss-120b",choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:markdownFor(name)})}}]});
   const response=responseFor("SUMMARY.md");
   let calls=0,pauses=0,receipts=0;
@@ -349,7 +357,7 @@ test("native pilot requires all four provider-authored JSON documents, retains p
 test("native adapter explicit Kilo evaluation uses exact zero-priced model, retains all four document gates",async()=>{
  const {generateNative,parseNativeDocument}=await import("../scripts/discovery-native.mjs");
  const id="nvidia/nemotron-3-ultra-550b-a55b:free",requests=[],receipts=[];
- const make=(name,usage={cost:0})=>({model:id,usage,choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:name==="ACCEPTANCE.md"?acceptanceFixture:(name==="REPORT"?"":"# "+name+"\n")+"Practical bounded evaluation with explicit acceptance, test-first evidence, no fabricated execution, and independent review required."})}}]});
+ const make=(name,usage={cost:0})=>({model:id,usage,choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:name==="ACCEPTANCE.md"?acceptanceFixture:name==="REPORT"?validReport:("# "+name+"\n")+"Practical bounded evaluation with explicit acceptance, test-first evidence, no fabricated execution, and independent review required."})}}]});
  const result=await generateNative({packet:name=>"Exact supervised evaluation: "+name,cap:5000,evaluationProvider:"kilo",call:async(req,name)=>{requests.push(req);return make(name);},record:(name,hash,res)=>receipts.push([name,hash,res.model]),pause:async()=>{}});
  assert.equal(Object.keys(result).length,4);
  assert.equal(receipts.length,4);
@@ -373,7 +381,7 @@ test("native generation keeps the final REPORT request bounded without copying p
  const {generateNative,compactPriorContext}=await import("../scripts/discovery-native.mjs");
  const id="nvidia/nemotron-3-ultra-550b-a55b:free",requests=[];
  const longBody="UNIQUE_PRIOR_BODY_"+ "x".repeat(5000);
- const make=name=>({model:id,usage:{cost:0},choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:name==="ACCEPTANCE.md"?acceptanceFixture:(name==="REPORT"?"":"# "+name+"\n\n")+longBody})}}]});
+ const make=name=>({model:id,usage:{cost:0},choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:name==="ACCEPTANCE.md"?acceptanceFixture:name==="REPORT"?validReport:("# "+name+"\n\n")+longBody})}}]});
  await generateNative({
   packet:name=>"Authoritative packet for "+name+"\n"+"x".repeat(11000),
   cap:5000,evaluationProvider:"kilo",
@@ -395,7 +403,7 @@ test("native discovery resumes only exact validated prefix and never repeats ear
  const {createHash}=await import("node:crypto");
  const hash=o=>createHash("sha256").update(JSON.stringify(o)).digest("hex");
  const id="nvidia/nemotron-3-ultra-550b-a55b:free",names=["SUMMARY.md","ACCEPTANCE.md","PRODUCT_THINKING.md","REPORT"],receipts={};
- const make=name=>({model:id,usage:{cost:0},choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:name==="ACCEPTANCE.md"?acceptanceFixture:(name==="REPORT"?"":"# "+name+"\n")+"This is a bounded discovery document with concrete scope, test-first evidence requirements, and explicit independent review gates."})}}]});
+ const make=name=>({model:id,usage:{cost:0},choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:name==="ACCEPTANCE.md"?acceptanceFixture:name==="REPORT"?validReport:("# "+name+"\n")+"This is a bounded discovery document with concrete scope, test-first evidence requirements, and explicit independent review gates."})}}]});
  const args={packet:name=>"Exact stable source "+name,cap:5000,evaluationProvider:"kilo",call:async(req,name)=>make(name),record:(name,requestSha,response)=>{receipts[name]={requestSha,response,responseHash:hash(response)};},pause:async()=>{}};
  const initial=await generateNative(args);
  const resume=Object.fromEntries(names.slice(0,3).map(n=>[n,receipts[n]])),calls=[],recorded=[],reused=[];
