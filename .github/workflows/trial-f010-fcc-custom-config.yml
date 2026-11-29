@@ -1,0 +1,32 @@
+name: F010 inspect pinned custom provider configuration (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 pinned FCC existing anonymous custom provider capability"
+on:
+  push:
+    branches: [audit/f010-free-alternative-20261129]
+    paths: [.github/workflows/trial-f010-fcc-custom-config.yml]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Inspect only existing pinned package configuration schema, no inference
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/f010-fcc-config"
+          mkdir -p "$HOME"
+          export PATH="$HOME/.local/bin:$PATH"
+          curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null
+          uv tool install 'free-claude-code==6.19.56' >/dev/null
+          PY="$(uv tool dir)/free-claude-code/bin/python"
+          test -x "$PY"
+          "$PY" - <<'PY'
+          import json, inspect
+          from free_claude_code.config.custom_providers import CustomProviderDefinition, decode_custom_providers
+          from free_claude_code.config.settings import Settings
+          print("CUSTOM_SCHEMA "+json.dumps(CustomProviderDefinition.model_json_schema()))
+          print("CUSTOM_FIELD "+str(Settings.model_fields['custom_providers']))
+          print("CUSTOM_SOURCE "+json.dumps(inspect.getsource(CustomProviderDefinition)))
+          print("CUSTOM_DECODE "+json.dumps(inspect.getsource(decode_custom_providers)))
+          PY
