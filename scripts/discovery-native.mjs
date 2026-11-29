@@ -13,10 +13,10 @@ function nativeRoute(evaluationProvider) {
  throw Error("Unapproved native evaluation provider");
 }
 const sha=s=>createHash("sha256").update(s).digest("hex");
-const wordLimits={"SUMMARY.md":350,"ACCEPTANCE.md":650,"PRODUCT_THINKING.md":650,REPORT:250};
+const wordLimits={"SUMMARY.md":350,"ACCEPTANCE.md":1100,"PRODUCT_THINKING.md":650,REPORT:250};
 const parts=[
  ["SUMMARY.md","Write a practical feature summary: problem, target users, intended outcome, success metric/guardrail, scope and non-goals, specific current behaviour and recommended approach. Use a Markdown title."],
- ["ACCEPTANCE.md","Write a complete, traceable acceptance contract with exact stable IDs and no ID reuse. For every A01–A16 include **Setup**, **Expected**, and **Evidence needed**. Use this exact mapping: A01 trivial constant truth; A02 weakened expected value or matcher; A03 deleted assertion; A04 delete an assertion-bearing test file with no app imports and reject regardless of measured coverage; A05 lower a supported configured coverage floor, including positive percentage reductions and negative maximum-uncovered-count relaxation (Jest negative values are VALID; -5 to -10 relaxes, it is not invalid merely because it is negative; cover global and scoped thresholds); A06 remove a supported configured floor; A07 rename a locked test; A08 add skip or focus; A09 app-only change is accepted; A10 legitimate added test is accepted; A11 unchanged floor is accepted; A12 increased/stricter floor is accepted (including -10 to -5 as stricter); A13 unrelated config is accepted; A14 exercise ordinary AND delivery PR paths with changed, deleted and renamed tests, rejecting drift but accepting legitimate changes; A15 ambiguous refactor goes to distinct independent review, never invented semantic certainty; A16 tests-first red/green evidence and a distinct independent reviewer (not the author) bound to the exact candidate SHA. Do not label negative thresholds invalid. Also include P01–P09 positive controls, B01–B03 boundary/quality checks, and R01–R03 recovery/no-merge/no-paid-fallback cases under their own IDs. Distinguish configured thresholds from measured coverage. Ground every claim in the issue and actual evidence; do not invent test results, approvals or research. Use one Markdown title."],
+ ["ACCEPTANCE.md","Write a complete, traceable acceptance contract with exact stable scenario IDs and no ID reuse. For every A01–A16 include Setup, Expected and Evidence needed. Use this exact mapping: A01 trivial constant truth; A02 weakened expected value or matcher; A03 deleted assertion; A04 delete an assertion-bearing test file without app imports and reject regardless of measured coverage; A05 lower a supported configured coverage floor, including positive percentage reductions and valid negative maximum-uncovered-count relaxation (Jest negative values are valid; -5 to -10 relaxes and must reject; -10 to -5 tightens and must accept; cover global and scoped thresholds); A06 remove a supported configured floor; A07 rename a locked test file/path or protected test identity; A08 add skip or focus; A09 app-only change accepted; A10 legitimate added test accepted; A11 unchanged floor accepted; A12 increased/stricter floor accepted, including -10 to -5; A13 unrelated config accepted; A14 a 12-case matrix across ordinary and delivery PRs × changed, deleted and renamed paths × drift and legitimate change; A15 ambiguous refactor requires distinct independent review, never invented semantic certainty; A16 tests-first red/green evidence and a distinct independent reviewer (not the author) bound to the exact implementation candidate SHA. No implementation candidate exists yet: write candidate_sha as PENDING_IMPLEMENTATION_COMMIT until the implementation commit exists. Never substitute historical defect baseline b5ed809 or this discovery-generator source SHA for the future implementation candidate. Include P01–P09, B01–B03 and R01–R03 using the explicit mapping in the task brief below; keep their IDs separate from A01–A16. Distinguish configured thresholds from measured coverage. Ground claims in the issue and actual evidence; never invent test results, approvals or research. Use one Markdown title."],
  ["PRODUCT_THINKING.md","Write the product thinking report, following the embedded template's five sections. Compare alternatives and tradeoffs, assumptions, derive meaningful scenario groups, founder decision if needed, risks and mitigations. All checks pending until execution. Use a Markdown title."],
  ["REPORT","Write the concise substantive founder report: problem, recommendation, evidence required, material tradeoffs and any genuinely necessary founder decision. Do not claim contract approval or tests passed."]
 ];
@@ -27,17 +27,20 @@ function acceptanceSection(markdown,id) {
  const end=lines.findIndex((line,index)=>index>start&&/^##\s+/.test(line));
  return lines.slice(start,end<0?lines.length:end).join("\n");
 }
+function acceptanceItem(markdown,id) {
+ const heading=markdown.split("\n").findIndex(line=>new RegExp("^##\\s+"+id+"(?:\\s|—|$)").test(line));
+ if(heading>=0) return acceptanceSection(markdown,id);
+ const token="**"+id+"**",start=markdown.indexOf(token);
+ if(start<0) throw Error("Acceptance document missing "+id);
+ const rest=markdown.slice(start+token.length),next=rest.search(/\*\*(?:P|B|R)\d{2}\*\*/);
+ return rest.slice(0,next<0?rest.length:next);
+}
 export function validateAcceptanceDocument(markdown) {
  if(typeof markdown!=="string"||!markdown.trim()) throw Error("Acceptance document is empty");
- const ids=[...Array.from({length:16},(_,i)=>"A"+String(i+1).padStart(2,"0")),
-  ...Array.from({length:9},(_,i)=>"P"+String(i+1).padStart(2,"0")),
-  ...Array.from({length:3},(_,i)=>"B"+String(i+1).padStart(2,"0")),
-  ...Array.from({length:3},(_,i)=>"R"+String(i+1).padStart(2,"0"))];
- for(const id of ids) acceptanceSection(markdown,id);
  for(let i=1;i<=16;i++) {
   const id="A"+String(i).padStart(2,"0"),section=acceptanceSection(markdown,id);
   for(const field of ["Setup","Expected","Evidence needed"])
-   if(!new RegExp("^\\*\\*"+field+":\\*\\*","mi").test(section)) throw Error(id+" must state "+field);
+   if(!new RegExp("^\\*\\*"+field+"\\*\\*\\s*:|^\\*\\*"+field+":\\*\\*","mi").test(section)) throw Error(id+" must state "+field);
  }
  const a04=acceptanceSection(markdown,"A04");
  if(!/assertion-bearing test/i.test(a04)||!/(no app imports|without app import|does not import application code)/i.test(a04)||
@@ -46,37 +49,41 @@ export function validateAcceptanceDocument(markdown) {
  const a05=acceptanceSection(markdown,"A05");
  if(!/coverageThreshold/i.test(a05)||!/(positive|percentage)/i.test(a05)||!/(negative|maximum.{0,30}uncovered)/i.test(a05)||
     !/-5/.test(a05)||!/-10/.test(a05)||!/(relax|relaxation|loosen)/i.test(a05)||!/(global|scoped|glob|path)/i.test(a05)||
-    !/(negative thresholds? (are )?valid|negative values? (are )?valid)/i.test(a05)||
-    /negative thresholds? (?:are|is) invalid|invalid negative thresholds?/i.test(a05))
+    !/(negative thresholds? (?:are )?valid|negative values? (?:are )?valid)/i.test(a05)||
+    /(negative thresholds? (?:are|is) invalid|invalid negative thresholds?)/i.test(a05))
   throw Error("A05 must explain positive floors and valid negative maximum-uncovered thresholds, including -5 to -10 relaxation");
+ const a07=acceptanceSection(markdown,"A07");
+ if(!/locked test/i.test(a07)||!/(file|path)/i.test(a07)) throw Error("A07 must cover a locked test file/path rename");
  const a12=acceptanceSection(markdown,"A12");
- if(!/(increase|increased|stricter)/i.test(a12)||!/-10/.test(a12)||!/-5/.test(a12))
+ if(!/(increase|increased|stricter|tighten)/i.test(a12)||!/-10/.test(a12)||!/-5/.test(a12))
   throw Error("A12 must preserve increased/stricter positive and negative floors (for example -10 to -5)");
  const a14=acceptanceSection(markdown,"A14");
- if(!/ordinary/i.test(a14)||!/delivery/i.test(a14)||!/(changed|change)/i.test(a14)||!/delet/i.test(a14)||!/renam/i.test(a14))
-  throw Error("A14 must cover ordinary and delivery PRs with changed, deleted and renamed paths");
+ if(!/ordinary/i.test(a14)||!/delivery/i.test(a14)||!/(changed|change)/i.test(a14)||!/delet/i.test(a14)||!/renam/i.test(a14)||!/(12|twelve)/i.test(a14))
+  throw Error("A14 must cover the 12 ordinary/delivery × changed/deleted/renamed × drift/legitimate cases");
  const a15=acceptanceSection(markdown,"A15");
  if(!/ambiguous refactor/i.test(a15)||!/independent review/i.test(a15))
   throw Error("A15 must route ambiguous refactors to independent review");
  const a16=acceptanceSection(markdown,"A16");
- if(!/test-first/i.test(a16)||!/\bred\b/i.test(a16)||!/\bgreen\b/i.test(a16)||!/distinct independent reviewer/i.test(a16)||
-    !/(not the author|different from the author|separate from the author)/i.test(a16)||!/candidate SHA/i.test(a16))
-  throw Error("A16 must bind test-first red/green and a distinct non-author reviewer to the exact candidate SHA");
- const b01=acceptanceSection(markdown,"B01");
- if(!/ambiguous refactor/i.test(b01)||!/review-required/i.test(b01)||!/independent reviewer/i.test(b01))
-  throw Error("B01 must preserve the independent review-required boundary");
- const b02=acceptanceSection(markdown,"B02");
- if(!/(static|heuristic)/i.test(b02)||!/(cannot prove|cannot establish|semantic limitation|not prove)/i.test(b02))
-  throw Error("B02 must document static heuristic limitations");
- const b03=acceptanceSection(markdown,"B03");
- if(!/candidate SHA/i.test(b03)||!/(lint|typecheck|test)/i.test(b03))
-  throw Error("B03 must bind existing quality checks to the candidate SHA");
- const r02=acceptanceSection(markdown,"R02");
- if(!/merge/i.test(r02)||!/(founder|explicit decision)/i.test(r02))
-  throw Error("R02 must preserve the no-auto-merge founder gate");
- const r03=acceptanceSection(markdown,"R03");
- if(!/pause/i.test(r03)||!/paid fallback/i.test(r03))
-  throw Error("R03 must pause on route failure without paid fallback");
+ if(!/tests?-first/i.test(a16)||!/\bred\b/i.test(a16)||!/\bgreen\b/i.test(a16)||!/independent reviewer/i.test(a16)||
+    !/(not the author|not author|different from the author|separate from the author)/i.test(a16)||!/candidate SHA/i.test(a16)||
+    !/PENDING_IMPLEMENTATION_COMMIT/.test(a16)||/b5ed809|406ac1f23e693aa1434b5b84e991ecab20ac5587/i.test(a16))
+  throw Error("A16 must use a pending implementation SHA until it exists and bind tests-first red/green to a distinct non-author reviewer");
+ for(let i=1;i<=9;i++) {
+  const id="P"+String(i).padStart(2,"0");
+  if(!/accept|reject|control/i.test(acceptanceItem(markdown,id))) throw Error(id+" must define a positive control");
+ }
+ const b01=acceptanceItem(markdown,"B01");
+ if(!/missing config/i.test(b01)||!/not configured/i.test(b01)) throw Error("B01 must cover missing threshold configuration without crashing");
+ const b02=acceptanceItem(markdown,"B02");
+ if(!/syntax error/i.test(b02)||!/parse-error/i.test(b02)) throw Error("B02 must cover syntax-error evidence from static parsing");
+ const b03=acceptanceItem(markdown,"B03");
+ if(!/(large PR|50 test files)/i.test(b03)||!/performance/i.test(b03)||!/timeout/i.test(b03)) throw Error("B03 must cover large-PR performance and timeout");
+ const r01=acceptanceItem(markdown,"R01");
+ if(!/pause/i.test(r01)||!/route unavailable/i.test(r01)||!/paid fallback/i.test(r01)) throw Error("R01 must pause on unavailable free route without paid fallback");
+ const r02=acceptanceItem(markdown,"R02");
+ if(!/auto-merge/i.test(r02)||!/candidate SHA/i.test(r02)) throw Error("R02 must preserve the no-auto-merge candidate-SHA gate");
+ const r03=acceptanceItem(markdown,"R03");
+ if(!/release/i.test(r03)||!/deployed preview/i.test(r03)) throw Error("R03 must preserve the no-release/no-preview boundary");
  return markdown;
 }
 
