@@ -1,9 +1,8 @@
 name: Free model catalogue preflight (NEVER MERGE)
 run-name: "[NEVER MERGE] Free model metadata preflight"
 on:
-  push:
-    branches:
-      - review/openrouter-free-exact-review-20261128
+  pull_request:
+    types: [opened, synchronize, reopened]
     paths:
       - trial/concept-role-loop/free-model-catalog-request.json
 permissions:
