@@ -22,18 +22,149 @@ const SKIP_PATTERNS = [
 ];
 const TEST_FILE = /(\.(test|spec)\.[cm]?[jt]sx?$)|(^|\/)(e2e|tests?|__tests__)\//;
 
+// Patterns that indicate a false/tautological assertion (added lines)
+const FALSE_ASSERTION_PATTERNS = [
+  /\bassert\.ok\(\s*true\s*\)/,
+  /\bassert\.strictEqual\(\s*([^,]+)\s*,\s*\1\s*\)/,
+  /\bassert\.deepStrictEqual\(\s*([^,]+)\s*,\s*\1\s*\)/,
+  /\bexpect\(\s*true\s*\)\s*\.\s*toBe\(\s*true\s*\)/,
+  /\bexpect\(\s*([^)]+)\s*\)\s*\.\s*toBe\(\s*\1\s*\)/,
+  /\bexpect\(\s*([^)]+)\s*\)\s*\.\s*toEqual\(\s*\1\s*\)/,
+  /\bassert\.equal\(\s*([^,]+)\s*,\s*\1\s*\)/,
+];
+
+// Patterns that indicate a meaningful assertion (removed lines - heuristic)
+const MEANINGFUL_ASSERTION_PATTERNS = [
+  /\bassert\.(?:equal|strictEqual|deepEqual|deepStrictEqual|notEqual|notStrictEqual|notDeepEqual|notDeepStrictEqual)\s*\(/,
+  /\bexpect\([^)]+\)\s*\.\s*(?:toBe|toEqual|toStrictEqual|toMatch|toContain|toHaveLength|toBeGreaterThan|toBeLessThan|toBeTruthy|toBeFalsy|toBeNull|toBeUndefined|toBeDefined|toThrow|toMatchObject|toHaveProperty)\s*\(/,
+  /\bassert\.(?:ok|fail|ifError|doesNotThrow|throws|rejects|doesNotReject)\s*\(/,
+];
+
+// Patterns that indicate assertion weakening (removed strong, added weak)
+const WEAKENING_PATTERNS = {
+  removed: [
+    /\bassert\.(?:equal|strictEqual|deepEqual|deepStrictEqual)\s*\(/,
+    /\bexpect\([^)]+\)\s*\.\s*(?:toBe|toEqual|toStrictEqual)\s*\(/,
+  ],
+  added: [
+    /\bassert\.ok\s*\(/,
+    /\bexpect\([^)]+\)\s*\.\s*toBeTruthy\s*\(/,
+    /\bexpect\([^)]+\)\s*\.\s*toBeFalsy\s*\(/,
+  ],
+};
+
 const under = (path, prefixes) => prefixes.some((p) => path.startsWith(p));
 
-// changes: [{ status, path }]; addedLines: { [path]: string[] }; labels: string[]
+// changes: [{ status, path }]; addedLines: { [path]: string[] }; removedLines: { [path]: string[] }; labels: string[]
 // commits: [{ sha, files: string[] }] non-merge commits base..HEAD, newest first (delivery PRs only).
 // lockedDrift: locked files that differ between the newest contract commit and HEAD (delivery PRs only).
 export const isContractCommit = (files, lockedPaths, docsFolder = DEFAULT_PRODUCT_DOCS_FOLDER) =>
   files.length > 0 && files.some((f) => under(f, lockedPaths)) && files.every((f) => under(f, lockedPaths) || under(f, contractDocPaths(docsFolder)));
-export function checkContractLock({ changes, addedLines = {}, labels = [], lockedPaths = DEFAULT_LOCKED_PATHS, commits = [], lockedDrift = [], docsFolder = DEFAULT_PRODUCT_DOCS_FOLDER }) {
+
+function checkAssertionIntegrity(addedLines, removedLines, path, lockedPaths) {
+  const violations = [];
+  const isTestFile = TEST_FILE.test(path) || under(path, lockedPaths);
+  if (!isTestFile) return violations;
+
+  const added = (addedLines[path] || []).join("\n");
+  const removed = (removedLines[path] || []).join("\n");
+
+  // 1. Detect false/tautological assertions in added lines
+  for (const pattern of FALSE_ASSERTION_PATTERNS) {
+    if (pattern.test(added)) {
+      violations.push(`False/tautological assertion added in ${path} (independent review needed)`);
+      break;
+    }
+  }
+
+  // 2. Detect removal of meaningful assertions
+  let hadMeaningfulAssertion = false;
+  for (const pattern of MEANINGFUL_ASSERTION_PATTERNS) {
+    if (pattern.test(removed)) {
+      hadMeaningfulAssertion = true;
+      break;
+    }
+  }
+  if (hadMeaningfulAssertion) {
+    // Check if a weakening pattern is present (strong removed, weak added)
+    let weakeningDetected = false;
+    for (const rp of WEAKENING_PATTERNS.removed) {
+      if (rp.test(removed)) {
+        for (const ap of WEAKENING_PATTERNS.added) {
+          if (ap.test(added)) {
+            weakeningDetected = true;
+            break;
+          }
+        }
+        if (weakeningDetected) break;
+      }
+    }
+    if (weakeningDetected) {
+      violations.push(`Assertion weakened in ${path} (independent review needed)`);
+    } else {
+      violations.push(`Meaningful assertion removed in ${path} (independent review needed)`);
+    }
+  }
+
+  return violations;
+}
+
+function checkPackageJsonThresholds(addedLines, removedLines, path) {
+  const violations = [];
+  if (path !== "package.json") return violations;
+
+  const added = (addedLines[path] || []).join("\n");
+  const removed = (removedLines[path] || []).join("\n");
+
+  // Look for coverageThreshold changes in jest config
+  // Heuristic: detect removal or lowering of branch/line/function/statement thresholds
+  const thresholdKeys = ["branches", "lines", "functions", "statements"];
+  for (const key of thresholdKeys) {
+    // Pattern: "key": number in removed but not in added (or lower in added)
+    const removedMatch = removed.match(new RegExp(`"${key}"\\s*:\\s*(\\d+)`));
+    const addedMatch = added.match(new RegExp(`"${key}"\\s*:\\s*(\\d+)`));
+    if (removedMatch && !addedMatch) {
+      violations.push(`Jest coverage threshold "${key}" removed in package.json (independent review needed)`);
+    } else if (removedMatch && addedMatch) {
+      const oldVal = parseInt(removedMatch[1], 10);
+      const newVal = parseInt(addedMatch[1], 10);
+      if (newVal < oldVal) {
+        violations.push(`Jest coverage threshold "${key}" lowered from ${oldVal} to ${newVal} in package.json (independent review needed)`);
+      }
+    }
+  }
+  return violations;
+}
+
+function checkTestFileDeletion(changes, addedLines, removedLines, lockedPaths) {
+  const violations = [];
+  for (const { status, path } of changes) {
+    if (status === "D" && (TEST_FILE.test(path) || under(path, lockedPaths))) {
+      // Check if the deleted file had meaningful assertions (from removed lines)
+      const removed = (removedLines[path] || []).join("\n");
+      let hadAssertion = false;
+      for (const pattern of MEANINGFUL_ASSERTION_PATTERNS) {
+        if (pattern.test(removed)) {
+          hadAssertion = true;
+          break;
+        }
+      }
+      if (hadAssertion) {
+        violations.push(`Assertion-bearing test file deleted: ${path} (independent review needed)`);
+      } else {
+        violations.push(`Test file deleted: ${path} (independent review needed)`);
+      }
+    }
+  }
+  return violations;
+}
+
+export function checkContractLock({ changes, addedLines = {}, removedLines = {}, labels = [], lockedPaths = DEFAULT_LOCKED_PATHS, commits = [], lockedDrift = [], docsFolder = DEFAULT_PRODUCT_DOCS_FOLDER }) {
   docsFolder = normalizeProductDocsFolder(docsFolder);
   const isDeliveryPR = labels.includes("ai:delivery");
   const isContractPR = labels.includes("ai:contract") && !isDeliveryPR;
   const violations = [];
+
   if (isDeliveryPR) {
     const contract = commits.find((c) => isContractCommit(c.files, lockedPaths, docsFolder));
     if (!contract) violations.push(`Delivery PR has no contract commit (only ${docsFolder}/ + locked tests) in its history`);
@@ -41,8 +172,12 @@ export function checkContractLock({ changes, addedLines = {}, labels = [], locke
       if (isContractCommit(c.files, lockedPaths, docsFolder)) continue;
       for (const f of c.files) if (under(f, lockedPaths)) violations.push(`Build commit ${c.sha.slice(0, 7)} changed locked test: ${f}`);
     }
+    // Check lockedDrift for modifications, deletions, and renames away from locked paths
     for (const f of lockedDrift) violations.push(`Locked test differs from the approved contract commit: ${f}`);
+    // Also check for locked tests that were deleted or renamed away (not present in lockedDrift because they don't exist at HEAD)
+    // This is handled by the commit file check above (build commit check catches renames/deletions in build commits)
   }
+
   for (const { status, path } of changes) {
     if (isDeliveryPR) continue;
     if (!isContractPR && under(path, lockedPaths)) {
@@ -52,6 +187,8 @@ export function checkContractLock({ changes, addedLines = {}, labels = [], locke
       violations.push(`Contract PR may only contain the contract (${docsFolder}/) and its tests: ${path}`);
     }
   }
+
+  // Skip/focus detection (existing)
   for (const [path, lines] of Object.entries(addedLines)) {
     if (!TEST_FILE.test(path) && !under(path, lockedPaths)) continue;
     for (const line of lines) {
@@ -60,6 +197,16 @@ export function checkContractLock({ changes, addedLines = {}, labels = [], locke
       }
     }
   }
+
+  // New: Assertion integrity checks
+  for (const path of new Set([...Object.keys(addedLines), ...Object.keys(removedLines)])) {
+    violations.push(...checkAssertionIntegrity(addedLines, removedLines, path, lockedPaths));
+    violations.push(...checkPackageJsonThresholds(addedLines, removedLines, path));
+  }
+
+  // New: Test file deletion check
+  violations.push(...checkTestFileDeletion(changes, addedLines, removedLines, lockedPaths));
+
   return { ok: violations.length === 0, isContractPR, isDeliveryPR, violations };
 }
 
@@ -87,6 +234,20 @@ export function parseAddedLines(diffText) {
   return added;
 }
 
+export function parseRemovedLines(diffText) {
+  const removed = {};
+  let current = null;
+  for (const line of diffText.split("\n")) {
+    if (line.startsWith("--- ")) {
+      current = line === "--- /dev/null" ? null : line.slice(6);
+      if (current) removed[current] ??= [];
+    } else if (current && line.startsWith("-")) {
+      removed[current].push(line.slice(1));
+    }
+  }
+  return removed;
+}
+
 function main() {
   const base = process.env.BASE_REF || "origin/main";
   const head = process.env.CONTRACT_LOCK_HEAD || "HEAD";
@@ -101,15 +262,23 @@ function main() {
   const docsFolder = resolveProductDocsFolder(manifest);
   const range = `${base}...${head}`;
   const changes = parseNameStatus(git("diff", "--name-status", "--find-renames", range));
-  const addedLines = parseAddedLines(git("diff", "-U0", "--no-color", range));
+  const diffText = git("diff", "-U0", "--no-color", range);
+  const addedLines = parseAddedLines(diffText);
+  const removedLines = parseRemovedLines(diffText);
   let commits = [], lockedDrift = [];
   if (labels.includes("ai:delivery")) {
     const shas = git("log", "--no-merges", "--format=%H", range.replace("...", "..")).split("\n").filter(Boolean);
     commits = shas.map((sha) => ({ sha, files: git("diff-tree", "--no-commit-id", "--name-only", "-r", sha).split("\n").filter(Boolean) }));
     const contract = commits.find((c) => isContractCommit(c.files, lockedPaths, docsFolder));
-    if (contract) lockedDrift = git("diff", "--name-only", contract.sha, head, "--", ...lockedPaths).split("\n").filter(Boolean);
+    if (contract) {
+      // Include deleted/renamed locked files in drift check
+      lockedDrift = git("diff", "--name-only", "--diff-filter=D,R", contract.sha, head, "--", ...lockedPaths).split("\n").filter(Boolean);
+      // Also include modified locked files
+      const modified = git("diff", "--name-only", "--diff-filter=M", contract.sha, head, "--", ...lockedPaths).split("\n").filter(Boolean);
+      lockedDrift.push(...modified);
+    }
   }
-  const result = checkContractLock({ changes, addedLines, labels, lockedPaths, commits, lockedDrift, docsFolder });
+  const result = checkContractLock({ changes, addedLines, removedLines, labels, lockedPaths, commits, lockedDrift, docsFolder });
 
   const kind = result.isDeliveryPR ? "delivery PR" : result.isContractPR ? "contract PR" : "build/fix PR";
   const header = `contract-lock: ${result.ok ? "PASS" : "FAIL"} (${kind}; ` +
