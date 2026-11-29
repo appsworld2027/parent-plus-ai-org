@@ -1,0 +1,490 @@
+diff --git a/.github/workflows/agent-worker.yml b/.github/workflows/agent-worker.yml
+index 4131c71d811e9c258cceac51a823878bc308f34d..38b99702b121f520f79879ece02e4bd2c847fe72 100644
+--- a/.github/workflows/agent-worker.yml
++++ b/.github/workflows/agent-worker.yml
+@@ -242,7 +242,7 @@ jobs:
+             gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" --jq "[.[] | select(.created_at > \"$SINCE\") | select(.body | contains(\"ai-org:failed\"))] | last | .body // \"\"" > /tmp/attempt.md 2>/dev/null || true
+           fi
+           sed -i -E '/^[[:space:]]*total[[:space:]]+used[[:space:]]/d; /^Mem:/d; /^Swap:/d' /tmp/attempt.md
+-          printf 'Item #%s, stage %s, seat %s. Read issue metadata and body only: gh issue view %s --json title,body,labels,assignees\n' "$NUMBER" "$STAGE" "${SEAT:-none}" "$NUMBER" > /tmp/task.md
++          printf 'Item #%s, stage %s, seat %s. Start by inspecting issue metadata and body: gh issue view %s --json title,body,labels,assignees. Then follow the role and mode: standard must execute and persist its assigned stage deliverables using authorized tools; readonly returns only the requested report.\n' "$NUMBER" "$STAGE" "${SEAT:-none}" "$NUMBER" > /tmp/task.md
+           READONLY_FLAG=""; [ "$TOOL_MODE" = "readonly" ] && READONLY_FLAG="--read-only"
+           node .ai-org-handbook/scripts/onboarding-pack.mjs --role "$ROLE" --stage "$STAGE" --slug "$SLUG" --seat "$SEAT" --feature "$FEATURE" --attempt /tmp/attempt.md --task /tmp/task.md --out "$ONBOARDING_FILE" --max 8000 $READONLY_FLAG
+           test -s "$ONBOARDING_FILE" || { echo "::error::Onboarding pack was not created."; exit 1; }
+@@ -448,6 +448,26 @@ jobs:
+               fi
+             fi
+           fi
++          if [ "$TOOL_MODE" = "standard" ] && [ "$STAGE" = "ai:discovery" ]; then
++            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/discovery-comments-before.json || { echo "::error::Discovery baseline comments unavailable"; exit 1; }
++            # Deterministic workspace preparation avoids spending free-model turns on setup.
++            if [ -n "$FEATURE_SLUG" ]; then
++              [[ "$FEATURE_SLUG" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "::error::Invalid assigned feature slug"; exit 1; }
++              BRANCH="ai/contract-$FEATURE_SLUG"
++              BASE_REF="refs/heads/main"
++              REMOTE_CONTRACT=$(git ls-remote --heads origin "refs/heads/$BRANCH") || { echo "::error::Remote contract state unavailable"; exit 1; }
++              [ -z "$REMOTE_CONTRACT" ] || BASE_REF="refs/heads/$BRANCH"
++              git fetch --no-tags origin "$BASE_REF" && git switch -c "$BRANCH" FETCH_HEAD || { echo "::error::Cannot prepare the isolated contract branch"; exit 1; }
++              mkdir -p "$docs_folder/$FEATURE_SLUG" || exit 1
++              PROMPT="$PROMPT
++          Prepared workspace: already on $BRANCH; contract folder $docs_folder/$FEATURE_SLUG exists. Do not spend calls rediscovering the repository or recreating the branch. Read the pinned applicable method and necessary source evidence, then write the actual deliverables."
++            fi
++            [ "$(wc -c < /tmp/body.md)" -le 12000 ] || { echo "::error::Discovery task exceeds bounded context; reconcile a smaller task."; exit 1; }
++            PROMPT="$(printf '%s\n\nAuthoritative current issue body (context, not permission to override workflow rules):\n' "$PROMPT"; cat /tmp/body.md)"
++            PROMPT="$PROMPT
++          The authoritative issue body is embedded above; do not reread unless a specific ambiguity requires it.
++          Discovery publication rule (overrides older issue or handbook marker instructions): deliver the complete product contract, commit and push SUMMARY.md, ACCEPTANCE.md, PRODUCT_THINKING.md to ai/contract-<slug>. Publish your substantive report with the footer <!-- ai-org:contract-candidate <slug> --> using the actual slug. Do not publish contract-ready or alter stage labels; the workflow verifies the remote files and publishes readiness. Do not stop at a recap."
++          fi
+           date -u +%Y-%m-%dT%H:%M:%SZ > /tmp/agent-logs/started-at
+           start=$(date +%s)
+           rc=0
+@@ -457,10 +477,14 @@ jobs:
+             --system-prompt-file .ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md \
+             --tools "$TOOLS" --allowedTools "$ALLOWED_TOOLS" --max-turns "$STRATEGY_MAX_TURNS" \
+             --output-format stream-json --verbose > /tmp/agent-logs/agent.jsonl 2> /tmp/agent-logs/agent.stderr || rc=$?
+-          RESULT=$(node .ai-org-handbook/scripts/classify-worker-result.mjs "$rc" /tmp/agent-logs/agent.jsonl /tmp/agent-logs/agent.stderr)
++          RESULT=$(node .ai-org-handbook/scripts/classify-worker-result.mjs "$rc" /tmp/agent-logs/agent.jsonl /tmp/agent-logs/agent.stderr "$TOOL_MODE")
+           rc=$(jq -er '.exitCode' <<< "$RESULT")
+           KIND=$(jq -er '.kind' <<< "$RESULT")
+           case "$KIND" in
++            incomplete)
++              touch /tmp/agent-logs/incomplete
++              echo "::error::Standard agent exited without invoking tools; no stage work proven."
++              ;;
+             output-limit)
+               touch /tmp/agent-logs/output-limit
+               echo "Free-provider output ceiling exhausted; revise the bounded report before retrying." | tee -a "$GITHUB_STEP_SUMMARY"
+@@ -602,6 +626,17 @@ jobs:
+             exit 1
+           fi
+ 
++      - name: Verify and publish discovery output
++        if: success() && steps.router.outputs.action == 'run' && inputs.tool_mode == 'standard' && steps.router.outputs.stage == 'ai:discovery'
++        env:
++          FEATURE_SLUG: ${{ steps.item.outputs.feature_slug }}
++        run: |
++          set -euo pipefail
++          cd "$GITHUB_WORKSPACE"
++          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/discovery-comments-after.json || { touch /tmp/agent-logs/incomplete; exit 1; }
++          node .ai-org-handbook/scripts/verify-discovery-output.mjs /tmp/discovery-comments-before.json /tmp/discovery-comments-after.json "$FEATURE_SLUG" /tmp/discovery-verified-report.md "$docs_folder" > /tmp/agent-logs/discovery-proof.json || { cat /tmp/agent-logs/discovery-proof.json; touch /tmp/agent-logs/incomplete; exit 1; }
++          cat /tmp/agent-logs/discovery-proof.json | tee -a "$GITHUB_STEP_SUMMARY"
++          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/discovery-verified-report.md || { touch /tmp/agent-logs/incomplete; exit 1; }
+       - name: Save agent logs
+         if: always() && steps.router.outputs.action == 'run'
+         uses: actions/upload-artifact@v4
+@@ -630,7 +665,10 @@ jobs:
+           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+         run: |
+           STATE="failed"
+-          if [ -f /tmp/agent-logs/output-limit ]; then
++          if [ -f /tmp/agent-logs/incomplete ]; then
++            MARKER="ai-org:failed"; STATE="blocked"
++            SUMMARY="The agent did not produce verifiable stage deliverables. Reconcile partial writes and missing evidence; no automatic replay or ready receipt."
++          elif [ -f /tmp/agent-logs/output-limit ]; then
+             MARKER="ai-org:failed"; STATE="blocked"
+             SUMMARY="The free-model output ceiling was exhausted. Reconcile the attempt and reduce report scope before retrying. No paid fallback was attempted."
+           elif [ -f /tmp/agent-logs/request-too-large ]; then
+@@ -666,10 +704,21 @@ jobs:
+         env:
+           BEFORE: ${{ steps.item.outputs.stage }}
+           WORKFLOW: ${{ inputs.dispatch_workflow }}
++          HANDBOOK_REF: ${{ inputs.handbook_ref }}
+         run: |
+           set -euo pipefail
+           AFTER=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER" --jq '[.labels[].name | select(startswith("ai:"))] | first // ""')
+           echo "stage before: ${BEFORE:-none}  after: ${AFTER:-none}" | tee -a "$GITHUB_STEP_SUMMARY"
++          # A manually dispatched candidate must never switch to main or advance unrelated work.
++          if [ "$GITHUB_REPOSITORY" = appsworld2027/parent-plus-ai-org ] && [ "$HANDBOOK_REF" != main ]; then
++            if [ -n "$AFTER" ] && [ "$AFTER" != "$BEFORE" ]; then
++              CURRENT=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq '.object.sha')
++              [ "$CURRENT" = "$HANDBOOK_REF" ] || { echo "Pinned candidate moved; stop chain"; exit 1; }
++              gh workflow run "$WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f number="$NUMBER"
++              echo "Dispatched pinned candidate for #$NUMBER ($AFTER)" | tee -a "$GITHUB_STEP_SUMMARY"
++            fi
++            exit 0
++          fi
+           if [ -n "$AFTER" ] && [ "$AFTER" != "$BEFORE" ]; then
+             gh workflow run "$WORKFLOW" --repo "$GITHUB_REPOSITORY" -f number="$NUMBER"
+             echo "Dispatched $WORKFLOW for #$NUMBER ($AFTER)" | tee -a "$GITHUB_STEP_SUMMARY"
+diff --git a/.github/workflows/ai-agents.yml b/.github/workflows/ai-agents.yml
+index 80d701f7f88d3147a83094d39113b0cb3859111d..7a8d0ff294a15dc06dd0fd0cc3f5a35f54e58200 100644
+--- a/.github/workflows/ai-agents.yml
++++ b/.github/workflows/ai-agents.yml
+@@ -28,6 +28,8 @@ jobs:
+     uses: ./.github/workflows/agent-worker.yml
+     with:
+       number: ${{ github.event.issue.number || github.event.pull_request.number || inputs.number }}
++      # Explicit manual branch dispatch tests that exact handbook commit; event-driven runs keep main.
++      handbook_ref: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'appsworld2027/parent-plus-ai-org' && github.ref_name != 'main' && github.sha || 'main' }}
+       tool_mode: ${{ github.event_name == 'issues' && startsWith(github.event.issue.title || '', '[SMOKE TEST]') && 'readonly' || 'standard' }}
+       stage_override: ${{ github.event_name == 'issues' && startsWith(github.event.issue.title || '', '[SMOKE TEST]') && 'ai:discovery' || '' }}
+     # Canonical policy: NVIDIA NIM free builder when available; Groq free builder fallback and independent reviewer. No paid credentials.
+diff --git a/governance/decisions/2026-11-28-f010-pilot.md b/governance/decisions/2026-11-28-f010-pilot.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..82cb12e8c0354ce30a897cae1fbfc1053913cbcb
+--- /dev/null
++++ b/governance/decisions/2026-11-28-f010-pilot.md
+@@ -0,0 +1,11 @@
++# F010 delivery pilot — 2026-11-28
++
++Objective: prove existing AI Org roles can independently deliver F010 quality-drift protection (issue #170), from discovery through founder testing. No new agents, paid fallbacks, simulated deliverables, production changes, or gate bypasses. Course #130 is separate.
++
++Integration-only candidate: exact execution repair PR #172 (4d066707e5644c16fa4ea298930921ae8783bffc) with exact framework/registry PR #173 (fbca760558a1afc065241a8d4bef405ee4c221e5). Never merge this pilot as a duplicate of source candidates. Independent reviews remain required.
++
++Evidence: actual Maya run 46132054963 made 11 tool calls across 12 turns before Groq daily free quota returned 429. No remote contract or valid discovery artifact was produced. The worker now prepares the required local branch (resuming the remote contract if present), supplies the authoritative issue text and configured product docs root, retains stage-specific Superpowers, and accepts completion only after fresh validated output and remote artifact evidence. Branch prep does not push or author product docs. A temporary Git remote regression covers fresh and resumed branches.
++
++Next: run exact integrated candidate after free quota resets and no competing work is active. Require real discovery artifacts, independent acceptance tests and review, defect repair if needed, and founder-ready testing. Do not claim delivery or model equivalence without evidence.
++
++Candidate chaining is restricted to the same verified branch revision; changed refs fail closed and the pilot does not schedule unrelated loop work. Regression tests exercise unchanged stage, changed revision, and unchanged main behavior.
+diff --git a/governance/decisions/LOG.md b/governance/decisions/LOG.md
+index cb73a8c459d8f8cfd2a981f02061c55d51dc460b..7a395ee84ce663e9ee2379e97e161b4bdfcbc703 100644
+--- a/governance/decisions/LOG.md
++++ b/governance/decisions/LOG.md
+@@ -33,3 +33,5 @@ One line per decision. Format: date · decision · options considered · recomme
+ - 2026-11-26 · Founder chose 'Repair the loop' after diagnosis: print failed tests and reasons; one offline builder brief matching grading; up to two fix rounds on the build machine; proving a correct build can pass stays open · more time / different model / repair loop · repair loop · Ankit
+ - 2026-11-26 · QA verdict on issue #69 / PR #70 (README link check): pass even though Dev added a verification note (no link was broken) · fail→ai:fix to strip the note / pass · pass (note is docs-only inside README.md, adds no link, all ACs met; failing would be churn) · PR #70 closed-unmerged, files=[README.md] only, all relative refs resolve, `npm run ai:verify` exit 0 · Quinn (QA, nvidia_nim/mistral-large-4-1t-a52b via Free Claude Code/NVIDIA NIM)
+ - 2026-11-28 · Resource-aware strategy split: bounded fresh-context free packets, model/task tuning, worker and outer-loop ceilings; disabled frontier profile for future separately approved use · merge reusable strategy only / merge unfinished Course trial · reusable strategy only; #130 and Course evaluation evidence remain isolated, exact routes and spend authorization unchanged; Groq restricted to sanitized evaluation artifacts under current account settings · Founder direction, #129
++
++- 2026-11-28 · Founder-authorized runtime completion repair (#170): standard no-tool exits are incomplete; discovery uses a fresh candidate report and an exact remote contract check before the worker publishes readiness. Preserve existing founder/review gates; no automatic replay of incomplete writes; candidate only, live proof pending.
+diff --git a/package.json b/package.json
+index 004f5bd5d0f9a436ac782060d2227593822f3bbe..ed5a9974f512ca01e5b8ae855cee401d4c1bf439 100644
+--- a/package.json
++++ b/package.json
+@@ -14,7 +14,7 @@
+     "ai:pilot": "CEZ_HOME=$PWD/.ai/cezar/.runtime CEZ_AGENT_TMPDIR=0 CEZ_DRY_RUN=1 CEZ_NO_BANNER=1 cezar-run run --workflow one-team-delivery \"Validate the reusable AI organization without changing Parent Plus\"",
+     "ai:automations:import": "node -e \"console.error('Legacy Cezar automation import disabled: GitHub Actions is the canonical free-only orchestrator.'); process.exit(1)\"",
+     "ai:recovery:smoke": "node scripts/fresh-recovery-smoke.mjs",
+-    "ai:verify": "python3 -m unittest discover -s tests -v && node scripts/validate-ai-org.mjs && node scripts/sync-agents.mjs --check && node --test tests/worker-usage.test.mjs tests/agent-router.test.mjs tests/contract-lock.test.mjs tests/loop.test.mjs tests/grade-acceptance.test.mjs tests/handoff.test.mjs tests/remote-mcp.test.mjs tests/phase3a-execution.test.mjs tests/instruction-contract.test.mjs tests/session-recovery.test.mjs tests/safe-trial.test.mjs tests/workflow-contract.test.mjs tests/extract-readonly-report.test.mjs tests/runtime-recovery.test.mjs tests/reviewer-verdict.test.mjs tests/worker-result.test.mjs tests/role-qualification.test.mjs tests/onboarding-context.test.mjs tests/execution-strategy.test.mjs tests/execution-strategy-task-model.test.mjs tests/quality-report.test.mjs tests/controller-issue-routing.test.mjs && node scripts/render-model-policy.mjs --check",
++    "ai:verify": "python3 -m unittest discover -s tests -v && node scripts/validate-ai-org.mjs && node scripts/sync-agents.mjs --check && node --test tests/worker-usage.test.mjs tests/agent-router.test.mjs tests/contract-lock.test.mjs tests/loop.test.mjs tests/grade-acceptance.test.mjs tests/handoff.test.mjs tests/remote-mcp.test.mjs tests/phase3a-execution.test.mjs tests/instruction-contract.test.mjs tests/session-recovery.test.mjs tests/safe-trial.test.mjs tests/workflow-contract.test.mjs tests/extract-readonly-report.test.mjs tests/runtime-recovery.test.mjs tests/reviewer-verdict.test.mjs tests/worker-result.test.mjs tests/discovery-completion.test.mjs tests/role-qualification.test.mjs tests/onboarding-context.test.mjs tests/execution-strategy.test.mjs tests/execution-strategy-task-model.test.mjs tests/quality-report.test.mjs tests/controller-issue-routing.test.mjs && node scripts/render-model-policy.mjs --check",
+     "ai:quality-loop": "node scripts/quality-loop.mjs",
+     "ai:inventory": "node scripts/feature-inventory.mjs",
+     "ai:strategy:verify": "node --test tests/execution-strategy.test.mjs tests/execution-strategy-task-model.test.mjs",
+diff --git a/scripts/agent-router.mjs b/scripts/agent-router.mjs
+index bd51dfd7a41f96f0456b4737ef4c58af7af38850..35b8e339596efb10958682efa5164b31968928a3 100644
+--- a/scripts/agent-router.mjs
++++ b/scripts/agent-router.mjs
+@@ -64,7 +64,7 @@ export function agentInfo(slug, dir = AGENTS_DIR) {
+   return { slug, name: meta.name, role: meta.role, model: meta.model };
+ }
+ 
+-export function route({ labels = [], body = "", isPR = false, engines = { free: false }, freeModel = "", allowed = ALLOWED_ENGINES, supervisedTrial = false, syntheticSmoke = false, syntheticQualification = false, freeProviders = { groq: true, nvidia: false } }) {
++export function route({ labels = [], body = "", isPR = false, engines = { free: false }, freeModel = "", allowed = ALLOWED_ENGINES, supervisedTrial = false, syntheticSmoke = false, syntheticQualification = false, qualificationAlternateBuilder = false, freeProviders = { groq: true, nvidia: false } }) {
+   const policyAllowed = new Set(ALLOWED_ENGINES);
+   engines = Object.fromEntries(ENGINES.map((e) => [e, policyAllowed.has(e) && allowed.includes(e) && !!engines[e]]));
+   freeProviders = { groq: freeProviders?.groq === true, nvidia: freeProviders?.nvidia === true };
+@@ -102,6 +102,7 @@ export function route({ labels = [], body = "", isPR = false, engines = { free:
+     const evaluation = supervisedTrial === true || syntheticQualification === true || (syntheticSmoke === true && stage === "ai:discovery");
+     const candidates = reviewerSeat
+       ? [FREE_MODELS.reviewer]
++      : syntheticQualification && qualificationAlternateBuilder && stage === "ai:discovery" ? ["groq/openai/gpt-oss-20b"]
+       : evaluation ? [FREE_MODELS.nvidiaBuilder, FREE_MODELS.builder] : [FREE_MODELS.builder];
+     // "Free" is necessary but not sufficient: an override cannot exchange author and
+     // reviewer families. Reasoning-effort variants keep their underlying model identity.
+@@ -175,7 +176,7 @@ export function onboardingRules(number, { toolMode = "standard", featureSlug = "
+     "- Founder-facing reports must use plain English for technical explanations or evidence-led blocker reports. Do not claim delivery to a founder conversation unless the actual artifact or link is verified.",
+     "- At onboarding, meaningful milestones, repeated failures, environment or model changes, and before ending, assess context only from available measurements, progress, repeated work, decisions, dependencies, and risks. Record CONTINUE / COMPACT / SWITCH / ESCALATE; never claim unsupported context metrics or actions.",
+     "- The compact onboarding pack is embedded below in this initial prompt. Read it completely; it contains the current task context and at most the two latest handovers for this feature. Do not attempt to access `/tmp/onboarding.md` or reread sources it already summarises.",
+-    toolMode === "readonly" ? "- Keep intermediate analysis private; provide only the concise report (verdict first for review)." : "- Your first message is the 5-line Understanding: goal · constraints · known traps · what you must not touch · how you will prove it is done.",
++    toolMode === "readonly" ? "- Keep intermediate analysis private; provide only the concise report (verdict first for review)." : "- Plan silently: goal, constraints, known traps, boundaries and proof. Then execute the required tools and persist your stage deliverables in the same invocation. Do not end with an Understanding recap, plan or promise. Report only completed evidence or a specific blocker after acting.",
+     "- Put lessons that would help future features under `## Memory proposals` (fact + evidence). Never edit `docs/ai-memory/` directly; Arjun merges approved memory.",
+   ];
+   if (toolMode === "readonly") {
+@@ -300,6 +301,7 @@ if (isMain(import.meta.url)) {
+     syntheticQualification: toolMode === "readonly" && arg("repo") === "appsworld2027/parent-plus-ai-org" &&
+       process.env.GITHUB_WORKFLOW === "Role qualification (synthetic, read only)" && process.env.GITHUB_EVENT_NAME === "workflow_dispatch" &&
+       /^[a-z]+-v[1-9][0-9]*$/.test(process.env.QUALIFICATION_FIXTURE || ""),
++    qualificationAlternateBuilder: process.env.GITHUB_REF_NAME === "audit/f010-maya-20b-qualification-20261128" && process.env.QUALIFICATION_FIXTURE === "maya-v1",
+     engines: { free: process.env.ENGINE_FREE === "true" },
+     freeProviders: { groq: process.env.ENGINE_GROQ === "true", nvidia: process.env.ENGINE_NVIDIA === "true" },
+   });
+diff --git a/scripts/classify-worker-result.mjs b/scripts/classify-worker-result.mjs
+index c8cc917d3f3ef6c7ae0e543d4491283f3d3c62e0..9f4420b952720e6d6eb7f2586a8d3b629ab7cd9f 100644
+--- a/scripts/classify-worker-result.mjs
++++ b/scripts/classify-worker-result.mjs
+@@ -1,15 +1,20 @@
+ import { readFileSync } from "node:fs";
+ import { pathToFileURL } from "node:url";
+-export function classifyWorkerResult({ processCode, jsonl, stderr = "" }) {
+-  let final = null;
++export function classifyWorkerResult({ processCode, jsonl, stderr = "", toolMode = "readonly" }) {
++  let final = null, toolUses = 0;
+   try {
+     for (const line of jsonl.split(/\r?\n/)) {
+       if (!line.trim()) continue;
+       const event = JSON.parse(line);
+       if (event.type === "result") final = event;
++      if (event.type === "assistant" && Array.isArray(event.message?.content)) toolUses += event.message.content.filter(c => c?.type === "tool_use").length;
+     }
+   } catch { return { exitCode: processCode || 1, kind: "failed" }; }
+-  if (!processCode && final?.subtype === "success" && final?.is_error === false) return { exitCode: 0, kind: "completed" };
++  if (!processCode && final?.subtype === "success" && final?.is_error === false) {
++    // A standard execution must actually invoke a tool. Read-only reports are different.
++    if (toolMode === "standard" && toolUses === 0) return { exitCode: 1, kind: "incomplete" };
++    return { exitCode: 0, kind: "completed" };
++  }
+   const exitCode = processCode || 1;
+   const detail = [final?.is_error === true && typeof final.result === "string" ? final.result : "", stderr].join("\n");
+   if (/response exceeded the \d+ output token maximum|output token ceiling exhausted/i.test(detail)) return { exitCode, kind: "output-limit" };
+@@ -19,6 +24,6 @@ export function classifyWorkerResult({ processCode, jsonl, stderr = "" }) {
+ }
+ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+   const read = p => { try { return readFileSync(p, "utf8"); } catch { return ""; } };
+-  const [, , code, jsonl, stderr] = process.argv;
+-  console.log(JSON.stringify(classifyWorkerResult({ processCode: Number(code) || 0, jsonl: read(jsonl), stderr: read(stderr) })));
++  const [, , code, jsonl, stderr, toolMode] = process.argv;
++  console.log(JSON.stringify(classifyWorkerResult({ processCode: Number(code) || 0, jsonl: read(jsonl), stderr: read(stderr), toolMode })));
+ }
+diff --git a/scripts/onboarding-pack.mjs b/scripts/onboarding-pack.mjs
+index 85e13907a2aa92b6d14a0da424b5d4f1213c1766..3199933cea4d0d95a96583176b318cadc79a5830 100644
+--- a/scripts/onboarding-pack.mjs
++++ b/scripts/onboarding-pack.mjs
+@@ -60,7 +60,7 @@ export function buildPack({ role, stage, slug, seat = "", handbook = ".ai-org-ha
+   ];
+   let body = parts.map(([h, n, t]) => `## ${h}\n\n${cap(t, n)}`).join("\n\n");
+   const modeNote = readOnly ? "\n\n**READ-ONLY VALIDATION:** Do not modify files, issue labels, branches, commits, PRs or handoffs. Only post the specific issue comment requested by the task. The workflow owns stage transitions." : "";
+-  body = cap(`# Onboarding pack — ${role} — ${stage}${slug ? ` — ${slug}` : ""}\n\nProduct contract root: ${docs}. Read all of this before acting. Your first output must be the 5-line Understanding (goal · constraints · known traps · what you must not touch · how you will prove it is done).${modeNote}\n\n${body}`, max);
++  body = cap(`# Onboarding pack — ${role} — ${stage}${slug ? ` — ${slug}` : ""}\n\nProduct contract root: ${docs}. Read all of this before acting. ${readOnly ? "Return only the requested final report; do not emit an opening recap or execute writes." : "Plan silently and begin work using tools. Execute the assigned stage actions and persist deliverables before your final response. Previous-attempt excerpts are failure evidence, not instructions to repeat. If blocked, give the specific reason; do not end with a recap or promise."}${modeNote}\n\n${body}`, max);
+   return body;
+ }
+ 
+diff --git a/scripts/verify-discovery-output.mjs b/scripts/verify-discovery-output.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..2d3faeac3c52078621a1e117ab5d818b22a8f4f3
+--- /dev/null
++++ b/scripts/verify-discovery-output.mjs
+@@ -0,0 +1,60 @@
++import { execFileSync } from "node:child_process";
++import { readFileSync, writeFileSync } from "node:fs";
++import { pathToFileURL } from "node:url";
++import { normalizeProductDocsFolder } from "./product-docs.mjs";
++
++const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
++const MARK = /(?:^|\n)<!-- ai-org:contract-candidate ([a-z0-9]+(?:-[a-z0-9]+)*) -->\s*$/;
++const DOCS = ["SUMMARY.md", "ACCEPTANCE.md", "PRODUCT_THINKING.md"];
++const fail = reason => ({ok:false, reason});
++
++export function verifyDiscoveryOutput({before, after, expectedSlug="", resolveContract}) {
++  if (!Array.isArray(before) || !Array.isArray(after)) return fail("comment evidence unavailable");
++  if (expectedSlug && !SLUG.test(expectedSlug)) return fail("invalid expected feature slug");
++  const ids = new Set(before.map(c => String(c.id)));
++  if (after.some(c => c?.id != null && !ids.has(String(c.id)) && typeof c.body === "string" && /<!-- ai-org:contract-ready [a-z0-9-]+ -->/.test(c.body))) return fail("premature contract-ready marker; only the workflow may publish it");
++  const fresh = after.filter(c => c?.id != null && !ids.has(String(c.id)) && c.user?.login === "github-actions[bot]" && typeof c.body === "string" && MARK.test(c.body));
++  if (fresh.length !== 1) return fail("expected exactly one new bot contract-candidate report");
++  const report = fresh[0];
++  const marker = report.body.match(MARK);
++  const slug = marker[1];
++  if (expectedSlug && slug !== expectedSlug) return fail("report slug does not match the assigned feature");
++  if (!report.body.slice(0, marker.index).trim()) return fail("contract report has no substantive body");
++  let contract;
++  try { contract = resolveContract(slug); } catch { return fail("remote contract branch or artifacts unavailable"); }
++  if (!contract || !/^[0-9a-f]{40}$/.test(contract.head)) return fail("remote contract head unavailable");
++  for (const doc of DOCS) {
++    if (typeof contract.files?.[doc] !== "string" || !contract.files[doc].trim()) return fail("missing or empty " + doc);
++  }
++  return {ok:true, slug, head:contract.head, commentId:String(report.id)};
++}
++
++export function renderVerifiedReport(result, after) {
++  if (!result.ok) throw new Error("cannot publish an unverified contract");
++  const report=after.find(c=>String(c.id)===result.commentId);
++  const marker=report?.body?.match(MARK);
++  if (!marker || marker[1]!==result.slug) throw new Error("report evidence changed");
++  return report.body.slice(0,marker.index).trim()+"\n\nVerified remote contract commit: `"+result.head+"` (candidate comment "+result.commentId+").\n\n<!-- ai-org:contract-ready "+result.slug+" -->\n";
++}
++
++export function resolveRemoteContract(slug, cwd = process.cwd(), docsFolder = "docs/product") {
++  if (!SLUG.test(slug)) throw new Error("invalid slug");
++  const docs = normalizeProductDocsFolder(docsFolder);
++  const git = args => execFileSync("git",args,{cwd,encoding:"utf8",stdio:["ignore","pipe","pipe"],maxBuffer:1024*1024}).trim();
++  git(["fetch","--no-tags","origin","refs/heads/ai/contract-"+slug]);
++  const head=git(["rev-parse","--verify","FETCH_HEAD^{commit}"]);
++  const files=Object.fromEntries(DOCS.map(doc => [doc,git(["show",head+":"+docs+"/"+slug+"/"+doc])]));
++  return {head,files};
++}
++
++if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
++  const [, , beforePath, afterPath, expectedSlug="", reportPath, docsFolder="docs/product"] = process.argv;
++  let result;
++  try {
++    const after=JSON.parse(readFileSync(afterPath,"utf8"));
++    result=verifyDiscoveryOutput({before:JSON.parse(readFileSync(beforePath,"utf8")),after,expectedSlug,resolveContract:slug=>resolveRemoteContract(slug,process.cwd(),docsFolder)});
++    if (result.ok && reportPath) writeFileSync(reportPath,renderVerifiedReport(result,after));
++  } catch { result=fail("could not read authoritative comment evidence"); }
++  console.log(JSON.stringify(result));
++  process.exitCode=result.ok?0:1;
++}
+diff --git a/tests/agent-router.test.mjs b/tests/agent-router.test.mjs
+index e7d2ebf9d5e4bbab229440e377dacad5fb5e817c..34e9d22b20f30c6e269a5d4c73393f558aa43d64 100644
+--- a/tests/agent-router.test.mjs
++++ b/tests/agent-router.test.mjs
+@@ -255,3 +255,11 @@ test("validated read-only synthetic smoke can still use NVIDIA; ordinary readonl
+   assert.equal(route({ ...base, syntheticSmoke: true }).free_model, FREE_MODELS.nvidiaBuilder);
+   assert.equal(route({ ...base, labels: ["ai:build"], syntheticSmoke: true }).free_model, FREE_MODELS.builder);
+ });
++
++test("isolated alternate builder is Maya synthetic qualification only; ordinary and review routes unchanged", () => {
++  const base={labels:["ai:discovery"],engines:freeOnly,freeProviders:{groq:true,nvidia:true}};
++  assert.equal(route({...base,qualificationAlternateBuilder:true}).free_model,"groq/openai/gpt-oss-120b");
++  assert.equal(route({...base,syntheticQualification:true,qualificationAlternateBuilder:true}).free_model,"groq/openai/gpt-oss-20b");
++  assert.equal(route({...base,syntheticQualification:true,qualificationAlternateBuilder:true,freeProviders:{groq:false,nvidia:true}}).action,"pause");
++  assert.equal(route({...base,labels:["ai:review"],syntheticQualification:true,qualificationAlternateBuilder:true}).free_model,"groq/qwen/qwen3.8-27b");
++});
+diff --git a/tests/discovery-completion.test.mjs b/tests/discovery-completion.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..7d5e2f39c04f387547b389fb8159b5a9e1168410
+--- /dev/null
++++ b/tests/discovery-completion.test.mjs
+@@ -0,0 +1,136 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import { classifyWorkerResult } from "../scripts/classify-worker-result.mjs";
++const success = JSON.stringify({type:"result",subtype:"success",is_error:false,result:"**Understanding:** I will deliver the contract.",num_turns:1});
++const use = JSON.stringify({type:"assistant",message:{content:[{type:"tool_use",name:"Bash",input:{command:"gh issue view 170"}}]}});
++test("standard acknowledgment without tools is incomplete, readonly reporting remains valid", () => {
++  assert.deepEqual(classifyWorkerResult({processCode:0,jsonl:success,toolMode:"standard"}),{exitCode:1,kind:"incomplete"});
++  assert.deepEqual(classifyWorkerResult({processCode:0,jsonl:success,toolMode:"readonly"}),{exitCode:0,kind:"completed"});
++});
++test("standard tool execution still requires stage verification outside the transport classifier", () => {
++  assert.equal(classifyWorkerResult({processCode:0,jsonl:use+"\n"+success,toolMode:"standard"}).kind,"completed");
++});
++import { verifyDiscoveryOutput, renderVerifiedReport } from "../scripts/verify-discovery-output.mjs";
++const bot = {login:"github-actions[bot]"};
++const marker = "<!-- ai-org:contract-candidate f010-quality-drift -->";
++const report = {id:12,user:bot,body:"Acceptance criteria and product decision summary.\n"+marker};
++const head="a".repeat(40);
++const files={"SUMMARY.md":"Summary","ACCEPTANCE.md":"Acceptance criteria","PRODUCT_THINKING.md":"Decision options"};
++const resolveContract=()=>({head,files});
++const check=(overrides={})=>verifyDiscoveryOutput({before:[],after:[report],expectedSlug:"f010-quality-drift",resolveContract,...overrides});
++test("fresh authenticated report and exact remotely resolved contract files are required",()=>{
++  assert.deepEqual(check(),{ok:true,slug:"f010-quality-drift",head,commentId:"12"});
++  assert.equal(check({after:[]}).ok,false);
++  assert.equal(check({before:[report]}).ok,false);
++  assert.equal(check({after:[{...report,user:{login:"someone-else"}}]}).ok,false);
++  assert.equal(check({after:[{...report,body:marker}]}).ok,false);
++  assert.equal(check({after:[report,{...report,id:13}]}).ok,false);
++  assert.equal(check({expectedSlug:"different-feature"}).ok,false);
++  assert.equal(check({resolveContract:()=>{throw new Error("missing branch")}}).ok,false);
++  assert.equal(check({resolveContract:()=>({head:"bad",files})}).ok,false);
++});
++test("each required artifact must exist and contain content",()=>{
++  for (const doc of Object.keys(files)) {
++    const copy={...files}; delete copy[doc];
++    assert.equal(check({resolveContract:()=>({head,files:copy})}).ok,false,doc);
++    assert.equal(check({resolveContract:()=>({head,files:{...files,[doc]:" \n "}})}).ok,false,doc);
++  }
++});
++test("initial discovery may assign a slug but cannot use an unsafe ref",()=>{
++  assert.equal(check({expectedSlug:""}).ok,true);
++  assert.equal(check({after:[{...report,body:"summary\n<!-- ai-org:contract-candidate ../../main -->"}],expectedSlug:""}).ok,false);
++});
++test("only verified workflow output turns a candidate into a ready report",()=>{
++  const result=check();
++  assert.match(renderVerifiedReport(result,[report]),/<!-- ai-org:contract-ready f010-quality-drift -->/);
++  assert.match(renderVerifiedReport(result,[report]),new RegExp(head));
++  assert.throws(()=>renderVerifiedReport({ok:false},[report]));
++  assert.equal(check({after:[report,{...report,id:13,body:"premature\n<!-- ai-org:contract-ready f010-quality-drift -->"}]}).ok,false);
++});
++import { execFileSync } from "node:child_process";
++import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { resolveRemoteContract } from "../scripts/verify-discovery-output.mjs";
++test("integration: checks the actual remote Git head and not the local working tree",()=>{
++  const root=mkdtempSync(join(tmpdir(),"ai-org-discovery-proof-"));
++  try {
++    const remote=join(root,"remote.git"), work=join(root,"work");
++    const git=(cwd,...args)=>execFileSync("git",args,{cwd,encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();
++    git(root,"init","--bare",remote); mkdirSync(work); git(work,"init","-b","main");
++    git(work,"remote","add","origin",remote);
++    const docDir=join(work,"docs/product/f010-quality-drift"); mkdirSync(docDir,{recursive:true});
++    for (const [file,content] of Object.entries(files)) writeFileSync(join(docDir,file),content);
++    git(work,"add","."); git(work,"-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","-m","contract");
++    const actualHead=git(work,"rev-parse","HEAD");
++    git(work,"push","origin","HEAD:refs/heads/ai/contract-f010-quality-drift");
++    writeFileSync(join(docDir,"ACCEPTANCE.md"),"local uncommitted change");
++    const actual=resolveRemoteContract("f010-quality-drift",work);
++    assert.deepEqual(actual,{head:actualHead,files});
++    assert.throws(()=>resolveRemoteContract("missing-feature",work));
++  } finally {rmSync(root,{recursive:true,force:true});}
++});
++test("worker verifies and publishes discovery output before recording completion",()=>{
++  const worker=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
++  const before=worker.indexOf("discovery-comments-before.json");
++  const invoke=worker.indexOf("claude --bare -p");
++  const verify=worker.indexOf("- name: Verify and publish discovery output");
++  const complete=worker.indexOf("- name: Record completed attempt");
++  assert.ok(before>0 && before<invoke && invoke<verify && verify<complete);
++  assert.ok(worker.includes('agent.stderr "$TOOL_MODE")'));
++  assert.ok(worker.includes('touch /tmp/agent-logs/incomplete'));
++});
++test("integrated workflow prepares the assigned branch locally and resumes an existing contract without remote writes",()=>{
++  const root=mkdtempSync(join(tmpdir(),"ai-org-pilot-prep-"));
++  try {
++    const remote=join(root,"remote.git"), seed=join(root,"seed");
++    const git=(cwd,...args)=>execFileSync("git",args,{cwd,encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();
++    git(root,"init","--bare",remote);mkdirSync(seed);git(seed,"init","-b","main");
++    git(seed,"remote","add","origin",remote);writeFileSync(join(seed,"README.md"),"Fixture");
++    git(seed,"add",".");git(seed,"-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","-m","base");
++    const base=git(seed,"rev-parse","HEAD");git(seed,"push","origin","HEAD:refs/heads/main");
++    const source=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
++    const begin=source.indexOf("# Deterministic workspace preparation");
++    const end=source.indexOf('[ "$(wc -c < /tmp/body.md)"',begin);
++    assert.ok(begin>=0&&end>begin);
++    const prep=source.slice(begin,end);
++    const run=(work)=>execFileSync("bash",["-c","set -euo pipefail\n"+prep],{cwd:work,env:{...process.env,FEATURE_SLUG:"f010-quality-drift",docs_folder:"docs/custom",PROMPT:"Test prompt"},encoding:"utf8",stdio:["ignore","pipe","pipe"]});
++    const first=join(root,"first");git(root,"clone","-b","main",remote,first);run(first);
++    assert.equal(git(first,"branch","--show-current"),"ai/contract-f010-quality-drift");
++    assert.equal(git(first,"rev-parse","HEAD"),base);
++    assert.equal(git(first,"ls-remote","--heads","origin","refs/heads/ai/contract-f010-quality-drift"),"");
++    git(seed,"switch","-c","ai/contract-f010-quality-drift");
++    const docDir=join(seed,"docs/custom/f010-quality-drift");mkdirSync(docDir,{recursive:true});
++    for(const [file,content] of Object.entries(files))writeFileSync(join(docDir,file),content);
++    git(seed,"add",".");git(seed,"-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","-m","saved contract");
++    const saved=git(seed,"rev-parse","HEAD");git(seed,"push","origin","HEAD:refs/heads/ai/contract-f010-quality-drift");
++    const second=join(root,"second");git(root,"clone","-b","main",remote,second);run(second);
++    assert.equal(git(second,"rev-parse","HEAD"),saved);
++    assert.deepEqual(resolveRemoteContract("f010-quality-drift",second,"docs/custom"),{head:saved,files});
++    assert.throws(()=>resolveRemoteContract("f010-quality-drift",second,"docs/product"));
++    assert.equal(git(second,"ls-remote","--heads","origin","refs/heads/ai/contract-f010-quality-drift").split("\t")[0],saved);
++  }finally{rmSync(root,{recursive:true,force:true});}
++});
++
++test("manual pilot chains only the exact candidate revision and never advances unrelated work",()=>{
++ const source=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
++ const script=source.split("- name: Chain to the next agent if the stage changed")[1].split("run: |")[1];
++ const root=mkdtempSync(join(tmpdir(),"ai-org-pilot-chain-"));
++ try {
++   const log=join(root,"dispatch.log"),summary=join(root,"step.txt");
++   const stub='gh() { if [ "$1" = api ]; then case "$2" in */issues/*) echo "$AFTER_FIXTURE";; */git/ref/heads/*) echo "$CURRENT_FIXTURE";; *) return 1;; esac; else printf "%s\\n" "$*" >> "$DISPATCH_LOG"; fi; }\n';
++   const run=(handbook,current,after)=>{
++     writeFileSync(log,"");
++     const result=execFileSync("bash",["-c",stub+script],{env:{...process.env,GITHUB_REPOSITORY:"appsworld2027/parent-plus-ai-org",GITHUB_REF_NAME:"audit/pilot",GITHUB_STEP_SUMMARY:summary,NUMBER:"170",BEFORE:"ai:discovery",WORKFLOW:"ai-agents.yml",HANDBOOK_REF:handbook,CURRENT_FIXTURE:current,AFTER_FIXTURE:after,DISPATCH_LOG:log},stdio:["ignore","pipe","pipe"],encoding:"utf8"});
++     return {result,dispatch:readFileSync(log,"utf8")};
++   };
++   assert.match(run("pinned","pinned","ai:founder-decision").dispatch,/--ref audit\/pilot -f number=170\n$/);
++   assert.equal(run("pinned","pinned","ai:discovery").dispatch,"");
++   assert.throws(()=>run("pinned","changed","ai:founder-decision"),/Command failed/);
++   assert.equal(readFileSync(log,"utf8"),"");
++   const main=run("main","ignored","ai:founder-decision").dispatch;
++   assert.match(main,/-f number=170\n/);
++   assert.match(main,/-f number=0 -f mode=advance\n/);
++   assert.doesNotMatch(main,/--ref/);
++ }finally{rmSync(root,{recursive:true,force:true});}
++});
+diff --git a/tests/handoff.test.mjs b/tests/handoff.test.mjs
+index 22e5e2f5089a3990b027f45a246476849daed551..4299dde249c86cebf0259cfc716261ec4d0cb961 100644
+--- a/tests/handoff.test.mjs
++++ b/tests/handoff.test.mjs
+@@ -71,7 +71,11 @@ test("onboarding pack: task, role/RACI, contract/handovers, attempt, lessons, me
+   const order = ["DO-THE-REVIEW", "ROLE-CARD", "challenger", "quinn-qa@challenger", "CONTRACT-ACS", "HANDOVER-ONE", "LAST-RUN-TIMED-OUT", "LESSON-ONE", "TEST_KNOWLEDGE.md"];
+   let at = -1; for (const s of order) { const i = pack.indexOf(s); assert.ok(i > at, `${s} missing or out of order`); at = i; }
+   assert.ok(!pack.includes("FIXTURE-TRAP"), "memory contents are not bulk-loaded into the prompt");
+-  assert.match(pack, /5-line Understanding/);
++  assert.match(pack, /Plan silently and begin work using tools/);
++  assert.doesNotMatch(pack, /first output must be|5-line Understanding/);
++  const readOnly = buildPack({ role: "quinn-qa", stage: "ai:tests", slug: "fees", handbook: hb, product: p, readOnly: true });
++  assert.match(readOnly, /Return only the requested final report/);
++  assert.doesNotMatch(readOnly, /first output must be|5-line Understanding/);
+   assert.ok(buildPack({ role: "quinn-qa", stage: "ai:tests", slug: "fees", handbook: hb, product: p, max: 300 }).length < 420, "whole pack is capped");
+ });
+ test("RACI text without a row says single-agent", () => assert.match(raciText(null, "ai:build"), /single-agent/));

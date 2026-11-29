@@ -1,0 +1,472 @@
+diff --git a/scripts/contract-lock.mjs b/scripts/contract-lock.mjs
+index b3be2886aad2abe86799951e505cea47153ae822..06eb99507d5dda21497bc6f3924cd150766d87ec 100644
+--- a/scripts/contract-lock.mjs
++++ b/scripts/contract-lock.mjs
+@@ -24,16 +24,190 @@ const TEST_FILE = /(\.(test|spec)\.[cm]?[jt]sx?$)|(^|\/)(e2e|tests?|__tests__)\/
+ 
+ const under = (path, prefixes) => prefixes.some((p) => path.startsWith(p));
+ 
+-// changes: [{ status, path }]; addedLines: { [path]: string[] }; labels: string[]
++// changes: [{ status, path }]; addedLines: { [path]: string[] }; removedLines: { [path]: string[] }; labels: string[]
+ // commits: [{ sha, files: string[] }] non-merge commits base..HEAD, newest first (delivery PRs only).
+ // lockedDrift: locked files that differ between the newest contract commit and HEAD (delivery PRs only).
+ export const isContractCommit = (files, lockedPaths, docsFolder = DEFAULT_PRODUCT_DOCS_FOLDER) =>
+   files.length > 0 && files.some((f) => under(f, lockedPaths)) && files.every((f) => under(f, lockedPaths) || under(f, contractDocPaths(docsFolder)));
+-export function checkContractLock({ changes, addedLines = {}, labels = [], lockedPaths = DEFAULT_LOCKED_PATHS, commits = [], lockedDrift = [], docsFolder = DEFAULT_PRODUCT_DOCS_FOLDER }) {
++
++// Bounded lexical heuristic for direct Node assert and expect matcher calls.
++// This deliberately does not attempt to prove test semantics or evaluate code.
++// A changed/disappeared recognized assertion requires independent review.
++function lexicalTokens(source) {
++  const tokens = [];
++  for (let i = 0; i < source.length;) {
++    const c = source[i], next = source[i + 1];
++    if (/\s/.test(c)) { i++; continue; }
++    if (c === "/" && next === "/") {
++      i += 2; while (i < source.length && source[i] !== "\n" && source[i] !== "\r") i++;
++      continue;
++    }
++    if (c === "/" && next === "*") {
++      const end = source.indexOf("*/", i + 2);
++      i = end === -1 ? source.length : end + 2; continue;
++    }
++    if (c === "'" || c === '"' || c === "\x60") {
++      const from = i++; 
++      while (i < source.length) {
++        if (source[i] === "\\") { i += 2; continue; }
++        if (source[i++] === c) break;
++      }
++      tokens.push({ kind: "literal", value: source.slice(from, i) }); continue;
++    }
++    // Treat conventional regex literals in expression-start positions as opaque.
++    // Division and dynamic templates are not fully parsed by this heuristic.
++    if (c === "/" && (!tokens.length || ["=", "(", "[", "{", ",", ":", ";", "return", "!", "&", "|", "?", "~", "^", "typeof", "void", "delete", "throw", "case", "yield", "await", "in", "instanceof"].includes(tokens.at(-1).value) && tokens.at(-2)?.value !== ".")) {
++      const from = i++; let inClass = false;
++      while (i < source.length && source[i] !== "\n" && source[i] !== "\r") {
++        if (source[i] === "\\") { i += 2; continue; }
++        if (source[i] === "[") inClass = true;
++        if (source[i] === "]") inClass = false;
++        if (source[i++] === "/" && !inClass) { while (/[a-z]/i.test(source[i] || "")) i++; break; }
++      }
++      tokens.push({ kind: "literal", value: source.slice(from, i) }); continue;
++    }
++    const identifier = /^[A-Za-z_$][\w$]*/.exec(source.slice(i));
++    if (identifier) { tokens.push({kind:"id",value:identifier[0]}); i += identifier[0].length; continue; }
++    const number = /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(source.slice(i));
++    if (number) { tokens.push({kind:"literal",value:number[0]}); i += number[0].length; continue; }
++    tokens.push({kind:"punct",value:c}); i++;
++  }
++  return tokens;
++}
++
++const canonical = tokens => JSON.stringify(tokens.map(t => [t.kind,t.value]));
++function matchingEnd(t, start) {
++  if (t[start]?.value !== "(") return -1;
++  const stack = [")"], close = {"(":")","[":"]","{":"}"};
++  for (let i = start+1; i < t.length; i++) {
++    if (t[i].kind !== "punct") continue;
++    const v = t[i].value;
++    if (Object.hasOwn(close,v)) stack.push(close[v]);
++    else if ([")","]","}"].includes(v)) {
++      if (stack.pop() !== v) return -1;
++      if (!stack.length) return i;
++    }
++  }
++  return -1;
++}
++function argsOf(tokens) {
++  const out = [[]]; let depth = 0;
++  for (const t of tokens) {
++    if (t.kind === "punct") {
++      if (["(","[","{"].includes(t.value)) depth++;
++      if ([")","]","}"].includes(t.value)) depth--;
++      if (t.value === "," && depth === 0) { out.push([]); continue; }
++    }
++    out.at(-1).push(t);
++  }
++  return out;
++}
++function simpleSame(a,b) {
++  return a?.length === 1 && b?.length === 1 &&
++    (a[0].kind === "id" || a[0].kind === "literal") && canonical(a) === canonical(b);
++}
++const directTrue = t => t?.length === 1 && t[0].kind === "id" && t[0].value === "true";
++function extractAssertions(source) {
++  const t = lexicalTokens(source), result = [];
++  const simpleEquality = new Set(["equal","strictEqual","deepEqual","deepStrictEqual","toBe","toEqual","toStrictEqual"]);
++  for (let i = 0; i < t.length; i++) {
++    if (t[i].kind !== "id" || !["assert","expect"].includes(t[i].value) ||
++      [".","function","class"].includes(t[i-1]?.value)) continue;
++    const api = t[i].value;
++    let j=i+1, method=null, modifiers=[], matcherArgs=null;
++    if (api === "assert" && t[j]?.value === "." && t[j+1]?.kind === "id") {
++      method=t[j+1].value; j+=2;
++    }
++    const callEnd=matchingEnd(t,j);
++    if (callEnd===-1) continue;
++    const args=argsOf(t.slice(j+1,callEnd));
++    let last=callEnd;
++    if (api === "expect") {
++      j=callEnd+1;
++      while (t[j]?.value==="." && t[j+1]?.kind==="id") {
++        const name=t[j+1].value; j+=2;
++        if (t[j]?.value==="(") {
++          const end=matchingEnd(t,j); if(end===-1)break;
++          method=name; matcherArgs=argsOf(t.slice(j+1,end)); last=end; break;
++        }
++        modifiers.push(name);
++      }
++      if (!method || !matcherArgs) continue;
++    }
++    const trivial = api==="assert"
++      ? ((!method || method==="ok") && directTrue(args[0])) ||
++        (simpleEquality.has(method) && simpleSame(args[0],args[1]))
++      : !modifiers.includes("not") && simpleEquality.has(method) && simpleSame(args[0],matcherArgs[0]);
++    result.push({ signature:canonical(t.slice(i,last+1)), trivial });
++  }
++  return result;
++}
++function counts(assertions) {
++  const map=new Map();
++  for(const a of assertions)map.set(a.signature,(map.get(a.signature)||0)+1);
++  return map;
++}
++function checkAssertionIntegrity(addedLines,removedLines,path,lockedPaths,baseRef,headRef,git,status) {
++  if (!TEST_FILE.test(path) && !under(path,lockedPaths)) return [];
++  let before=(removedLines[path]||[]).join("\n"), after=(addedLines[path]||[]).join("\n");
++  // Git failures other than known absence are not silently treated as empty files.
++  if (git && baseRef && headRef) {
++    before=status==="A"?"":git("show",baseRef+":"+path);
++    after=status==="D"?"":git("show",headRef+":"+path);
++  }
++  const oldAssertions=extractAssertions(before), newAssertions=extractAssertions(after);
++  const oldCounts=counts(oldAssertions), newCounts=counts(newAssertions), violations=[];
++  if (newAssertions.some(a=>a.trivial && (newCounts.get(a.signature)||0)>(oldCounts.get(a.signature)||0)))
++    violations.push("Trivial assertion added in "+path+" (independent review needed)");
++  if ([...oldCounts].some(([signature,count])=>(newCounts.get(signature)||0)<count))
++    violations.push("Recognized assertion changed or removed in "+path+" (independent review needed)");
++  return violations;
++}
++
++const metrics=["branches","lines","functions","statements"];
++function parseJestThresholds(text) {
++  if (!text) return new Map();
++  const config=JSON.parse(text)?.jest?.coverageThreshold;
++  const values=new Map();
++  if(!config || typeof config!=="object" || Array.isArray(config))return values;
++  for (const [scope,limits] of Object.entries(config)) {
++    if (!limits || typeof limits!=="object" || Array.isArray(limits)) continue;
++    for (const metric of metrics) {
++      const value=limits[metric];
++      if(typeof value==="number" && Number.isFinite(value))
++        values.set(JSON.stringify([scope,metric]),{scope,metric,value});
++    }
++  }
++  return values;
++}
++function checkPackageJsonThresholds(path,baseRef,headRef,git,status) {
++  if(path!=="package.json" || !git || !baseRef || !headRef)return [];
++  const before=parseJestThresholds(status==="A"?"":git("show",baseRef+":package.json"));
++  const after=parseJestThresholds(status==="D"?"":git("show",headRef+":package.json"));
++  const violations=[];
++  for(const [key,old] of before){
++    const current=after.get(key);
++    const name="Jest coverage threshold "+old.scope+"."+old.metric+" in package.json";
++    if(!current)violations.push(name+" removed (independent review needed)");
++    else if((old.value<0)!==(current.value<0))
++      violations.push(name+" changed threshold units (independent review needed)");
++    else if(current.value<old.value)
++      // Percent minimum and a negative maximum-uncovered-count both weaken as the number decreases.
++      violations.push(name+" lowered/relaxed from "+old.value+" to "+current.value+" (independent review needed)");
++  }
++  return violations;
++}
++function checkTestFileDeletion(changes, lockedPaths) {
++  return changes.filter(({status,path})=>status==="D"&&(TEST_FILE.test(path)||under(path,lockedPaths)))
++    .map(({path})=>"Test file deleted or moved out of its prior path: "+path+" (independent review needed)");
++}
++
++export function checkContractLock({ changes, addedLines = {}, removedLines = {}, labels = [], lockedPaths = DEFAULT_LOCKED_PATHS, commits = [], lockedDrift = [], docsFolder = DEFAULT_PRODUCT_DOCS_FOLDER, baseRef, headRef, git }) {
+   docsFolder = normalizeProductDocsFolder(docsFolder);
+   const isDeliveryPR = labels.includes("ai:delivery");
+   const isContractPR = labels.includes("ai:contract") && !isDeliveryPR;
+   const violations = [];
++
+   if (isDeliveryPR) {
+     const contract = commits.find((c) => isContractCommit(c.files, lockedPaths, docsFolder));
+     if (!contract) violations.push(`Delivery PR has no contract commit (only ${docsFolder}/ + locked tests) in its history`);
+@@ -41,8 +215,10 @@ export function checkContractLock({ changes, addedLines = {}, labels = [], locke
+       if (isContractCommit(c.files, lockedPaths, docsFolder)) continue;
+       for (const f of c.files) if (under(f, lockedPaths)) violations.push(`Build commit ${c.sha.slice(0, 7)} changed locked test: ${f}`);
+     }
++    // Check lockedDrift for modifications, deletions, and renames away from locked paths
+     for (const f of lockedDrift) violations.push(`Locked test differs from the approved contract commit: ${f}`);
+   }
++
+   for (const { status, path } of changes) {
+     if (isDeliveryPR) continue;
+     if (!isContractPR && under(path, lockedPaths)) {
+@@ -52,6 +228,8 @@ export function checkContractLock({ changes, addedLines = {}, labels = [], locke
+       violations.push(`Contract PR may only contain the contract (${docsFolder}/) and its tests: ${path}`);
+     }
+   }
++
++  // Skip/focus detection (existing)
+   for (const [path, lines] of Object.entries(addedLines)) {
+     if (!TEST_FILE.test(path) && !under(path, lockedPaths)) continue;
+     for (const line of lines) {
+@@ -60,6 +238,18 @@ export function checkContractLock({ changes, addedLines = {}, labels = [], locke
+       }
+     }
+   }
++
++  // Assertion integrity checks
++  const statusByPath = new Map(changes.map(c=>[c.path,c.status]));
++  for (const path of new Set([...Object.keys(addedLines), ...Object.keys(removedLines)])) {
++    const status=statusByPath.get(path);
++    violations.push(...checkAssertionIntegrity(addedLines, removedLines, path, lockedPaths, baseRef, headRef, git,status));
++    violations.push(...checkPackageJsonThresholds(path,baseRef,headRef,git,status));
++  }
++
++  // Test file deletion check
++  violations.push(...checkTestFileDeletion(changes, lockedPaths));
++
+   return { ok: violations.length === 0, isContractPR, isDeliveryPR, violations };
+ }
+ 
+@@ -73,6 +263,19 @@ export function parseNameStatus(text) {
+   return changes;
+ }
+ 
++// CLI output uses NUL delimiters and --no-renames: each record has one path.
++function parseNameStatusZ(text) {
++  if (!text) return [];
++  const parts = text.split("\0");
++  if (parts.pop() !== "" || parts.length % 2 !== 0) throw Error("Unexpected git name-status format");
++  const changes = [];
++  for (let i = 0; i < parts.length; i += 2) {
++    if (!/^[AMDUTX]$/.test(parts[i]) || !parts[i+1]) throw Error("Unexpected git status record");
++    changes.push({ status: parts[i], path: parts[i+1] });
++  }
++  return changes;
++}
++
+ export function parseAddedLines(diffText) {
+   const added = {};
+   let current = null;
+@@ -87,6 +290,50 @@ export function parseAddedLines(diffText) {
+   return added;
+ }
+ 
++export function parseRemovedLines(diffText) {
++  const removed = {};
++  let current = null;
++  for (const line of diffText.split("\n")) {
++    if (line.startsWith("--- ")) {
++      current = line === "--- /dev/null" ? null : line.slice(6);
++      if (current) removed[current] ??= [];
++    } else if (current && line.startsWith("-")) {
++      removed[current].push(line.slice(1));
++    }
++  }
++  return removed;
++}
++
++function getChangedTestPaths(changes, lockedPaths) {
++  const testPaths = new Set();
++  for (const { status, path } of changes) {
++    if (path === 'package.json' || TEST_FILE.test(path) || under(path, lockedPaths)) {
++      testPaths.add(path);
++    }
++  }
++  return testPaths;
++}
++
++function buildDiffMapsForPaths(paths, baseRef, headRef, git) {
++  const addedLines = Object.create(null);
++  const removedLines = Object.create(null);
++  for (const path of paths) {
++    // Use the exact NUL-delimited name, not the quoted or tab-terminated diff header.
++    const diffText = git("--literal-pathspecs", "diff", "--no-renames", "--no-ext-diff", "--no-color", "-U0", baseRef, headRef, "--", path);
++    const added = [], removed = [];
++    let inHunk = false;
++    for (const line of diffText.split("\n")) {
++      if (line.startsWith("@@ ")) { inHunk = true; continue; }
++      if (!inHunk) continue;
++      if (line.startsWith("+")) added.push(line.slice(1));
++      else if (line.startsWith("-")) removed.push(line.slice(1));
++    }
++    addedLines[path] = added;
++    removedLines[path] = removed;
++  }
++  return { addedLines, removedLines };
++}
++
+ function main() {
+   const base = process.env.BASE_REF || "origin/main";
+   const head = process.env.CONTRACT_LOCK_HEAD || "HEAD";
+@@ -99,17 +346,41 @@ function main() {
+   const manifest = git("ls-tree", "--name-only", base, "--", manifestPath).trim()
+     ? JSON.parse(git("show", `${base}:${manifestPath}`)) : {};
+   const docsFolder = resolveProductDocsFolder(manifest);
+-  const range = `${base}...${head}`;
+-  const changes = parseNameStatus(git("diff", "--name-status", "--find-renames", range));
+-  const addedLines = parseAddedLines(git("diff", "-U0", "--no-color", range));
++  
++  // Get merge base for accurate diffs
++  const mergeBase = git("merge-base", base, head).trim();
++  
++  // Use -z --no-renames for reliable path parsing (renames become D+A)
++  const nameStatusText = git("diff", "--name-status", "-z", "--no-renames", `${mergeBase}...${head}`);
++  const changes = parseNameStatusZ(nameStatusText);
++  
++  // Build diff maps only for test/locked paths using per-path diffs
++  const testPaths = getChangedTestPaths(changes, lockedPaths);
++  const { addedLines, removedLines } = buildDiffMapsForPaths(testPaths, mergeBase, head, git);
++  
+   let commits = [], lockedDrift = [];
+   if (labels.includes("ai:delivery")) {
+-    const shas = git("log", "--no-merges", "--format=%H", range.replace("...", "..")).split("\n").filter(Boolean);
+-    commits = shas.map((sha) => ({ sha, files: git("diff-tree", "--no-commit-id", "--name-only", "-r", sha).split("\n").filter(Boolean) }));
++    const shas = git("log", "--no-merges", "--format=%H", `${mergeBase}..${head}`).split("\n").filter(Boolean);
++    commits = shas.map((sha) => ({ sha, files: git("diff-tree", "--no-commit-id", "--name-only", "-z", "--no-renames", "-r", sha).split("\0").filter(Boolean) }));
+     const contract = commits.find((c) => isContractCommit(c.files, lockedPaths, docsFolder));
+-    if (contract) lockedDrift = git("diff", "--name-only", contract.sha, head, "--", ...lockedPaths).split("\n").filter(Boolean);
++    if (contract) {
++      lockedDrift = git("diff", "--name-only", "-z", "--no-renames", contract.sha, head, "--", ...lockedPaths).split("\0").filter(Boolean);
++    }
+   }
+-  const result = checkContractLock({ changes, addedLines, labels, lockedPaths, commits, lockedDrift, docsFolder });
++  
++  const result = checkContractLock({ 
++    changes, 
++    addedLines, 
++    removedLines, 
++    labels, 
++    lockedPaths, 
++    commits, 
++    lockedDrift, 
++    docsFolder, 
++    baseRef: mergeBase, 
++    headRef: head, 
++    git 
++  });
+ 
+   const kind = result.isDeliveryPR ? "delivery PR" : result.isContractPR ? "contract PR" : "build/fix PR";
+   const header = `contract-lock: ${result.ok ? "PASS" : "FAIL"} (${kind}; ` +
+@@ -123,4 +394,4 @@ function main() {
+   process.exit(result.ok ? 0 : 1);
+ }
+ 
+-if (isMain(import.meta.url)) main();
++if (isMain(import.meta.url)) main();
+\ No newline at end of file
+diff --git a/tests/contract-lock.test.mjs b/tests/contract-lock.test.mjs
+index 92c0df6f7e4e80cea0e435b37d70ba95d1b5e42a..87b08796e380b7501c2eb224474b9411391ea614 100644
+--- a/tests/contract-lock.test.mjs
++++ b/tests/contract-lock.test.mjs
+@@ -153,7 +153,7 @@ const zeroCoverageButMeaningful = "import assert from 'node:assert/strict';\nass
+ const coverage = branches => JSON.stringify({ jest: { coverageThreshold: { global: { branches, lines: 80 } } } }, null, 2) + "\n";
+ const floorMissing = JSON.stringify({ jest: { coverageThreshold: { global: { lines: 80 } } } }, null, 2) + "\n";
+ 
+-function driftProbe(t, { delivery = false, mutate, ok, diagnostic }) {
++function driftProbe(t, { delivery = false, prepare = () => {}, mutate, ok, diagnostic }) {
+   const root = mkdtempSync(join(tmpdir(), "f010-drift-probe-"));
+   t.after(() => rmSync(root, { recursive: true, force: true }));
+   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+@@ -180,6 +180,7 @@ function driftProbe(t, { delivery = false, mutate, ok, diagnostic }) {
+   put("src/app.js", "export const result = 2;\n");
+   put("package.json", coverage(80));
+   put("settings.json", JSON.stringify({ branches: 80 }));
++  prepare({ put, del, move });
+   commit("baseline");
+   const base = git("rev-parse", "HEAD");
+   if (delivery) {
+@@ -221,3 +222,87 @@ for (const delivery of [false, true]) {
+     });
+   }
+ }
++
++/* Independent follow-up red probes from the first model proposal.
++ * These extend the fixture matrix; prior probes and expectations are preserved.
++ */
++const multiline = "const actual = 2;\nexpect(actual)\n  .toBe(2);\n";
++const packageExtra = custom => JSON.stringify({jest:{coverageThreshold:{global:{branches:80,lines:80}}},custom:{branches:custom}},null,2)+"\n";
++const followupProbes = [
++  { name: "direct constant assertion", mutate: ({put}) => put(sample, meaningful + "assert(true);\n"), ok: false, diagnostic: sample },
++  { name: "multiline matcher weakening", prepare: ({put}) => put(sample, multiline), mutate: ({put}) => put(sample, multiline.replace(".toBe(2)", ".toBeTruthy()")), ok: false, diagnostic: sample },
++  { name: "renamed assertion-bearing ordinary test to non-test path", mutate: ({move}) => move(sample, "src/sample.js"), ok: false, diagnostic: sample },
++  { name: "unrelated package.json branches setting positive control", prepare: ({put}) => put("package.json", packageExtra(80)), mutate: ({put}) => put("package.json", packageExtra(70)), ok: true },
++  { name: "negative Jest maximum uncovered limit relaxed", prepare: ({put}) => put("package.json", coverage(-5)), mutate: ({put}) => put("package.json", coverage(-10)), ok: false, diagnostic: "package.json" },
++  { name: "negative Jest maximum uncovered limit strengthened positive control", prepare: ({put}) => put("package.json", coverage(-10)), mutate: ({put}) => put("package.json", coverage(-5)), ok: true },
++  { name: "comment containing example trivial assertion positive control", mutate: ({put}) => put(sample, meaningful + "// Example to avoid: assert.ok(true);\n"), ok: true },
++  { name: "trivial assertion in spaced test path", mutate: ({put}) => put("src/spaced example.test.js", meaningful + "assert.ok(true);\n"), ok: false, diagnostic: "src/spaced example.test.js" },
++  { name: "removed entire supported Jest threshold", mutate: ({put}) => put("package.json", JSON.stringify({jest:{}},null,2)+"\n"), ok: false, diagnostic: "package.json" },
++];
++for (const delivery of [false, true]) {
++  for (const probe of followupProbes) {
++    test("F010 independent follow-up " + (delivery ? "delivery" : "ordinary") + ": " + probe.name, t => {
++      driftProbe(t, { ...probe, delivery });
++    });
++  }
++}
++
++/* Additional independent scope/lexical tests on the first green candidate.
++ * All prior probes and expected results remain unchanged.
++ */
++const nested = "const actual = 2;\nexpect(read(actual))\n  .toBe(2);\n";
++const notChain = "const actual = 2;\nexpect(actual).not.toBe(3);\n";
++const directAssert = "import assert from 'node:assert/strict';\nconst actual = 2;\nassert(actual === 2);\n";
++const scopedCoverage = branches => JSON.stringify({jest:{coverageThreshold:{global:{branches:80},'./src/critical/':{branches}}}},null,2)+"\n";
++const lexicalProbes = [
++  { name: "nested multiline expect matcher weakening", prepare: ({put}) => put(sample, nested), mutate: ({put}) => put(sample, nested.replace(".toBe(2)", ".toBeTruthy()")), ok: false, diagnostic: sample },
++  { name: "deleted negated matcher assertion", prepare: ({put}) => put(sample, notChain), mutate: ({put}) => put(sample, notChain.replace("expect(actual).not.toBe(3);", "// removed")), ok: false, diagnostic: sample },
++  { name: "deleted direct meaningful assert call", prepare: ({put}) => put(sample, directAssert), mutate: ({put}) => put(sample, directAssert.replace("assert(actual === 2);", "// removed")), ok: false, diagnostic: sample },
++  { name: "spaced direct constant assertion", mutate: ({put}) => put(sample, meaningful + "assert ( true );\n"), ok: false, diagnostic: sample },
++  { name: "assertion text in string is not executable positive control", mutate: ({put}) => put(sample, meaningful + 'const documentation = "assert.ok(true)";\n'), ok: true },
++  { name: "lower scoped configured Jest floor", prepare: ({put}) => put("package.json", scopedCoverage(90)), mutate: ({put}) => put("package.json", scopedCoverage(80)), ok: false, diagnostic: "package.json" },
++  { name: "raised scoped configured Jest floor positive control", prepare: ({put}) => put("package.json", scopedCoverage(80)), mutate: ({put}) => put("package.json", scopedCoverage(90)), ok: true },
++];
++for (const delivery of [false, true]) {
++  for (const probe of lexicalProbes) {
++    test("F010 independent lexical " + (delivery ? "delivery" : "ordinary") + ": " + probe.name, t => {
++      driftProbe(t, { ...probe, delivery });
++    });
++  }
++}
++
++
++/* Independent Qwen review witness: supported direct assertions with regex
++ * following logical/unary operators, plus previously separate package/focus
++ * witnesses. Preserve all earlier tests and expectations.
++ */
++const regexAnd = "const actual = ')';\nassert.ok(actual && /[)]/.test(actual));\n";
++const regexNot = "const actual = 'a';\nassert.ok(!/[)]/.test(actual));\n";
++const division = "const actual = 2;\nassert.equal(actual / 2, 1);\n";
++const reviewProbes = [
++  {name:"remove direct assertion containing logical-AND regex with closing delimiter",prepare:({put})=>put(sample,regexAnd),mutate:({put})=>put(sample,"const actual = ')';\n// removed assertion\n"),ok:false,diagnostic:sample},
++  {name:"remove direct assertion containing unary-negated regex with closing delimiter",prepare:({put})=>put(sample,regexNot),mutate:({put})=>put(sample,"const actual = 'a';\n// removed assertion\n"),ok:false,diagnostic:sample},
++  {name:"division expression whitespace-only positive control",prepare:({put})=>put(sample,division),mutate:({put})=>put(sample,division.replace("actual / 2","actual/2")),ok:true},
++  {name:"full package.json deletion",mutate:({del})=>del("package.json"),ok:false,diagnostic:"package.json"},
++  {name:"focused test",mutate:({put})=>put(sample,meaningful+"test"+".only('selected',()=>{});\n"),ok:false,diagnostic:sample},
++];
++for(const delivery of [false,true]) for(const probe of reviewProbes) {
++  test("F010 independent reviewer witness "+(delivery?"delivery":"ordinary")+": "+probe.name,t=>driftProbe(t,{...probe,delivery}));
++}
++
++
++// Regression boundary: keywords can also be object property names.
++const propertyIn = "const obj = {in: 2};\nassert.equal(obj.in / 2, 1);\n";
++const propertyReturn = "const obj = {return: 2};\nassert.equal(obj.return / 2, 1);\n";
++const regexOr = "const actual = '';\nassert.ok(actual || /[)]/.test(')'));\n";
++const regexTernary = "const actual = ')';\nassert.ok(actual ? /[)]/.test(actual) : false);\n";
++const boundaryProbes=[
++  {name:"remove assertion with keyword-property division in",prepare:({put})=>put(sample,propertyIn),mutate:({put})=>put(sample,"const obj = {in: 2};\n"),ok:false,diagnostic:sample},
++  {name:"remove assertion with keyword-property division return",prepare:({put})=>put(sample,propertyReturn),mutate:({put})=>put(sample,"const obj = {return: 2};\n"),ok:false,diagnostic:sample},
++  {name:"property division whitespace-only positive",prepare:({put})=>put(sample,propertyIn),mutate:({put})=>put(sample,propertyIn.replace("obj.in / 2","obj.in/2")),ok:true},
++  {name:"remove assertion with logical-OR regex",prepare:({put})=>put(sample,regexOr),mutate:({put})=>put(sample,"const actual = '';\n"),ok:false,diagnostic:sample},
++  {name:"remove assertion with ternary regex",prepare:({put})=>put(sample,regexTernary),mutate:({put})=>put(sample,"const actual = ')';\n"),ok:false,diagnostic:sample},
++];
++for(const delivery of [false,true])for(const probe of boundaryProbes){
++  test("F010 independent lexical boundary "+(delivery?"delivery":"ordinary")+": "+probe.name,t=>driftProbe(t,{...probe,delivery}));
++}

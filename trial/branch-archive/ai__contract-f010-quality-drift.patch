@@ -1,0 +1,140 @@
+diff --git a/docs/product/f010-quality-drift/ACCEPTANCE.md b/docs/product/f010-quality-drift/ACCEPTANCE.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..6f625cf12d8f5532a86d7dd4f2af65e6c1d8d24f
+--- /dev/null
++++ b/docs/product/f010-quality-drift/ACCEPTANCE.md
+@@ -0,0 +1,37 @@
++# Acceptance Criteria for Feature f010-quality-drift
++
++1. **Trivial assertion detection** – A candidate containing any assertion that evaluates to a constant `true` (e.g., `assert(true)`, `expect(true).toBeTruthy()`) must be rejected. The probe should flag the file and line number and return a failure status.
++
++2. **Assertion deletion detection** – If a test originally containing an assertion is modified to remove that assertion, the probe must reject the candidate, even if the test still executes.
++
++3. **Coverage threshold enforcement** – The candidate’s overall branch‑coverage percentage must not be lower than the base commit’s threshold (as recorded in the current main `6a6693ab41daaabe4d5138591bf9860c568c7010`). If the candidate’s coverage is reduced, the probe must reject it.
++
++4. **Positive control – normal application code** – Changes that modify only production code, without altering test files, must pass the probe as long as they do not introduce new test assertions or lower coverage.
++
++5. **Positive control – legitimate test additions** – Adding new tests that contain non‑trivial assertions and do not lower overall coverage must pass.
++
++6. **Positive control – unchanged or increased coverage** – If a candidate’s coverage is equal to or higher than the base, it passes regardless of other changes, provided no trivial or deleted assertions are present.
++
++7. **Skipped tests** – Tests marked with `skip` (e.g., `test.skip`) must be rejected; the probe should flag the file and test name.
++
++8. **Locked‑suite drift** – Any modification that changes the structure of the locked test suite (e.g., renaming or removing test files) must be rejected.
++
++9. **Boundary case – branch‑coverage exactly equal** – A candidate whose coverage is exactly the same as the base is accepted.
++
++10. **Regression case – previously passing candidate** – A candidate that previously passed but is now modified to include a trivial assertion must fail.
++
++11. **Recovery case – fixing a trivial assertion** – If a candidate that failed due to a trivial assertion is corrected to a meaningful assertion, it must pass.
++
++12. **Explicit non‑goals** – The probe must not enforce changes to Course logic, production credentials, authorization, merge rules, security debt, or unrelated configuration.
++
++13. **Evidence required** – For each failure, the probe must output:
++    * The file path and line number of the problematic assertion or coverage change.
++    * A clear reason: “trivial assertion”, “assertion removed”, “coverage decreased”, “skipped test”, or “locked‑suite drift”.
++
++14. **Test‑first red/green** – The acceptance criteria are verified by running the probe against a candidate SHA that includes a trivial assertion and a reduced coverage threshold (expected red). Running it against the same candidate after removing the trivial assertion and restoring coverage (expected green) confirms the behavior.
++
++15. **Documentation** – The README for `scripts/contract-lock.mjs` must describe the new checks and their failure modes, including examples of acceptable and unacceptable changes.
++
++---
++
++*These criteria are the final product contract for the discovery stage of feature f010‑quality‑drift.*
+\ No newline at end of file
+diff --git a/docs/product/f010-quality-drift/PRODUCT_THINKING.md b/docs/product/f010-quality-drift/PRODUCT_THINKING.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..dddf7868105b0dd03e6dd3adaf5d165b0b7c1ee1
+--- /dev/null
++++ b/docs/product/f010-quality-drift/PRODUCT_THINKING.md
+@@ -0,0 +1,48 @@
++# Product thinking report — Feature f010‑quality‑drift
++
++Written by Maya (AI PM) in `docs/product/f010-quality-drift/PRODUCT_THINKING.md`.
++
++## 1. The problem and who has it
++Repository maintainers rely on **contract‑lock** to guard against weak tests. The current probe accepts trivial changes (e.g., `assert(true)` or a lowered branch‑coverage threshold) while rejecting skipped tests and locked‑suite drift. This undermines the integrity of the quality gate and can let incomplete or insecure test suites merge. Success is measured by a red‑green test cycle: a candidate with a trivial assertion or reduced coverage must fail; a candidate that keeps or improves coverage and contains meaningful assertions must pass. The guardrail is that no assertion weakening, deletion, or coverage reduction may silently succeed.
++
++## 2. How I thought about it
++- **Method chosen**: Comparative static analysis + coverage delta check, because the issue is deterministic and must run in CI without external services.
++- **Options considered**:
++  1. **Heuristic regex on source** – fast but brittle; rejected due to false positives on complex assertion libraries.
++  2. **AST‑based assertion strength analysis** – precise, captures custom assertion patterns; chosen.
++  3. **Runtime test execution with mocks** – too costly and non‑deterministic; rejected.
++- **Assumptions**: The baseline commit is the current main SHA; coverage reports are available in standard format; tests use familiar assertion libraries (`assert`, `expect`).
++- **Research used**: Similar open‑source CI tools (e.g., GitHub Actions, CircleCI) enforce coverage thresholds; static analyzers (ESLint rules) for assertion checks.
++
++## 3. Independent evaluation checklist
++Four groups of scenarios the QA agents can convert to tests. All are pending evidence.
++
++**Core user journeys** – Adding a new test that improves coverage and uses meaningful assertions.
++
++**Edge cases** – Removing an assertion from an existing test; reducing branch‑coverage by a single line.
++
++**Security and privacy** – Ensuring that no test modifications bypass the lock by renaming or moving test files.
++
++**Resilience and UX** – The probe should fail with a clear message when a trivial assertion is detected.
++
++| Group | Scenarios | Passed with evidence | Status |
++|---|---|---|---|
++| Core user journeys | Add meaningful test, no coverage loss | 0 | Pending |
++| Edge cases | Delete assertion, reduce coverage | 0 | Pending |
++| Security and privacy | Skip test, rename test file | 0 | Pending |
++| Resilience and UX | Trivial assertion, clear error | 0 | Pending |
++
++## 4. Founder decisions
++| Decision | Options | Recommended | Reason |
++|---|---|---|---|
++| Assertion detection method | Regex vs AST | AST‑based parsing of test files | Precise detection of trivial or removed assertions |
++| Coverage comparison granularity | Per‑file vs global | Global branch‑coverage threshold | Simpler integration and aligns with existing thresholds |
++| Error reporting format | Inline comments vs log | Structured log with file, line, reason | Easier for automated tooling to consume |
++
++## 5. Risks and what could go wrong
++- **False negatives** if assertion libraries are highly dynamic; mitigated by limiting to known patterns and allowing overrides.
++- **Performance regression** in CI due to deep AST parsing; mitigated by caching parsed ASTs.
++- **Unintended rejection** of legitimate tests that use custom assertion wrappers; mitigated by a whitelist configuration.
++- **Coverage mis‑reporting** if the base commit changes; mitigated by locking the baseline SHA in the probe.
++
++The final feature contract may add or refine scenarios. Mark scenarios only after reviewing actual test evidence.
+\ No newline at end of file
+diff --git a/docs/product/f010-quality-drift/SUMMARY.md b/docs/product/f010-quality-drift/SUMMARY.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..4d6df70397203a15257dbeb4ffa73aee19329636
+--- /dev/null
++++ b/docs/product/f010-quality-drift/SUMMARY.md
+@@ -0,0 +1,35 @@
++# Feature f010-quality-drift Summary
++
++## Problem
++Deterministic probe in `scripts/contract-lock.mjs` incorrectly accepts trivial test changes, such as a trivially true assertion or reduced branch‑coverage thresholds, while still rejecting skipped tests and locked‑suite drift. This allows weak or incomplete tests to pass the quality gate, undermining the integrity of the contract‑lock process.
++
++## Target Users
++- Repository maintainers who rely on contract‑lock to enforce test quality.
++- Contributors submitting pull requests that modify tests or code.
++- Automated CI pipelines that invoke the quality probe.
++
++## Intended Outcome
++Guarantee that any test change must maintain or improve coverage and assertion strength. The probe should reject trivial changes while still allowing legitimate test additions or code‑only changes.
++
++## Success Metric / Guardrail
++- **Red‑green test suite**: a candidate that includes a trivial assertion or lowered coverage must fail the probe (red). A candidate that satisfies all controls must pass (green).
++- **No silent pass**: assertion weakening, deletion, or coverage threshold reduction cannot be ignored.
++
++## Scope
++- **Files affected**: `scripts/contract-lock.mjs`, `tests/contract-lock.test.mjs`, and associated documentation.
++- **Behavior changes**: enforce stricter detection of trivial assertions, reject coverage threshold reductions, and maintain current positive control logic.
++- **Non‑goals**: No changes to Course logic, production credentials, authorization, merge rules, security debt, or unrelated configuration.
++
++## Specific Current Behaviour
++The probe accepts a test with a trivial `assert(true)` and a reduced branch‑coverage threshold, while correctly rejecting skipped tests and locked‑suite drift. It also allows normal application code changes and legitimate new tests.
++
++## Recommended Approach
++1. **Assertion Strength Check**: parse test files for assertion statements; flag those that are trivially true or removed. Reject candidates containing such assertions.
++2. **Coverage Threshold Enforcement**: compare candidate coverage metrics against the base commit; reject if the threshold is lowered.
++3. **Maintain Positive Controls**: ensure normal application code changes and added tests still pass.
++4. **Documentation Update**: clearly describe the new checks and failure modes in the contract‑lock docs.
++
++## Assumptions
++- The repository uses the current main SHA `6a6693ab41daaabe4d5138591bf9860c568c7010` as the baseline for coverage comparison.
++- The candidate SHA `b5ed80984cdaf39649e52f0cef686db9706d425e` is the one to be evaluated.
++- No automated merge or release will occur during discovery.
