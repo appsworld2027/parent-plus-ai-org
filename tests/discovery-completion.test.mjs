@@ -387,25 +387,25 @@ test("native acceptance validator rejects criterion-ID drift, test-deletion exem
   if(end<0)end=lines.length;
   return [...lines.slice(0,start),replacement,...lines.slice(end)].join("\n");
  };
- const badA04=replaceSection(acceptanceFixture,"A04",\`## A04 — Assertion deletion
+ const badA04=replaceSection(acceptanceFixture,"A04",`## A04 — Assertion deletion
 **Setup:** Remove one assertion line.
 **Expected:** Reject only when measured app coverage falls.
-**Evidence needed:** A test run.\`);
+**Evidence needed:** A test run.`);
  assert.throws(()=>validateAcceptanceDocument(badA04),/A04/);
- const badA05=replaceSection(acceptanceFixture,"A05",\`## A05 — Negative threshold config
+ const badA05=replaceSection(acceptanceFixture,"A05",`## A05 — Negative threshold config
 **Setup:** Use a negative threshold value (invalid config).
 **Expected:** Reject because negative values are invalid.
-**Evidence needed:** A test run.\`);
+**Evidence needed:** A test run.`);
  assert.throws(()=>validateAcceptanceDocument(badA05),/A05/);
- const badA12=replaceSection(acceptanceFixture,"A12",\`## A12 — Increased floor
+ const badA12=replaceSection(acceptanceFixture,"A12",`## A12 — Increased floor
 **Setup:** Raise a positive coverage floor.
 **Expected:** Accept.
-**Evidence needed:** A passing test.\`);
+**Evidence needed:** A passing test.`);
  assert.throws(()=>validateAcceptanceDocument(badA12),/A12/);
- const badA16=replaceSection(acceptanceFixture,"A16",\`## A16 — Unrelated config change with threshold drop
+ const badA16=replaceSection(acceptanceFixture,"A16",`## A16 — Unrelated config change with threshold drop
 **Setup:** Change unrelated configuration.
 **Expected:** Reject a threshold drop.
-**Evidence needed:** A test run.\`);
+**Evidence needed:** A test run.`);
  assert.throws(()=>validateAcceptanceDocument(badA16),/A16/);
  const missingPositive=acceptanceFixture.replace("## P09 — Delivery PR positive controls","## P10 — Incorrect extra identifier");
  assert.throws(()=>validateAcceptanceDocument(missingPositive),/P09/);
