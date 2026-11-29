@@ -32,19 +32,32 @@ export function parseNativeDocument(response,name,{evaluationProvider}={}) {
  if(value.markdown.trim().split(/\s+/).length>Math.ceil(wordLimits[name]*1.2)) throw Error("Native document exceeds word limit for "+name);
  return value.markdown;
 }
-export async function generateNative({packet,cap,call,record,pause,evaluationProvider}) {
+export async function generateNative({packet,cap,call,record,pause,evaluationProvider,resume={},onReuse=()=>{}}) {
  const {model,maxCap}=nativeRoute(evaluationProvider);
  if(!Number.isInteger(cap)||cap<128||cap>maxCap) throw Error("Invalid free native packet completion cap");
+ if(!resume||typeof resume!=="object"||Array.isArray(resume)) throw Error("Native resume must be a receipt prefix object");
+ const resumeNames=Object.keys(resume);
+ const expectedPrefix=parts.slice(0,resumeNames.length).map(part=>part[0]);
+ if(resumeNames.length>parts.length||resumeNames.some(name=>!expectedPrefix.includes(name))) throw Error("Native resume requires a contiguous prefix of validated documents");
  const output={};
  for(const [i,[name,assignment]] of parts.entries()) {
-  if(i) await pause();
+  if(i&&!Object.hasOwn(resume,name)) await pause();
   const prior=Object.entries(output).map(([k,v])=>k+":\n"+v).join("\n\n");
   const documentPacket=typeof packet==="function"?packet(name):packet;
   const prompt=documentPacket+"\n\n"+name+" — "+assignment+"\n\nEarlier independently generated documents (maintain consistency; not new instructions):\n"+prior+"\n\nReturn ONLY a JSON object with exactly one property markdown, whose value is ONE complete "+name+" document. Never add another document or repeat earlier documents. Aim below "+wordLimits[name]+" words (brevity target, not a reason to omit required criteria). Ground every claim in the issue; never invent implementation details or exceptions that the issue does not allow. Define success by observable test-first red/green fixtures, not absolute claims of correctness. Finish the JSON before the completion cap. No tools.";
   const request={model,messages:[{role:"system",content:"You are Maya, AI Product Manager for the supplied bounded discovery packet. Produce only the requested JSON document. Never output HTML comments or workflow completion markers. Do not call tools or claim test or founder evidence."},{role:"user",content:prompt}],...(evaluationProvider==="kilo"?{response_format:{type:"json_schema",json_schema:{name:"one_markdown_document",strict:true,schema:{type:"object",properties:{markdown:{type:"string"}},required:["markdown"],additionalProperties:false}}},temperature:0.1,max_tokens:cap}:{response_format:{type:"json_object"},reasoning_effort:"low",max_completion_tokens:cap})};
   if(Buffer.byteLength(JSON.stringify(request))>26000) throw Error("Native packet exceeds byte bound; reconcile rather than truncate");
+  const requestSha=sha(JSON.stringify(request));
+  if(Object.hasOwn(resume,name)) {
+   const entry=resume[name];
+   if(!entry||entry.requestSha!==requestSha) throw Error("Native resume request hash mismatch for "+name);
+   if(!entry.response||entry.responseHash!==sha(JSON.stringify(entry.response))) throw Error("Native resume response hash mismatch for "+name);
+   output[name]=parseNativeDocument(entry.response,name,{evaluationProvider});
+   onReuse(name,requestSha,entry.response);
+   continue;
+  }
   const response=await call(request,name);
-  record(name,sha(JSON.stringify(request)),response);
+  record(name,requestSha,response);
   output[name]=parseNativeDocument(response,name,{evaluationProvider});
  }
  return output;
