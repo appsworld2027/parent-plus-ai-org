@@ -1,0 +1,62 @@
+name: F010 final candidate Poolside review and receipt diagnosis (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 exact 289-test candidate review and prior receipt diagnosis"
+on:
+  push:
+    branches:
+      - audit/f010-free-alternative-20261129
+    paths:
+      - trial/f010-alt/review-final-poolside.mjs
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: f010-poolside-exact-guard-review-46230022354
+          run-id: 46230022354
+          github-token: ${{ github.token }}
+          path: trial-output/prior-poolside
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: f010-kilo-maya-repair-46229979484
+          run-id: 46229979484
+          github-token: ${{ github.token }}
+          path: trial-output/prior-maya-repair
+      - run: node trial/f010-alt/diagnose-last-receipts.mjs
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8145b1992a10f2703ccb9a9f1ac9f28d4c675a92
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Review exact final green candidate
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+        run: node trial/f010-alt/review-final-poolside.mjs
+      - name: Preserve raw and schema-validated verdict
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-poolside-final-guard-review-${{ github.run_id }}
+          path: trial-output/f010-poolside-final-review
+          if-no-files-found: error
+          retention-days: 14
