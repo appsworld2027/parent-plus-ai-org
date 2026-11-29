@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {applyDevTestPatch,devTestSection,applyDevSectionPatch,devSaveSection,applyDevSavePatch,devCacheSections,applyDevCachePatch} from './dev-test-patch-tool.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {applyDevTestPatch,devTestSection,applyDevSectionPatch,devSaveSection,applyDevSavePatch,devCacheSections,applyDevCachePatch,compileDevCachePlan} from './dev-test-patch-tool.mjs';
 test('precise patch preserves every unrelated assertion',()=>assert.equal(applyDevTestPatch('one\ntwo\nthree',{edits:[{old:'two',new:'corrected'}]}),'one\ncorrected\nthree'));
 test('patch refuses missing/ambiguous spans, empty deletion and schema escape',()=>{
  assert.throws(()=>applyDevTestPatch('a a',{edits:[{old:'a',new:'b'}]}),/not unique/);
@@ -29,4 +29,13 @@ test('two exact cache scopes preserve unrelated code and replace both success wr
  const next=applyDevCachePatch(code,{lookup:'const fingerprint = newer;',store:'tenantData.requestCache.set(requestId, result);'});
  assert.match(next,/const record = x/);assert.equal(next.split('tenantData.requestCache.set(requestId, result);').length,3);
  assert.throws(()=>applyDevCachePatch(code,{lookup:sections.lookup,store:'x();'}),/no-op/);
+});
+
+test('typed cache plan respects selected collision-safe representation and refuses unsafe choices',()=>{
+ const code='const cacheKey = old;\n      if (old) return old;\n\n      const record = x;\n      tenantData.requestCache.set(cacheKey, result);\n      tenantData.requestCache.set(cacheKey, result);';
+ const base={key:'requestId',identity:'jsonTuple',order:'beforeVersion',replay:'clone',store:'successOnly'};
+ const json=compileDevCachePlan(code,base),fields=compileDevCachePlan(code,{...base,identity:'fieldTuple'});
+ assert.match(json,/JSON.stringify/);assert.match(fields,/cached.fingerprint.every/);assert.match(fields,/cloneResult\(cached.result\)/);
+ assert.equal(json.split('tenantData.requestCache.set(requestId, { fingerprint, result });').length,3);
+ for(const bad of [{key:'payload'},{identity:'delimited'},{order:'afterVersion'},{replay:'reference'},{store:'all'},{extra:true}])assert.throws(()=>compileDevCachePlan(code,{...base,...bad}),/unsafe or invalid/);
 });

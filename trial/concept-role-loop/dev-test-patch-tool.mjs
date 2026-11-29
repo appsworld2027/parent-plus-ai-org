@@ -57,3 +57,21 @@ export function applyDevCachePatch(source,value){
  if(code===source||Buffer.byteLength(code)>24000)throw Error('invalid cache patched code');
  return code;
 }
+
+/**
+ * Compile only a model-selected, contract-safe policy for the existing cache spans.
+ * No arbitrary generated JS; the chosen identity representation is preserved.
+ * Reject unsafe choices rather than correcting the model's decisions silently.
+ */
+export function compileDevCachePlan(source,plan){
+ if(!plan||Array.isArray(plan)||Object.keys(plan).sort().join(',')!=='identity,key,order,replay,store'||
+    plan.key!=='requestId'||!['jsonTuple','fieldTuple'].includes(plan.identity)||plan.order!=='beforeVersion'||plan.replay!=='clone'||plan.store!=='successOnly')throw Error('unsafe or invalid typed cache plan');
+ const fingerprint=plan.identity==='jsonTuple'?'JSON.stringify([id, trimmedTitle, expectedVersion])':'[id, trimmedTitle, expectedVersion]';
+ const same=plan.identity==='jsonTuple'?'cached.fingerprint === fingerprint':'cached.fingerprint.length === fingerprint.length && cached.fingerprint.every((entry, index) => entry === fingerprint[index])';
+ return applyDevCachePatch(source,{lookup:`const fingerprint = ${fingerprint};
+      const cached = tenantData.requestCache.get(requestId);
+      if (cached) {
+        if (!(${same})) return { ok: false, code: 'conflict' };
+        return cloneResult(cached.result);
+      }`,store:'tenantData.requestCache.set(requestId, { fingerprint, result });'});
+}
