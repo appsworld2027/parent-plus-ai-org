@@ -1,0 +1,69 @@
+name: F010 schema-bound Maya repair and GLM independent review (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 exact four-document schema repair and GLM reviews"
+on:
+  push:
+    branches:
+      - audit/f010-free-alternative-20261129
+    paths:
+      - trial/f010-alt/kilo-maya-schema.mjs
+permissions:
+  contents: read
+  actions: read
+jobs:
+  discovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: f010-kilo-maya-46229322218
+          run-id: 46229322218
+          github-token: ${{ github.token }}
+          path: trial-output/prior-kilo-maya
+      - name: Schema-constrained exact four-document repair
+        run: node trial/f010-alt/kilo-maya-schema.mjs author
+      - name: Independent GLM document review
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+        run: node trial/f010-alt/kilo-maya-schema.mjs review
+      - name: Preserve exact document results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-kilo-schema-docs-${{ github.run_id }}
+          path: trial-output/f010-kilo-schema-discovery
+          if-no-files-found: warn
+          retention-days: 14
+  independent-code-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8145b1992a10f2703ccb9a9f1ac9f28d4c675a92
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Independently review exact green source with GLM documented mode
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+        run: node trial/f010-alt/review-final-glm.mjs
+      - name: Preserve raw and schema-validated verdict
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-glm-final-guard-review-${{ github.run_id }}
+          path: trial-output/f010-glm-final-review
+          if-no-files-found: error
+          retention-days: 14
