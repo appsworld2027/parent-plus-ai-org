@@ -1,12 +1,13 @@
 {
-  "requestId": "Q012-targeted-repair-20261129-02",
+  "requestId": "Q012-targeted-repair-20261129-03",
   "scope": "isolated-synthetic-evidence-only",
   "sourceRun": 46149021790,
   "sourcePath": "trial/openrouter-exact-review/evidence/arjun-cloud-46149021790/adversarial-author",
   "variant": "adversarial",
   "maxAuthorCalls": 1,
   "maxReviewerCalls": 1,
-  "maxAuthorTokens": 2400,
+  "maxAuthorTokens": 1200,
+  "maxReviewerTokens": 2200,
   "paidFallback": false,
   "productionReady": false
 }
