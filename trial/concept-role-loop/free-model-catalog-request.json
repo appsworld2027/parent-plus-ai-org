@@ -1,0 +1,8 @@
+{
+  "requestId": "free-model-catalog-20261129-01",
+  "scope": "metadata-only",
+  "noInference": true,
+  "paidFallback": false,
+  "productDataUsed": false,
+  "purpose": "Recover current zero-price model catalogue and provider availability after 2026-11-28 quota/timeout failures"
+}
