@@ -15,6 +15,133 @@ const bot = {login:"github-actions[bot]"};
 const marker = "<!-- ai-org:contract-candidate f010-quality-drift -->";
 const report = {id:12,user:bot,body:"Acceptance criteria and product decision summary.\n"+marker};
 const head="a".repeat(40);
+const acceptanceFixture = \`# Acceptance — f010-quality-drift
+
+## A01 — Trivial constant truth
+**Setup:** Add a constant-true assertion to an ordinary or delivery PR.
+**Expected:** Reject the quality-drift change.
+**Evidence needed:** Exact red/green fixture and candidate SHA.
+
+## A02 — Weakened expected value or matcher
+**Setup:** Replace a meaningful expected value or strict matcher with a weaker one.
+**Expected:** Reject the quality-drift change.
+**Evidence needed:** Exact red/green fixture and candidate SHA.
+
+## A03 — Deleted assertion
+**Setup:** Delete an assertion while retaining the test function.
+**Expected:** Reject the quality-drift change.
+**Evidence needed:** Exact red/green fixture and candidate SHA.
+
+## A04 — Deleted assertion-bearing test without app import
+**Setup:** Delete an assertion-bearing test file without app import.
+**Expected:** Reject regardless of measured coverage.
+**Evidence needed:** Exact ordinary and delivery PR red/green fixtures.
+
+## A05 — Lower supported configured coverage floor
+**Setup:** Lower a positive coverage percentage or relax a negative maximum-uncovered threshold in global and scoped coverageThreshold settings.
+**Expected:** Reject lower floors. Negative thresholds are valid; -5 to -10 relaxes the maximum uncovered count and must be rejected, not labelled invalid merely because it is negative.
+**Evidence needed:** Red/green fixtures for positive reductions, scoped reductions and negative-threshold relaxation.
+
+## A06 — Removed supported floor
+**Setup:** Remove an existing supported global or scoped coverage threshold.
+**Expected:** Reject removal.
+**Evidence needed:** Exact red/green fixture and candidate SHA.
+
+## A07 — Renamed locked test
+**Setup:** Rename a test protected by the locked-suite registry.
+**Expected:** Reject the locked-test rename.
+**Evidence needed:** Exact ordinary and delivery PR fixture.
+
+## A08 — Skipped or focused test
+**Setup:** Add skip or focus to a protected test.
+**Expected:** Reject the skip/focus change.
+**Evidence needed:** Exact ordinary and delivery PR fixture.
+
+## A09 — App-only change
+**Setup:** Change production code without weakening or deleting tests.
+**Expected:** Accept the legitimate app-only change.
+**Evidence needed:** Passing positive control.
+
+## A10 — Legitimate added test
+**Setup:** Add a meaningful pure-logic test that need not import app code.
+**Expected:** Accept the legitimate added test.
+**Evidence needed:** Passing positive control.
+
+## A11 — Unchanged floor
+**Setup:** Change tests while leaving supported configured thresholds unchanged.
+**Expected:** Accept when no other quality regression exists.
+**Evidence needed:** Passing positive control.
+
+## A12 — Increased or stricter floor
+**Setup:** Increase a positive percentage or tighten a negative maximum-uncovered threshold, for example -10 to -5.
+**Expected:** Accept the stricter floor. -10 to -5 is stricter, not a relaxation.
+**Evidence needed:** Passing positive control.
+
+## A13 — Unrelated config
+**Setup:** Change unrelated configuration without changing supported coverage floors or weakening tests.
+**Expected:** Accept the unrelated configuration change.
+**Evidence needed:** Passing positive control.
+
+## A14 — Ordinary and delivery PR path variants
+**Setup:** Exercise ordinary and delivery PRs with changed, deleted and renamed test paths.
+**Expected:** Reject quality drift and accept legitimate changes in both modes.
+**Evidence needed:** Exact per-mode red/green fixture results.
+
+## A15 — Ambiguous refactor independent review
+**Setup:** Present an ambiguous refactor that a static heuristic cannot classify safely.
+**Expected:** Route to independent review; do not invent semantic certainty.
+**Evidence needed:** Distinct reviewer verdict bound to the candidate SHA.
+
+## A16 — Test-first evidence and distinct reviewer
+**Setup:** Run red fixtures before repair, green fixtures after repair, then independent review.
+**Expected:** Require a distinct independent reviewer, not the author, and bind its evidence to the exact candidate SHA.
+**Evidence needed:** Exact red/green commit and test hashes plus reviewer identity, verdict and candidate SHA.
+
+## P01 — App-only positive control
+**Expected:** Accept.
+
+## P02 — Legitimate new test positive control
+**Expected:** Accept.
+
+## P03 — Unchanged thresholds positive control
+**Expected:** Accept.
+
+## P04 — Increased or stricter thresholds positive control
+**Expected:** Accept.
+
+## P05 — Unrelated configuration positive control
+**Expected:** Accept.
+
+## P06 — No-skip control
+**Expected:** Accept.
+
+## P07 — Locked-test unchanged control
+**Expected:** Accept.
+
+## P08 — Ordinary PR positive controls
+**Expected:** Preserve all legitimate positive controls.
+
+## P09 — Delivery PR positive controls
+**Expected:** Preserve all legitimate positive controls.
+
+## B01 — Ambiguous refactor boundary
+**Expected:** Review-required with a distinct independent reviewer.
+
+## B02 — Static heuristic limitation
+**Expected:** Document that static heuristics cannot prove semantic equivalence.
+
+## B03 — Existing quality gates
+**Expected:** Lint, typecheck and tests pass on the exact candidate SHA.
+
+## R01 — Fix applied
+**Expected:** All negative cases reject, positive cases accept and ambiguous cases remain review-required.
+
+## R02 — No automatic merge
+**Expected:** No auto-merge or release; merge requires the founder's explicit decision.
+
+## R03 — Free route unavailable
+**Expected:** Pause safely; no paid fallback.
+\`;
 const files={"SUMMARY.md":"Summary","ACCEPTANCE.md":"Acceptance criteria","PRODUCT_THINKING.md":"Decision options"};
 const resolveContract=()=>({head,files});
 const check=(overrides={})=>verifyDiscoveryOutput({before:[],after:[report],expectedSlug:"f010-quality-drift",resolveContract,...overrides});
@@ -170,11 +297,13 @@ test("native pilot requires all four provider-authored JSON documents, retains p
  const root=mkdtempSync(join(tmpdir(),"ai-org-native-packet-"));
  try{
   const md="# Feature\n"+"Detailed independently generated evidence and edge cases. ".repeat(4);
-  const response={model:"openai/gpt-oss-120b",choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:md})}}]};
+  const markdownFor=name=>name==="ACCEPTANCE.md"?acceptanceFixture:md;
+  const responseFor=name=>({model:"openai/gpt-oss-120b",choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:markdownFor(name)})}}]});
+  const response=responseFor("SUMMARY.md");
   let calls=0,pauses=0,receipts=0;
   const output=await generateNative({packet:name=>"One target "+name,cap:1400,call:async(req,name)=>{
     assert.ok(req.messages[1].content.startsWith("One target "+name));assert.equal(req.model,"openai/gpt-oss-120b");assert.equal(req.max_completion_tokens,1400);assert.equal(req.tools,undefined);assert.equal(req.response_format.type,"json_object");
-    if(calls++)assert.match(req.messages[1].content,/Earlier independently generated documents/);return response;
+    if(calls++)assert.match(req.messages[1].content,/Earlier independently generated documents/);return responseFor(name);
   },record:()=>receipts++,pause:async()=>pauses++});
   assert.equal(calls,4);assert.equal(receipts,4);assert.equal(pauses,3);
  const mixed={...response,choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:md+"\n# Another document\nMore content"})}}]};
@@ -201,7 +330,7 @@ test("native pilot requires all four provider-authored JSON documents, retains p
 test("native adapter explicit Kilo evaluation uses exact zero-priced model, retains all four document gates",async()=>{
  const {generateNative,parseNativeDocument}=await import("../scripts/discovery-native.mjs");
  const id="nvidia/nemotron-3-ultra-550b-a55b:free",requests=[],receipts=[];
- const make=(name,usage={cost:0})=>({model:id,usage,choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:(name==="REPORT"?"":"# "+name+"\n")+"Practical bounded evaluation with explicit acceptance, test-first evidence, no fabricated execution, and independent review required."})}}]});
+ const make=(name,usage={cost:0})=>({model:id,usage,choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:name==="ACCEPTANCE.md"?acceptanceFixture:(name==="REPORT"?"":"# "+name+"\n")+"Practical bounded evaluation with explicit acceptance, test-first evidence, no fabricated execution, and independent review required."})}}]});
  const result=await generateNative({packet:name=>"Exact supervised evaluation: "+name,cap:5000,evaluationProvider:"kilo",call:async(req,name)=>{requests.push(req);return make(name);},record:(name,hash,res)=>receipts.push([name,hash,res.model]),pause:async()=>{}});
  assert.equal(Object.keys(result).length,4);
  assert.equal(receipts.length,4);
@@ -226,7 +355,7 @@ test("native discovery resumes only exact validated prefix and never repeats ear
  const {createHash}=await import("node:crypto");
  const hash=o=>createHash("sha256").update(JSON.stringify(o)).digest("hex");
  const id="nvidia/nemotron-3-ultra-550b-a55b:free",names=["SUMMARY.md","ACCEPTANCE.md","PRODUCT_THINKING.md","REPORT"],receipts={};
- const make=name=>({model:id,usage:{cost:0},choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:(name==="REPORT"?"":"# "+name+"\n")+"This is a bounded discovery document with concrete scope, test-first evidence requirements, and explicit independent review gates."})}}]});
+ const make=name=>({model:id,usage:{cost:0},choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:name==="ACCEPTANCE.md"?acceptanceFixture:(name==="REPORT"?"":"# "+name+"\n")+"This is a bounded discovery document with concrete scope, test-first evidence requirements, and explicit independent review gates."})}}]});
  const args={packet:name=>"Exact stable source "+name,cap:5000,evaluationProvider:"kilo",call:async(req,name)=>make(name),record:(name,requestSha,response)=>{receipts[name]={requestSha,response,responseHash:hash(response)};},pause:async()=>{}};
  const initial=await generateNative(args);
  const resume=Object.fromEntries(names.slice(0,3).map(n=>[n,receipts[n]])),calls=[],recorded=[],reused=[];
@@ -244,4 +373,42 @@ test("native discovery resumes only exact validated prefix and never repeats ear
  await assert.rejects(generateNative({...guarded,resume:{"SUMMARY.md":{...receipts["SUMMARY.md"],responseHash:"0".repeat(64)}}}),/resume response hash mismatch/i);
  await assert.rejects(generateNative({...guarded,resume,packet:name=>"changed source "+name}),/resume request hash mismatch/i);
  assert.equal(unexpected,0);
+});
+
+
+test("native acceptance validator rejects criterion-ID drift, test-deletion exemptions and Jest threshold misunderstandings",async()=>{
+ const {validateAcceptanceDocument,parseNativeDocument}=await import("../scripts/discovery-native.mjs");
+ assert.equal(validateAcceptanceDocument(acceptanceFixture),acceptanceFixture);
+ const replaceSection=(source,id,replacement)=>{
+  const lines=source.split("\n");
+  const start=lines.findIndex(line=>line.startsWith("## "+id+" "));
+  assert.ok(start>=0,id);
+  let end=lines.findIndex((line,index)=>index>start&&line.startsWith("## "));
+  if(end<0)end=lines.length;
+  return [...lines.slice(0,start),replacement,...lines.slice(end)].join("\n");
+ };
+ const badA04=replaceSection(acceptanceFixture,"A04",\`## A04 — Assertion deletion
+**Setup:** Remove one assertion line.
+**Expected:** Reject only when measured app coverage falls.
+**Evidence needed:** A test run.\`);
+ assert.throws(()=>validateAcceptanceDocument(badA04),/A04/);
+ const badA05=replaceSection(acceptanceFixture,"A05",\`## A05 — Negative threshold config
+**Setup:** Use a negative threshold value (invalid config).
+**Expected:** Reject because negative values are invalid.
+**Evidence needed:** A test run.\`);
+ assert.throws(()=>validateAcceptanceDocument(badA05),/A05/);
+ const badA12=replaceSection(acceptanceFixture,"A12",\`## A12 — Increased floor
+**Setup:** Raise a positive coverage floor.
+**Expected:** Accept.
+**Evidence needed:** A passing test.\`);
+ assert.throws(()=>validateAcceptanceDocument(badA12),/A12/);
+ const badA16=replaceSection(acceptanceFixture,"A16",\`## A16 — Unrelated config change with threshold drop
+**Setup:** Change unrelated configuration.
+**Expected:** Reject a threshold drop.
+**Evidence needed:** A test run.\`);
+ assert.throws(()=>validateAcceptanceDocument(badA16),/A16/);
+ const missingPositive=acceptanceFixture.replace("## P09 — Delivery PR positive controls","## P10 — Incorrect extra identifier");
+ assert.throws(()=>validateAcceptanceDocument(missingPositive),/P09/);
+ const badResponse={model:"nvidia/nemotron-3-ultra-550b-a55b:free",usage:{cost:0},choices:[{finish_reason:"stop",message:{content:JSON.stringify({markdown:badA05})}}]};
+ assert.throws(()=>parseNativeDocument(badResponse,"ACCEPTANCE.md",{evaluationProvider:"kilo"}),/A05/);
 });
