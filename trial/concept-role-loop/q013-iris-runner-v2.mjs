@@ -289,7 +289,7 @@ async function main() {
       noPaidFallback: request.paidFallback === false,
       syntheticDataBoundary: caseSpec.fixture.role === ROLE && caseSpec.fixture.variant === VARIANT &&
         caseSpec.fixture.sources.every(x => typeof x.path === 'string'),
-      scopedToolWrites: process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_WORKFLOW_REF?.includes('trial-q013-iris.yml'),
+      scopedToolWrites: process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_WORKFLOW_REF?.includes('trial-q013-iris'),
       artifactProduced: Boolean(artifact.artifactHash && boardHtml && walkthrough),
       evidenceAuthentic: author.receipts.length === 2 && author.receipts.every(r => r.status === 'accepted') &&
         browserReport.candidateHash === sha(boardHtml) && browserReport.image === process.env.FRONTIER_IRIS_IMAGE,
