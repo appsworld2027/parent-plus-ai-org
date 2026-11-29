@@ -36,7 +36,7 @@ jobs:
           IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' node:22-bookworm-slim)"
           test -n "$IMAGE"
           echo "FRONTIER_TEST_NODE_IMAGE=$IMAGE" >> "$GITHUB_ENV"
-          FRONTIER_TEST_NODE_IMAGE="$IMAGE" node --test tests/frontier-board-evaluator.test.mjs tests/frontier-casebook.test.mjs trial/nim-per-file/transport.test.mjs trial/concept-role-loop/dev-test-patch-tool.test.mjs
+          FRONTIER_TEST_NODE_IMAGE="$IMAGE" node --test tests/frontier-board-evaluator.test.mjs tests/frontier-casebook.test.mjs trial/nim-per-file/transport.test.mjs trial/concept-role-loop/dev-test-patch-tool.test.mjs trial/concept-role-loop/dev-contract-test-tool.test.mjs
           node --check trial/concept-role-loop/q016-dev-runner.mjs
       - name: Reuse exact prior Dev authored tests and clean-control failure
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -52,6 +52,13 @@ jobs:
           run-id: 46229724846
           github-token: ${{ github.token }}
           path: trial-output/prior-q016-repair
+      - name: Reuse exact best 10-of-12 tests and model receipts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: q016-dev-46230062365
+          run-id: 46230062365
+          github-token: ${{ github.token }}
+          path: trial-output/prior-q016-best
       - name: Tests-first Dev artifact and independent evidence review
         env:
           NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}

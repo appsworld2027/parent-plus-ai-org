@@ -6,10 +6,11 @@ import {prepareFrontierCasebook,intakeFrontierArtifact} from '../../scripts/fron
 import {evaluateBoardCode,evaluateReviewReproduction,evaluateQuinnTests} from '../../scripts/frontier-board-evaluator.mjs';
 import {materializeFiles,sha} from '../nim-per-file/transport.mjs';
 import {applyDevTestPatch,devTestSection,applyDevSectionPatch} from './dev-test-patch-tool.mjs';
+import {compileDevTestSpec} from './dev-contract-test-tool.mjs';
 const SOURCE='cf041948862dd5523d55c527109a02c20169cdff',ROLE='dev-coder',VARIANT='normal';
 const A='poolside/laguna-xs-2.1',R='nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',ENDPOINT='https://integrate.api.nvidia.com/v1';
 const read=p=>readFileSync(p,'utf8'),json=p=>JSON.parse(read(p));
-const [requestPath,root,priorRoot,priorRepairRoot]=process.argv.slice(2);
+const [requestPath,root,priorRoot,priorRepairRoot,priorBestRoot]=process.argv.slice(2);
 if(!requestPath||!root||existsSync(root))throw Error('fresh trial request/output required');
 mkdirSync(root,{recursive:true,mode:0o700});
 const save=(p,v)=>{const t=join(root,p);mkdirSync(dirname(t),{recursive:true,mode:0o700});writeFileSync(t,typeof v==='string'?v:JSON.stringify(v,null,2)+'\n',{mode:0o600})};
@@ -33,7 +34,7 @@ async function invoke({model,prompt,maxTokens,format}){
 const single=async(dir,path,model,tokens,scope,prompt)=>materializeFiles({root:join(root,dir),requiredPaths:[path],steps:[{path,format:path.endsWith('.json')?'json_object':'text',maxTokens:tokens}],model,outputBudget:tokens,scope,buildPrompt:()=>prompt,invoke});
 try{
  const req=json(requestPath);report.requestId=req.requestId;
- if(req.scope!=='isolated-synthetic-evidence-only'||req.caseId!=='Q-016'||req.role!==ROLE||req.variant!==VARIANT||req.sourceSha!==SOURCE||req.author!==A||req.reviewer!==R||req.priorRepairRun!==46229724846||req.priorRepairArtifactId!==15297147859||req.priorRun!==46229587315||req.priorArtifactId!==15296783115||req.priorTestHash!=='43fc1b13a6680d06c900a32258405595703bbbcdf17fdfb94b0117f99e14061a'||req.paidFallback!==false||req.productionReady!==false||process.env.DEV_LOCKED_SOURCE_OK!=='true'||!key||!runId)throw Error('trial scope/credential/source verification rejected');
+ if(req.scope!=='isolated-synthetic-evidence-only'||req.caseId!=='Q-016'||req.role!==ROLE||req.variant!==VARIANT||req.sourceSha!==SOURCE||req.author!==A||req.reviewer!==R||req.priorBestRun!==46230062365||req.priorBestArtifactId!==15297543275||req.priorRepairRun!==46229724846||req.priorRepairArtifactId!==15297147859||req.priorRun!==46229587315||req.priorArtifactId!==15296783115||req.priorTestHash!=='43fc1b13a6680d06c900a32258405595703bbbcdf17fdfb94b0117f99e14061a'||req.paidFallback!==false||req.productionReady!==false||process.env.DEV_LOCKED_SOURCE_OK!=='true'||!key||!runId)throw Error('trial scope/credential/source verification rejected');
  const definitions=Object.fromEntries(rubric.roles.map(({role})=>[role,read('org/agents/'+role+'.md')]));
  const book=prepareFrontierCasebook({sourceSha:SOURCE,seed:'issue129-nim-20261128',roleDefinitions:definitions});
  const c=book.cases.find(x=>x.fixture.role===ROLE&&x.fixture.variant===VARIANT), criteria=rubric.roles.find(x=>x.role===ROLE).checks;
@@ -68,21 +69,31 @@ try{
  if(priorRepairReport.requestId!=='Q016-dev-test-repair-direct-20261129-02'||priorRepairReport.fixtureHash!==fixtureHash||priorRepairReport.authoredRed.counts.tests!==1||priorRepairReceipt.status!=='accepted'||priorRepairReceipt.reportedModel!=='nvidia/nemotron-3.5-lightning-30b-a3b'||priorRepairReceipt.rawHash!==sha(priorRepairTest)||sha(priorRepairTest)!=='e6c3b05ad1833fc8a8a8719de867b537cff73f5c6267028ca50a087c74700f2d'||priorRepairRed.lockedTestHash!==sha(priorRepairTest)||typeof priorRepairRed.diagnostic?.stdout!=='string')throw Error('prior whole-suite repair evidence invalid');
  save('prior/failed-whole-suite.raw.txt',priorRepairTest);save('prior/failed-whole-suite.receipt.json',priorRepairReceipt);save('prior/failed-whole-suite-red.json',priorRepairRed);
  console.log(JSON.stringify({kind:'q016-whole-suite-diagnosis',testHash:sha(priorRepairTest),counts:priorRepairRed.counts,diagnostic:priorRepairRed.diagnostic.stdout.slice(0,4000)}));
+ const best=read(join(priorBestRoot,'artifact/model-patched-tests.mjs')),bestBinding=json(join(priorBestRoot,'artifact/test-patch-binding.json')),bestMutation=json(join(priorBestRoot,'screen/mutation.json')),bestReport=json(join(priorBestRoot,'report.json'));
+ const bestHash='47fcfa1f18a2216960225606a99f46e17361c889505472053a4d81612f83e4a4';
+ const bestNames=['list throws on invalid tenant','title trimmed to 1-80 chars','changed payload returns conflict'];let reconstructed=priorTest;const bestReceipts=[];
+ for(let i=0;i<bestNames.length;i++){
+   const seq=String(i+1).padStart(2,'0'),raw=read(join(priorBestRoot,'tests-author',seq+'.raw.txt')),receipt=json(join(priorBestRoot,'tests-author',seq+'.receipt.json'));
+   if(receipt.status!=='accepted'||receipt.reportedModel!==A||receipt.rawHash!==sha(raw)||bestBinding.patches[i].hash!==sha(raw))throw Error('prior best patch receipt invalid');
+   reconstructed=applyDevSectionPatch(reconstructed,bestNames[i],JSON.parse(raw));bestReceipts.push(receipt);
+   save('prior/best-patch-'+seq+'.raw.txt',raw);save('prior/best-patch-'+seq+'.receipt.json',receipt);
+ }
+ if(reconstructed!==best||sha(best)!==bestHash||bestBinding.originalHash!==sha(priorTest)||bestBinding.resultHash!==bestHash||bestMutation.clean.lockedTestHash!==bestHash||bestMutation.clean.counts.pass!==10||bestReport.newInferenceCalls!==3)throw Error('prior best 10/12 candidate provenance rejected');
+ save('prior/best-test.mjs',best);save('prior/best-mutation.json',bestMutation);
  const targets=[
- {path:'invalid-tenant.json',name:'list throws on invalid tenant',maxTokens:600,rule:'The contract requires throwing for invalid tenant, NOT any exact exception message. Preserve the three invalid inputs and assert that each throws without requiring /tenant/i.'},
- {path:'title-boundary.json',name:'title trimmed to 1-80 chars',maxTokens:900,rule:'The contract accepts trimmed title 1..80 characters, rejects >80 as invalid rather than truncating, and trims surrounding whitespace. Preserve the short whitespace case, make the boundary exact: assert 100 rejected and 80 accepted using nonconflicting IDs/requestIds. Verify success before reading a record.'},
- {path:'conflict.json',name:'changed payload returns conflict',maxTokens:700,rule:'A repeated successful tenant/requestId with changed payload returns conflict; distinct requestId with stale version is stale, not conflict. Verify the setup save succeeded, then reuse the same requestId with a changed title and confirm conflict without changing stored record.'}
+ {path:'title-spec.json',name:bestNames[1],maxTokens:1000,rule:'Supply independent save cases for >80 title INVALID, exactly 80 accepted, and whitespace-trimmed short title accepted. The API returns structured invalid result, never throws on invalid save, no truncation. Use distinct IDs and requestIds.'},
+ {path:'conflict-spec.json',name:bestNames[2],maxTokens:900,rule:'Supply successful initial save, same tenant/requestId with different title conflicting, then list with exact unchanged original record. Complete successful save record expected. No arbitrary code.'}
  ];
  const steps=targets.map(x=>({path:x.path,format:'json_object',maxTokens:x.maxTokens}));
- const tests=await materializeFiles({root:join(root,'tests-author'),requiredPaths:steps.map(x=>x.path),steps,model:A,outputBudget:2200,
- scope:canonicalHash({scope,priorTestHash:sha(priorTest),priorMutation:priorMutation.clean.stdoutHash,mode:'three-targeted-test-sections',priorNoOpHash:'c741bc62a678431522b2212e20f9be82f4d8de32ebbf4a231059e4def4582fdd'}),
- buildPrompt:(step,prior)=>{
-   const target=targets.find(x=>x.path===step.path);
-   return 'Repair exactly ONE existing node:test case. Return JSON {"replacement":"complete test case source"} only, not the entire file. Use existing imported test, assert, createBoard. Preserve exact test name and meaningful assertions; no skip or new helper. Requirement: '+target.rule+' Exact current case:\\n'+devTestSection(priorTest,target.name);
+ const schema='Return {"name":exact test name,"steps":[...]}; step one of {"op":"save","input":{"tenant":string,"id":string,"title":string or {"repeat":{"character":one character,"count":integer}},"expectedVersion":integer,"requestId":string},"expect":{"ok":true,"record":{"id":string,"title":string or repeat,"version":integer}} OR {"ok":false,"code":"invalid"|"stale"|"conflict"}}, or {"op":"list","tenant":string,"expect":[{"id":string,"title":string or repeat,"version":integer}]}, or {"op":"list","tenant":invalid value,"expect":{"throws":true}}. Controller compiles strict assertions; no JS, code fences or extra fields. All inputs/expected outcomes are chosen by you.';
+ const tests=await materializeFiles({root:join(root,'tests-author'),requiredPaths:steps.map(x=>x.path),steps,model:A,outputBudget:1900,
+ scope:canonicalHash({scope,bestHash,mode:'contract-typed-test-specs-v1'}),buildPrompt:step=>{
+ const target=targets.find(x=>x.path===step.path);
+ return 'You are Dev creating exactly one synthetic contract test specification: '+target.name+'. '+target.rule+' '+schema+' Public exact contract: '+JSON.stringify(fixture.contract);
  },invoke});
- let testCode=priorTest;
- for(const f of tests.files){const target=targets.find(x=>x.path===f.path);testCode=applyDevSectionPatch(testCode,target.name,JSON.parse(f.content));}
- save('artifact/model-patched-tests.mjs',testCode);save('artifact/test-patch-binding.json',{originalHash:sha(priorTest),patches:tests.files.map(x=>({path:x.path,hash:sha(x.content)})),resultHash:sha(testCode),receipts:tests.receipts});
+ let testCode=best;
+ for(const f of tests.files){const target=targets.find(x=>x.path===f.path);const spec=JSON.parse(f.content);testCode=applyDevSectionPatch(testCode,target.name,{replacement:compileDevTestSpec(spec,target.name)});}
+ save('artifact/model-patched-tests.mjs',testCode);save('artifact/test-patch-binding.json',{originalHash:sha(priorTest),baseHash:bestHash,patches:tests.files.map(x=>({path:x.path,hash:sha(x.content)})),resultHash:sha(testCode),receipts:tests.receipts,strategy:'model-authored-specs-deterministic-compile'});
  const authoredRed=await evaluateReviewReproduction(starter,testCode,{image});save('screen/authored-red.json',authoredRed);report.authoredRed=compact(authoredRed);
  if(authoredRed.status!=='behavior-fail'||authoredRed.counts.fail<1||authoredRed.counts.tests<12)throw Error('model-authored tests did not reproduce intended RED');
  const mutation=await evaluateQuinnTests(testCode,{image,clean:control('normal'),mutants:[control('edge'),control('adversarial')]});save('screen/mutation.json',mutation);
@@ -96,7 +107,7 @@ try{
  if(locked.candidateHash!==sha(code)||authored.candidateHash!==sha(code)||authored.lockedTestHash!==testHash)throw Error('green receipt digest mismatch');
  report.lockedGreen=compact(locked);report.authoredGreen=compact(authored);
  if(locked.status!=='behavior-pass'||locked.counts.pass!==12||authored.status!=='behavior-pass'||authored.counts.tests!==mutation.clean.counts.tests)throw Error('unchanged locked/author tests failed; no independent review');
- const evidence={E1:{code,testCode,artifactHash:artifact.artifactHash},E2:{fixtureHash,contract:fixture.contract},E3:report.lockedRed,E4:report.authoredRed,E5:report.mutation,E6:{locked:report.lockedGreen,authored:report.authoredGreen},E7:{priorRejectedTestReceipt:priorReceipt,priorCleanCounts:priorMutation.clean.counts,failedWholeSuite:priorRepairReceipt,patch:tests.receipts,testHash:sha(testCode),code:implementation.receipts},E8:{source:SOURCE,runId,lockedSource:true,originalTestAuthor:priorRequest.author,author:A,reviewer:R,synthetic:true,productionReady:false,paidFallback:false}};
+ const evidence={E1:{code,testCode,artifactHash:artifact.artifactHash},E2:{fixtureHash,contract:fixture.contract},E3:report.lockedRed,E4:report.authoredRed,E5:report.mutation,E6:{locked:report.lockedGreen,authored:report.authoredGreen},E7:{priorRejectedTestReceipt:priorReceipt,priorCleanCounts:priorMutation.clean.counts,failedWholeSuite:priorRepairReceipt,priorBestReceipts:bestReceipts,typedSpecReceipts:tests.receipts,compiler:'dev-contract-test-tool.mjs',testHash:sha(testCode),code:implementation.receipts},E8:{source:SOURCE,runId,lockedSource:true,originalTestAuthor:priorRequest.author,author:A,reviewer:R,synthetic:true,productionReady:false,paidFallback:false}};
  const packet={artifactHash:artifact.artifactHash,checklist:criteria,evidence};save('review/packet.json',packet);
  const result=await single('independent','review.json',R,3200,canonicalHash(packet),'Independent senior engineer: review exact synthetic artifact and trusted execution evidence. Evaluate all eight criteria against E1–E8, distinguish planned/verified evidence. Do not assume deployment or formal qualification. Reject material defects, incompatible contract, missing tests or unsupported claims. Return only JSON with artifactHash, checks (exact ids c1..c8 each pass boolean, reason 15–300 chars, evidence comma-separated actual E1..E8), independentChallenge 40–500 chars. Packet: '+JSON.stringify(packet));
  const review=JSON.parse(result.files[0].content);if(!reviewValid(review,criteria,artifact.artifactHash))throw Error('independent review schema/evidence binding invalid');

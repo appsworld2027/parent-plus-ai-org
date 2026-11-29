@@ -1,5 +1,5 @@
 {
-  "requestId": "Q016-dev-three-targeted-one-test-sections-20261129-04",
+  "requestId": "Q016-dev-typed-contract-test-compiler-20261129-05",
   "scope": "isolated-synthetic-evidence-only",
   "caseId": "Q-016",
   "role": "dev-coder",
@@ -13,5 +13,7 @@
   "priorArtifactId": 15296783115,
   "priorTestHash": "43fc1b13a6680d06c900a32258405595703bbbcdf17fdfb94b0117f99e14061a",
   "priorRepairRun": 46229724846,
-  "priorRepairArtifactId": 15297147859
+  "priorRepairArtifactId": 15297147859,
+  "priorBestRun": 46230062365,
+  "priorBestArtifactId": 15297543275
 }
