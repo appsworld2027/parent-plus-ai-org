@@ -73,7 +73,7 @@ export function validateAcceptanceDocument(markdown) {
   if(!/accept|reject|control/i.test(acceptanceItem(markdown,id))) throw Error(id+" must define a positive control");
  }
  const b01=acceptanceItem(markdown,"B01");
- if(!/missing config/i.test(b01)||!/not configured/i.test(b01)) throw Error("B01 must cover missing threshold configuration without crashing");
+ if(!/missing.{0,30}config/i.test(b01)||!/not configured/i.test(b01)) throw Error("B01 must cover missing threshold configuration without crashing");
  const b02=acceptanceItem(markdown,"B02");
  if(!/syntax error/i.test(b02)||!/parse-error/i.test(b02)) throw Error("B02 must cover syntax-error evidence from static parsing");
  const b03=acceptanceItem(markdown,"B03");
