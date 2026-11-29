@@ -295,6 +295,22 @@ test("compact discovery packet retains authoritative task, pinned method, templa
 
 });
 
+test("REPORT validator rejects false test-evidence claims and requires pending execution status",async()=>{
+ const {validateReportDocument}=await import("../scripts/discovery-native.mjs");
+ const good=[
+  "- **Problem**: Contract-lock can allow quality drift.",
+  "- **Recommendation**: Add bounded static checks and preserve positive controls.",
+  "- **Evidence**: No acceptance scenarios or implementation tests were executed; all A/P/B/R evidence remains pending; no implementation candidate exists.",
+  "- **Tradeoff**: Ambiguous refactors still need independent review.",
+  "- **Founder decision**: None for routine internal remediation."
+ ].join("\n");
+ assert.equal(validateReportDocument(good),good);
+ const falseEvidence=good.replace("No acceptance scenarios or implementation tests were executed; all A/P/B/R evidence remains pending; no implementation candidate exists.","Test receipts for P01–P09 show all positive scenarios passed.");
+ assert.throws(()=>validateReportDocument(falseEvidence),/no acceptance scenarios or implementation tests were executed/);
+ const missingCandidate=good.replace("; no implementation candidate exists","");
+ assert.throws(()=>validateReportDocument(missingCandidate),/no implementation candidate exists/);
+});
+
 test("native pilot requires all four provider-authored JSON documents, retains prior content and never accepts truncation or tool calls",async()=>{
  const {generateNative,parseNativeDocument,persistNative}=await import("../scripts/discovery-native.mjs");
  const root=mkdtempSync(join(tmpdir(),"ai-org-native-packet-"));
