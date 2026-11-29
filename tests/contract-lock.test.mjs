@@ -289,3 +289,20 @@ const reviewProbes = [
 for(const delivery of [false,true]) for(const probe of reviewProbes) {
   test("F010 independent reviewer witness "+(delivery?"delivery":"ordinary")+": "+probe.name,t=>driftProbe(t,{...probe,delivery}));
 }
+
+
+// Regression boundary: keywords can also be object property names.
+const propertyIn = "const obj = {in: 2};\nassert.equal(obj.in / 2, 1);\n";
+const propertyReturn = "const obj = {return: 2};\nassert.equal(obj.return / 2, 1);\n";
+const regexOr = "const actual = '';\nassert.ok(actual || /[)]/.test(')'));\n";
+const regexTernary = "const actual = ')';\nassert.ok(actual ? /[)]/.test(actual) : false);\n";
+const boundaryProbes=[
+  {name:"remove assertion with keyword-property division in",prepare:({put})=>put(sample,propertyIn),mutate:({put})=>put(sample,"const obj = {in: 2};\n"),ok:false,diagnostic:sample},
+  {name:"remove assertion with keyword-property division return",prepare:({put})=>put(sample,propertyReturn),mutate:({put})=>put(sample,"const obj = {return: 2};\n"),ok:false,diagnostic:sample},
+  {name:"property division whitespace-only positive",prepare:({put})=>put(sample,propertyIn),mutate:({put})=>put(sample,propertyIn.replace("obj.in / 2","obj.in/2")),ok:true},
+  {name:"remove assertion with logical-OR regex",prepare:({put})=>put(sample,regexOr),mutate:({put})=>put(sample,"const actual = '';\n"),ok:false,diagnostic:sample},
+  {name:"remove assertion with ternary regex",prepare:({put})=>put(sample,regexTernary),mutate:({put})=>put(sample,"const actual = ')';\n"),ok:false,diagnostic:sample},
+];
+for(const delivery of [false,true])for(const probe of boundaryProbes){
+  test("F010 independent lexical boundary "+(delivery?"delivery":"ordinary")+": "+probe.name,t=>driftProbe(t,{...probe,delivery}));
+}
