@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {discoveryPacket} from '../../source/scripts/discovery-packet.mjs';
 import {generateNative} from '../../source/scripts/discovery-native.mjs';
-const exact='925afc02f12554d7e4b5765786510ded70717060',model='nvidia/nemotron-3-ultra-550b-a55b:free',endpoint='https://ai-gateway.kilo.ai/api/v1',out='trial-output/f010-existing-native-kilo',sha=s=>createHash('sha256').update(s).digest('hex');
+const exact='84af099ede7797e54a4d0d82c2e095bb8998a887',model='nvidia/nemotron-3-ultra-550b-a55b:free',endpoint='https://ai-gateway.kilo.ai/api/v1',out='trial-output/f010-existing-native-kilo',sha=s=>createHash('sha256').update(s).digest('hex');
 mkdirSync(out,{recursive:true});const save=(n,v)=>writeFileSync(out+'/'+n,typeof v==='string'?v:JSON.stringify(v,null,2)+'\n',{flag:'wx'});
 const report={scope:'supervised live existing discoveryPacket and generateNative on actual F010 task; no CLI main invocation, commit, publication, or stage transition',exact,model,paidFallback:false,stageAdvanced:false,providerCalls:0};
 try{
