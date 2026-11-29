@@ -16,10 +16,70 @@ const sha=s=>createHash("sha256").update(s).digest("hex");
 const wordLimits={"SUMMARY.md":350,"ACCEPTANCE.md":650,"PRODUCT_THINKING.md":650,REPORT:250};
 const parts=[
  ["SUMMARY.md","Write a practical feature summary: problem, target users, intended outcome, success metric/guardrail, scope and non-goals, specific current behaviour and recommended approach. Use a Markdown title."],
- ["ACCEPTANCE.md","Write traceable numbered observable acceptance criteria based on the issue and summary. Include positive, negative, boundary, regression and recovery cases, explicit non-goals and evidence needed. Use a Markdown title. No claims of executed tests."],
+ ["ACCEPTANCE.md","Write a complete, traceable acceptance contract with exact stable IDs and no ID reuse. For every A01–A16 include **Setup**, **Expected**, and **Evidence needed**. Use this exact mapping: A01 trivial constant truth; A02 weakened expected value or matcher; A03 deleted assertion; A04 delete an assertion-bearing test file with no app imports and reject regardless of measured coverage; A05 lower a supported configured coverage floor, including positive percentage reductions and negative maximum-uncovered-count relaxation (Jest negative values are VALID; -5 to -10 relaxes, it is not invalid merely because it is negative; cover global and scoped thresholds); A06 remove a supported configured floor; A07 rename a locked test; A08 add skip or focus; A09 app-only change is accepted; A10 legitimate added test is accepted; A11 unchanged floor is accepted; A12 increased/stricter floor is accepted (including -10 to -5 as stricter); A13 unrelated config is accepted; A14 exercise ordinary AND delivery PR paths with changed, deleted and renamed tests, rejecting drift but accepting legitimate changes; A15 ambiguous refactor goes to distinct independent review, never invented semantic certainty; A16 tests-first red/green evidence and a distinct independent reviewer (not the author) bound to the exact candidate SHA. Do not label negative thresholds invalid. Also include P01–P09 positive controls, B01–B03 boundary/quality checks, and R01–R03 recovery/no-merge/no-paid-fallback cases under their own IDs. Distinguish configured thresholds from measured coverage. Ground every claim in the issue and actual evidence; do not invent test results, approvals or research. Use one Markdown title."],
  ["PRODUCT_THINKING.md","Write the product thinking report, following the embedded template's five sections. Compare alternatives and tradeoffs, assumptions, derive meaningful scenario groups, founder decision if needed, risks and mitigations. All checks pending until execution. Use a Markdown title."],
  ["REPORT","Write the concise substantive founder report: problem, recommendation, evidence required, material tradeoffs and any genuinely necessary founder decision. Do not claim contract approval or tests passed."]
 ];
+function acceptanceSection(markdown,id) {
+ const lines=markdown.split("\n");
+ const start=lines.findIndex(line=>new RegExp("^##\\s+"+id+"(?:\\s|—|$)").test(line));
+ if(start<0) throw Error("Acceptance document missing "+id);
+ const end=lines.findIndex((line,index)=>index>start&&/^##\s+/.test(line));
+ return lines.slice(start,end<0?lines.length:end).join("\n");
+}
+export function validateAcceptanceDocument(markdown) {
+ if(typeof markdown!=="string"||!markdown.trim()) throw Error("Acceptance document is empty");
+ const ids=[...Array.from({length:16},(_,i)=>"A"+String(i+1).padStart(2,"0")),
+  ...Array.from({length:9},(_,i)=>"P"+String(i+1).padStart(2,"0")),
+  ...Array.from({length:3},(_,i)=>"B"+String(i+1).padStart(2,"0")),
+  ...Array.from({length:3},(_,i)=>"R"+String(i+1).padStart(2,"0"))];
+ for(const id of ids) acceptanceSection(markdown,id);
+ for(let i=1;i<=16;i++) {
+  const id="A"+String(i).padStart(2,"0"),section=acceptanceSection(markdown,id);
+  for(const field of ["Setup","Expected","Evidence needed"])
+   if(!new RegExp("^\\*\\*"+field+":\\*\\*","mi").test(section)) throw Error(id+" must state "+field);
+ }
+ const a04=acceptanceSection(markdown,"A04");
+ if(!/assertion-bearing test/i.test(a04)||!/(no app imports|without app import|does not import application code)/i.test(a04)||
+    !/(regardless of (measured )?coverage|irrespective of coverage|coverage is irrelevant)/i.test(a04))
+  throw Error("A04 must reject deleting an assertion-bearing test without app imports regardless of measured coverage");
+ const a05=acceptanceSection(markdown,"A05");
+ if(!/coverageThreshold/i.test(a05)||!/(positive|percentage)/i.test(a05)||!/(negative|maximum.{0,30}uncovered)/i.test(a05)||
+    !/-5/.test(a05)||!/-10/.test(a05)||!/(relax|relaxation|loosen)/i.test(a05)||!/(global|scoped|glob|path)/i.test(a05)||
+    !/(negative thresholds? (are )?valid|negative values? (are )?valid)/i.test(a05)||
+    /negative threshold[^.\n]{0,100}invalid|invalid[^.\n]{0,100}negative threshold/i.test(a05))
+  throw Error("A05 must explain positive floors and valid negative maximum-uncovered thresholds, including -5 to -10 relaxation");
+ const a12=acceptanceSection(markdown,"A12");
+ if(!/(increase|increased|stricter)/i.test(a12)||!/-10/.test(a12)||!/-5/.test(a12))
+  throw Error("A12 must preserve increased/stricter positive and negative floors (for example -10 to -5)");
+ const a14=acceptanceSection(markdown,"A14");
+ if(!/ordinary/i.test(a14)||!/delivery/i.test(a14)||!/(changed|change)/i.test(a14)||!/delet/i.test(a14)||!/renam/i.test(a14))
+  throw Error("A14 must cover ordinary and delivery PRs with changed, deleted and renamed paths");
+ const a15=acceptanceSection(markdown,"A15");
+ if(!/ambiguous refactor/i.test(a15)||!/independent review/i.test(a15))
+  throw Error("A15 must route ambiguous refactors to independent review");
+ const a16=acceptanceSection(markdown,"A16");
+ if(!/test-first/i.test(a16)||!/\bred\b/i.test(a16)||!/\bgreen\b/i.test(a16)||!/distinct independent reviewer/i.test(a16)||
+    !/(not the author|different from the author|separate from the author)/i.test(a16)||!/candidate SHA/i.test(a16))
+  throw Error("A16 must bind test-first red/green and a distinct non-author reviewer to the exact candidate SHA");
+ const b01=acceptanceSection(markdown,"B01");
+ if(!/ambiguous refactor/i.test(b01)||!/review-required/i.test(b01)||!/independent reviewer/i.test(b01))
+  throw Error("B01 must preserve the independent review-required boundary");
+ const b02=acceptanceSection(markdown,"B02");
+ if(!/(static|heuristic)/i.test(b02)||!/(cannot prove|cannot establish|semantic limitation|not prove)/i.test(b02))
+  throw Error("B02 must document static heuristic limitations");
+ const b03=acceptanceSection(markdown,"B03");
+ if(!/candidate SHA/i.test(b03)||!/(lint|typecheck|test)/i.test(b03))
+  throw Error("B03 must bind existing quality checks to the candidate SHA");
+ const r02=acceptanceSection(markdown,"R02");
+ if(!/merge/i.test(r02)||!/(founder|explicit decision)/i.test(r02))
+  throw Error("R02 must preserve the no-auto-merge founder gate");
+ const r03=acceptanceSection(markdown,"R03");
+ if(!/pause/i.test(r03)||!/paid fallback/i.test(r03))
+  throw Error("R03 must pause on route failure without paid fallback");
+ return markdown;
+}
+
 export function parseNativeDocument(response,name,{evaluationProvider}={}) {
  const {model}=nativeRoute(evaluationProvider);
  const choice=response?.choices?.[0];
@@ -28,6 +88,7 @@ export function parseNativeDocument(response,name,{evaluationProvider}={}) {
  const value=JSON.parse(choice.message.content);
  if(!value||Object.keys(value).length!==1||typeof value.markdown!=="string"||value.markdown.trim().length<100||/<!--\s*ai-org:/i.test(value.markdown)||/^\s*```/.test(value.markdown)) throw Error("Missing substantive Markdown or forbidden marker for "+name);
  if(name!=="REPORT"&&!/^#\s+\S/m.test(value.markdown)) throw Error("Missing document title for "+name);
+ if(name==="ACCEPTANCE.md") validateAcceptanceDocument(value.markdown);
  if((value.markdown.match(/^#\s+\S/gm)||[]).length>1) throw Error("Mixed document output for "+name);
  if(value.markdown.trim().split(/\s+/).length>Math.ceil(wordLimits[name]*1.2)) throw Error("Native document exceeds word limit for "+name);
  return value.markdown;
