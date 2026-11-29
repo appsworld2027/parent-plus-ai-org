@@ -1,0 +1,37 @@
+name: F010 recover final approved document evidence without inference (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 durable exact final approved discovery document recovery"
+on:
+  push:
+    branches: [audit/f010-free-alternative-20261129]
+    paths: [.github/workflows/trial-f010-persist-final-doc-evidence.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: f010-final-candidate-docs-46233264217
+          run-id: 46233264217
+          github-token: ${{ github.token }}
+          path: exact-evidence
+      - name: Verify exact hashes and expose only final documents and verdict
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const read=n=>readFileSync('exact-evidence/'+n,'utf8'),sha=s=>createHash('sha256').update(s).digest('hex');
+          const m=JSON.parse(read('manifest.json')),review=JSON.parse(read('REVIEW.json'));
+          if(m.artifactHash!=='9132e222a897e87a5a17008856f52d68f74f625ba0b66495efa106edeee0c038'||sha(JSON.stringify(m.manifest))!==m.artifactHash||review.artifactHash!==m.artifactHash||review.verdict!=='APPROVE'||review.checks.filter(c=>c.pass).length!==16)throw Error('exact manifest or review mismatch');
+          const names=['ACCEPTANCE.md','SUMMARY.md','PRODUCT_THINKING.md','REPORT.md'];
+          for(const n of names)if(sha(read(n))!==m.manifest[n])throw Error('document hash mismatch');
+          for(const n of [...names,'manifest.json','REVIEW.json','edit-lineage.json','targeted-repair-receipt.json','review-receipt.json','review-format.json']) {
+            const content=read(n);
+            if(content.length>15000)throw Error('oversized evidence');
+            console.log('EVIDENCE_DOC '+JSON.stringify({name:n,sha256:sha(content),content}));
+          }
+          console.log('VERIFIED exact final documents/reviewer verdict only; no model inference');
+          NODE
