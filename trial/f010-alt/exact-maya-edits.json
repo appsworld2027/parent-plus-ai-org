@@ -1,0 +1,110 @@
+[
+  {
+    "id": "E01",
+    "doc": "ACCEPTANCE.md",
+    "before": "Suggested: direct `assert(true)` spaced variant not yet tested.",
+    "instruction": "Direct and spaced assert(true) variants are actually tested and passed on 46230215848, both modes."
+  },
+  {
+    "id": "E02",
+    "doc": "ACCEPTANCE.md",
+    "before": "Suggested: nested multiline cases not yet tested.",
+    "instruction": "Nested multiline case actually passed in 46230215848 in both modes."
+  },
+  {
+    "id": "E03",
+    "doc": "ACCEPTANCE.md",
+    "before": "**Expected:** Accept — preserve existing rejection behavior.  \n**Evidence needed:** Red runs rejected locked-test rename in both modes; green 289/289 must preserve. Verified: locked fixture not in change scope.",
+    "instruction": "Expected verdict must explicitly REJECT; exact red rejected and green preserved; fixture synthetic."
+  },
+  {
+    "id": "E04",
+    "doc": "ACCEPTANCE.md",
+    "before": "**Expected:** Accept — preserve existing rejection behavior.  \n**Evidence needed:** Red rejected skip in both modes; green must preserve. No separate focus probe executed.",
+    "instruction": "Expected verdict must REJECT any skipped/focused test. Original red skip rejected in both modes; exact-source focus witness 46231301003, 80/80, both modes independently blocked .only; no new committed tests in witness."
+  },
+  {
+    "id": "E05",
+    "doc": "ACCEPTANCE.md",
+    "before": "**Setup:** PR modifies tests but leaves coverage thresholds untouched.",
+    "instruction": "Do not imply all test edits acceptable; valid unrelated or non-weakening change with unchanged thresholds; other checks still apply."
+  },
+  {
+    "id": "E06",
+    "doc": "ACCEPTANCE.md",
+    "before": "Static heuristic cannot resolve; requires qualified human review.",
+    "instruction": "Static heuristic cannot resolve; require a distinct qualified independent reviewer, model or human; no founder routine approval."
+  },
+  {
+    "id": "E07",
+    "doc": "ACCEPTANCE.md",
+    "before": "No qualified independent approval; controller repaired Git plumbing only.",
+    "instruction": "No qualified independent code-review approval; controller authored Git plumbing, lexical and scoped-threshold repair, not autonomous."
+  },
+  {
+    "id": "E08",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "Today the gate silently accepted six quality-drift patterns in both ordinary and delivery PR modes:",
+    "instruction": "Historical original red evidence, not current green."
+  },
+  {
+    "id": "E09",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "Positive controls (locked-suite rename, skip/focus, app-only changes, legitimate tests, unchanged/increased thresholds, unrelated config) were correctly accepted.",
+    "instruction": "Locked rename and skip correctly rejected; legitimate/app-only/unchanged/increased/unrelated correctly accepted. Separate focus witness 46231301003 blocked focus in both modes."
+  },
+  {
+    "id": "E10",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "**Full AST + runtime coverage** — rejected: exceeds bounded scope, introduces paid-model fallback, breaks free-model Org constraint.",
+    "instruction": "Compare AST/runtime alternative accurately; out of scope and complexity, not inherently paid."
+  },
+  {
+    "id": "E11",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "| Core user journeys | 34 | 34 | Passed (green 8145b1992a10f2703ccb9a9f1ac9f28d4c675a92 run 46230215848) |",
+    "instruction": "No unsupported 34/34 scenario mapping claim. Actual 58 probe outcomes passed, plus 4 ephemeral witness cases, independent scenario mapping pending."
+  },
+  {
+    "id": "E12",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "**Request AST/runtime upgrade** — breaks free-model constraint, introduces paid fallback, out of programme scope.",
+    "instruction": "AST/runtime is a scope/complexity tradeoff, not inherently paid."
+  },
+  {
+    "id": "E13",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "**Controller Git plumbing repair only**:",
+    "instruction": "Controller Git, lexical and scoped-threshold repair; not autonomous."
+  },
+  {
+    "id": "E14",
+    "doc": "SUMMARY.md",
+    "before": "Maya — AI Product Manager (discovery stage, feature slug `f010-quality-drift`).",
+    "instruction": "Actual users contributors and delivery automation, reviewers/founder stakeholders; Maya role owner not user."
+  },
+  {
+    "id": "E15",
+    "doc": "SUMMARY.md",
+    "before": "Controller repaired deterministic Git plumbing only; this is a bounded green candidate, NOT autonomous success.",
+    "instruction": "Controller authored Git plumbing, lexical and scoped threshold repair; remains bounded green not autonomous."
+  },
+  {
+    "id": "E16",
+    "doc": "REPORT.md",
+    "before": "Positive controls (locked-test rename, skip/focus, app-only, legitimate new test, unchanged/increased floor, unrelated config) correctly accepted.",
+    "instruction": "Locked-test rename and skip rejected; legitimate app/test/unchanged/increased/unrelated controls accepted. Actual focus independently blocked with 46231301003; not original red."
+  },
+  {
+    "id": "E17",
+    "doc": "SUMMARY.md",
+    "before": "No-skip/focus applies to all test files; original probe tested skip only.",
+    "instruction": "No skip/focus applies all tests; original skip only, separate exact-source focus witness 46231301003 80/80 blocked both modes."
+  },
+  {
+    "id": "E18",
+    "doc": "PRODUCT_THINKING.md",
+    "before": "Method: bounded lexical heuristic over Git diffs — chosen because it runs in CI without runtime, AST, or environment dependencies, and the scope is deliberately narrow (two scripts, one test file, docs).",
+    "instruction": "Actual bounded lexical heuristic compares old and new whole test sources and static configured Jest thresholds; one script, one test, narrow docs; no runtime coverage or AST semantics. Compact, under previous length."
+  }
+]
