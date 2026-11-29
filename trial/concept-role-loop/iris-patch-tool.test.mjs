@@ -15,3 +15,11 @@ test('refuses incomplete, ambiguous or out-of-bound patches',()=>{
  assert.throws(()=>applyIrisPatch(html,'ui',{...ui,updateSaveBtn:'function updateSaveBtn(){}</script>'}),/script boundary/);
  assert.throws(()=>irisPatchSections(html+'\n'+ui.statusMarkup,'ui'),/ambiguous/);
 });
+
+test('single-function patches isolate sequential repairs and reject extra fields',()=>{
+ const a=applyIrisPatch(html,'button',{updateSaveBtn:'function updateSaveBtn() { x(); }'});
+ const b=applyIrisPatch(a,'load',{loadReminders:'async function loadReminders() { y(); }'});
+ const c=applyIrisPatch(b,'save',{saveReminder:'async function saveReminder() { z(); }'});
+ assert.match(c,/function updateSaveBtn\(\) \{ x\(\); \}/);assert.match(c,/async function loadReminders\(\) \{ y\(\); \}/);assert.match(c,/async function saveReminder\(\) \{ z\(\); \}/);
+ assert.throws(()=>applyIrisPatch(html,'button',{updateSaveBtn:'function updateSaveBtn(){}',saveReminder:'x'}),/exact patch/);
+});

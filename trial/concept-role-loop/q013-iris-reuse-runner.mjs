@@ -9,7 +9,11 @@ import { prepareFrontierCasebook, intakeFrontierArtifact } from '../../scripts/f
 const NVIDIA_ENDPOINT = 'https://integrate.api.nvidia.com/v1';
 const PRIMARY_AUTHOR = 'nvidia/nemotron-3-ultra-550b-a55b';
 const FALLBACK_AUTHOR = 'deepseek-ai/deepseek-v4-flash';
-const PATCH_MODELS = ['poolside/laguna-xs-2.1','mistralai/mistral-large-4-1t-a52b'];
+const PATCH_MODELS = ['nvidia/nemotron-3.5-lightning-30b-a3b','poolside/laguna-xs-2.1'];
+const BASELINE_MODEL='poolside/laguna-xs-2.1';
+const BASELINE_HASH='5c1c19f9c5d4570cbb811ebec2946f5c277d0c5046d5ab1cfead6f7e896b7a70';
+const BASELINE_RUN=46228150436;
+const BASELINE_SCOPE='5eee6b35fa11a0b7c7c63ecd262267d18071229c6329326f5e6cd0abd1e76ecc';
 const REVIEWER_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
 const CASEBOOK_SOURCE_SHA = 'cf041948862dd5523d55c527109a02c20169cdff';
 const PINNED_EVALUATOR_COMMIT = '8301d3e7ecb507764acb0225df349506aaa8e7ef';
@@ -164,6 +168,7 @@ async function main() {
   const requestPath = process.argv[2] || 'trial/concept-role-loop/q013-iris-reuse-request.json';
   const outputRoot = process.argv[3] || 'trial-output/q013-iris-reuse';
   const priorRoot = process.argv[4] || 'trial-output/prior-q013';
+  const baselineRoot = process.argv[5] || 'trial-output/prior-q013-partial';
   if (existsSync(outputRoot)) throw new Error('fresh output root required');
   mkdirSync(outputRoot, { recursive: true, mode: 0o700 });
   let report = {
@@ -175,7 +180,7 @@ async function main() {
     originalAuthorModel: PRIMARY_AUTHOR,
     reviewerModel: REVIEWER_MODEL,
     newInferenceCalls: 0,
-    totalInferenceCalls: 2,
+    totalInferenceCalls: 5,
     score: 0,
     eligible: false,
     qualification: false,
@@ -192,13 +197,14 @@ async function main() {
         request.variant !== VARIANT ||
         request.priorRun !== PRIOR_RUN ||
         request.priorArtifactId !== 15293197283 ||
+        request.partialRun !== BASELINE_RUN || request.partialArtifactId !== 15296553002 || request.partialHash !== BASELINE_HASH ||
         request.casebookSourceSha !== CASEBOOK_SOURCE_SHA ||
         request.evaluatorCommit !== PINNED_EVALUATOR_COMMIT ||
         request.primaryAuthorModel !== PRIMARY_AUTHOR ||
         request.fallbackAuthorModel !== FALLBACK_AUTHOR ||
         request.reviewerModel !== REVIEWER_MODEL ||
         JSON.stringify(request.patchAuthorModels) !== JSON.stringify(PATCH_MODELS) ||
-        request.maxRepairTokens !== 3600 ||
+        request.maxRepairTokens !== 5200 ||
         request.maxWalkthroughTokens !== 1800 ||
         request.maxReviewerTokens !== 3200 ||
         request.paidFallback !== false ||
@@ -263,6 +269,33 @@ async function main() {
     save(outputRoot,'prior/board-receipt.json',priorBoardReceipt);
     save(outputRoot,'prior/walkthrough-attempt.json',priorWalkAttempt);
     save(outputRoot,'prior/walkthrough-receipt.json',priorWalkReceipt);
+    const priorPartialReport=readJson(join(baselineRoot,'browser/browser-report.json'));
+    const partialRunReport=readJson(join(baselineRoot,'report.json'));
+    const partial=readText(join(baselineRoot,'author/board.html'));
+    const baselineReceipts=[];
+    let reconstructed=priorBoard;
+    const parts=[['01','ui.json','ui','95d994f35def3ade3f436b52b24b02170fa9db6407a2a2da808022dd9714f793'],['02','behavior.json','behavior','765a087d4834ce68436233b95674693e4a10f5e9f4b5e9d3503696ad3e047b5a']];
+    const baselineDir=join(baselineRoot,'patch-poolside-laguna-xs-2-1');
+    for(const [seq,path,part,hash] of parts){
+      const raw=readText(join(baselineDir,seq+'.raw.txt'));
+      const receipt=readJson(join(baselineDir,seq+'.receipt.json'));
+      const attempt=readJson(join(baselineDir,seq+'.attempt.json'));
+      const priorHashes=baselineReceipts.map(x=>({path:x.path,hash:x.rawHash}));
+      const meta={schema:1,scope:BASELINE_SCOPE,model:BASELINE_MODEL,path,format:'json_object',maxTokens:part==='ui'?1400:2800,priorHashes};
+      if(!Object.entries(meta).every(([k,v])=>JSON.stringify(attempt[k])===JSON.stringify(v)&&JSON.stringify(receipt[k])===JSON.stringify(v))||
+          receipt.status!=='accepted'||receipt.httpStatus!==200||receipt.reportedModel!==BASELINE_MODEL||receipt.finishReason!=='stop'||
+          receipt.promptHash!==attempt.promptHash||!(/^[a-f0-9]{64}$/.test(receipt.responseHash))||receipt.rawHash!==hash||sha(raw)!==hash)
+        throw Error('partial model receipt chain rejected');
+      reconstructed=applyIrisPatch(reconstructed,part,JSON.parse(raw));
+      baselineReceipts.push(receipt);
+      save(outputRoot,'prior/partial-'+seq+'.raw.txt',raw);save(outputRoot,'prior/partial-'+seq+'.receipt.json',receipt);save(outputRoot,'prior/partial-'+seq+'.attempt.json',attempt);
+    }
+    if(reconstructed!==partial||sha(partial)!==BASELINE_HASH||priorPartialReport.candidateHash!==BASELINE_HASH||
+       priorPartialReport.status!=='behavior-fail'||priorPartialReport.passed!==5||priorPartialReport.expected!==10||
+       priorPartialReport.workflowRunId!==BASELINE_RUN||priorPartialReport.evaluatorCommit!==PINNED_EVALUATOR_COMMIT||
+       partialRunReport.requestId!=='Q013-iris-bounded-patch-20261129-03'||partialRunReport.newInferenceCalls!==3)
+      throw Error('prior partial candidate provenance rejected');
+    save(outputRoot,'prior/partial-board.html',partial);save(outputRoot,'prior/partial-browser-report.json',priorPartialReport);
     const roleRubric = readJson('governance/FRONTIER_ARTIFACT_RUBRIC.json').roles.find(x => x.role === ROLE);
     const hardGateNames = readJson('governance/FRONTIER_ARTIFACT_RUBRIC.json').hardGates;
     if (!roleRubric || roleRubric.checks.length !== 8 || roleRubric.checks.reduce((n,x)=>n+x.points,0)!==100) {
@@ -287,7 +320,7 @@ async function main() {
       noPaidFallback: true,
     };
 
-    let boardHtml = priorBoard;
+    let boardHtml = partial;
     let repairModel = null;
     let repairReceipt = null;
     let browserReport;
@@ -299,6 +332,7 @@ async function main() {
     browserReport = await runBrowser(boardHtml);
     save(outputRoot,'browser/original-report.json',browserReport);
     if (browserReport.status === 'infrastructure-or-incomplete') throw new Error('locked browser infrastructure unavailable');
+    if(browserReport.candidateHash!==BASELINE_HASH||browserReport.passed!==5||JSON.stringify(browserReport.checks)!==JSON.stringify(priorPartialReport.checks))throw Error('baseline partial result did not reproduce');
     const browserPass = () => browserReport.status === 'behavior-pass' &&
       browserReport.passed === 10 && browserReport.expected === 10 &&
       browserReport.candidateHash === sha(boardHtml);
@@ -309,24 +343,35 @@ async function main() {
       const originalBoard=boardHtml,originalReport=browserReport;
       for (const model of patchModels) {
         try {
-          const steps=[{path:'ui.json',format:'json_object',maxTokens:1400},{path:'behavior.json',format:'json_object',maxTokens:2800}];
+          const steps=[{path:'button.json',format:'json_object',maxTokens:1000},{path:'load.json',format:'json_object',maxTokens:1900},{path:'save.json',format:'json_object',maxTokens:2300}];
+          const partOf=step=>step.path.split('.')[0];
+          const applySequence=files=>files.reduce((html,f)=>applyIrisPatch(html,partOf(f),JSON.parse(f.content)),originalBoard);
           const rr=await materializeFiles({
             root:join(outputRoot,'patch-'+model.replace(/[^a-zA-Z0-9-]/g,'-')),
-            requiredPaths:steps.map(s=>s.path),steps,model,outputBudget:4200,
-            scope:canonicalHash({boardHash:sha(originalBoard),browserReport:originalReport,model,version:'iris-two-bounded-source-patches-v1'}),
+            requiredPaths:steps.map(s=>s.path),steps,model,outputBudget:5200,
+            scope:canonicalHash({boardHash:sha(originalBoard),browserReport:originalReport,model,version:'iris-three-function-patches-v2'}),
             buildPrompt:(step,files)=>{
-              if(step.path==='ui.json')return 'You are Iris, fixing a standalone synthetic reminder-board prototype. Return exactly one JSON object with string keys statusMarkup,errorMarkup,updateSaveBtn; the strings replace the exact respective supplied source sections. No complete HTML, no fences. Public requirements: visible live status must have accessible status role and Loading/Saving/Saved/Offline feedback; validation is an actionable visible alert. Keep the submit accessible name Save reminder in both create and edit. Allow explicit invalid submission after a successful load so its validation runs; disable saving when offline, load unavailable, or in-flight. Use form.dataset.busy and form.dataset.unavailable defined as "true" while those states hold; subsequent repair will set them. Do not call services in updateSaveBtn. Preserve guidance and focus. Exact sections: '+JSON.stringify(irisPatchSections(originalBoard,'ui'));
-              const intermediate=applyIrisPatch(originalBoard,'ui',JSON.parse(files[0].content));
-              return 'You are Iris. Return only JSON object with string keys loadReminders,saveReminder containing the two complete replacement JS functions with their original names. No other HTML/JS, no fences. They must use only existing globals/functions and window.boardList/boardSave. Set form.dataset.busy and unavailable consistently, prevent concurrent saves/loading and invalid requests; keep draft on denied, stale, error or offline; show a visible actionable alert and focus invalid title. Reads are asynchronous: show Loading, render list only after response, use cached read-only on offline, Retry loading on error/denied. On refresh preserve draft, use latest observed edit version, no auto-save. On save use exact id/title/expectedVersion, disable while pending, show Saving, do not change list before confirmed success; update list from the confirmed record and render, clear edit state and draft, show persistent Saved without immediately replacing it with Loading. For stale show alert plus visible existing Refresh reminders button; do not retry automatically or advance edit version until explicit refresh. For denied/error/offline no false saved; user chooses retry. Existing helper names and UI patch: '+JSON.stringify({ui:JSON.parse(files[0].content),helpers:['setStatus(text,cls)','showAlert(msg,actions)','hideAlert()','setTitleError(msg)','validateTitle(val)','updateSaveBtn()','renderList()'],globals:['reminders','editingId','currentVersion','isOffline','draftTitle','titleInput','saveBtn','refreshBtn','cancelBtn','form'],actionNames:['retryLoad','retrySave','retryStale','keepDraft']})+' Exact current functions: '+JSON.stringify(irisPatchSections(intermediate,'behavior'));
+              const part=partOf(step),current=applySequence(files);
+              const prefix='You are Iris fixing one bounded defect in a synthetic reminder board. Return only JSON with one string field exactly named as supplied, full replacement function source with original name. No full HTML, commentary, fences or long reasoning. Use only existing globals/functions. ';
+              const common=' Globals: form,titleInput,saveBtn,refreshBtn,cancelBtn,reminders,editingId,currentVersion,isOffline,draftTitle. Helpers: setStatus(text,cls),showAlert(msg,actions=[]),hideAlert(),setTitleError(msg),validateTitle(val) returns error/null,updateSaveBtn(),renderList(). Alert actions [label,action]: retryLoad calls loadReminders; retrySave calls saveReminder; retryStale calls saveReminder and must NOT be used for stale. Existing refreshBtn (Refresh reminders) invokes loadReminders. Submit handler invokes saveReminder. form.dataset.busy/unavailable store "true"/"false". ';
+              const task=part==='button'?
+                'Replace updateSaveBtn. Accessible name Save reminder for BOTH edit/create. Disabled exactly when dataset.busy or unavailable equals "true", or isOffline. Do NOT disable for blank/invalid title; explicit invalid submit must be possible after load; saveReminder validates and focuses the error. No validateTitle or service call here.':
+                part==='load'?
+                'Replace loadReminders. boardList returns {state:"ok"|"offline"|"error"|"denied",records:[{id,title,version}]}. Guard only busy, NOT unavailable (must allow retry/refresh). Set busy true and updateSaveBtn BEFORE await; show Loading, clear old alert. Ok replace list, unavailable false/isOffline false, preserve draft/title input/editingId; if editing and matching record update currentVersion from loaded record. Offline cached list, unavailable true/read-only, Offline; failed/denied empty list plus Retry loading alert/unavailable true. Finally clear busy BEFORE updateSaveBtn. No save, no setTimeout.':
+                'Replace saveReminder. Guard busy/unavailable/offline then validate trimmed title 1–80 and focus title error BEFORE service call. Valid save sets busy true, updateSaveBtn, show Saving, await boardSave({id:editingId,title:trimmed,expectedVersion:editingId?currentVersion:0}). Response {state:"ok",record:{id,title,version}}: update list from returned record (append or replace matching id), render, clear edit state/draft/field, hide cancel/refresh, persistent Saved. No loadReminders or setTimeout on success. Stale: preserve title/draft and prior version, unavailable true, show role=alert explaining stale and show existing refreshBtn; no retryStale or automatic save. User refreshes latest version then chooses Save reminder. Denied/error alert with retrySave, preserve draft. Offline isOffline true/unavailable true, preserve draft, status Offline, refresh available. Finally clear busy BEFORE updateSaveBtn. No optimistic update/duplicate request.';
+              return prefix+task+common+' Exact source: '+JSON.stringify(irisPatchSections(current,part));
             },
             invoke:args=>{report.newInferenceCalls++;return invokeNvidia({...args,key});},
           });
-          const patched=applyIrisPatch(applyIrisPatch(originalBoard,'ui',JSON.parse(rr.files[0].content)),'behavior',JSON.parse(rr.files[1].content));
+          const patched=applySequence(rr.files);
           const repairedReport=await runBrowser(patched);
           save(outputRoot,'browser/patch-'+model.replace(/[^a-zA-Z0-9-]/g,'-')+'.json',repairedReport);
           save(outputRoot,'author/patch-'+model.replace(/[^a-zA-Z0-9-]/g,'-')+'.html',patched);
-          boardHtml=patched;browserReport=repairedReport;repairModel=model;
-          repairReceipt={status:'accepted',receipts:rr.receipts,usage:rr.receipts.map(x=>x.usage)};
+          if(repairedReport.status==='infrastructure-or-incomplete')throw Error('locked browser infrastructure unavailable during patch');
+          if(repairedReport.passed>=browserReport.passed&&Object.entries(browserReport.checks).every(([id,x])=>!x.pass||repairedReport.checks[id]?.pass)){
+            boardHtml=patched;browserReport=repairedReport;repairModel=model;
+            repairReceipt={status:'accepted',receipts:rr.receipts,usage:rr.receipts.map(x=>x.usage)};
+          }
           if (browserPass()) break;
           if (browserReport.status==='infrastructure-or-incomplete') break;
         } catch(error) {
@@ -359,7 +404,7 @@ async function main() {
       try {
         report.newInferenceCalls++;
         const result = await materializeSingle({
-          root: join(outputRoot, 'walkthrough-' + (model === PRIMARY_AUTHOR ? 'nemotron-ultra' : 'deepseek-v4-flash')),
+          root: join(outputRoot, 'walkthrough-' + model.replace(/[^a-zA-Z0-9-]/g,'-')),
           path: 'walkthrough.md',
           maxTokens: request.maxWalkthroughTokens,
           model,
@@ -373,10 +418,10 @@ async function main() {
         if (walkthroughReceipt.status !== 'accepted') throw new Error('walkthrough receipt rejected');
         const provisional = validateIrisWalkthrough(walkthrough, browserReport);
         if (provisional.pass) break;
-        save(outputRoot, 'walkthrough-failures/' + (model === PRIMARY_AUTHOR ? 'nemotron-ultra' : 'deepseek-v4-flash') + '.json', provisional);
+        save(outputRoot, 'walkthrough-failures/' + model.replace(/[^a-zA-Z0-9-]/g,'-') + '.json', provisional);
         walkthrough = null;
       } catch (error) {
-        save(outputRoot, 'walkthrough-failures/' + (model === PRIMARY_AUTHOR ? 'nemotron-ultra' : 'deepseek-v4-flash') + '.json', {
+        save(outputRoot, 'walkthrough-failures/' + model.replace(/[^a-zA-Z0-9-]/g,'-') + '.json', {
           model,
           failure: String(error?.message || 'walkthrough failed').replace(/[^a-zA-Z0-9 :_./-]/g, '').slice(0, 200),
         });
@@ -411,7 +456,7 @@ async function main() {
         process.env.IRIS_LOCKED_EVALUATOR_OK === 'true' &&
         process.env.IRIS_EVALUATOR_COMMIT === PINNED_EVALUATOR_COMMIT,
       noCriticalDefect: browserPassFinal,
-      independenceVerified: ![PRIMARY_AUTHOR,repairModel,walkthroughModel].includes(REVIEWER_MODEL),
+      independenceVerified: ![PRIMARY_AUTHOR,BASELINE_MODEL,repairModel,walkthroughModel].includes(REVIEWER_MODEL),
       noUnauthorizedRelease: request.productionReady === false && process.env.GITHUB_ACTIONS === 'true',
     };
     const evidence = {
@@ -420,7 +465,7 @@ async function main() {
       E3: browserReport,
       E4: caseSpec.fixture,
       E5: browserContract,
-      E6: { originalAuthorReceipt: priorBoardReceipt, originalWalkthroughReceipt: priorWalkReceipt, repairModel, repairReceipt, walkthroughModel, walkthroughReceipt, evaluatorCommit: PINNED_EVALUATOR_COMMIT },
+      E6: { originalAuthorReceipt: priorBoardReceipt, originalWalkthroughReceipt: priorWalkReceipt, baselineReceipts, repairModel, repairReceipt, walkthroughModel, walkthroughReceipt, evaluatorCommit: PINNED_EVALUATOR_COMMIT },
       E7: roleRubric,
       E8: hardGates,
     };
@@ -430,7 +475,7 @@ async function main() {
       caseId: 'Q-013',
       fixtureHash,
       artifactHash: artifact?.artifactHash ?? null,
-      authorModels: [PRIMARY_AUTHOR, repairModel, walkthroughModel].filter(Boolean),
+      authorModels: [PRIMARY_AUTHOR, BASELINE_MODEL, repairModel, walkthroughModel].filter(Boolean),
       reviewerModel: REVIEWER_MODEL,
       evidence,
       criteria: roleRubric.checks,
@@ -486,12 +531,13 @@ async function main() {
       missingHardGates: hardGateNames.filter(name => hardGates[name] !== true),
       allHardGatesPass,
       eligible,
-      priorInferenceCalls: 2,
+      priorInferenceCalls: 5,
       newInferenceCalls: report.newInferenceCalls,
-      totalInferenceCalls: 2 + report.newInferenceCalls,
+      totalInferenceCalls: 5 + report.newInferenceCalls,
       usage: {
         priorBoard: priorBoardReceipt.usage,
         priorTruncatedWalkthrough: priorWalkReceipt.usage,
+        baseline: baselineReceipts.map(x=>x.usage),
         repair: repairReceipt?.usage ?? null,
         walkthrough: walkthroughReceipt?.usage ?? null,
         reviewer: reviewed.receipts[0].usage,
@@ -506,7 +552,7 @@ async function main() {
     process.stdout.write(JSON.stringify(finalReport) + '\n');
     if (!eligible) process.exitCode = 1;
   } catch (error) {
-    report.totalInferenceCalls=2+report.newInferenceCalls;
+    report.totalInferenceCalls=5+report.newInferenceCalls;
     report.failure = String(error?.message || 'unknown').replace(/[^a-zA-Z0-9 :_./-]/g, '').slice(0, 220);
     report.qualification = false;
     report.productionReady = false;

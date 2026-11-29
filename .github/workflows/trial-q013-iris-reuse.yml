@@ -63,13 +63,20 @@ jobs:
           run-id: 46218949518
           github-token: ${{ github.token }}
           path: trial-output/prior-q013
+      - name: Download exact previous 5-of-10 model-authored partial repair
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: q013-iris-reuse-46228150436
+          run-id: 46228150436
+          github-token: ${{ github.token }}
+          path: trial-output/prior-q013-partial
       - name: Reuse board, run browser, repair only if required, write walkthrough and review
         env:
           NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
         run: |
           set -euo pipefail
           mkdir -p trial-output
-          node trial/concept-role-loop/q013-iris-reuse-runner.mjs trial/concept-role-loop/q013-iris-reuse-request.json trial-output/q013-iris-reuse trial-output/prior-q013
+          node trial/concept-role-loop/q013-iris-reuse-runner.mjs trial/concept-role-loop/q013-iris-reuse-request.json trial-output/q013-iris-reuse trial-output/prior-q013 trial-output/prior-q013-partial
       - name: Retain original, repair, browser and independent review receipts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

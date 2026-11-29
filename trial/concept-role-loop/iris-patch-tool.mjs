@@ -1,5 +1,6 @@
 // Exact-source patch transport for the isolated synthetic Iris artifact. Does not execute HTML.
 const requested={
+  button:['updateSaveBtn'],load:['loadReminders'],save:['saveReminder'],
   ui:['statusMarkup','errorMarkup','updateSaveBtn'],
   behavior:['loadReminders','saveReminder'],
 };
