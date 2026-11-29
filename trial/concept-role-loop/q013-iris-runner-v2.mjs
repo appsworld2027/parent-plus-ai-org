@@ -196,8 +196,9 @@ async function main() {
     }
 
     const browserContract = readText('trusted-evaluator/governance/FRONTIER_IRIS_BROWSER.md');
-    const casePrompt = caseSpec.prompt.replace(/Return one JSON object:[\s\S]*$/i, '').trim();
-    if (casePrompt === caseSpec.prompt) throw new Error('locked casebook output contract changed');
+    const outputInstruction = 'Return only a JSON object {files:[{path,content}]} with exactly the required file paths, meaningful complete file contents, no extra fields.';
+    if (!caseSpec.prompt.includes(outputInstruction)) throw new Error('locked casebook output contract changed');
+    const casePrompt = caseSpec.prompt.replace(outputInstruction, '').trim();
     const authorPromptBase = casePrompt +
       '\n\nFROZEN BROWSER INTERACTION REQUIREMENTS (product acceptance contract, not hidden test implementation):\n' +
       browserContract +
