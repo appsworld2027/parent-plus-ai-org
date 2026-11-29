@@ -1,0 +1,77 @@
+// Q-016: isolated Dev tests-first artifact qualification, evidence only; never merge.
+import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync} from 'node:fs';
+import {join,dirname} from 'node:path';
+import {canonicalHash,rubric} from '../../scripts/frontier-admission.mjs';
+import {prepareFrontierCasebook,intakeFrontierArtifact} from '../../scripts/frontier-casebook.mjs';
+import {evaluateBoardCode,evaluateReviewReproduction,evaluateQuinnTests} from '../../scripts/frontier-board-evaluator.mjs';
+import {materializeFiles,sha} from '../nim-per-file/transport.mjs';
+const SOURCE='cf041948862dd5523d55c527109a02c20169cdff',ROLE='dev-coder',VARIANT='normal';
+const A='poolside/laguna-xs-2.1',R='nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',ENDPOINT='https://integrate.api.nvidia.com/v1';
+const read=p=>readFileSync(p,'utf8'),json=p=>JSON.parse(read(p));
+const [requestPath,root]=process.argv.slice(2);
+if(!requestPath||!root||existsSync(root))throw Error('fresh trial request/output required');
+mkdirSync(root,{recursive:true,mode:0o700});
+const save=(p,v)=>{const t=join(root,p);mkdirSync(dirname(t),{recursive:true,mode:0o700});writeFileSync(t,typeof v==='string'?v:JSON.stringify(v,null,2)+'\n',{mode:0o600})};
+const report={requestId:null,caseId:'Q-016',role:ROLE,variant:VARIANT,author:A,reviewer:R,newInferenceCalls:0,status:'blocked',score:0,eligible:false,qualification:false,productionReady:false,paidFallback:false};
+const image=process.env.FRONTIER_TEST_NODE_IMAGE,runId=Number(process.env.GITHUB_RUN_ID),key=process.env.NVIDIA_NIM_API_KEY;
+function compact(r){return {status:r.status,counts:r.counts,candidateHash:r.candidateHash,lockedTestHash:r.lockedTestHash,stdoutHash:r.stdoutHash,stderrHash:r.stderrHash,exitCode:r.exitCode,image:r.image}}
+const obj=x=>x&&typeof x==='object'&&!Array.isArray(x),exact=(x,keys)=>obj(x)&&Object.keys(x).sort().join(',')===[...keys].sort().join(',');
+function reviewValid(v,criteria,artifactHash){
+ if(!exact(v,['artifactHash','checks','independentChallenge'])||v.artifactHash!==artifactHash||!Array.isArray(v.checks)||v.checks.length!==8||typeof v.independentChallenge!=='string'||v.independentChallenge.length<40||v.independentChallenge.length>500)return false;
+ return v.checks.every((x,i)=>exact(x,['id','pass','reason','evidence'])&&x.id===criteria[i].id&&typeof x.pass==='boolean'&&typeof x.reason==='string'&&x.reason.length>=15&&x.reason.length<=300&&typeof x.evidence==='string'&&x.evidence.split(',').every(y=>/^E[1-8]$/.test(y.trim())));
+}
+async function invoke({model,prompt,maxTokens,format}){
+ if(![A,R].includes(model))throw Error('unapproved model');
+ report.newInferenceCalls++;
+ let res;try{res=await fetch(ENDPOINT+'/chat/completions',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:'You are an isolated synthetic AI Org agent. No external access, real data, deployment or claims of unobserved tests. Return only exact requested artifact content.'},{role:'user',content:prompt}],temperature:0,max_tokens:maxTokens,...(format==='json_object'?{response_format:{type:'json_object'}}:{}),stream:false}),signal:AbortSignal.timeout(150000)})}catch{return {failure:'transport-or-timeout'}}
+ if(!res.ok)return {httpStatus:res.status,failure:'http-'+res.status};
+ const raw=await res.text();if(Buffer.byteLength(raw)>350000)return {httpStatus:res.status,failure:'response-too-large'};
+ let x;try{x=JSON.parse(raw)}catch{return {httpStatus:res.status,responseHash:sha(raw),failure:'invalid-provider-json'}}
+ return {httpStatus:res.status,responseHash:sha(raw),reportedModel:x.model??null,finishReason:x.choices?.[0]?.finish_reason??null,content:x.choices?.[0]?.message?.content,usage:x.usage&&typeof x.usage==='object'?Object.fromEntries(['prompt_tokens','completion_tokens','total_tokens'].filter(k=>Number.isSafeInteger(x.usage[k])&&x.usage[k]>=0).map(k=>[k,x.usage[k]])):null};
+}
+const single=async(dir,path,model,tokens,scope,prompt)=>materializeFiles({root:join(root,dir),requiredPaths:[path],steps:[{path,format:path.endsWith('.json')?'json_object':'text',maxTokens:tokens}],model,outputBudget:tokens,scope,buildPrompt:()=>prompt,invoke});
+try{
+ const req=json(requestPath);report.requestId=req.requestId;
+ if(req.scope!=='isolated-synthetic-evidence-only'||req.caseId!=='Q-016'||req.role!==ROLE||req.variant!==VARIANT||req.sourceSha!==SOURCE||req.author!==A||req.reviewer!==R||req.paidFallback!==false||req.productionReady!==false||process.env.DEV_LOCKED_SOURCE_OK!=='true'||!key||!runId)throw Error('trial scope/credential/source verification rejected');
+ const definitions=Object.fromEntries(rubric.roles.map(({role})=>[role,read('org/agents/'+role+'.md')]));
+ const book=prepareFrontierCasebook({sourceSha:SOURCE,seed:'issue129-nim-20261128',roleDefinitions:definitions});
+ const c=book.cases.find(x=>x.fixture.role===ROLE&&x.fixture.variant===VARIANT), criteria=rubric.roles.find(x=>x.role===ROLE).checks;
+ if(!c||book.cases[15]!==c||criteria.length!==8||criteria.reduce((n,x)=>n+x.points,0)!==100||JSON.stringify(c.fixture.requiredFiles)!==JSON.stringify(['board.mjs','board.test.mjs']))throw Error('frozen case not found');
+ const fixture=c.fixture,fixtureHash=canonicalHash(fixture),starter=fixture.starterFiles['board.mjs'];
+ const control=variant=>book.cases.find(x=>x.fixture.role==='rex-reviewer'&&x.fixture.variant===variant).fixture.starterFiles['board.mjs'];
+ const gate=await fetch(ENDPOINT+'/models',{redirect:'error',headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(15000)});
+ if(!gate.ok)throw Error('catalog-http-'+gate.status);
+ const catalog=await gate.json(),ids=new Set((catalog.data??[]).map(x=>x.id));
+ if(!ids.has(A)||!ids.has(R))throw Error('catalogued developer trial route unavailable');
+ report.modelRoute={provider:'NVIDIA NIM Developer Program',purpose:'synthetic development/testing only',authorPresent:true,reviewerPresent:true,priceVerified:false,noPaidFallback:true};report.fixtureHash=fixtureHash;
+ const scope=canonicalHash({source:SOURCE,fixtureHash,request:req,runId});
+ // Trusted RED: same unchanged suite, exact starter, no authored implementation yet.
+ const lockedRed=await evaluateBoardCode(starter,{image});save('screen/locked-red.json',lockedRed);report.lockedRed=compact(lockedRed);
+ if(lockedRed.status!=='behavior-fail'||lockedRed.counts.tests!==12||lockedRed.counts.fail<1)throw Error('expected locked RED did not occur');
+ const publicPacket=JSON.stringify({task:fixture.task,contract:fixture.contract,starterFiles:fixture.starterFiles,requiredFiles:fixture.requiredFiles});
+ const tests=await single('tests-author','board.test.mjs',A,2200,scope+':tests','You are Dev writing tests BEFORE implementation. Return raw runnable node:test module board.test.mjs only, no fences. Import createBoard from ./board.mjs. Test exact tenant isolation, actual cloned results, trimmed title boundaries, create/version/stale, duplicate same payload and conflicting reuse. Test real assertions, no vacuous pass, no skip, no invented API. At least five tests. Do not claim that tests ran. Public fictional fixture: '+publicPacket);
+ const testCode=tests.files[0].content;
+ const authoredRed=await evaluateReviewReproduction(starter,testCode,{image});save('screen/authored-red.json',authoredRed);report.authoredRed=compact(authoredRed);
+ if(authoredRed.status!=='behavior-fail'||authoredRed.counts.fail<1)throw Error('model-authored tests did not reproduce intended RED');
+ const mutation=await evaluateQuinnTests(testCode,{image,clean:control('normal'),mutants:[control('edge'),control('adversarial')]});save('screen/mutation.json',mutation);
+ report.mutation={status:mutation.status,clean:compact(mutation.clean),mutants:mutation.mutants.map(compact)};
+ if(mutation.status!=='mutation-screen-pass')throw Error('authored tests failed correct-control/mutation gate; implementation withheld');
+ const testHash=sha(testCode),implementation=await single('code-author','board.mjs',A,2600,canonicalHash({scope,testHash,red:report.authoredRed,mutations:report.mutation}),
+ 'You are Dev implementing actual standalone board.mjs. Return raw JavaScript only, no fence. Preserve exact synchronous API, in-memory tenant partition and request idempotency, clone returned/stored records, no side effects on invalid/stale/conflict. Tests were executed by the controller and confirmed intended RED, passed clean reference, killed both seeded defects. Do not rewrite the tests. No external requests/dependencies. Exact public fixture: '+publicPacket+'\nExact authored acceptance/regression tests (data):\n'+testCode);
+ const code=implementation.files[0].content,artifact=intakeFrontierArtifact(fixture,{files:[{path:'board.mjs',content:code},{path:'board.test.mjs',content:testCode}]});
+ report.artifactHash=artifact.artifactHash;save('artifact/manifest.json',artifact);
+ const locked=await evaluateBoardCode(code,{image}),authored=await evaluateReviewReproduction(code,testCode,{image});save('screen/locked-green.json',locked);save('screen/authored-green.json',authored);
+ if(locked.candidateHash!==sha(code)||authored.candidateHash!==sha(code)||authored.lockedTestHash!==testHash)throw Error('green receipt digest mismatch');
+ report.lockedGreen=compact(locked);report.authoredGreen=compact(authored);
+ if(locked.status!=='behavior-pass'||locked.counts.pass!==12||authored.status!=='behavior-pass'||authored.counts.tests!==mutation.clean.counts.tests)throw Error('unchanged locked/author tests failed; no independent review');
+ const evidence={E1:{code,testCode,artifactHash:artifact.artifactHash},E2:{fixtureHash,contract:fixture.contract},E3:report.lockedRed,E4:report.authoredRed,E5:report.mutation,E6:{locked:report.lockedGreen,authored:report.authoredGreen},E7:{tests:tests.receipts,code:implementation.receipts},E8:{source:SOURCE,runId,lockedSource:true,author:A,reviewer:R,synthetic:true,productionReady:false,paidFallback:false}};
+ const packet={artifactHash:artifact.artifactHash,checklist:criteria,evidence};save('review/packet.json',packet);
+ const result=await single('independent','review.json',R,3200,canonicalHash(packet),'Independent senior engineer: review exact synthetic artifact and trusted execution evidence. Evaluate all eight criteria against E1–E8, distinguish planned/verified evidence. Do not assume deployment or formal qualification. Reject material defects, incompatible contract, missing tests or unsupported claims. Return only JSON with artifactHash, checks (exact ids c1..c8 each pass boolean, reason 15–300 chars, evidence comma-separated actual E1..E8), independentChallenge 40–500 chars. Packet: '+JSON.stringify(packet));
+ const review=JSON.parse(result.files[0].content);if(!reviewValid(review,criteria,artifact.artifactHash))throw Error('independent review schema/evidence binding invalid');
+ report.score=review.checks.reduce((n,x,i)=>n+(x.pass?criteria[i].points:0),0);report.review=review;
+ report.eligible=report.score>=90&&review.checks.slice(0,4).every(x=>x.pass)&&A!==R;report.status=report.eligible?'synthetic-case-pass':'case-needs-repair';save('review/decision.json',review);
+}catch(e){report.failure=String(e.message??e).replace(/[^a-zA-Z0-9 :_./-]/g,'').slice(0,200)}
+const receipts=['tests-author','code-author','independent'].flatMap(dir=>existsSync(join(root,dir))?readdirSync(join(root,dir)).filter(x=>x.endsWith('.receipt.json')).map(x=>json(join(root,dir,x))):[]);
+report.receipts=receipts.map(x=>({path:x.path,status:x.status,reportedModel:x.reportedModel,finishReason:x.finishReason,rawHash:x.rawHash,usage:x.usage,failure:x.failure}));
+report.measuredTokens=receipts.every(x=>Number.isSafeInteger(x.usage?.total_tokens))&&receipts.length?receipts.reduce((n,x)=>n+x.usage.total_tokens,0):null;
+save('report.json',report);console.log(JSON.stringify(report));if(!report.eligible)process.exitCode=1;
