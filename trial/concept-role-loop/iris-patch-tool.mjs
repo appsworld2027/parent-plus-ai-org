@@ -35,3 +35,15 @@ export function applyIrisPatch(html,part,value){
   if(Buffer.byteLength(html)>24000)throw Error('patched candidate too large');
   return html;
 }
+
+// Preflight is a model-transport diagnostic, not a replacement for the locked interaction screen.
+// Reject only explicit recurrent defects observed in model output and the selected patch contract.
+export function rejectKnownIrisDefects(part,value){
+ if(!requested[part]||!value||typeof value!=='object')throw Error('invalid scoped preflight');
+ const source=Object.values(value).join('\n');
+ if(/\b(?:edittingId|hideCancelBtn|hideRefreshBtn)\b/.test(source))throw Error('known undefined identifier in model patch');
+ if(part==='button'&&(/\bvalidateTitle\s*\(|Update reminder/.test(source)||!source.includes('Save reminder')))throw Error('known invalid submit/accessible-name defect');
+ if(part==='load'&&/if\s*\([^\n]*unavailable[^\n]*\)\s*(?:\{\s*)?return\b/.test(source))throw Error('known blocked refresh/retry defect');
+ if(part==='save'&&/\b(?:loadReminders|setTimeout|retryStale)\b/.test(source))throw Error('known false confirmation or stale auto-retry defect');
+ return true;
+}

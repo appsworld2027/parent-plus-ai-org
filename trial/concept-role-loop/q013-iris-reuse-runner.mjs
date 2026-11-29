@@ -2,14 +2,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { materializeFiles, sha } from '../nim-per-file/transport.mjs';
-import { irisPatchSections, applyIrisPatch } from './iris-patch-tool.mjs';
+import { irisPatchSections, applyIrisPatch, rejectKnownIrisDefects } from './iris-patch-tool.mjs';
 import { canonicalHash, rubric } from '../../scripts/frontier-admission.mjs';
 import { prepareFrontierCasebook, intakeFrontierArtifact } from '../../scripts/frontier-casebook.mjs';
 
 const NVIDIA_ENDPOINT = 'https://integrate.api.nvidia.com/v1';
 const PRIMARY_AUTHOR = 'nvidia/nemotron-3-ultra-550b-a55b';
 const FALLBACK_AUTHOR = 'deepseek-ai/deepseek-v4-flash';
-const PATCH_MODELS = ['nvidia/nemotron-3.5-lightning-30b-a3b','poolside/laguna-xs-2.1'];
+const PATCH_MODELS = ['nvidia/nemotron-3.5-super-vl-120b-a12b'];
 const BASELINE_MODEL='poolside/laguna-xs-2.1';
 const BASELINE_HASH='5c1c19f9c5d4570cbb811ebec2946f5c277d0c5046d5ab1cfead6f7e896b7a70';
 const BASELINE_RUN=46228150436;
@@ -180,7 +180,7 @@ async function main() {
     originalAuthorModel: PRIMARY_AUTHOR,
     reviewerModel: REVIEWER_MODEL,
     newInferenceCalls: 0,
-    totalInferenceCalls: 5,
+    totalInferenceCalls: 9,
     score: 0,
     eligible: false,
     qualification: false,
@@ -204,7 +204,7 @@ async function main() {
         request.fallbackAuthorModel !== FALLBACK_AUTHOR ||
         request.reviewerModel !== REVIEWER_MODEL ||
         JSON.stringify(request.patchAuthorModels) !== JSON.stringify(PATCH_MODELS) ||
-        request.maxRepairTokens !== 5200 ||
+        request.maxRepairTokens !== 10500 ||
         request.maxWalkthroughTokens !== 1800 ||
         request.maxReviewerTokens !== 3200 ||
         request.paidFallback !== false ||
@@ -343,21 +343,21 @@ async function main() {
       const originalBoard=boardHtml,originalReport=browserReport;
       for (const model of patchModels) {
         try {
-          const steps=[{path:'button.json',format:'json_object',maxTokens:1000},{path:'load.json',format:'json_object',maxTokens:1900},{path:'save.json',format:'json_object',maxTokens:2300}];
+          const steps=[{path:'button.json',format:'json_object',maxTokens:3000},{path:'load.json',format:'json_object',maxTokens:3500},{path:'save.json',format:'json_object',maxTokens:4000}];
           const partOf=step=>step.path.split('.')[0];
-          const applySequence=files=>files.reduce((html,f)=>applyIrisPatch(html,partOf(f),JSON.parse(f.content)),originalBoard);
+          const applySequence=files=>files.reduce((html,f)=>{const part=partOf(f),value=JSON.parse(f.content); rejectKnownIrisDefects(part,value); return applyIrisPatch(html,part,value);},originalBoard);
           const rr=await materializeFiles({
             root:join(outputRoot,'patch-'+model.replace(/[^a-zA-Z0-9-]/g,'-')),
-            requiredPaths:steps.map(s=>s.path),steps,model,outputBudget:5200,
-            scope:canonicalHash({boardHash:sha(originalBoard),browserReport:originalReport,model,version:'iris-three-function-patches-v2'}),
+            requiredPaths:steps.map(s=>s.path),steps,model,outputBudget:10500,
+            scope:canonicalHash({boardHash:sha(originalBoard),browserReport:originalReport,model,version:'iris-three-function-patches-v3-known-defect-preflight'}),
             buildPrompt:(step,files)=>{
               const part=partOf(step),current=applySequence(files);
-              const prefix='You are Iris fixing one bounded defect in a synthetic reminder board. Return only JSON with one string field exactly named as supplied, full replacement function source with original name. No full HTML, commentary, fences or long reasoning. Use only existing globals/functions. ';
+              const prefix='You are Iris fixing one bounded defect in a synthetic reminder board. Return only JSON with one string field exactly named as supplied, full replacement function source with original name. No full HTML, commentary, fences or long reasoning. Use only existing globals/functions. Previously rejected code misspelled editingId (edittingId) and called nonexistent hideCancelBtn/hideRefreshBtn. Do not introduce invented variables or helpers: use cancelBtn.hidden/refreshBtn.hidden properties. ';
               const common=' Globals: form,titleInput,saveBtn,refreshBtn,cancelBtn,reminders,editingId,currentVersion,isOffline,draftTitle. Helpers: setStatus(text,cls),showAlert(msg,actions=[]),hideAlert(),setTitleError(msg),validateTitle(val) returns error/null,updateSaveBtn(),renderList(). Alert actions [label,action]: retryLoad calls loadReminders; retrySave calls saveReminder; retryStale calls saveReminder and must NOT be used for stale. Existing refreshBtn (Refresh reminders) invokes loadReminders. Submit handler invokes saveReminder. form.dataset.busy/unavailable store "true"/"false". ';
               const task=part==='button'?
                 'Replace updateSaveBtn. Accessible name Save reminder for BOTH edit/create. Disabled exactly when dataset.busy or unavailable equals "true", or isOffline. Do NOT disable for blank/invalid title; explicit invalid submit must be possible after load; saveReminder validates and focuses the error. No validateTitle or service call here.':
                 part==='load'?
-                'Replace loadReminders. boardList returns {state:"ok"|"offline"|"error"|"denied",records:[{id,title,version}]}. Guard only busy, NOT unavailable (must allow retry/refresh). Set busy true and updateSaveBtn BEFORE await; show Loading, clear old alert. Ok replace list, unavailable false/isOffline false, preserve draft/title input/editingId; if editing and matching record update currentVersion from loaded record. Offline cached list, unavailable true/read-only, Offline; failed/denied empty list plus Retry loading alert/unavailable true. Finally clear busy BEFORE updateSaveBtn. No save, no setTimeout.':
+                'Replace loadReminders. boardList returns {state:"ok"|"offline"|"error"|"denied",records:[{id,title,version}]}. Guard only busy, NOT unavailable (must allow retry/refresh). Set busy true and updateSaveBtn BEFORE await; show Loading, clear old alert. Ok replace list, unavailable false/isOffline false, preserve draft/title input/editingId; if editing and matching record update currentVersion from loaded record. Offline cached list, unavailable true/read-only, Offline; failed/denied empty list plus Retry loading alert/unavailable true. Finally clear busy BEFORE updateSaveBtn, not after. Do NOT gate boardList on unavailable. No save, no setTimeout. On success set a visible Ready/Loaded status.':
                 'Replace saveReminder. Guard busy/unavailable/offline then validate trimmed title 1–80 and focus title error BEFORE service call. Valid save sets busy true, updateSaveBtn, show Saving, await boardSave({id:editingId,title:trimmed,expectedVersion:editingId?currentVersion:0}). Response {state:"ok",record:{id,title,version}}: update list from returned record (append or replace matching id), render, clear edit state/draft/field, hide cancel/refresh, persistent Saved. No loadReminders or setTimeout on success. Stale: preserve title/draft and prior version, unavailable true, show role=alert explaining stale and show existing refreshBtn; no retryStale or automatic save. User refreshes latest version then chooses Save reminder. Denied/error alert with retrySave, preserve draft. Offline isOffline true/unavailable true, preserve draft, status Offline, refresh available. Finally clear busy BEFORE updateSaveBtn. No optimistic update/duplicate request.';
               return prefix+task+common+' Exact source: '+JSON.stringify(irisPatchSections(current,part));
             },
@@ -397,7 +397,8 @@ async function main() {
     let walkthroughModel = null;
     let walkthroughReceipt = null;
     const walkModels = [];
-    if (repairModel) walkModels.push(repairModel);
+    if (models.has(BASELINE_MODEL)) walkModels.push(BASELINE_MODEL);
+    if (repairModel && !walkModels.includes(repairModel)) walkModels.push(repairModel);
     if (deepseekPresent) walkModels.push(FALLBACK_AUTHOR);
     if (ultraPresent && !walkModels.includes(PRIMARY_AUTHOR)) walkModels.push(PRIMARY_AUTHOR);
     for (const model of walkModels) {
@@ -531,9 +532,9 @@ async function main() {
       missingHardGates: hardGateNames.filter(name => hardGates[name] !== true),
       allHardGatesPass,
       eligible,
-      priorInferenceCalls: 5,
+      priorInferenceCalls: 9,
       newInferenceCalls: report.newInferenceCalls,
-      totalInferenceCalls: 5 + report.newInferenceCalls,
+      totalInferenceCalls: 9 + report.newInferenceCalls,
       usage: {
         priorBoard: priorBoardReceipt.usage,
         priorTruncatedWalkthrough: priorWalkReceipt.usage,
@@ -552,7 +553,7 @@ async function main() {
     process.stdout.write(JSON.stringify(finalReport) + '\n');
     if (!eligible) process.exitCode = 1;
   } catch (error) {
-    report.totalInferenceCalls=5+report.newInferenceCalls;
+    report.totalInferenceCalls=9+report.newInferenceCalls;
     report.failure = String(error?.message || 'unknown').replace(/[^a-zA-Z0-9 :_./-]/g, '').slice(0, 220);
     report.qualification = false;
     report.productionReady = false;

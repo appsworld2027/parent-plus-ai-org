@@ -1,5 +1,5 @@
 {
-  "requestId": "Q013-iris-three-function-patch-20261129-04",
+  "requestId": "Q013-iris-super-known-defect-preflight-20261129-05",
   "scope": "isolated-synthetic-evidence-only",
   "caseId": "Q-013",
   "role": "iris-design",
@@ -11,14 +11,13 @@
   "primaryAuthorModel": "nvidia/nemotron-3-ultra-550b-a55b",
   "fallbackAuthorModel": "deepseek-ai/deepseek-v4-flash",
   "reviewerModel": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-  "maxRepairTokens": 5200,
+  "maxRepairTokens": 10500,
   "maxWalkthroughTokens": 1800,
   "maxReviewerTokens": 3200,
   "paidFallback": false,
   "productionReady": false,
   "patchAuthorModels": [
-    "nvidia/nemotron-3.5-lightning-30b-a3b",
-    "poolside/laguna-xs-2.1"
+    "nvidia/nemotron-3.5-super-vl-120b-a12b"
   ],
   "partialRun": 46228150436,
   "partialArtifactId": 15296553002,
