@@ -12,10 +12,13 @@ for (const delivery of [false,true]) {
   test("F010 review claim: full package.json deletion "+(delivery?"delivery":"ordinary"),t=>{
     driftProbe(t,{delivery,mutate:({del})=>del("package.json"),ok:false,diagnostic:"package.json"});
   });
+  test("F010 review claim: focused test in "+(delivery?"delivery":"ordinary"),t=>{
+    driftProbe(t,{delivery,mutate:({put})=>put(sample,meaningful+"test"+".only(\'selected\',()=>{});\\n"),ok:false,diagnostic:sample});
+  });
 }
 `;
 writeFileSync(source,tests+extra);
 const result=spawnSync(process.execPath,['--test',source],{encoding:'utf8',timeout:120000});
 console.log(result.stdout);if(result.stderr)console.error(result.stderr);
-console.log(JSON.stringify({candidate:'8145b1992a10f2703ccb9a9f1ac9f28d4c675a92',codeHash:sha(code),originalTestsHash:sha(tests),ephemeralTestHash:sha(tests+extra),exitCode:result.status,newProbeCount:2,zeroInference:true}));
+console.log(JSON.stringify({candidate:'8145b1992a10f2703ccb9a9f1ac9f28d4c675a92',codeHash:sha(code),originalTestsHash:sha(tests),ephemeralTestHash:sha(tests+extra),exitCode:result.status,newProbeCount:4,zeroInference:true}));
 process.exitCode=result.status===0?0:1;
