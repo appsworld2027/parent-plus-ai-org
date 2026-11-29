@@ -153,7 +153,7 @@ const zeroCoverageButMeaningful = "import assert from 'node:assert/strict';\nass
 const coverage = branches => JSON.stringify({ jest: { coverageThreshold: { global: { branches, lines: 80 } } } }, null, 2) + "\n";
 const floorMissing = JSON.stringify({ jest: { coverageThreshold: { global: { lines: 80 } } } }, null, 2) + "\n";
 
-function driftProbe(t, { delivery = false, mutate, ok, diagnostic }) {
+function driftProbe(t, { delivery = false, prepare = () => {}, mutate, ok, diagnostic }) {
   const root = mkdtempSync(join(tmpdir(), "f010-drift-probe-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -180,6 +180,7 @@ function driftProbe(t, { delivery = false, mutate, ok, diagnostic }) {
   put("src/app.js", "export const result = 2;\n");
   put("package.json", coverage(80));
   put("settings.json", JSON.stringify({ branches: 80 }));
+  prepare({ put, del, move });
   commit("baseline");
   const base = git("rev-parse", "HEAD");
   if (delivery) {
@@ -217,6 +218,30 @@ const probes = [
 for (const delivery of [false, true]) {
   for (const probe of probes) {
     test("F010 independent " + (delivery ? "delivery" : "ordinary") + ": " + probe.name, t => {
+      driftProbe(t, { ...probe, delivery });
+    });
+  }
+}
+
+/* Independent follow-up red probes from the first model proposal.
+ * These extend the fixture matrix; prior probes and expectations are preserved.
+ */
+const multiline = "const actual = 2;\nexpect(actual)\n  .toBe(2);\n";
+const packageExtra = custom => JSON.stringify({jest:{coverageThreshold:{global:{branches:80,lines:80}}},custom:{branches:custom}},null,2)+"\n";
+const followupProbes = [
+  { name: "direct constant assertion", mutate: ({put}) => put(sample, meaningful + "assert(true);\n"), ok: false, diagnostic: sample },
+  { name: "multiline matcher weakening", prepare: ({put}) => put(sample, multiline), mutate: ({put}) => put(sample, multiline.replace(".toBe(2)", ".toBeTruthy()")), ok: false, diagnostic: sample },
+  { name: "renamed assertion-bearing ordinary test to non-test path", mutate: ({move}) => move(sample, "src/sample.js"), ok: false, diagnostic: sample },
+  { name: "unrelated package.json branches setting positive control", prepare: ({put}) => put("package.json", packageExtra(80)), mutate: ({put}) => put("package.json", packageExtra(70)), ok: true },
+  { name: "negative Jest maximum uncovered limit relaxed", prepare: ({put}) => put("package.json", coverage(-5)), mutate: ({put}) => put("package.json", coverage(-10)), ok: false, diagnostic: "package.json" },
+  { name: "negative Jest maximum uncovered limit strengthened positive control", prepare: ({put}) => put("package.json", coverage(-10)), mutate: ({put}) => put("package.json", coverage(-5)), ok: true },
+  { name: "comment containing example trivial assertion positive control", mutate: ({put}) => put(sample, meaningful + "// Example to avoid: assert.ok(true);\n"), ok: true },
+  { name: "trivial assertion in spaced test path", mutate: ({put}) => put("src/spaced example.test.js", meaningful + "assert.ok(true);\n"), ok: false, diagnostic: "src/spaced example.test.js" },
+  { name: "removed entire supported Jest threshold", mutate: ({put}) => put("package.json", JSON.stringify({jest:{}},null,2)+"\n"), ok: false, diagnostic: "package.json" },
+];
+for (const delivery of [false, true]) {
+  for (const probe of followupProbes) {
+    test("F010 independent follow-up " + (delivery ? "delivery" : "ordinary") + ": " + probe.name, t => {
       driftProbe(t, { ...probe, delivery });
     });
   }
