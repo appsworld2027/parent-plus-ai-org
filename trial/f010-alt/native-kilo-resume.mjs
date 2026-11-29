@@ -5,7 +5,7 @@ import {discoveryPacket} from '../../source/scripts/discovery-packet.mjs';
 import {generateNative} from '../../source/scripts/discovery-native.mjs';
 const exact='df0e2e4eb93f1d2aa7ee9709a7d56da5efd0efcb',model='nvidia/nemotron-3-ultra-550b-a55b:free',endpoint='https://ai-gateway.kilo.ai/api/v1',out='trial-output/f010-existing-native-kilo-resume',sha=s=>createHash('sha256').update(s).digest('hex');
 mkdirSync(out,{recursive:true});const save=(n,v)=>writeFileSync(out+'/'+n,typeof v==='string'?v:JSON.stringify(v,null,2)+'\n',{flag:'wx'});
-const report={scope:'supervised exact receipt recovery: reuse prior valid SUMMARY and ACCEPTANCE, then generate PRODUCT_THINKING and REPORT; no publication or stage transition',exact,model,paidFallback:false,stageAdvanced:false,providerCalls:0};
+const report={scope:'supervised exact receipt recovery: reuse prior valid SUMMARY and ACCEPTANCE, then generate PRODUCT_THINKING and REPORT; no publication or stage transition',exact,model,priorRunId:46266007543,priorArtifactId:15312101730,paidFallback:false,stageAdvanced:false,providerCalls:0};
 try{
  if(execFileSync('git',['-C','source','rev-parse','HEAD'],{encoding:'utf8'}).trim()!==exact)throw Error('wrong exact candidate checkout');
  const task=readFileSync('trial/f010-alt/issue-170-exact-task.txt','utf8'),skill=readFileSync('source/.ai/skills/superpowers/brainstorming/SKILL.md','utf8'),template=readFileSync('source/templates/PRODUCT_THINKING.md','utf8');
