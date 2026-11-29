@@ -1,0 +1,36 @@
+name: F010 Dev Kilo code proposal (NEVER MERGE)
+run-name: "[NEVER MERGE] F010 Dev free Kilo exact red-probe code proposal"
+on:
+  push:
+    branches:
+      - audit/f010-free-alternative-20261129
+    paths:
+      - trial/f010-alt/dev-kilo.mjs
+permissions:
+  contents: read
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 706e2c0146a1c9d402eea3db04581257ed1b891b
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Request Dev proposal without executing code
+        run: node trial/f010-alt/dev-kilo.mjs
+      - name: Preserve exact proposal and provider receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f010-dev-kilo-${{ github.run_id }}
+          path: trial-output/f010-dev-proposal
+          if-no-files-found: error
+          retention-days: 14
