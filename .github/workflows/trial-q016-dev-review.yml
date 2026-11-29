@@ -1,0 +1,57 @@
+name: Q016 exact repaired artifact review isolated qualification (NEVER MERGE)
+run-name: "[NEVER MERGE] Q016 exact repaired artifact review exact qualification"
+on:
+  push:
+    branches:
+      - review/openrouter-free-exact-review-20261128
+    paths:
+      - trial/concept-role-loop/q016-dev-review-request.json
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: q016-dev-review
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify unchanged frozen casebook, tests and evaluator
+        run: |
+          set -euo pipefail
+          git diff --exit-code cf041948862dd5523d55c527109a02c20169cdff -- scripts/frontier-casebook.mjs scripts/frontier-admission.mjs scripts/frontier-board-evaluator.mjs fixtures/frontier/locked-board.test.txt tests/frontier-board-evaluator.test.mjs governance/FRONTIER_ARTIFACT_RUBRIC.json org/agents/dev-coder.md
+          echo "DEV_LOCKED_SOURCE_OK=true" >> "$GITHUB_ENV"
+      - name: Resolve official immutable Node image and run trusted isolation controls
+        run: |
+          set -euo pipefail
+          docker pull node:22-bookworm-slim
+          IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' node:22-bookworm-slim)"
+          test -n "$IMAGE"
+          echo "FRONTIER_TEST_NODE_IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          FRONTIER_TEST_NODE_IMAGE="$IMAGE" node --test tests/frontier-board-evaluator.test.mjs tests/frontier-casebook.test.mjs trial/nim-per-file/transport.test.mjs trial/concept-role-loop/dev-test-patch-tool.test.mjs trial/concept-role-loop/dev-contract-test-tool.test.mjs trial/concept-role-loop/kilo-free-transport.test.mjs
+          node --check trial/concept-role-loop/q016-dev-review-replay.mjs
+      - name: Download exact repaired artifact and original review evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: q016-dev-46231742059
+          run-id: 46231742059
+          github-token: ${{ github.token }}
+          path: trial-output/prior-repaired
+      - name: Reproduce exact RED mutation GREEN and bounded distinct review
+        run: node trial/concept-role-loop/q016-dev-review-replay.mjs trial-output/q016-review trial-output/prior-repaired
+      - name: Retain exact replay and review decisions
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: q016-review-${{ github.run_id }}
+          path: trial-output/q016-review
+          if-no-files-found: warn
+          retention-days: 14
