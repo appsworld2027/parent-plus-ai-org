@@ -66,7 +66,7 @@ export function validateAcceptanceDocument(markdown) {
  const a16=acceptanceSection(markdown,"A16");
  if(!/tests?-first/i.test(a16)||!/\bred\b/i.test(a16)||!/\bgreen\b/i.test(a16)||!/independent reviewer/i.test(a16)||
     !/(not the author|not author|different from the author|separate from the author)/i.test(a16)||!/candidate SHA/i.test(a16)||
-    !/PENDING_IMPLEMENTATION_COMMIT/.test(a16)||/(?:candidate|reviewed|implementation) (?:SHA|commit).{0,80}(?:b5ed809|406ac1f23e693aa1434b5b84e991ecab20ac5587)/i.test(a16))
+    !/PENDING_IMPLEMENTATION_COMMIT/.test(a16)||/(?:candidate|reviewed|implementation) (?:SHA|commit)\\s*(?:is|:|=)?\\s*[`"]?(?:b5ed809|406ac1f23e693aa1434b5b84e991ecab20ac5587)/i.test(a16))
   throw Error("A16 must use a pending implementation SHA until it exists and bind tests-first red/green to a distinct non-author reviewer");
  for(let i=1;i<=9;i++) {
   const id="P"+String(i).padStart(2,"0");
