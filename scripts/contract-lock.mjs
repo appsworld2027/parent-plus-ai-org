@@ -69,17 +69,59 @@ function stripComments(text) {
     .replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
-function checkAssertionIntegrity(addedLines, removedLines, path, lockedPaths) {
+function normalizeAssertionChain(text) {
+  // Normalize whitespace and extract complete expect/assert chains
+  return text
+    .replace(/\s+/g, ' ')
+    .replace(/\.\s+/g, '.')
+    .replace(/\s*\(\s*/g, '(')
+    .replace(/\s*\)\s*/g, ')')
+    .replace(/\s*,\s*/g, ',')
+    .trim();
+}
+
+function extractAssertionChains(source) {
+  // Extract complete assertion chains from test source (expect(...).toBe(...), assert.equal(...), etc.)
+  // Handles multiline chains by normalizing whitespace first
+  const normalized = normalizeAssertionChain(source);
+  const chains = [];
+  
+  // Match expect(...).matcher(...) chains (including chained matchers like .toBe().toEqual())
+  const expectRegex = /expect\([^)]+\)(?:(?:\.\w+\([^)]*\))+)/g;
+  let match;
+  while ((match = expectRegex.exec(normalized)) !== null) {
+    chains.push(match[0]);
+  }
+  
+  // Match assert.method(...) calls
+  const assertRegex = /\bassert\.\w+\([^)]+\)/g;
+  while ((match = assertRegex.exec(normalized)) !== null) {
+    chains.push(match[0]);
+  }
+  
+  return chains;
+}
+
+function checkAssertionIntegrity(addedLines, removedLines, path, lockedPaths, baseRef, headRef, git) {
   const violations = [];
   const isTestFile = TEST_FILE.test(path) || under(path, lockedPaths);
   if (!isTestFile) return violations;
 
-  const addedRaw = (addedLines[path] || []).join("\n");
-  const removedRaw = (removedLines[path] || []).join("\n");
-  const added = stripComments(addedRaw);
-  const removed = stripComments(removedRaw);
+  // For test files, get full source at base and head for accurate comparison
+  let baseSource = "", headSource = "";
+  try {
+    baseSource = git("show", `${baseRef}:${path}`).trim();
+  } catch { /* file may not exist at base */ }
+  try {
+    headSource = git("show", `${headRef}:${path}`).trim();
+  } catch { /* file may not exist at head */ }
+
+  const baseStripped = stripComments(baseSource);
+  const headStripped = stripComments(headSource);
 
   // 1. Detect false/tautological assertions in added lines (non-comment code only)
+  const addedRaw = (addedLines[path] || []).join("\n");
+  const added = stripComments(addedRaw);
   for (const pattern of FALSE_ASSERTION_PATTERNS) {
     if (pattern.test(added)) {
       violations.push(`False/tautological assertion added in ${path} (independent review needed)`);
@@ -87,32 +129,71 @@ function checkAssertionIntegrity(addedLines, removedLines, path, lockedPaths) {
     }
   }
 
-  // 2. Detect removal of meaningful assertions
-  let hadMeaningfulAssertion = false;
-  for (const pattern of MEANINGFUL_ASSERTION_PATTERNS) {
-    if (pattern.test(removed)) {
-      hadMeaningfulAssertion = true;
-      break;
+  // 2. For multiline matcher weakening: compare full assertion chains between base and head
+  if (baseSource || headSource) {
+    const baseChains = extractAssertionChains(baseStripped);
+    const headChains = extractAssertionChains(headStripped);
+    
+    // Count occurrences of each chain type
+    const baseCounts = new Map();
+    const headCounts = new Map();
+    
+    for (const chain of baseChains) {
+      baseCounts.set(chain, (baseCounts.get(chain) || 0) + 1);
     }
-  }
-  if (hadMeaningfulAssertion) {
-    // Check if a weakening pattern is present (strong removed, weak added)
-    let weakeningDetected = false;
-    for (const rp of WEAKENING_PATTERNS.removed) {
-      if (rp.test(removed)) {
-        for (const ap of WEAKENING_PATTERNS.added) {
-          if (ap.test(added)) {
-            weakeningDetected = true;
-            break;
-          }
+    for (const chain of headChains) {
+      headCounts.set(chain, (headCounts.get(chain) || 0) + 1);
+    }
+    
+    // Check for disappeared assertions (present in base, absent or reduced in head)
+    for (const [chain, baseCount] of baseCounts) {
+      const headCount = headCounts.get(chain) || 0;
+      if (headCount < baseCount) {
+        // Check if this looks like weakening (strong matcher replaced by weak)
+        const isStrong = WEAKENING_PATTERNS.removed.some(rp => rp.test(chain));
+        const hasWeakReplacement = WEAKENING_PATTERNS.added.some(ap => 
+          headChains.some(hc => ap.test(hc))
+        );
+        
+        if (isStrong && hasWeakReplacement) {
+          violations.push(`Assertion weakened in ${path} (independent review needed)`);
+        } else if (headCount === 0) {
+          violations.push(`Meaningful assertion removed in ${path} (independent review needed)`);
+        } else {
+          violations.push(`Assertion count reduced in ${path} (independent review needed)`);
         }
-        if (weakeningDetected) break;
+        break; // One violation per file is enough
       }
     }
-    if (weakeningDetected) {
-      violations.push(`Assertion weakened in ${path} (independent review needed)`);
-    } else {
-      violations.push(`Meaningful assertion removed in ${path} (independent review needed)`);
+    
+    // Also check for weakening via line-based patterns as fallback
+    const removedRaw = (removedLines[path] || []).join("\n");
+    const removed = stripComments(removedRaw);
+    let hadMeaningfulAssertion = false;
+    for (const pattern of MEANINGFUL_ASSERTION_PATTERNS) {
+      if (pattern.test(removed)) {
+        hadMeaningfulAssertion = true;
+        break;
+      }
+    }
+    if (hadMeaningfulAssertion && !violations.some(v => v.includes(path))) {
+      let weakeningDetected = false;
+      for (const rp of WEAKENING_PATTERNS.removed) {
+        if (rp.test(removed)) {
+          for (const ap of WEAKENING_PATTERNS.added) {
+            if (ap.test(added)) {
+              weakeningDetected = true;
+              break;
+            }
+          }
+          if (weakeningDetected) break;
+        }
+      }
+      if (weakeningDetected) {
+        violations.push(`Assertion weakened in ${path} (independent review needed)`);
+      } else {
+        violations.push(`Meaningful assertion removed in ${path} (independent review needed)`);
+      }
     }
   }
 
@@ -251,7 +332,7 @@ export function checkContractLock({ changes, addedLines = {}, removedLines = {},
 
   // Assertion integrity checks
   for (const path of new Set([...Object.keys(addedLines), ...Object.keys(removedLines)])) {
-    violations.push(...checkAssertionIntegrity(addedLines, removedLines, path, lockedPaths));
+    violations.push(...checkAssertionIntegrity(addedLines, removedLines, path, lockedPaths, baseRef, headRef, git));
     if (baseRef && headRef && git) {
       violations.push(...checkPackageJsonThresholds(addedLines, removedLines, path, baseRef, headRef, git));
     }
@@ -265,13 +346,15 @@ export function checkContractLock({ changes, addedLines = {}, removedLines = {},
 
 export function parseNameStatus(text) {
   const changes = [];
-  for (const raw of text.split("\n")) {
-    if (!raw.trim()) continue;
-    const parts = raw.split("\t");
-    const status = parts[0];
-    for (let i = 1; i < parts.length; i++) {
-      changes.push({ status: status[0], path: parts[i] });
-    }
+  // Parse NUL-separated output from git diff --name-status -z --no-renames
+  // Format: status\0path\0 (for renames: status\0oldpath\0newpath\0)
+  const parts = text.split('\0').filter(Boolean);
+  for (let i = 0; i < parts.length; ) {
+    const status = parts[i++];
+    if (i >= parts.length) break;
+    const path = parts[i++];
+    changes.push({ status: status[0], path });
+    // With --no-renames, renames appear as D (delete) + A (add), not R
   }
   return changes;
 }
@@ -304,6 +387,48 @@ export function parseRemovedLines(diffText) {
   return removed;
 }
 
+function getChangedTestPaths(changes, lockedPaths) {
+  const testPaths = new Set();
+  for (const { status, path } of changes) {
+    if (TEST_FILE.test(path) || under(path, lockedPaths)) {
+      testPaths.add(path);
+    }
+  }
+  return testPaths;
+}
+
+function buildDiffMapsForPaths(paths, baseRef, headRef, git) {
+  const addedLines = {};
+  const removedLines = {};
+  
+  for (const path of paths) {
+    try {
+      // Use per-path diff with -U0 (no context) and --no-renames
+      const diffText = git("diff", "--no-renames", "-U0", `${baseRef}...${headRef}`, "--", path);
+      const added = parseAddedLines(diffText);
+      const removed = parseRemovedLines(diffText);
+      Object.assign(addedLines, added);
+      Object.assign(removedLines, removed);
+    } catch (e) {
+      // File may not exist at one side; try to get content from the side that exists
+      try {
+        const headContent = git("show", `${headRef}:${path}`).trim();
+        if (headContent) {
+          addedLines[path] = headContent.split('\n');
+        }
+      } catch {}
+      try {
+        const baseContent = git("show", `${baseRef}:${path}`).trim();
+        if (baseContent) {
+          removedLines[path] = baseContent.split('\n');
+        }
+      } catch {}
+    }
+  }
+  
+  return { addedLines, removedLines };
+}
+
 function main() {
   const base = process.env.BASE_REF || "origin/main";
   const head = process.env.CONTRACT_LOCK_HEAD || "HEAD";
@@ -316,14 +441,21 @@ function main() {
   const manifest = git("ls-tree", "--name-only", base, "--", manifestPath).trim()
     ? JSON.parse(git("show", `${base}:${manifestPath}`)) : {};
   const docsFolder = resolveProductDocsFolder(manifest);
-  const range = `${base}...${head}`;
-  const changes = parseNameStatus(git("diff", "--name-status", "--find-renames", range));
-  const diffText = git("diff", "-U0", "--no-color", range);
-  const addedLines = parseAddedLines(diffText);
-  const removedLines = parseRemovedLines(diffText);
+  
+  // Get merge base for accurate diffs
+  const mergeBase = git("merge-base", base, head).trim();
+  
+  // Use -z --no-renames for reliable path parsing (renames become D+A)
+  const nameStatusText = git("diff", "--name-status", "-z", "--no-renames", `${mergeBase}...${head}`);
+  const changes = parseNameStatus(nameStatusText);
+  
+  // Build diff maps only for test/locked paths using per-path diffs
+  const testPaths = getChangedTestPaths(changes, lockedPaths);
+  const { addedLines, removedLines } = buildDiffMapsForPaths(testPaths, mergeBase, head, git);
+  
   let commits = [], lockedDrift = [];
   if (labels.includes("ai:delivery")) {
-    const shas = git("log", "--no-merges", "--format=%H", range.replace("...", "..")).split("\n").filter(Boolean);
+    const shas = git("log", "--no-merges", "--format=%H", `${mergeBase}..${head}`).split("\n").filter(Boolean);
     commits = shas.map((sha) => ({ sha, files: git("diff-tree", "--no-commit-id", "--name-only", "-r", sha).split("\n").filter(Boolean) }));
     const contract = commits.find((c) => isContractCommit(c.files, lockedPaths, docsFolder));
     if (contract) {
@@ -336,7 +468,20 @@ function main() {
       lockedDrift.push(...deleted, ...renamed, ...modified, ...added);
     }
   }
-  const result = checkContractLock({ changes, addedLines, removedLines, labels, lockedPaths, commits, lockedDrift, docsFolder, baseRef: base, headRef: head, git });
+  
+  const result = checkContractLock({ 
+    changes, 
+    addedLines, 
+    removedLines, 
+    labels, 
+    lockedPaths, 
+    commits, 
+    lockedDrift, 
+    docsFolder, 
+    baseRef: mergeBase, 
+    headRef: head, 
+    git 
+  });
 
   const kind = result.isDeliveryPR ? "delivery PR" : result.isContractPR ? "contract PR" : "build/fix PR";
   const header = `contract-lock: ${result.ok ? "PASS" : "FAIL"} (${kind}; ` +
