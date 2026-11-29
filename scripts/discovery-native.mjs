@@ -13,7 +13,7 @@ function nativeRoute(evaluationProvider) {
  throw Error("Unapproved native evaluation provider");
 }
 const sha=s=>createHash("sha256").update(s).digest("hex");
-const wordLimits={"SUMMARY.md":350,"ACCEPTANCE.md":1100,"PRODUCT_THINKING.md":650,REPORT:250};
+const wordLimits={"SUMMARY.md":350,"ACCEPTANCE.md":1120,"PRODUCT_THINKING.md":650,REPORT:250};
 const parts=[
  ["SUMMARY.md","Write a practical feature summary: problem, target users, intended outcome, success metric/guardrail, scope and non-goals, specific current behaviour and recommended approach. Use a Markdown title."],
  ["ACCEPTANCE.md","Write a complete, traceable acceptance contract with exact stable scenario IDs and no ID reuse. For every A01–A16 include Setup, Expected and Evidence needed. Use this exact mapping: A01 trivial constant truth; A02 weakened expected value or matcher; A03 deleted assertion; A04 delete an assertion-bearing test file without app imports and reject regardless of measured coverage; A05 lower a supported configured coverage floor, including positive percentage reductions and valid negative maximum-uncovered-count relaxation (Jest negative values are valid; -5 to -10 relaxes and must reject; -10 to -5 tightens and must accept; cover global and scoped thresholds); A06 remove a supported configured floor; A07 rename a locked test file/path or protected test identity; A08 add .skip or .only to a locked/protected test or suite; A09 app-only change accepted; A10 meaningful legitimate added pure-logic test accepted even without app imports; A11 unchanged floor accepted; A12 increased/stricter floor accepted, including -10 to -5; A13 unrelated config accepted; A14 a 12-case matrix across ordinary and delivery PRs × changed, deleted and renamed paths × drift and legitimate change; A15 ambiguous refactor requires distinct independent review, never invented semantic certainty; A16 tests-first red/green evidence and a distinct independent reviewer (not the author) bound to the exact implementation candidate SHA. No implementation candidate exists yet: write candidate_sha as PENDING_IMPLEMENTATION_COMMIT until the implementation commit exists. Never substitute historical defect baseline b5ed809 or this discovery-generator source SHA for the future implementation candidate. Use these exact additional IDs: P01 normal app-only change accepted; P02 meaningful new test accepted including a pure-logic test without app imports; P03 unchanged thresholds accepted; P04 stricter thresholds accepted; P05 unrelated config accepted; P06 no-skip control accepted; P07 locked-suite rename rejection still works; P08 skip/focus rejection still works; P09 delivery app-only change accepted. B01 missing threshold config must not crash and must say not configured; B02 syntax errors must emit parse-error evidence; B03 more than 50 test files must finish within existing CI timeout with performance evidence. R01 unavailable free route pauses with no paid fallback; R02 no auto-merge and exact candidate-SHA reviewer gate; R03 no release or deployed preview. Keep P/B/R IDs separate from A01–A16. Distinguish configured thresholds from measured coverage. Ground claims in the issue and actual evidence; never invent test results, approvals or research. Use one Markdown title."],
@@ -42,7 +42,8 @@ export function validateAcceptanceDocument(markdown) {
  if(typeof markdown!=="string"||!markdown.trim()) throw Error("Acceptance document is empty");
  for(let i=1;i<=16;i++) {
   const id="A"+String(i).padStart(2,"0"),section=acceptanceSection(markdown,id);
-  for(const field of ["Setup","Expected","Evidence needed"])
+  const matrixFields=id==="A14" && /^\\*\\*Setup\\/Expected\\/Evidence:\\*\\*/mi.test(section) && /^\\*\\*Evidence needed:\\*\\*/mi.test(section);
+  if(!matrixFields) for(const field of ["Setup","Expected","Evidence needed"])
    if(!new RegExp("^\\*\\*"+field+"\\*\\*\\s*:|^\\*\\*"+field+":\\*\\*","mi").test(section)) throw Error(id+" must state "+field);
  }
  const a04=acceptanceSection(markdown,"A04");
@@ -65,8 +66,9 @@ export function validateAcceptanceDocument(markdown) {
  if(!/(increase|increased|stricter|tighten)/i.test(a12)||!/-10/.test(a12)||!/-5/.test(a12))
   throw Error("A12 must preserve increased/stricter positive and negative floors (for example -10 to -5)");
  const a14=acceptanceSection(markdown,"A14");
- if(!/ordinary/i.test(a14)||!/delivery/i.test(a14)||!/(changed|change)/i.test(a14)||!/delet/i.test(a14)||!/renam/i.test(a14)||!/(12|twelve)/i.test(a14))
-  throw Error("A14 must cover the 12 ordinary/delivery × changed/deleted/renamed × drift/legitimate cases");
+ const matrixRows=a14.split("\\n").filter(line=>/^\\|\\s*(ordinary|delivery)\\s*\\|/i.test(line));
+ if(!/ordinary/i.test(a14)||!/delivery/i.test(a14)||!/(changed|change)/i.test(a14)||!/delet/i.test(a14)||!/renam/i.test(a14)||!/(12|twelve)/i.test(a14)||matrixRows.length!==12)
+  throw Error("A14 must provide all 12 ordinary/delivery × changed/deleted/renamed × drift/legitimate matrix rows");
  const a15=acceptanceSection(markdown,"A15");
  if(!/ambiguous refactor/i.test(a15)||!/independent review/i.test(a15))
   throw Error("A15 must route ambiguous refactors to independent review");
