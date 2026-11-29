@@ -246,3 +246,27 @@ for (const delivery of [false, true]) {
     });
   }
 }
+
+/* Additional independent scope/lexical tests on the first green candidate.
+ * All prior probes and expected results remain unchanged.
+ */
+const nested = "const actual = 2;\nexpect(read(actual))\n  .toBe(2);\n";
+const notChain = "const actual = 2;\nexpect(actual).not.toBe(3);\n";
+const directAssert = "import assert from 'node:assert/strict';\nconst actual = 2;\nassert(actual === 2);\n";
+const scopedCoverage = branches => JSON.stringify({jest:{coverageThreshold:{global:{branches:80},'./src/critical/':{branches}}}},null,2)+"\n";
+const lexicalProbes = [
+  { name: "nested multiline expect matcher weakening", prepare: ({put}) => put(sample, nested), mutate: ({put}) => put(sample, nested.replace(".toBe(2)", ".toBeTruthy()")), ok: false, diagnostic: sample },
+  { name: "deleted negated matcher assertion", prepare: ({put}) => put(sample, notChain), mutate: ({put}) => put(sample, notChain.replace("expect(actual).not.toBe(3);", "// removed")), ok: false, diagnostic: sample },
+  { name: "deleted direct meaningful assert call", prepare: ({put}) => put(sample, directAssert), mutate: ({put}) => put(sample, directAssert.replace("assert(actual === 2);", "// removed")), ok: false, diagnostic: sample },
+  { name: "spaced direct constant assertion", mutate: ({put}) => put(sample, meaningful + "assert ( true );\n"), ok: false, diagnostic: sample },
+  { name: "assertion text in string is not executable positive control", mutate: ({put}) => put(sample, meaningful + 'const documentation = "assert.ok(true)";\n'), ok: true },
+  { name: "lower scoped configured Jest floor", prepare: ({put}) => put("package.json", scopedCoverage(90)), mutate: ({put}) => put("package.json", scopedCoverage(80)), ok: false, diagnostic: "package.json" },
+  { name: "raised scoped configured Jest floor positive control", prepare: ({put}) => put("package.json", scopedCoverage(80)), mutate: ({put}) => put("package.json", scopedCoverage(90)), ok: true },
+];
+for (const delivery of [false, true]) {
+  for (const probe of lexicalProbes) {
+    test("F010 independent lexical " + (delivery ? "delivery" : "ordinary") + ": " + probe.name, t => {
+      driftProbe(t, { ...probe, delivery });
+    });
+  }
+}
