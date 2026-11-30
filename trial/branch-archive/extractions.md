@@ -10,3 +10,7 @@ Source review is based on exact original commit blobs, not patch ancestry. These
 | `review/nim-glm-exact-review-20261128` | `dc2103aaca5d9e1fd22239f8fe835106338ebaed` | `trial/nim-glm-review/select.mjs`, `trial/nim-glm-review/select.test.mjs` |
 
 All original source refs and archive patches are preserved. The tests are now part of `npm run ai:verify`, invoked by Organization quality. The transport uses an injected callback in fixture-only tests; no invocation provider is configured. Reviewer selection is catalogue filtering, not admission or authorization. The hybrid compiler retains `qualification:false`; planning screen pass is not autonomous execution. CI and independent review remain mandatory before any adoption beyond this integration candidate.
+
+## Batch 2 — OpenRouter exact-review deterministic helpers
+
+Exact source: `54d81f24262bff24b0c9c58c3a3a2092f1ebfdf9` from `review/openrouter-free-exact-review-20261128` (evidence-only). Extracted catalogue filter, future-dependency completion verifier, review-provenance gate and original tests; also three exact synthetic evidence fixtures required by the provenance tests. Catalogue screen is offline and must never be interpreted as provider-enforced billing eligibility. No live provider clients, run scripts or workflows imported. Add adversarial catalogue-type controls before repair. The historical chain verifier requires its original casebook revision and full exact receipt set; it remains held rather than weakening its binding.
