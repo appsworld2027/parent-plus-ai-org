@@ -20,3 +20,11 @@ Batch 2 red: run 46372141432, one failure in new catalogue-type test. Green: run
 ## Batch 3 — synthetic release and independent Course grading controls
 
 Source branches `review/frontier-nim-lifecycle-20261128` at `3abf3b39813df9478b2add80024788d5f52e1b9b` and `review/course-pilot-harness-20261127` at `cba56a0b7e39d789d457832ea80f762162c123a6`. Actual synthetic lifecycle fixture, shared contract validators, original release tests and original no-key Course suite grader are recovered. Added exact locked reference behavior tests and adversarial decision/empty-suite tests. No model runners, production data, credential use, provider dispatch, or product access; raw historical reference is a test control, not agent authorship.
+
+Batch 3 red run 46372608898 exposed two release and two grading failures plus a nested test-runner context defect; green run 46372959473 verified 560/560 top-level regression tests and 12/12 original locked behavior tests. PR #194 merged at 63da325d322b553bd31ddba9dc5bd494faffa839. Both quality and GitLab mirror checks succeeded. No live model calls.
+
+## Batch 4 — bounded discovery packet and compact context
+
+Exact historical source `audit/f010-pilot-20261128` at `1738fa8027e094c95aeb944916668588799123fe`, and pure sibling context from `audit/f010-kilo-native-adapter-20261129` at `629987c832e073c2bb8f3330d949411bf642b578`. The pinned brainstorming skill and product-thinking template match the original exact Git blobs. Restore only the deterministic packet compiler and compact sibling index, isolated under `trial/f010-packet/`. Original packet regression plus boundary tests run in ordinary CI. Native network dispatch, session/receipt generation, obsolete issue-specific pre-implementation candidate assertions, and model-selection wiring remain held. Neither a current F010 completion receipt nor route admission is asserted.
+
+F010 contract-lock evidence: the current integration branch contains the complete original independent-probe block (13,008 characters before trim) from `audit/f010-kilo-dev-proof-20261129` commit `056facd2c24b7d38876795a3e4ffdc7a135296e1`, and adds fresh GPT witness controls. The current tests exercise these changes. Do not overwrite newer implementation with the earlier branch.
