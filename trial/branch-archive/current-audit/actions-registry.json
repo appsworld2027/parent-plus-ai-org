@@ -1,0 +1,1711 @@
+{
+  "schema": 1,
+  "source": "Read-only GitHub hosted Actions inventory, run 46385881727, job 141736227330",
+  "main": "3d1914ee39ced8d23e527849739e8d80e83e6a4f",
+  "integration": "2db183f761cc8d42a40b84cbc6b949902de2a7ef",
+  "candidate": "2033ef36c61c5a9fd0ac8c95e9331e2849a0d173",
+  "baseline": {
+    "branches": 60,
+    "mainAncestors": 7,
+    "integrationAncestors": 59,
+    "candidateAncestors": 60,
+    "registered": 100,
+    "active": 23,
+    "disabled": 77,
+    "dispositions": {
+      "DISABLED_HISTORICAL": 77,
+      "RETAIN_TRACKED": 17,
+      "CANDIDATE_ONLY": 1,
+      "MAIN_ONLY_PENDING_ADOPTION": 5
+    },
+    "main": "7f665fd0bdb3ccd77804aef75762697a1652b589",
+    "integration": "7d8de8feee50c5bcb30926da9684edae337309a9",
+    "candidate": "5c52f3e373a40f451071cb65d3b494d3e34baf04",
+    "openPRs": [
+      204,
+      188
+    ],
+    "mainFiles": 22,
+    "candidateFiles": 18
+  },
+  "observed": {
+    "branches": 63,
+    "mainAncestors": 9,
+    "integrationAncestors": 59,
+    "candidateAncestors": 63,
+    "registered": 95,
+    "active": 18,
+    "disabled": 77,
+    "dispositions": {
+      "DISABLED_HISTORICAL": 77,
+      "RETAIN_TRACKED": 17,
+      "CANDIDATE_ONLY": 1
+    },
+    "main": "3d1914ee39ced8d23e527849739e8d80e83e6a4f",
+    "integration": "2db183f761cc8d42a40b84cbc6b949902de2a7ef",
+    "candidate": "2033ef36c61c5a9fd0ac8c95e9331e2849a0d173",
+    "openPRs": [
+      208,
+      188
+    ],
+    "mainFiles": 17,
+    "candidateFiles": 18
+  },
+  "removed": [
+    {
+      "id": 433088650,
+      "path": ".github/workflows/frontier-concept.yml",
+      "before": {
+        "id": 433088650,
+        "path": ".github/workflows/frontier-concept.yml",
+        "name": "Frontier product and architecture regression",
+        "state": "active",
+        "main": true,
+        "candidate": false,
+        "activeRuns": [],
+        "references": [],
+        "disposition": "MAIN_ONLY_PENDING_ADOPTION"
+      },
+      "after": "ABSENT_FROM_COMPLETE_REGISTERED_WORKFLOW_INVENTORY"
+    },
+    {
+      "id": 433097960,
+      "path": ".github/workflows/frontier-iris.yml",
+      "before": {
+        "id": 433097960,
+        "path": ".github/workflows/frontier-iris.yml",
+        "name": "Frontier Iris isolated browser regression",
+        "state": "active",
+        "main": true,
+        "candidate": false,
+        "activeRuns": [],
+        "references": [],
+        "disposition": "MAIN_ONLY_PENDING_ADOPTION"
+      },
+      "after": "ABSENT_FROM_COMPLETE_REGISTERED_WORKFLOW_INVENTORY"
+    },
+    {
+      "id": 435297608,
+      "path": ".github/workflows/frontier-plan-tests.yml",
+      "before": {
+        "id": 435297608,
+        "path": ".github/workflows/frontier-plan-tests.yml",
+        "name": "Frontier plan producer regression",
+        "state": "active",
+        "main": true,
+        "candidate": false,
+        "activeRuns": [],
+        "references": [],
+        "disposition": "MAIN_ONLY_PENDING_ADOPTION"
+      },
+      "after": "ABSENT_FROM_COMPLETE_REGISTERED_WORKFLOW_INVENTORY"
+    },
+    {
+      "id": 433063086,
+      "path": ".github/workflows/frontier-planning.yml",
+      "before": {
+        "id": 433063086,
+        "path": ".github/workflows/frontier-planning.yml",
+        "name": "Frontier planning regression",
+        "state": "active",
+        "main": true,
+        "candidate": false,
+        "activeRuns": [],
+        "references": [],
+        "disposition": "MAIN_ONLY_PENDING_ADOPTION"
+      },
+      "after": "ABSENT_FROM_COMPLETE_REGISTERED_WORKFLOW_INVENTORY"
+    },
+    {
+      "id": 432999505,
+      "path": ".github/workflows/frontier-receipts.yml",
+      "before": {
+        "id": 432999505,
+        "path": ".github/workflows/frontier-receipts.yml",
+        "name": "Frontier receipt regression",
+        "state": "active",
+        "main": true,
+        "candidate": false,
+        "activeRuns": [],
+        "references": [],
+        "disposition": "MAIN_ONLY_PENDING_ADOPTION"
+      },
+      "after": "ABSENT_FROM_COMPLETE_REGISTERED_WORKFLOW_INVENTORY"
+    }
+  ],
+  "actions": [
+    {
+      "id": 423451304,
+      "path": ".github/workflows/adapter-enforcement.yml",
+      "name": "AI Organization adapter enforcement",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 424920004,
+      "path": ".github/workflows/agent-resume.yml",
+      "name": "Agent resume",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 424913450,
+      "path": ".github/workflows/agent-worker.yml",
+      "name": "Agent worker",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 424913454,
+      "path": ".github/workflows/ai-agents.yml",
+      "name": "AI agents",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 427071595,
+      "path": ".github/workflows/ai-loop.yml",
+      "name": "AI loop",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 435377277,
+      "path": ".github/workflows/c2-branch-retention-inventory.yml",
+      "name": "C2 branch-retention inventory",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 435387338,
+      "path": ".github/workflows/c2-historical-origin-preservation.yml",
+      "name": "C2 historical origin preservation",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 435362561,
+      "path": ".github/workflows/c2-historical-provenance.yml",
+      "name": "C2 historical lifecycle provenance",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 426039903,
+      "path": ".github/workflows/contract-lock.yml",
+      "name": "contract-lock",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 433426031,
+      "path": ".github/workflows/course-doc-no-key-preflight.yml",
+      "name": "Course planning document review no-key preflight",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 432908609,
+      "path": ".github/workflows/course-pilot.yml",
+      "name": "Parent Plus Course pilot",
+      "state": "active",
+      "main": false,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "CANDIDATE_ONLY"
+    },
+    {
+      "id": 424897811,
+      "path": ".github/workflows/dashboard.yml",
+      "name": "Founder dashboard",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 425155449,
+      "path": ".github/workflows/fcc-smoke.yml",
+      "name": "FCC smoke",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 432340569,
+      "path": ".github/workflows/free-agent-smoke.yml",
+      "name": "Free-provider agent smoke test",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 434238806,
+      "path": ".github/workflows/free-model-catalog-preflight.yml",
+      "name": "Free model catalogue preflight (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 435298509,
+      "path": ".github/workflows/frontier-plan.yml",
+      "name": "Frontier frozen plan producer",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 431983902,
+      "path": ".github/workflows/handbook-connectivity.yml",
+      "name": "AI Org handbook connectivity",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 433123883,
+      "path": ".github/workflows/issue150-nim-lifecycle.yml",
+      "name": "Issue 150 isolated synthetic lifecycle (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 433145623,
+      "path": ".github/workflows/mirror.yml",
+      "name": "GitLab Mirror",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 428111872,
+      "path": ".github/workflows/model-trial.yml",
+      "name": "Model trial",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 433607149,
+      "path": ".github/workflows/nim-alternate-review.yml",
+      "name": "Exact Ultra artifact alternate free reviewer",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 433609973,
+      "path": ".github/workflows/nim-glm-review.yml",
+      "name": "Exact Ultra artifact GLM Flash reviewer",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 433382049,
+      "path": ".github/workflows/nim-hybrid-planning.yml",
+      "name": "Bounded hybrid planning developer trial",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 433391836,
+      "path": ".github/workflows/nim-minimax-review.yml",
+      "name": "Exact Ultra artifact distinct MiniMax review",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 433183000,
+      "path": ".github/workflows/nim-per-file.yml",
+      "name": "Bounded synthetic per-file NVIDIA trial (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 425143613,
+      "path": ".github/workflows/nim-probe.yml",
+      "name": "NIM probe",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 433160293,
+      "path": ".github/workflows/nim-role-screens.yml",
+      "name": "Isolated four-role NVIDIA artifact trial (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 433388462,
+      "path": ".github/workflows/nim-ultra-exact-review.yml",
+      "name": "Exact Ultra artifact distinct DeepSeek review",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 433385183,
+      "path": ".github/workflows/nim-ultra-mistral.yml",
+      "name": "Bounded Ultra Mistral hybrid developer trial",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 431242872,
+      "path": ".github/workflows/protected-paths.yml",
+      "name": "Protected paths",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 422490349,
+      "path": ".github/workflows/quality.yml",
+      "name": "Organization quality",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [
+        46385881727
+      ],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 434338421,
+      "path": ".github/workflows/recovery-live-proof.yml",
+      "name": "M0 live programme recovery proof",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 432632757,
+      "path": ".github/workflows/role-qualification.yml",
+      "name": "Role qualification (synthetic, read only)",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 431498529,
+      "path": ".github/workflows/safe-trial.yml",
+      "name": "Safe trial (build and review)",
+      "state": "active",
+      "main": true,
+      "candidate": true,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "RETAIN_TRACKED"
+    },
+    {
+      "id": 433709447,
+      "path": ".github/workflows/trial-concept-cloud.yml",
+      "name": "Bounded concept cloud qualification (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434360997,
+      "path": ".github/workflows/trial-f010-canonical-qwen-review.yml",
+      "name": "F010 approved Qwen independent exact review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434352878,
+      "path": ".github/workflows/trial-f010-corrected-review-diagnostic.yml",
+      "name": "F010 corrected Poolside receipt diagnosis (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434341458,
+      "path": ".github/workflows/trial-f010-dev-kilo-final-repair.yml",
+      "name": "F010 Dev Kilo targeted final defect repair (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434339761,
+      "path": ".github/workflows/trial-f010-dev-kilo-repair.yml",
+      "name": "F010 Dev exact defect repair Kilo (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434337083,
+      "path": ".github/workflows/trial-f010-dev-kilo.yml",
+      "name": "F010 Dev Kilo code proposal (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434343639,
+      "path": ".github/workflows/trial-f010-exact-green-review.yml",
+      "name": "F010 exact green candidate independent review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434381180,
+      "path": ".github/workflows/trial-f010-existing-native-kilo-resume.yml",
+      "name": "F010 existing native exact receipt recovery on Kilo (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434378128,
+      "path": ".github/workflows/trial-f010-existing-native-kilo.yml",
+      "name": "F010 existing native discovery generator live Kilo evaluation (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434373556,
+      "path": ".github/workflows/trial-f010-fcc-custom-config.yml",
+      "name": "F010 inspect pinned custom provider configuration (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434333396,
+      "path": ".github/workflows/trial-f010-free-alternative.yml",
+      "name": "F010 supervised free-alternative evaluation (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434358295,
+      "path": ".github/workflows/trial-f010-glm-scoped-review.yml",
+      "name": "F010 scoped GLM code-review qualification (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434373103,
+      "path": ".github/workflows/trial-f010-harness-diagnosis.yml",
+      "name": "F010 existing harness failure diagnosis without inference (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434335100,
+      "path": ".github/workflows/trial-f010-kilo-alternative.yml",
+      "name": "F010 Kilo anonymous zero-price evaluation (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434375292,
+      "path": ".github/workflows/trial-f010-kilo-audited-harness.yml",
+      "name": "F010 existing harness actual free upstream receipt verification (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434390136,
+      "path": ".github/workflows/trial-f010-kilo-catalogue-diagnostic.yml",
+      "name": "F010 live anonymous Kilo free catalogue diagnostic (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434374283,
+      "path": ".github/workflows/trial-f010-kilo-custom-harness.yml",
+      "name": "F010 existing agent-harness anonymous custom Kilo qualification (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434372335,
+      "path": ".github/workflows/trial-f010-kilo-existing-harness.yml",
+      "name": "F010 existing agent-harness Kilo qualification (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434345036,
+      "path": ".github/workflows/trial-f010-kilo-maya-repair.yml",
+      "name": "F010 Maya evidence correction and GLM independent review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434344208,
+      "path": ".github/workflows/trial-f010-kilo-maya-review-resume.yml",
+      "name": "F010 Maya exact artifact independent review retry (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434340465,
+      "path": ".github/workflows/trial-f010-kilo-maya.yml",
+      "name": "F010 Kilo Maya and independent Mistral review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434350562,
+      "path": ".github/workflows/trial-f010-kilo-per-doc.yml",
+      "name": "F010 bounded per-document Maya recovery (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434366812,
+      "path": ".github/workflows/trial-f010-kilo-property-repair.yml",
+      "name": "F010 Kilo repair keyword property context (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434364936,
+      "path": ".github/workflows/trial-f010-kilo-qwen-defect-repair.yml",
+      "name": "F010 Kilo repair actual Qwen regression (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434400693,
+      "path": ".github/workflows/trial-f010-kilo-reviewed-copyedit.yml",
+      "name": "F010 reviewed-document copyedit and independent GLM re-review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434359765,
+      "path": ".github/workflows/trial-f010-kilo-standard-qualification.yml",
+      "name": "F010 standard unchanged Maya synthetic qualification (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434370693,
+      "path": ".github/workflows/trial-f010-kilo-tool-qualification.yml",
+      "name": "F010 Kilo structured tool roundtrip qualification (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434337920,
+      "path": ".github/workflows/trial-f010-kimi-corrected.yml",
+      "name": "F010 Kimi corrected evidence evaluation (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434369364,
+      "path": ".github/workflows/trial-f010-maya-final-evidence.yml",
+      "name": "F010 reconcile exact reviewer-approved candidate docs (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434356535,
+      "path": ".github/workflows/trial-f010-maya-targeted-repair.yml",
+      "name": "F010 targeted exact Maya repair and independent GLM re-review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434353730,
+      "path": ".github/workflows/trial-f010-minimax-review.yml",
+      "name": "F010 MiniMax streaming independent exact candidate review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434378489,
+      "path": ".github/workflows/trial-f010-native-adapter-review.yml",
+      "name": "F010 independent Qwen draft native adapter review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434379238,
+      "path": ".github/workflows/trial-f010-native-adapter-text-review.yml",
+      "name": "F010 independent Qwen draft native adapter report-only validation (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434384013,
+      "path": ".github/workflows/trial-f010-native-complete-doc-review.yml",
+      "name": "F010 exact native document independent review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434381799,
+      "path": ".github/workflows/trial-f010-native-report-diagnosis.yml",
+      "name": "F010 native report failure diagnosis without inference (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434335520,
+      "path": ".github/workflows/trial-f010-nvidia-diagnostic.yml",
+      "name": "F010 NVIDIA exact receipt diagnosis (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434336354,
+      "path": ".github/workflows/trial-f010-nvidia-resume.yml",
+      "name": "F010 Mistral exact receipt resume (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434354633,
+      "path": ".github/workflows/trial-f010-per-doc-glm-diagnostic.yml",
+      "name": "F010 exact four-document GLM receipt diagnosis (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434361393,
+      "path": ".github/workflows/trial-f010-persist-doc-evidence.yml",
+      "name": "F010 recover exact document evidence without inference (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434371341,
+      "path": ".github/workflows/trial-f010-persist-final-doc-evidence.yml",
+      "name": "F010 recover final approved document evidence without inference (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434352067,
+      "path": ".github/workflows/trial-f010-poolside-corrected-review.yml",
+      "name": "F010 Poolside review correction against actual test witness (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434347750,
+      "path": ".github/workflows/trial-f010-poolside-final-review.yml",
+      "name": "F010 final candidate Poolside review and receipt diagnosis (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434345337,
+      "path": ".github/workflows/trial-f010-poolside-green-review.yml",
+      "name": "F010 Poolside exact green candidate review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434362622,
+      "path": ".github/workflows/trial-f010-qwen-budgeted-review.yml",
+      "name": "F010 budget-adjusted canonical Qwen review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434361914,
+      "path": ".github/workflows/trial-f010-qwen-compact-review.yml",
+      "name": "F010 compact canonical Qwen review after request size failure (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434363361,
+      "path": ".github/workflows/trial-f010-qwen-json-review.yml",
+      "name": "F010 explicit Qwen JSON instruct review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434367896,
+      "path": ".github/workflows/trial-f010-qwen-rereview.yml",
+      "name": "F010 independent Qwen exact corrected guard review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434350975,
+      "path": ".github/workflows/trial-f010-review-claim-witness.yml",
+      "name": "F010 deterministic reviewer claim witness (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434348480,
+      "path": ".github/workflows/trial-f010-schema-and-glm.yml",
+      "name": "F010 schema-bound Maya repair and GLM independent review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434349776,
+      "path": ".github/workflows/trial-f010-schema-diagnostic.yml",
+      "name": "F010 exact schema document receipt diagnosis (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434249739,
+      "path": ".github/workflows/trial-q012-graph-repair.yml",
+      "name": "Q012 graph-only repair and NVIDIA independent review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434243229,
+      "path": ".github/workflows/trial-q012-repair-cloud.yml",
+      "name": "Q012 targeted NVIDIA repair and independent review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434252213,
+      "path": ".github/workflows/trial-q012-review-only.yml",
+      "name": "Q012 cached graph repair and independent NVIDIA review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434328419,
+      "path": ".github/workflows/trial-q013-diagnostic.yml",
+      "name": "Q013 exact artifact diagnosis (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434363886,
+      "path": ".github/workflows/trial-q013-iris-prefix.yml",
+      "name": "Q013 accepted prefix replay (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434269781,
+      "path": ".github/workflows/trial-q013-iris-reuse.yml",
+      "name": "Q013 Iris reuse accepted board — browser repair and review (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434264117,
+      "path": ".github/workflows/trial-q013-iris-v2.yml",
+      "name": "Q013 Iris normal case v2 — split-file free NIM + isolated browser (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434261901,
+      "path": ".github/workflows/trial-q013-iris.yml",
+      "name": "Q013 Iris normal case — free NIM + isolated browser evaluation (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434360972,
+      "path": ".github/workflows/trial-q016-dev-review.yml",
+      "name": "Q016 exact repaired artifact review isolated qualification (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434342363,
+      "path": ".github/workflows/trial-q016-dev.yml",
+      "name": "Q016 Dev tests-first isolated qualification (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    },
+    {
+      "id": 434344915,
+      "path": ".github/workflows/trial-q016-diagnostic.yml",
+      "name": "Q016 exact test-patch diagnosis (NEVER MERGE)",
+      "state": "disabled_manually",
+      "main": false,
+      "candidate": false,
+      "activeRuns": [],
+      "references": [],
+      "disposition": "DISABLED_HISTORICAL"
+    }
+  ],
+  "branches": [
+    {
+      "name": "Delete/ai/controller-atomic-routing-20261128",
+      "head": "922ffe461572ef1e8cb1db164235c0463581da21",
+      "mainAncestor": true,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "Delete/ai/frontier-database-evaluator-20261127",
+      "head": "2f29db417e2570fa024271be7ec391d1bf82f46a",
+      "mainAncestor": true,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "ai/contract-f010-quality-drift",
+      "head": "229d47675217a1f640ef88a41b97c28117988657",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "archive/retain-ai-org-source-20261130",
+      "head": "6cd8ae92da8b9820d67a0dc1250fe86d8096c78e",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/f010-free-alternative-20261129",
+      "head": "f860343e1a46bfc10b4cbb28278084eb19cd9811",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/f010-independent-red-probes-20261129",
+      "head": "706e2c0146a1c9d402eea3db04581257ed1b891b",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/f010-kilo-dev-proof-20261129",
+      "head": "056facd2c24b7d38876795a3e4ffdc7a135296e1",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/f010-kilo-native-adapter-20261129",
+      "head": "629987c832e073c2bb8f3330d949411bf642b578",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/f010-maya-20b-qualification-20261128",
+      "head": "d45ce7df872fc05348adbb4c1c5cafff3db2154d",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/f010-pilot-20261128",
+      "head": "1738fa8027e094c95aeb944916668588799123fe",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/gemini-canonical-router-policy-20261128",
+      "head": "5ec936bac742304819c756c9ffc2bf8a052ee02f",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/gemini-founder-sync-20261128",
+      "head": "a7b3530b2f3b0e15b5dd0d9ed04e0c80a070e079",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/gemini-integrated-nonsecurity-20261128",
+      "head": "3871fb5639cb345809e2bd98465ba6a637938a03",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/gemini-portable-contract-20261128",
+      "head": "c62281f8de867a2406396a34e07c45b54259cec1",
+      "mainAncestor": true,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/gemini-product-path-20261128",
+      "head": "ece8c6d35cf17f4762679c339191865ae56a076e",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/gemini-programme-recovery-20261129",
+      "head": "83615e69a3574f458119487f93c30e4ada77d499",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/gemini-quality-evidence-20261128",
+      "head": "38840fe415205df790621fc66974983ee6ae2ed1",
+      "mainAncestor": true,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/gemini-registry-interoperability-20261128",
+      "head": "fbca760558a1afc065241a8d4bef405ee4c221e5",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/gemini-runtime-policy-alignment",
+      "head": "9e7bdb1d228b5033a6760adf79acbbef84f691d2",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/runtime-completion-20261128",
+      "head": "4d066707e5644c16fa4ea298930921ae8783bffc",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "audit/runtime-merge-verification-20261130",
+      "head": "c5c8c57946ef36b2d8ed4ef2b8dfd2d3f57bdd02",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "feat/frontier-execution-preflight-20261130",
+      "head": "58877dc078012772c4271b628327bd1f7a876af3",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "feat/frontier-fcc-offline-probe-20261130",
+      "head": "42557c7c288ceedca5df96ceb9fda57d11f7547c",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "feat/frontier-fcc-offline-stream-contract-20261130",
+      "head": "7ee376d17153620aa32aef27826587b0cf38849b",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "feat/frontier-frozen-plan-producer-20261130",
+      "head": "fb84f5d9719dd3f191fb9fe4877e7b311b8e01e2",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "feat/frontier-integration-evaluator-20261127",
+      "head": "d0e924aeb66547a808b37dde7f5367b31e1577d3",
+      "mainAncestor": true,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "feat/frontier-observed-execution-20261130",
+      "head": "d6b43e59741487e7a06b80c3c5657dba11402da8",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "feat/frontier-pilot-isolated-harness-20261127",
+      "head": "e7475ef0537d588ede2d528dc493b39d8ebb1c98",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "feat/frontier-review-evaluator-20261127",
+      "head": "3ed337eacf1ad54b507e9616c3ce674a8db8ca52",
+      "mainAncestor": true,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "fix/frontier-quinn-qa-evaluator-20261130",
+      "head": "e377cf51bc2c61674424b45d55bd29847af635a1",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "fix/stage-method-enforcement-20261128",
+      "head": "b7aa9319b6c136a6acf142b0f9c199ffe8c39ab5",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "governance/zero-unmerged-branches-integration-20261130",
+      "head": "e35a455d1725c4a9b1bb1a31cfa4876575a48b2e",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "governance/zero-unmerged-branches-main-20261130",
+      "head": "6b61b30631d838869b8739fe8715069f4d18766f",
+      "mainAncestor": true,
+      "integrationAncestor": false,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "integration/all-branches-20261130",
+      "head": "2db183f761cc8d42a40b84cbc6b949902de2a7ef",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": [
+        208,
+        188
+      ]
+    },
+    {
+      "name": "integration/c2-actual-source-20261130",
+      "head": "2033ef36c61c5a9fd0ac8c95e9331e2849a0d173",
+      "mainAncestor": false,
+      "integrationAncestor": false,
+      "candidateAncestor": true,
+      "openPRs": [
+        208
+      ]
+    },
+    {
+      "name": "main",
+      "head": "3d1914ee39ced8d23e527849739e8d80e83e6a4f",
+      "mainAncestor": true,
+      "integrationAncestor": false,
+      "candidateAncestor": true,
+      "openPRs": [
+        188
+      ]
+    },
+    {
+      "name": "maintenance/consolidate-quality-actions-20261130",
+      "head": "661cbbe36a5f0976a05f5260718cf058ea4c5622",
+      "mainAncestor": true,
+      "integrationAncestor": false,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "maintenance/verified-f010-contract-lock-20261129",
+      "head": "974eac5861e5f1b397c1c2bb733d7de87898f95b",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "maintenance/verified-runtime-integration-20261129",
+      "head": "ebaa91ec380a2410aee14cbfc363b20e88700ba4",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/course-doc-preflight-20261128",
+      "head": "158e8add79363b3a5ea4ce62efee4ec7cb1fe79e",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/course-pilot-harness-20261127",
+      "head": "cba56a0b7e39d789d457832ea80f762162c123a6",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/frontier-admission-20261127",
+      "head": "ccef1b77dc7f9ca8c3ec3e0dc26bb6a59b39074b",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/frontier-artifact-harness-20261127",
+      "head": "83f44ae6aee980349089d76e6aa6d62721faf610",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/frontier-dev-artifact-20261127",
+      "head": "b2f78aeaf3306c7a24528f843e73cf65a69bf9a9",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/frontier-nim-lifecycle-20261128",
+      "head": "3abf3b39813df9478b2add80024788d5f52e1b9b",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/frontier-quinn-artifact-20261127",
+      "head": "f80ebbc3d7382ae5ebb0627ce7c2e6a19bf82dc2",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/frontier-ravi-artifact-20261127",
+      "head": "3369e1755246d7eb8b0f6e2156d4caf6e0040e54",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/frontier-ravi-evaluator-20261127",
+      "head": "0a64f574a1d4a7033d30d6478e3790d3c304b86b",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/frontier-rex-artifact-20261127",
+      "head": "093ea4b9ca6735a6db44188519b2b668783dcde0",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/frontier-role-evaluators-20261127",
+      "head": "9615cc466bdd0b1ba416b0a0fda3c921d179a596",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/frontier-sam-artifact-20261127",
+      "head": "7fa0eb5d446e44401fc57eff322c682f93784744",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/frontier-tara-artifact-20261127",
+      "head": "fc2bbba627fb634717fdb85986b9932e278a30df",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/frontier-tara-nim-20261127",
+      "head": "5d4861976ddda2ecfa327e87202d24143a6d297a",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/integrated-qualification-20261128",
+      "head": "8301d3e7ecb507764acb0225df349506aaa8e7ef",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/nim-alternate-review-20261128",
+      "head": "87815da83f8be750fe483c0dc6b6619996d3c17b",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/nim-glm-exact-review-20261128",
+      "head": "dc2103aaca5d9e1fd22239f8fe835106338ebaed",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/nim-hybrid-planning-20261128",
+      "head": "2de0edf5503d020096c109afb751032c247dead0",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/nim-minimax-review-20261128",
+      "head": "de58e2a82907a3fbfa8f0dfc174857ea789768fc",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/nim-per-file-20261128",
+      "head": "da5d190603974f9335647750dc58a48bbdcee32c",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/nim-role-screens-20261128",
+      "head": "415aff1a02cfd602415921ce5fa80c2e4b5c903e",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/nim-ultra-exact-review-20261128",
+      "head": "c8bdb260dbf3ee3fa09614de0f27f4651ed8434b",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/nim-ultra-mistral-20261128",
+      "head": "03398e98b312077328b40ac3b355cac208b05654",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    },
+    {
+      "name": "review/openrouter-free-exact-review-20261128",
+      "head": "54d81f24262bff24b0c9c58c3a3a2092f1ebfdf9",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "candidateAncestor": true,
+      "openPRs": []
+    }
+  ],
+  "evolved": {
+    "count": 203,
+    "allAddedLinesRetained": 66,
+    "evolvedAdditions": 11450,
+    "literalAddedLinesRetained": 6843,
+    "caveat": "Literal line evidence; not semantic equivalence"
+  },
+  "retirementAttempt": {
+    "run": 46385881727,
+    "job": 141736320714,
+    "result": "Preflight exited nonzero before emitting any RETIRE_RESULT; no write success reported. All five IDs absent from read-only inventory; no disable operation needed."
+  },
+  "note": "Final parent verification follows on exact integrated head. Historic disabled registrations and run histories are preserved."
+}
