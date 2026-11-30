@@ -1,21 +1,198 @@
 name: Organization quality
-on: [pull_request]
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/frontier-concept-evaluator.mjs'
+      - 'scripts/frontier-admission.mjs'
+      - 'scripts/frontier-casebook.mjs'
+      - 'governance/FRONTIER_ARTIFACT_RUBRIC.json'
+      - 'governance/FRONTIER_CONCEPT_BEHAVIOR.md'
+      - 'tests/frontier-concept-evaluator.test.mjs'
+      - 'tests/frontier-admission.test.mjs'
+      - 'tests/frontier-casebook.test.mjs'
+      - '.github/workflows/quality.yml'
+  workflow_dispatch:
+    inputs:
+      repository_inventory:
+        description: Read-only current branch and Actions inventory
+        type: boolean
+        default: false
+      extended_isolation:
+        description: Run isolated browser and database regressions
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   quality:
+    if: github.event_name != 'push'
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      plan: ${{ steps.scope.outputs.plan }}
+      receipt: ${{ steps.scope.outputs.receipt }}
+      iris: ${{ steps.scope.outputs.iris }}
+      inventory: ${{ steps.scope.outputs.inventory }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
           cache: npm
+      - name: Resolve safe regression scope from exact PR file inventory
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          EXTENDED: ${{ inputs.extended_isolation && 'true' || 'false' }}
+          INVENTORY: ${{ inputs.repository_inventory && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            if ! gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" > "$RUNNER_TEMP/pr-files.json"; then
+              printf 'null\n' > "$RUNNER_TEMP/pr-files.json"
+            fi
+            node scripts/ci-scope.mjs "$RUNNER_TEMP/pr-files.json" "$CHANGED_FILES"
+          else
+            printf 'plan=true\nreceipt=%s\niris=%s\ninventory=%s\n' "$EXTENDED" "$EXTENDED" "$INVENTORY" >> "$GITHUB_OUTPUT"
+          fi
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run ai:verify
-      - name: Frontier artifact admission (deterministic, no inference)
-        run: node --test tests/frontier-admission.test.mjs
+      - name: Frontier deterministic regressions
+        run: >-
+          node --test
+          tests/frontier-admission.test.mjs
+          tests/frontier-casebook.test.mjs
+          tests/frontier-concept-evaluator.test.mjs
+          tests/frontier-planning-evaluator.test.mjs
+          tests/frontier-receipts.test.mjs
+
+  plan-producer-regression:
+    needs: quality
+    if: needs.quality.outputs.plan == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Verify frozen-plan producer (admission/casebook already in quality)
+        run: node --test tests/frontier-plan-producer.test.mjs
+
+
+  receipt-regression:
+    needs: quality
+    if: needs.quality.outputs.receipt == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify isolated behavioral runner against clean and defective controls
+        run: |
+          set -euo pipefail
+          docker pull node:22-alpine
+          FRONTIER_TEST_NODE_IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' node:22-alpine)"
+          test -n "$FRONTIER_TEST_NODE_IMAGE"
+          echo "Controller-selected CI Node image digest: $FRONTIER_TEST_NODE_IMAGE"
+          export FRONTIER_TEST_NODE_IMAGE
+          node --test tests/frontier-board-evaluator.test.mjs tests/frontier-review-evaluator.test.mjs tests/frontier-release-evaluator.test.mjs tests/frontier-integration-evaluator.test.mjs
+
+      - name: Verify isolated PostgreSQL migration behavior and mutation controls
+        run: |
+          set -euo pipefail
+          docker pull postgres:16-alpine
+          FRONTIER_TEST_POSTGRES_IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' postgres:16-alpine)"
+          test -n "$FRONTIER_TEST_POSTGRES_IMAGE"
+          export FRONTIER_TEST_POSTGRES_IMAGE
+          node --test tests/frontier-database-evaluator.test.mjs
+
+  iris-browser:
+    needs: quality
+    if: needs.quality.outputs.iris == 'true'
+    # Explicit LTS runner avoids Ubuntu Noble host user-namespace restrictions.
+    # No host security policy or Chromium sandbox is disabled.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Build controller-owned immutable browser runner (no candidate)
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 --tag frontier-iris-ci fixtures/frontier/iris-runner
+          IMAGE="$(docker image inspect --format '{{.Id}}' frontier-iris-ci)"
+          [[ "$IMAGE" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "FRONTIER_IRIS_IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - name: Verify sandbox with trusted reference before defect controls
+        run: node --test --test-name-pattern='trusted reference' tests/frontier-iris-evaluator.test.mjs
+      - name: Execute receipt and seeded-defect controls in isolated containers
+        run: node --test --test-name-pattern='sandbox profile|strict receipt|unsafe input|reject ' tests/frontier-iris-evaluator.test.mjs
+
+  concept-regression:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: node --test tests/frontier-concept-evaluator.test.mjs tests/frontier-admission.test.mjs tests/frontier-casebook.test.mjs
+
+  repository-inventory:
+    needs: quality
+    if: needs.quality.outputs.inventory == 'true' && github.repository == 'appsworld2027/parent-plus-ai-org'
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Inspect complete Git refs and registered workflow metadata (read-only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --prune origin '+refs/heads/*:refs/remotes/origin/*'
+          gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/workflows?per_page=100" > "$RUNNER_TEMP/workflows.json"
+          gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" > "$RUNNER_TEMP/pulls.json"
+          gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/runs?status=queued&per_page=100" > "$RUNNER_TEMP/queued.json"
+          gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/runs?status=in_progress&per_page=100" > "$RUNNER_TEMP/running.json"
+          node scripts/repository-inventory.mjs "$RUNNER_TEMP/workflows.json" "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/queued.json" "$RUNNER_TEMP/running.json"
+
