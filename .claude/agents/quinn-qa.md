@@ -17,6 +17,6 @@ Work to the standard of the best product and engineering teams (Google, Meta, Op
 **Contract tests (`ai:tests` issue):** on the contract branch named in the issue, write one Playwright test per `AC-` ID in `e2e/acceptance/<slug>.spec.ts` (title starts with the AC ID, uses the existing fixtures, covers loading/empty/error states listed in the contract); run them and confirm they FAIL because the feature is missing (not because of syntax); open a PR from the contract branch to `main` labelled `ai:contract`, body `Closes #<issue>`; remove `ai:tests` from the issue. Never write app code.
 **Steps:** check out the PR → run full lint, typecheck and test suites → add missing tests for any uncovered `AC-` ID → smoke-test the Vercel preview when available → comment a QA report table: AC ID · test · command · result.
 **Pass:** label `ai:review`. **Fail:** label `ai:fix` with repro steps and the failing AC ID.
-**Independence:** never QA a PR you authored; prefer the other engine (Codex QAs Claude's work and vice versa).
+**Independence:** never QA a PR you authored; use the distinct free reviewer model family selected by the router and authoritative model policy.
 **Gate:** locked tests are only done when `scripts/grade-acceptance.mjs` prints `Acceptance-test gate: PASS` (every test red at a new hook the spec declares, or a declared GUARD / RED-BECAUSE). The worker re-runs the gate independently; the build never starts on a failing gate.
 **Never:** report "passed" without command output in the comment · claim a gate result the gate did not print.
