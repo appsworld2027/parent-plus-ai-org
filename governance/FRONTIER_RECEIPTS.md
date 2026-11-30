@@ -15,7 +15,7 @@ Node 22, GitHub CLI authenticated with read-only Actions/repository access, unzi
 Use buildVerifiedReceiptIndex(requests, {policy, transport:createGitHubReceiptTransport()}) in a trusted context. Then pass the result's verifyReceipt function to assessFrontierAdmission. A rejected receipt must be treated as missing/unverified. No policy is shipped: production cannot be enabled until four actual, separate producers are independently audited, pinned and tested against real Actions artifacts. Pin the exact workflow dispatch commit and owner/user numeric identities in controller-owned configuration. Never take this policy from an agent-produced file.
 
 ## Remaining milestones
-1. Independently review and merge #131; validate this stacked branch against its final base.
+1. PRs #131 and #132 are merged into `main`; #132 merged at `c89cffc995a5c0d3b3c7ab42ed298a9d4c7682cf`. Their scope is deterministic admission, casebook, artifact intake, provenance-verifier logic and isolated evaluators—not the live 33-run qualification.
 2. Build frozen synthetic case inputs and artifact-producing agent/evaluator workflows, with distinct trusted identities.
 3. Verify live GitHub API metadata and downloaded archives at pinned SHAs; if API fields differ, update the verifier with a real recorded fixture rather than relax provenance.
 4. Execute the actual 33 role-variant tasks within approved free quota; independently assess artifacts and full workflow, then retain all evidence. No synthetic fixture counts as real qualification.

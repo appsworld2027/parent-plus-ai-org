@@ -10,6 +10,7 @@ test("frozen plan covers exact rubric roles and all 33 distinct fixture/prompt h
   assert.equal(book.cases.length,33);
   assert.equal(book.payload.rubricHash,rubricHash);
   assert.equal(book.payload.sourceSha,options.sourceSha);
+  assert.equal(book.payload.seed,options.seed);
   assert.deepEqual(new Set(book.cases.map(c=>c.fixture.role)),new Set(rubric.roles.map(r=>r.role)));
   assert.equal(new Set(book.payload.slots.map(s=>s.fixtureHash)).size,33);
   assert.equal(new Set(book.payload.slots.map(s=>s.promptHash)).size,33);
