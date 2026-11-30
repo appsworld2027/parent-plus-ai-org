@@ -1,0 +1,64 @@
+{
+  "schema": "ai-org/programme-recovery-historical/v1",
+  "status": "HOLD",
+  "capturedFromIntegration": "37a32764a0ba3ea8b85b502ede328ba4fac67e12",
+  "main": "7f665fd0bdb3ccd77804aef75762697a1652b589",
+  "issue": 82,
+  "pointerComment": 7251668757,
+  "pointer": {
+    "schema": 1,
+    "programme": 82,
+    "mainSha": "6a6693ab41daaabe4d5138591bf9860c568c7010",
+    "pr": 178,
+    "headSha": "57d7c9a2d51db7adb7fe298e0351e8012b47f3a2",
+    "ledgerPath": "trial/qualification-matrix.md",
+    "passed": 12,
+    "total": 33,
+    "nextCase": "Q-013",
+    "run": {
+      "id": 46231742059,
+      "headSha": "af9d50ceb95fb9b3196d67867e899de09cda9139",
+      "status": "completed",
+      "conclusion": "failure"
+    },
+    "nextAction": "Retrieve actual completed results of Iris Q-013 run 46231823332 and exact Dev Q-016 independent review replay 46232042673; preserve best exact artifacts and validate immutable rubric before updating ledger, then continue remaining cases and integration gates."
+  },
+  "closedEvidencePR": {
+    "number": 178,
+    "state": "closed",
+    "head": "54d81f24262bff24b0c9c58c3a3a2092f1ebfdf9",
+    "ref": "review/openrouter-free-exact-review-20261128"
+  },
+  "historicalRun": {
+    "id": 46231742059,
+    "status": "completed",
+    "conclusion": "failure",
+    "head": "af9d50ceb95fb9b3196d67867e899de09cda9139",
+    "branch": "review/openrouter-free-exact-review-20261128"
+  },
+  "reason": [
+    "newer programme comments",
+    "main advanced",
+    "evidence PR closed and head moved"
+  ],
+  "snapshots": [
+    {
+      "path": "pointer-ledger.md",
+      "commit": "57d7c9a2d51db7adb7fe298e0351e8012b47f3a2",
+      "blob": "007d36b4da6d33667504563c7aa083ced911244b",
+      "reportedPassed": 12,
+      "total": 33
+    },
+    {
+      "path": "closed-pr-head-ledger.md",
+      "commit": "54d81f24262bff24b0c9c58c3a3a2092f1ebfdf9",
+      "blob": "e5f9967ec2827076799a6024856999712a1fb8f4",
+      "reportedPassed": 12,
+      "total": 33
+    }
+  ],
+  "currentQualificationVerified": false,
+  "productionReady": false,
+  "liveProof": "HOLD; strict smoke rejects stale pointer",
+  "noExternalModelCalls": true
+}

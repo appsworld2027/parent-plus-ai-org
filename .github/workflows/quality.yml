@@ -1,5 +1,13 @@
 name: Organization quality
-on: [pull_request]
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      live_recovery:
+        description: Run the read-only strict live programme recovery proof (no model or writes)
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
 jobs:
@@ -10,7 +18,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -25,3 +33,19 @@ jobs:
           tests/frontier-concept-evaluator.test.mjs
           tests/frontier-planning-evaluator.test.mjs
           tests/frontier-receipts.test.mjs
+
+  recovery-live:
+    # Consolidated replacement for the obsolete branch-specific M0 proof. Never runs automatically.
+    if: github.event_name == 'workflow_dispatch' && inputs.live_recovery == true && github.repository == 'appsworld2027/parent-plus-ai-org'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Recover current programme from live exact sources without chat history
+        run: node scripts/fresh-recovery-smoke.mjs
