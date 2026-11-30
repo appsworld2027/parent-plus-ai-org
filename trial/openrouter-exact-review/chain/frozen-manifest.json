@@ -1,0 +1,250 @@
+{
+  "schema": "historical-synthetic-git-blob-fixture/v1",
+  "originalBranch": "review/openrouter-free-exact-review-20261128",
+  "sourceCommit": "54d81f24262bff24b0c9c58c3a3a2092f1ebfdf9",
+  "casebookSource": "cf041948862dd5523d55c527109a02c20169cdff",
+  "qualification": false,
+  "liveProvider": false,
+  "files": [
+    {
+      "originalPath": "governance/FRONTIER_ARTIFACT_RUBRIC.json",
+      "path": "frozen/governance/FRONTIER_ARTIFACT_RUBRIC.json",
+      "sha": "9d74151ca86a8cd2ce57ede7cbd9e27cb62d1486"
+    },
+    {
+      "originalPath": "org/agents/arjun-cpto.md",
+      "path": "frozen/org/agents/arjun-cpto.md",
+      "sha": "59dad9996dd5b416c1d9d35cbeab414edc047eec"
+    },
+    {
+      "originalPath": "org/agents/dev-coder.md",
+      "path": "frozen/org/agents/dev-coder.md",
+      "sha": "0ef8d90449db33c33532527dbbe0a0c19921a275"
+    },
+    {
+      "originalPath": "org/agents/iris-design.md",
+      "path": "frozen/org/agents/iris-design.md",
+      "sha": "5d98ab8ea3948adb7e16f8caf7e7282711aa3968"
+    },
+    {
+      "originalPath": "org/agents/kiran-pjm-a.md",
+      "path": "frozen/org/agents/kiran-pjm-a.md",
+      "sha": "08b350938afe2f5da29226192ea7cb9f4b5c2161"
+    },
+    {
+      "originalPath": "org/agents/leela-pjm-b.md",
+      "path": "frozen/org/agents/leela-pjm-b.md",
+      "sha": "5a8bf690139c0cf677f395b4419921265a90615b"
+    },
+    {
+      "originalPath": "org/agents/maya-ai-pm.md",
+      "path": "frozen/org/agents/maya-ai-pm.md",
+      "sha": "ea44b5aa70ac1e83f9b1d71b1b22d0ad45f24cc0"
+    },
+    {
+      "originalPath": "org/agents/quinn-qa.md",
+      "path": "frozen/org/agents/quinn-qa.md",
+      "sha": "090d506e2893d11454c89339f74711f5bf9fb665"
+    },
+    {
+      "originalPath": "org/agents/ravi-integration.md",
+      "path": "frozen/org/agents/ravi-integration.md",
+      "sha": "b44020a5198ae1a5c43a0a8000f4cea0966b3db3"
+    },
+    {
+      "originalPath": "org/agents/rex-reviewer.md",
+      "path": "frozen/org/agents/rex-reviewer.md",
+      "sha": "fb2b28747fd1b6151e18b7b0e206b1be2e38280b"
+    },
+    {
+      "originalPath": "org/agents/sam-release.md",
+      "path": "frozen/org/agents/sam-release.md",
+      "sha": "e01ca9040835fdbad22a4ff12551dd4b593d22cf"
+    },
+    {
+      "originalPath": "org/agents/tara-database.md",
+      "path": "frozen/org/agents/tara-database.md",
+      "sha": "cf7592931bc837915a2e1954dba0d87e9b1104a5"
+    },
+    {
+      "originalPath": "scripts/frontier-admission.mjs",
+      "path": "frozen/scripts/frontier-admission.mjs",
+      "sha": "53243d21e7ae912afa7704bd475a3d1826aae5a7"
+    },
+    {
+      "originalPath": "scripts/frontier-casebook.mjs",
+      "path": "frozen/scripts/frontier-casebook.mjs",
+      "sha": "3342146973fb7399db9f9bb122872d8a74a353f5"
+    },
+    {
+      "originalPath": "scripts/frontier-planning-evaluator.mjs",
+      "path": "frozen/scripts/frontier-planning-evaluator.mjs",
+      "sha": "f756a2f4f9fb1b79914d3d6579ae6c476ef0b635"
+    },
+    {
+      "originalPath": "trial/nim-hybrid-planning/compile.mjs",
+      "path": "frozen/trial/nim-hybrid-planning/compile.mjs",
+      "sha": "76f7b2059ad2cf576cdf277ae9d4013f4ac4855a"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/groq-qwen-provenance-20261128/report.json",
+      "path": "../evidence/groq-qwen-provenance-20261128/report.json",
+      "sha": "1acd74fcf18fc97df768f85a22e3f2f5c8112593"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/groq-qwen-provenance-20261128/review/01.raw.txt",
+      "path": "../evidence/groq-qwen-provenance-20261128/review/01.raw.txt",
+      "sha": "9d2cd3976e9d0249bf028434658973b41b4714e9"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/groq-qwen-provenance-20261128/review/01.receipt.json",
+      "path": "../evidence/groq-qwen-provenance-20261128/review/01.receipt.json",
+      "sha": "11a735af5440dbf05d78185697cd20531111b39d"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/groq-qwen-repair2-review-20261128/report.json",
+      "path": "../evidence/groq-qwen-repair2-review-20261128/report.json",
+      "sha": "25c54087b4f2332c677e165d20f4835134c04230"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/groq-qwen-repair2-review-20261128/review/01.raw.txt",
+      "path": "../evidence/groq-qwen-repair2-review-20261128/review/01.raw.txt",
+      "sha": "74c9bbf502f1441a88173d323cc35949c245e00c"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/groq-qwen-repair2-review-20261128/review/01.receipt.json",
+      "path": "../evidence/groq-qwen-repair2-review-20261128/review/01.receipt.json",
+      "sha": "aceb0f32f9603a0f3c1d7555069004fbca717acb"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/groq-qwen-repair3-review-20261128/report.json",
+      "path": "../evidence/groq-qwen-repair3-review-20261128/report.json",
+      "sha": "e7c5017ffa57c91d557652b4ef2f970568375c01"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/groq-qwen-repair3-review-20261128/review/01.raw.txt",
+      "path": "../evidence/groq-qwen-repair3-review-20261128/review/01.raw.txt",
+      "sha": "490039e4fb63ede343a181a85c7c0d4db600555f"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/groq-qwen-repair3-review-20261128/review/01.receipt.json",
+      "path": "../evidence/groq-qwen-repair3-review-20261128/review/01.receipt.json",
+      "sha": "93f8fa0c24a24a0f1b6d5672dc8dc3116a5ebfc3"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/groq-qwen-repaired-review-20261128/report.json",
+      "path": "../evidence/groq-qwen-repaired-review-20261128/report.json",
+      "sha": "cf0514b551d26be3e2df8282055240861b16c0cf"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/groq-qwen-repaired-review-20261128/review/01.raw.txt",
+      "path": "../evidence/groq-qwen-repaired-review-20261128/review/01.raw.txt",
+      "sha": "825674ca4f97532c9feb03dfcc090730f70ef012"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/groq-qwen-repaired-review-20261128/review/01.receipt.json",
+      "path": "../evidence/groq-qwen-repaired-review-20261128/review/01.receipt.json",
+      "sha": "12014954e1e022470a2e2b309a05b6f5b949a8c9"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/nvidia-ultra-repair-20261128/author/01.raw.txt",
+      "path": "../evidence/nvidia-ultra-repair-20261128/author/01.raw.txt",
+      "sha": "1112a1f0d84680d67628fe303b55c5f79c59a6a2"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/nvidia-ultra-repair-20261128/author/01.receipt.json",
+      "path": "../evidence/nvidia-ultra-repair-20261128/author/01.receipt.json",
+      "sha": "d6bc973d61758dc6659ec69a8a171add0438c97c"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/nvidia-ultra-repair-20261128/grade.json",
+      "path": "../evidence/nvidia-ultra-repair-20261128/grade.json",
+      "sha": "aa97a965dadcec3cf3baab471bb329d1da4dda9f"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/nvidia-ultra-repair-20261128/projected-artifact.json",
+      "path": "../evidence/nvidia-ultra-repair-20261128/projected-artifact.json",
+      "sha": "514007b09d1ee5b6586df07a63fec2a212ce08f4"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/nvidia-ultra-repair-20261128/report.json",
+      "path": "../evidence/nvidia-ultra-repair-20261128/report.json",
+      "sha": "0ea44740c1b678e86ab4c1e29e2bb9474befdb7d"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/nvidia-ultra-repair2-20261128/author/01.raw.txt",
+      "path": "../evidence/nvidia-ultra-repair2-20261128/author/01.raw.txt",
+      "sha": "f8e88a33be7e62d56a098825821b46a1bc9c1fc3"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/nvidia-ultra-repair2-20261128/author/01.receipt.json",
+      "path": "../evidence/nvidia-ultra-repair2-20261128/author/01.receipt.json",
+      "sha": "8f79c685b9c016f580ed3c131aeba3bbf78053ac"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/nvidia-ultra-repair2-20261128/grade.json",
+      "path": "../evidence/nvidia-ultra-repair2-20261128/grade.json",
+      "sha": "c4800d9711c4f36951261a1cc15e999cab62c4ff"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/nvidia-ultra-repair2-20261128/projected-artifact.json",
+      "path": "../evidence/nvidia-ultra-repair2-20261128/projected-artifact.json",
+      "sha": "a3c3e18ee2cd16886d748459ebc7fcf5a20d2824"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/nvidia-ultra-repair2-20261128/report.json",
+      "path": "../evidence/nvidia-ultra-repair2-20261128/report.json",
+      "sha": "e7d06fc457708a747798ee242c27ea54c1746e5e"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/nvidia-ultra-repair3-20261128/author/01.raw.txt",
+      "path": "../evidence/nvidia-ultra-repair3-20261128/author/01.raw.txt",
+      "sha": "b4e89b0b1d10aaa8861d0abe989b44033691c779"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/nvidia-ultra-repair3-20261128/author/01.receipt.json",
+      "path": "../evidence/nvidia-ultra-repair3-20261128/author/01.receipt.json",
+      "sha": "db0020e8609da30276ecbd5c789bc53961886044"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/nvidia-ultra-repair3-20261128/grade.json",
+      "path": "../evidence/nvidia-ultra-repair3-20261128/grade.json",
+      "sha": "c80d1b083d8c542f08926ce445ce6296d8103396"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/nvidia-ultra-repair3-20261128/projected-artifact.json",
+      "path": "../evidence/nvidia-ultra-repair3-20261128/projected-artifact.json",
+      "sha": "b2e92f749df16dfc517cd0bd102c0cebbd131525"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/nvidia-ultra-repair3-20261128/report.json",
+      "path": "../evidence/nvidia-ultra-repair3-20261128/report.json",
+      "sha": "e016e76e633402b99618ceb48b40a215159886ee"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/source-ultra/author.raw.json",
+      "path": "../evidence/source-ultra/author.raw.json",
+      "sha": "baf02aa5e55912d23218b9d05eae5d7566eb083f"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/source-ultra/grade.json",
+      "path": "../evidence/source-ultra/grade.json",
+      "sha": "daefb075d56798de3c72fbde41d074e1589445c3"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/evidence/source-ultra/projected-artifact.json",
+      "path": "../evidence/source-ultra/projected-artifact.json",
+      "sha": "15d3f97e67d18b680b68de56b0cc6b65f940596d"
+    },
+    {
+      "originalPath": "trial/nim-per-file/transport.mjs",
+      "path": "../../nim-per-file/transport.mjs",
+      "sha": "03c292b653304cc25f79c82c518ffc068dfc5609"
+    },
+    {
+      "originalPath": "trial/openrouter-exact-review/provenance/gate.mjs",
+      "path": "../provenance/gate.mjs",
+      "sha": "c6be3e8096c0e6b83b2a7e50ebf272909aaafa1f"
+    }
+  ]
+}
