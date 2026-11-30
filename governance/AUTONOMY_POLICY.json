@@ -55,7 +55,48 @@
       "eligibilityVariable": "AI_ORG_PROVIDER_ELIGIBILITY",
       "billingGuard": "provider-enforced-no-charge",
       "unverifiedAction": "pause",
-      "receiptMaxAgeDays": 30
+      "receiptMaxAgeDays": 30,
+      "freeFallbackCatalog": {
+        "enabled": true,
+        "paidFallback": false,
+        "requireProviderEligibility": true,
+        "requireDistinctReviewerFamily": true,
+        "providers": [
+          "groq",
+          "nvidia",
+          "opencode",
+          "openrouter",
+          "kilo"
+        ],
+        "builderFallbackChain": [
+          "groq/openai/gpt-oss-120b",
+          "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
+          "opencode/deepseek-v4.1-flash-free",
+          "openrouter/google/gemma-4-31b-it:free",
+          "kilo/google/gemma-4-31b-it:free",
+          "groq/openai/gpt-oss-20b"
+        ],
+        "reviewerFallbackChain": [
+          "groq/qwen/qwen3.8-27b",
+          "nvidia/mistralai/mistral-large-4-1t-a52b",
+          "openrouter/baidu/ernie-5.5-flash-preview:free",
+          "openrouter/google/gemma-4-26b-a4b-it:free",
+          "kilo/baidu/ernie-5.5-flash-preview:free"
+        ],
+        "modelFamilies": {
+          "groq/openai/gpt-oss-120b": "gpt-oss",
+          "groq/openai/gpt-oss-20b": "gpt-oss",
+          "groq/qwen/qwen3.8-27b": "qwen",
+          "nvidia/nvidia/nemotron-3-ultra-550b-a55b": "nemotron",
+          "nvidia/mistralai/mistral-large-4-1t-a52b": "mistral",
+          "opencode/deepseek-v4.1-flash-free": "deepseek",
+          "openrouter/google/gemma-4-31b-it:free": "gemma",
+          "openrouter/google/gemma-4-26b-a4b-it:free": "gemma",
+          "openrouter/baidu/ernie-5.5-flash-preview:free": "ernie",
+          "kilo/google/gemma-4-31b-it:free": "gemma",
+          "kilo/baidu/ernie-5.5-flash-preview:free": "ernie"
+        }
+      }
     }
   },
   "release": {

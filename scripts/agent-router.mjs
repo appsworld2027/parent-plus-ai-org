@@ -83,6 +83,98 @@ export function resolveFreeRoutePolicy(policy) {
     nvidiaEvaluationBuilder: e.freeModels.nvidiaEvaluationBuilder
   });
 }
+
+const ALLOWED_FALLBACK_PROVIDERS = new Set(["groq", "nvidia", "opencode", "openrouter", "kilo"]);
+
+export function resolveMultiProviderFallbackCatalog(policy = AUTONOMY_POLICY) {
+  const e = policy?.execution, p = e?.providerPolicy, cat = p?.freeFallbackCatalog;
+  if (!e || !p || !cat || cat.enabled !== true || cat.paidFallback !== false ||
+      cat.requireProviderEligibility !== true || cat.requireDistinctReviewerFamily !== true ||
+      p.paidFallback !== false || e.allowPaidFallback !== false) {
+    throw new Error("Multi-provider free fallback catalog must stay enabled, free-only, eligibility-gated, and family-independent.");
+  }
+  const providers = cat.providers;
+  if (!Array.isArray(providers) || providers.length === 0 || providers.some(pr => !ALLOWED_FALLBACK_PROVIDERS.has(pr))) {
+    throw new Error("Invalid provider list in freeFallbackCatalog.");
+  }
+  const providerSet = new Set(providers);
+  const families = cat.modelFamilies || {};
+  const checkModel = (id) => {
+    if (typeof id !== "string" || !id.includes("/")) throw new Error(`Invalid fallback model ID: ${id}`);
+    const provider = id.split("/")[0];
+    if (!providerSet.has(provider)) throw new Error(`Unapproved fallback provider in model: ${id}`);
+    if ((provider === "openrouter" || provider === "kilo") && !id.endsWith(":free")) {
+      throw new Error(`Zero-charge :free suffix required for ${provider} model: ${id}`);
+    }
+    if (typeof families[id] !== "string" || !families[id].trim()) {
+      throw new Error(`Missing model family mapping for fallback model: ${id}`);
+    }
+  };
+  const builders = cat.builderFallbackChain, reviewers = cat.reviewerFallbackChain;
+  if (!Array.isArray(builders) || builders.length === 0 || !Array.isArray(reviewers) || reviewers.length === 0) {
+    throw new Error("Both builderFallbackChain and reviewerFallbackChain must be non-empty.");
+  }
+  for (const id of [...builders, ...reviewers]) checkModel(id);
+  return Object.freeze({
+    providers: Object.freeze([...providers]),
+    builderFallbackChain: Object.freeze([...builders]),
+    reviewerFallbackChain: Object.freeze([...reviewers]),
+    modelFamilies: Object.freeze({ ...families }),
+  });
+}
+
+export function chooseMultiProviderFreeRoute({
+  catalog = resolveMultiProviderFallbackCatalog(AUTONOMY_POLICY),
+  reviewerSeat = false,
+  builderModel = "",
+  eligibleProviders = {},
+  eligibleModels = null,
+  requestedModel = "",
+} = {}) {
+  const chain = reviewerSeat ? catalog.reviewerFallbackChain : catalog.builderFallbackChain;
+  const families = catalog.modelFamilies;
+  const builderBase = typeof builderModel === "string" ? builderModel.split("@")[0] : "";
+  const builderFamily = families[builderBase] || "";
+  const modelAllowSet = Array.isArray(eligibleModels) ? new Set(eligibleModels) : null;
+  const skippedReasons = [];
+
+  const isEligible = (id) => {
+    const provider = id.split("/")[0];
+    if (eligibleProviders?.[provider] !== true) {
+      skippedReasons.push({ model: id, reason: `provider ${provider} not eligible` });
+      return false;
+    }
+    if (modelAllowSet && !modelAllowSet.has(id)) {
+      skippedReasons.push({ model: id, reason: `model ${id} not in verified receipt routes` });
+      return false;
+    }
+    if (reviewerSeat && builderBase) {
+      if (id === builderBase || (builderFamily && families[id] === builderFamily)) {
+        skippedReasons.push({ model: id, reason: `same model or family (${builderFamily}) as builder ${builderBase}` });
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const candidates = chain.filter(isEligible);
+  const requested = typeof requestedModel === "string" ? requestedModel : "";
+  const [reqBase, reqEffort, extra] = requested.split("@");
+  const validEffort = reqEffort === undefined || (reqBase.startsWith("groq/") &&
+    ["off", "low", "medium", "high", "xhigh", "max"].includes(reqEffort) && extra === undefined);
+  const override = validEffort && candidates.includes(reqBase) ? requested : "";
+  const selected = override || candidates[0] || "";
+  const selectedBase = selected.split("@")[0];
+  return {
+    selected,
+    provider: selectedBase ? selectedBase.split("/")[0] : "",
+    family: selectedBase ? (families[selectedBase] || "") : "",
+    fallbackChain: candidates,
+    fallbackUsed: Boolean(selected && selectedBase !== chain[0]),
+    overrideRejected: Boolean(requested && !override),
+    skippedReasons,
+  };
+}
 const FREE_ROUTING = resolveFreeRoutePolicy(AUTONOMY_POLICY);
 export const FREE_MODELS = Object.freeze({
   builder: FREE_ROUTING.builderPreference[0],
@@ -113,10 +205,16 @@ export function agentInfo(slug, dir = AGENTS_DIR) {
   return { slug, name: meta.name, role: meta.role, model: meta.model };
 }
 
-export function route({ labels = [], body = "", isPR = false, engines = { free: false }, freeModel = "", allowed = ALLOWED_ENGINES, supervisedTrial = false, syntheticSmoke = false, syntheticQualification = false, freeProviders = { groq: true, nvidia: false } }) {
+export function route({ labels = [], body = "", isPR = false, engines = { free: false }, freeModel = "", allowed = ALLOWED_ENGINES, supervisedTrial = false, syntheticSmoke = false, syntheticQualification = false, freeProviders = { groq: true, nvidia: false }, multiProviderFallback = false, builderModel = "", eligibleModels = null } = {}) {
   const policyAllowed = new Set(ALLOWED_ENGINES);
   engines = Object.fromEntries(ENGINES.map((e) => [e, policyAllowed.has(e) && allowed.includes(e) && !!engines[e]]));
-  freeProviders = { groq: freeProviders?.groq === true, nvidia: freeProviders?.nvidia === true };
+  freeProviders = {
+    groq: freeProviders?.groq === true,
+    nvidia: freeProviders?.nvidia === true,
+    opencode: freeProviders?.opencode === true,
+    openrouter: freeProviders?.openrouter === true,
+    kilo: freeProviders?.kilo === true,
+  };
   const stage = STAGE_ORDER.find((s) => labels.includes(s));
   if (!stage) return { action: "skip", reason: "no ai:* stage label" };
   if (NO_AGENT.includes(stage)) return { action: "skip", stage, reason: `${stage} waits for a founder or a project manager` };
@@ -146,22 +244,49 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
   // made 52 tool calls in 50 minutes and timed out on #42; the builder model averaged ~10 s per call on #37.)
   if (engine === "free") {
     const reviewerSeat = REVIEW_ROLES.includes(role) && stage !== "ai:tests";
-    const evaluation = supervisedTrial === true || syntheticQualification === true || (syntheticSmoke === true && stage === "ai:discovery");
-    const { selected, overrideRejected } = choosePolicyModel({ reviewerSeat, evaluation, freeProviders, requestedModel: freeModel });
-    out.free_model_override_rejected = overrideRejected;
-    if (!selected) {
-      return {
-        action: "pause",
-        stage,
-        role,
-        reason: reviewerSeat
-          ? "Independent review requires the approved Groq reviewer model; connect GROQ_API_KEY."
-          : "No approved free provider key is connected for the assigned agent seat."
-      };
+    if (multiProviderFallback === true) {
+      const mp = chooseMultiProviderFreeRoute({
+        reviewerSeat,
+        builderModel,
+        eligibleProviders: freeProviders,
+        eligibleModels,
+        requestedModel: freeModel,
+      });
+      out.free_model_override_rejected = mp.overrideRejected;
+      if (!mp.selected) {
+        return {
+          action: "pause",
+          stage,
+          role,
+          reason: reviewerSeat
+            ? "Independent review requires an eligible distinct-family free model across Groq/NVIDIA/OpenRouter/Kilo."
+            : "No eligible free provider route is available across Groq/NVIDIA/OpenCode/OpenRouter/Kilo.",
+        };
+      }
+      out.free_model = mp.selected;
+      out.free_provider = mp.provider;
+      out.free_model_family = mp.family;
+      out.free_fallback_chain = mp.fallbackChain;
+      out.free_fallback_used = mp.fallbackUsed;
+      out.free_model_role = reviewerSeat ? "independent-reviewer" : "builder";
+    } else {
+      const evaluation = supervisedTrial === true || syntheticQualification === true || (syntheticSmoke === true && stage === "ai:discovery");
+      const { selected, overrideRejected } = choosePolicyModel({ reviewerSeat, evaluation, freeProviders, requestedModel: freeModel });
+      out.free_model_override_rejected = overrideRejected;
+      if (!selected) {
+        return {
+          action: "pause",
+          stage,
+          role,
+          reason: reviewerSeat
+            ? "Independent review requires the approved Groq reviewer model; connect GROQ_API_KEY."
+            : "No approved free provider key is connected for the assigned agent seat."
+        };
+      }
+      out.free_model = selected;
+      out.free_provider = selected.split("/")[0];
+      out.free_model_role = reviewerSeat ? "independent-reviewer" : "builder";
     }
-    out.free_model = selected;
-    out.free_provider = selected.split("/")[0];
-    out.free_model_role = reviewerSeat ? "independent-reviewer" : "builder";
   }
   const strategy = selectExecutionStrategy({engine:out.engine,stage:out.stage,model:out.free_model});
   Object.assign(out,{execution_strategy:strategy.id,strategy_context_mode:strategy.contextMode,strategy_task_class:strategy.taskClass,

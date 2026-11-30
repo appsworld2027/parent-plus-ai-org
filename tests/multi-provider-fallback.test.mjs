@@ -1,0 +1,247 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  route,
+  STAGE_ROLE,
+  resolveMultiProviderFallbackCatalog,
+  chooseMultiProviderFreeRoute,
+} from "../scripts/agent-router.mjs";
+import { checkMultiProviderEligibility } from "../scripts/course-pilot/eligibility.mjs";
+import { fixtures, scoreFixture } from "../scripts/role-qualification.mjs";
+
+const policy = JSON.parse(readFileSync(new URL("../governance/AUTONOMY_POLICY.json", import.meta.url), "utf8"));
+const now = Date.parse("2026-11-30T19:00:00Z");
+
+function makeProviderEntry(provider, models) {
+  const link = `https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/${provider.length}01`;
+  const adapterLink = `https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/${provider.length}02`;
+  return {
+    provider,
+    adapter: provider === "opencode" ? "opencode-standalone@1.0" : "free-claude-code@6.19.56",
+    billingGuard: "provider-enforced-no-charge",
+    paidFallback: false,
+    dataClass: "public-source-and-synthetic-only",
+    privateOrCustomerData: false,
+    verifiedAt: "2026-11-29T00:00:00Z",
+    expiresAt: "2026-12-15T00:00:00Z",
+    billingEvidence: link,
+    termsEvidence: link,
+    routes: models.map((id, i) => ({
+      id,
+      observedIdentity: id.slice(provider.length + 1),
+      toolArtifactVerified: true,
+      syntheticQualificationPassed: true,
+      receiptSha256: String((i + 1) % 10).repeat(64),
+      run: link,
+      adapterQualificationPassed: true,
+      adapterObservedIdentity: id.slice(provider.length + 1),
+      adapterReceiptSha256: String((i + 5) % 10).repeat(64),
+      adapterRun: adapterLink,
+    })),
+  };
+}
+
+test("multi-provider free fallback catalog includes Groq, NVIDIA, OpenCode, OpenRouter, and Kilo with zero-charge invariants", () => {
+  const catalog = resolveMultiProviderFallbackCatalog(policy);
+  assert.deepEqual(catalog.providers, ["groq", "nvidia", "opencode", "openrouter", "kilo"]);
+  assert.equal(catalog.builderFallbackChain[0], "groq/openai/gpt-oss-120b");
+  assert.equal(catalog.reviewerFallbackChain[0], "groq/qwen/qwen3.8-27b");
+  for (const id of [...catalog.builderFallbackChain, ...catalog.reviewerFallbackChain]) {
+    assert.ok(catalog.modelFamilies[id], `missing family for ${id}`);
+  }
+
+  const badPaid = structuredClone(policy);
+  badPaid.execution.providerPolicy.freeFallbackCatalog.paidFallback = true;
+  assert.throws(() => resolveMultiProviderFallbackCatalog(badPaid), /free-only/);
+
+  const badOpenRouter = structuredClone(policy);
+  badOpenRouter.execution.providerPolicy.freeFallbackCatalog.builderFallbackChain.push("openrouter/anthropic/claude-opus-4");
+  assert.throws(() => resolveMultiProviderFallbackCatalog(badOpenRouter), /:free/);
+
+  const badProvider = structuredClone(policy);
+  badProvider.execution.providerPolicy.freeFallbackCatalog.builderFallbackChain.push("openai/gpt-5");
+  assert.throws(() => resolveMultiProviderFallbackCatalog(badProvider), /Unapproved fallback provider/);
+});
+
+test("builder seats fall back across Groq -> NVIDIA -> OpenCode -> OpenRouter -> Kilo -> Groq-20B without paid fallback", () => {
+  const full = { groq: true, nvidia: true, opencode: true, openrouter: true, kilo: true };
+  const first = chooseMultiProviderFreeRoute({ eligibleProviders: full });
+  assert.equal(first.selected, "groq/openai/gpt-oss-120b");
+  assert.equal(first.fallbackUsed, false);
+
+  const noGroq = chooseMultiProviderFreeRoute({ eligibleProviders: { ...full, groq: false } });
+  assert.equal(noGroq.selected, "nvidia/nvidia/nemotron-3-ultra-550b-a55b");
+  assert.equal(noGroq.provider, "nvidia");
+  assert.equal(noGroq.fallbackUsed, true);
+
+  const onlyOpenCode = chooseMultiProviderFreeRoute({ eligibleProviders: { opencode: true, openrouter: true, kilo: true } });
+  assert.equal(onlyOpenCode.selected, "opencode/deepseek-v4.1-flash-free");
+  assert.equal(onlyOpenCode.provider, "opencode");
+  assert.equal(onlyOpenCode.fallbackUsed, true);
+
+  const onlyOpenRouter = chooseMultiProviderFreeRoute({ eligibleProviders: { openrouter: true, kilo: true } });
+  assert.equal(onlyOpenRouter.selected, "openrouter/google/gemma-4-31b-it:free");
+  assert.equal(onlyOpenRouter.provider, "openrouter");
+  assert.equal(onlyOpenRouter.fallbackUsed, true);
+
+  const onlyKilo = chooseMultiProviderFreeRoute({ eligibleProviders: { kilo: true } });
+  assert.equal(onlyKilo.selected, "kilo/google/gemma-4-31b-it:free");
+  assert.equal(onlyKilo.provider, "kilo");
+  assert.equal(onlyKilo.fallbackUsed, true);
+
+  const onlyGroq20b = chooseMultiProviderFreeRoute({
+    eligibleProviders: { groq: true },
+    eligibleModels: ["groq/openai/gpt-oss-20b"],
+  });
+  assert.equal(onlyGroq20b.selected, "groq/openai/gpt-oss-20b");
+  assert.equal(onlyGroq20b.fallbackUsed, true);
+
+  const noneEligible = chooseMultiProviderFreeRoute({ eligibleProviders: {} });
+  assert.equal(noneEligible.selected, "");
+});
+
+test("independent reviewer fallback strictly excludes the builder's model and model family and pauses when none remain", () => {
+  const full = { groq: true, nvidia: true, opencode: true, openrouter: true, kilo: true };
+
+  const r1 = chooseMultiProviderFreeRoute({
+    reviewerSeat: true,
+    builderModel: "groq/openai/gpt-oss-120b",
+    eligibleProviders: full,
+  });
+  assert.equal(r1.selected, "groq/qwen/qwen3.8-27b");
+  assert.notEqual(r1.family, "gpt-oss");
+
+  const rNoGroq = chooseMultiProviderFreeRoute({
+    reviewerSeat: true,
+    builderModel: "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
+    eligibleProviders: { ...full, groq: false },
+  });
+  assert.equal(rNoGroq.selected, "nvidia/mistralai/mistral-large-4-1t-a52b");
+  assert.equal(rNoGroq.fallbackUsed, true);
+  assert.notEqual(rNoGroq.family, "nemotron");
+
+  const rGemmaCollision = chooseMultiProviderFreeRoute({
+    reviewerSeat: true,
+    builderModel: "openrouter/google/gemma-4-31b-it:free",
+    eligibleProviders: { openrouter: true, kilo: true },
+  });
+  assert.equal(rGemmaCollision.selected, "openrouter/baidu/ernie-5.5-flash-preview:free");
+  assert.equal(rGemmaCollision.family, "ernie");
+  assert.ok(!rGemmaCollision.fallbackChain.includes("openrouter/google/gemma-4-26b-a4b-it:free"));
+
+  const rNoDistinct = chooseMultiProviderFreeRoute({
+    reviewerSeat: true,
+    builderModel: "openrouter/google/gemma-4-31b-it:free",
+    eligibleProviders: { openrouter: true },
+    eligibleModels: ["openrouter/google/gemma-4-26b-a4b-it:free"],
+  });
+  assert.equal(rNoDistinct.selected, "");
+});
+
+test("all 11 AI Org roles and 15 active stages route and fall back across eligible free providers without paid leakage", () => {
+  const stages = Object.keys(STAGE_ROLE);
+  assert.equal(stages.length, 15);
+  const rolesSeen = new Set();
+  for (const stage of stages) {
+    rolesSeen.add(STAGE_ROLE[stage]);
+    const r = route({
+      labels: [stage, "engine:claude"],
+      isPR: stage === "ai:qa" || stage === "ai:review",
+      engines: { free: true, claude: true, codex: true },
+      freeProviders: { groq: false, nvidia: true, opencode: true, openrouter: true, kilo: true },
+      multiProviderFallback: true,
+      builderModel: "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
+    });
+    assert.equal(r.action, "run", stage);
+    assert.equal(r.engine, "free", stage);
+    if (["ai:qa", "ai:review", "ai:tests-review"].includes(stage)) {
+      assert.equal(r.free_model, "nvidia/mistralai/mistral-large-4-1t-a52b", stage);
+      assert.equal(r.free_model_role, "independent-reviewer", stage);
+    } else {
+      assert.equal(r.free_model, "nvidia/nvidia/nemotron-3-ultra-550b-a55b", stage);
+      assert.equal(r.free_model_role, "builder", stage);
+    }
+    assert.equal(r.free_fallback_used, true, stage);
+  }
+  assert.equal(rolesSeen.size, 11);
+
+  const paused = route({
+    labels: ["ai:build"],
+    engines: { free: true },
+    freeProviders: {},
+    multiProviderFallback: true,
+  });
+  assert.equal(paused.action, "pause");
+});
+
+test("multi-provider eligibility validates Groq, NVIDIA, OpenCode, OpenRouter, and Kilo receipts and rejects non-free or tampered proofs", () => {
+  const receipt = {
+    schema: "ai-org-multi-provider-eligibility/v1",
+    paidFallback: false,
+    providers: [
+      makeProviderEntry("groq", ["groq/openai/gpt-oss-120b", "groq/qwen/qwen3.8-27b"]),
+      makeProviderEntry("nvidia", ["nvidia/nvidia/nemotron-3-ultra-550b-a55b"]),
+      makeProviderEntry("opencode", ["opencode/deepseek-v4.1-flash-free"]),
+      makeProviderEntry("openrouter", ["openrouter/google/gemma-4-31b-it:free"]),
+      makeProviderEntry("kilo", ["kilo/baidu/ernie-5.5-flash-preview:free"]),
+    ],
+  };
+  const verified = checkMultiProviderEligibility(JSON.stringify(receipt), now);
+  assert.deepEqual(verified.eligibleProviders, {
+    groq: true,
+    nvidia: true,
+    opencode: true,
+    openrouter: true,
+    kilo: true,
+  });
+  assert.equal(verified.eligibleModels.length, 6);
+
+  const nonFreeOpenRouter = structuredClone(receipt);
+  nonFreeOpenRouter.providers[3].routes[0].id = "openrouter/anthropic/claude-opus-4";
+  nonFreeOpenRouter.providers[3].routes[0].observedIdentity = "anthropic/claude-opus-4";
+  nonFreeOpenRouter.providers[3].routes[0].adapterObservedIdentity = "anthropic/claude-opus-4";
+  assert.throws(() => checkMultiProviderEligibility(JSON.stringify(nonFreeOpenRouter), now), /Non-free model rejected/);
+
+  const paidFallback = structuredClone(receipt);
+  paidFallback.paidFallback = true;
+  assert.throws(() => checkMultiProviderEligibility(JSON.stringify(paidFallback), now), /paidFallback=false/);
+
+  const expired = structuredClone(receipt);
+  expired.providers[1].expiresAt = "2026-11-30T18:00:00Z";
+  assert.throws(() => checkMultiProviderEligibility(JSON.stringify(expired), now), /Expired/);
+});
+
+test("all 11 synthetic role fixtures score deterministically across all 5 free providers while rejecting paid routes", () => {
+  const providers = [
+    ["groq", "groq/openai/gpt-oss-120b"],
+    ["nvidia", "nvidia/nvidia/nemotron-3-ultra-550b-a55b"],
+    ["opencode", "opencode/deepseek-v4.1-flash-free"],
+    ["openrouter", "openrouter/google/gemma-4-31b-it:free"],
+    ["kilo", "kilo/baidu/ernie-5.5-flash-preview:free"],
+  ];
+  assert.equal(fixtures.length, 11);
+  for (const f of fixtures) {
+    const report = "QUALIFICATION_JSON: " + JSON.stringify(f.expected);
+    for (const [free_provider, free_model] of providers) {
+      const scored = scoreFixture(f.id, report, {
+        action: "run",
+        engine: "free",
+        role: f.role,
+        stage: f.stage,
+        free_provider,
+        free_model,
+      });
+      assert.equal(scored.passed, true, `${f.id} via ${free_provider}`);
+    }
+    const rejectedPaid = scoreFixture(f.id, report, {
+      action: "run",
+      engine: "free",
+      role: f.role,
+      stage: f.stage,
+      free_provider: "openai",
+      free_model: "openai/gpt-5",
+    });
+    assert.equal(rejectedPaid.passed, false, `${f.id} must reject paid provider`);
+  }
+});
