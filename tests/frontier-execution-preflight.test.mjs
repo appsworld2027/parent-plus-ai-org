@@ -218,3 +218,67 @@ test("invalid preflight blocks before adapter launch and wheel pin rejects wrong
   assert.equal(FCC_PIN.version,"6.19.56");assert.equal(verifyPinnedFccWheel(Buffer.from("not the pinned wheel")),false);
   assert.equal(verifyPinnedFccWheel(null),false);
 });
+
+const streamMarker=(frames,done=true)=>Buffer.from(frames.map(f=>"data: "+JSON.stringify(f)+"\n\n").join("")+(done?"data: [DONE]\n\n":""));
+function streamFrames(){
+  const base={id:"stream-completion-123",model:"openai/gpt-oss-120b",object:"chat.completion.chunk"};
+  return [
+    {...base,choices:[{index:0,delta:{role:"assistant",content:output.slice(0,12)},finish_reason:null}],usage:null},
+    {...base,choices:[{index:0,delta:{content:output.slice(12)},finish_reason:null}]},
+    {...base,choices:[{index:0,delta:{},finish_reason:"stop"}]},
+    {...base,choices:[],usage:{prompt_tokens:100,completion_tokens:50,total_tokens:150}}
+  ];
+}
+const requestStream=r=>{r.body.stream=true;r.body.stream_options={include_usage:true};};
+test("complete buffered stream binds ordered text, terminal stop and exactly one usage record, never qualifies",async()=>{
+  for (const finalUsageChunk of [true,false]){
+    const frames=streamFrames();
+    if(!finalUsageChunk)frames[2].usage=frames.pop().usage;
+    const f=observedFixture({changeRequest:requestStream,changeResponse:r=>r.body=streamMarker(frames)});
+    const r=await observeFrontierExecution(f.config);
+    assert.equal(r.status,"unpublished-evidence-contract");
+    assert.equal(r.qualified,false);assert.equal(r.trustedReceipt,false);assert.equal(f.calls(),1);
+    assert.deepEqual(r.evidence.routeEvidence.usage,{input:100,output:50,total:150});
+    assert.equal(r.evidence.routeEvidence.observedModel,"openai/gpt-oss-120b");
+    assert.equal(r.evidence.routeEvidence.upstreamResponseHash,createHash("sha256").update(streamMarker(frames)).digest("hex"));
+  }
+});
+for(const [name,change] of [
+  ["usage disabled",r=>{requestStream(r);r.body.stream_options.include_usage=false}],
+  ["extra stream option",r=>{requestStream(r);r.body.stream_options.extra=true}],
+  ["stream options with nonstream",r=>{r.body.stream_options={include_usage:true}}]
+])test("stream request rejects "+name+" before egress",async()=>{
+  const f=observedFixture({changeRequest:change}),r=await observeFrontierExecution(f.config);
+  assert.equal(r.status,"blocked");assert.equal(f.calls(),0);assert.equal(Object.hasOwn(r,"payload"),false);
+});
+for(const [name,change] of [
+  ["missing usage",a=>a.pop()],
+  ["missing terminal stop",a=>a[2].choices[0].finish_reason=null],
+  ["fallback model",a=>a[1].model="other"],
+  ["mixed completion IDs",a=>a[1].id="other"],
+  ["tool delta",a=>a[1].choices[0].delta.tool_calls=[{id:"tool"}]],
+  ["second choice",a=>a[1].choices.push(a[1].choices[0])],
+  ["cost tier",a=>a[1].service_tier="performance"],
+  ["invalid role",a=>a[0].choices[0].delta.role="system"],
+  ["missing initial role",a=>delete a[0].choices[0].delta.role],
+  ["premature usage",a=>a[0].usage=a[3].usage],
+  ["invalid token totals",a=>a[3].usage.total_tokens=999],
+  ["duplicate usage",a=>a.push(a[3])],
+  ["duplicate stop",a=>a.splice(3,0,a[2])],
+  ["unknown extension",a=>a[0].x_unknown={model:"other"}],
+  ["altered stream answer",a=>a[1].choices[0].delta.content+=" changed"]
+])test("stream response rejects "+name+" and does not retry or emit a payload",async()=>{
+  const frames=streamFrames();change(frames);
+  const f=observedFixture({changeRequest:requestStream,changeResponse:r=>r.body=streamMarker(frames)}),r=await observeFrontierExecution(f.config);
+  assert.equal(r.status,"blocked");assert.equal(r.trustedReceipt,false);assert.equal(f.calls(),1);assert.equal(Object.hasOwn(r,"payload"),false);
+});
+for(const [name,bytes] of [
+  ["missing DONE",streamMarker(streamFrames(),false)],
+  ["duplicate DONE",Buffer.concat([streamMarker(streamFrames()),Buffer.from("data: [DONE]\n\n")])],
+  ["trailing junk",Buffer.concat([streamMarker(streamFrames()),Buffer.from("junk")])],
+  ["invalid UTF-8",Buffer.from([0xff])],
+  ["JSON instead of SSE",json({object:"chat.completion"})]
+])test("stream response rejects "+name,async()=>{
+  const f=observedFixture({changeRequest:requestStream,changeResponse:r=>r.body=bytes}),r=await observeFrontierExecution(f.config);
+  assert.equal(r.status,"blocked");assert.equal(f.calls(),1);assert.equal(Object.hasOwn(r,"payload"),false);
+});
