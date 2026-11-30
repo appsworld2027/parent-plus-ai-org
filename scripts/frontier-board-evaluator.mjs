@@ -143,3 +143,10 @@ export async function evaluateQuinnTests(fixture,candidate,{image,clean,mutants}
     testHash:digest(testCode),coverage:coverageResult,status:pass?"mutation-screen-pass":"mutation-screen-fail",
     clean:good,mutants:failures,qualified:false};
 }
+
+/** Reviewer reproduction test is untrusted authored code, run in the same
+ * isolated no-network sandbox. The controller supplies the exact candidate.
+ * This is evidence only and cannot issue independent-review approval. */
+export async function evaluateReviewReproduction(code,testCode,{image,expectedCount=null,forbiddenOutputMarker}={}) {
+  return runIsolatedSuite(code,testCode,{image,expectedCount,forbiddenOutputMarker});
+}
