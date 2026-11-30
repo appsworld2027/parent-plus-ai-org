@@ -53,8 +53,9 @@ for(const r of permitted.sort((a,b)=>Number(a.temporary)-Number(b.temporary))){
   if(now.length){console.log('RETIRE_RESULT '+JSON.stringify({...r,state:'active',result:'held-new-running-job'}));continue}
   api('repos/'+repo+'/actions/workflows/'+r.id+'/disable',['--method','PUT']);
  }
- const after=JSON.parse(api('repos/'+repo+'/actions/workflows/'+r.id));
- if(after.state!=='disabled_manually')throw Error('retirement verification failed '+r.id);
+ let after=JSON.parse(api('repos/'+repo+'/actions/workflows/'+r.id));
+ for(let attempt=0;attempt<5&&after.state!=='disabled_manually';attempt++){await new Promise(resolve=>setTimeout(resolve,800));after=JSON.parse(api('repos/'+repo+'/actions/workflows/'+r.id))}
+ if(after.state!=='disabled_manually'){console.log('RETIRE_RESULT '+JSON.stringify({...r,state:after.state,result:'held-verification-not-confirmed'}));continue}
  console.log('RETIRE_RESULT '+JSON.stringify({...r,state:after.state,result:'disabled-preserving-history'}));
 }
 for(const r of rows.filter(x=>x.reasons.length))console.log('RETIRE_RESULT '+JSON.stringify({...r,state:r.prior,result:'held-dependency'}));

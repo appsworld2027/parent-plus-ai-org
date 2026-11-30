@@ -5,6 +5,7 @@ on:
     branches: [integration/all-branches-20261130]
     paths:
       - 'scripts/branch-retention-audit.mjs'
+      - 'trial/branch-archive/retire-obsolete-workflows.mjs'
       - 'trial/branch-archive/deletion-snapshot.json'
       - '.github/workflows/c2-branch-retention-inventory.yml'
 permissions:
