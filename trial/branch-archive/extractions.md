@@ -14,3 +14,9 @@ All original source refs and archive patches are preserved. The tests are now pa
 ## Batch 2 — OpenRouter exact-review deterministic helpers
 
 Exact source: `54d81f24262bff24b0c9c58c3a3a2092f1ebfdf9` from `review/openrouter-free-exact-review-20261128` (evidence-only). Extracted catalogue filter, future-dependency completion verifier, review-provenance gate and original tests; also three exact synthetic evidence fixtures required by the provenance tests. Catalogue screen is offline and must never be interpreted as provider-enforced billing eligibility. No live provider clients, run scripts or workflows imported. Add adversarial catalogue-type controls before repair. The historical chain verifier requires its original casebook revision and full exact receipt set; it remains held rather than weakening its binding.
+
+Batch 2 red: run 46372141432, one failure in new catalogue-type test. Green: run 46372256057, 11 restored/new tests plus standard and Frontier regressions passed. PR #193 merged into parent at 18be6a4555177d971332c8acfdbb49785c4e2e6b. No model requests or route admission.
+
+## Batch 3 — synthetic release and independent Course grading controls
+
+Source branches `review/frontier-nim-lifecycle-20261128` at `3abf3b39813df9478b2add80024788d5f52e1b9b` and `review/course-pilot-harness-20261127` at `cba56a0b7e39d789d457832ea80f762162c123a6`. Actual synthetic lifecycle fixture, shared contract validators, original release tests and original no-key Course suite grader are recovered. Added exact locked reference behavior tests and adversarial decision/empty-suite tests. No model runners, production data, credential use, provider dispatch, or product access; raw historical reference is a test control, not agent authorship.
