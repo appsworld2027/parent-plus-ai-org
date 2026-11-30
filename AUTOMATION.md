@@ -1,5 +1,13 @@
 # Automated AI organization operations
 
+## Current execution guard — 30 November 2026
+
+- The canonical unattended worker is Groq through the pinned Free Claude Code adapter, only after the `AI_ORG_PROVIDER_ELIGIBILITY` repository variable validates provider-enforced zero-charge billing, current terms/data permission, exact model identity and independent adapter qualification.
+- API-key presence, a free-model label or a successful API probe is not proof of zero-charge billing. Missing, expired, invalid or unknown receipt means the worker pauses before inference.
+- No paid API, subscription inference, paid fallback, Codex or ChatGPT Work. Cezar is mock/dry-run only; Superpowers stage methods are enforced for applicable stages.
+- NVIDIA NIM remains a separate supervised synthetic-evaluation candidate; it is not an unattended agent-worker route.
+
+
 ## Mental model
 
 Founder or GitHub event → AI Org GitHub Actions orchestration → isolated worktree
@@ -8,7 +16,7 @@ Founder or GitHub event → AI Org GitHub Actions orchestration → isolated wor
 
 ## Installation
 
-Requirements: Node 22+, Python 3.11+, Git, GitHub Actions access and an approved Groq free-tier key. The authoritative route and exact model identifiers are defined in `governance/AUTONOMY_POLICY.json`; NVIDIA NIM is restricted to supervised synthetic evaluation, not ordinary build or review work. Unattended agents use no subscription login, paid inference API or paid fallback. A missing route or exhausted quota pauses work.
+Requirements: Node 22+, Python 3.11+, Git, GitHub Actions access, a Groq API key and a valid `AI_ORG_PROVIDER_ELIGIBILITY` receipt. The authoritative route and exact model identifiers are defined in `governance/AUTONOMY_POLICY.json`. The receipt must prove provider-enforced zero-charge billing, current terms/data permission and actual adapter qualification. A missing/expired/invalid receipt, missing key or exhausted quota pauses work before inference. NVIDIA NIM is not admitted to unattended agent execution.
 
 ```bash
 npm ci --ignore-scripts --no-audit --no-fund

@@ -1,5 +1,14 @@
 # Delivery milestones
 
+## Current readiness override — 30 November 2026
+
+- The consolidation candidate has deterministic CI evidence, but the updated provider-eligibility and legacy-runner safeguards are awaiting a fresh CI run.
+- No live model-based agent execution was dispatched during this assessment. The canonical worker now requires a valid `AI_ORG_PROVIDER_ELIGIBILITY` receipt and pauses if billing, terms, model identity or adapter qualification is unverified.
+- The legacy local Codex CLI runner is retired. Cezar is mock/dry-run only; Superpowers stage-method enforcement remains in the canonical worker.
+- Eleven-agent qualification, a complete synthetic product delivered by all relevant roles, real two-lane overlap, independent model-based QA/review and fresh-session worker recovery remain unproven.
+- Parent Plus product repository and production systems remain out of scope. Use synthetic fixtures only.
+
+
 ## Milestone 1 — Independent organization foundation
 
 Status: complete.

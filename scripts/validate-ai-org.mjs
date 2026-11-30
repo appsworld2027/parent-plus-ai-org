@@ -67,6 +67,15 @@ if (!worker.includes("AI_ORG_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIG
     worker.includes("NVIDIA_NIM_API_KEY")) {
   fail("Canonical agent worker is missing its fail-closed Groq eligibility boundary");
 }
+const charter = readFileSync(at("FOUNDER_OPERATING_CHARTER.md"), "utf8");
+const handbook = readFileSync(at("AGENTS.md"), "utf8");
+if (!charter.includes("Do not use Codex or ChatGPT Work") ||
+    !charter.includes("AI_ORG_PROVIDER_ELIGIBILITY") ||
+    !charter.includes("Do not access the separate Parent Plus product repository") ||
+    !handbook.includes("Do not use Codex") ||
+    !handbook.includes("ChatGPT Work")) {
+  fail("Founder execution restrictions are missing from canonical governance documents");
+}
 const legacyRunner = readFileSync(at("org.py"), "utf8");
 if (/subprocess\.run|codex\s+exec|\.codex\/agents/.test(legacyRunner) ||
     !legacyRunner.includes("Legacy Codex execution is disabled")) {
