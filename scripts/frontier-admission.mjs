@@ -82,7 +82,7 @@ function outcome(status, rows, problems, integrated=null) {
 
 /**
  * Input:
- * {plan:{payload:{schema,scope,rubricHash,sourceSha,slots:[{role,variant,fixtureHash,promptHash}]},receiptId},
+ * {plan:{payload:{schema,scope,rubricHash,sourceSha,seed,slots:[{role,variant,fixtureHash,promptHash}]},receiptId},
  *  runs:[{execution:{schema,scope,planHash,sourceSha,role,variant,fixtureHash,promptHash,
  *     runId,agentInstance,kind,provider,model,routeReceiptHash,toolReceiptHash,artifactHash,attemptHistoryHash},
  *     executionReceiptId, evaluation:{schema,executionHash,evaluatorId,evaluatorRunId,mode,
