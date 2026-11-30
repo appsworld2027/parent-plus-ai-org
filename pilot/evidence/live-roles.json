@@ -1,5 +1,8 @@
 {
   "date": "2026-11-18",
+  "status": "historical-superseded-codex-prohibited",
+  "currentQualification": false,
+  "supersededNote": "Historical 2026-11-18 Codex native delegation record; Codex is prohibited and this does not qualify current GitHub Actions roles.",
   "orchestrator": "Codex native delegation",
   "roles": [
     {"role": "cpto", "actor": "/root", "result": "architecture and acceptance gates completed"},

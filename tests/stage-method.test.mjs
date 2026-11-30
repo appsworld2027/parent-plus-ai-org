@@ -65,3 +65,17 @@ test("canonical worker must load the verified packet before inference and publis
   assert.match(workflow,/\/tmp\/agent-logs\/stage-method-preparation\.json/);
   assert.match(workflow,/path: \/tmp\/agent-logs\//);
 });
+
+test("retired Codex runner configs are absent across Cezar templates, workflows, and historical evidence", () => {
+  const cezarConfig = JSON.parse(read(".ai/cezar/config.json"));
+  assert.equal(cezarConfig.defaultRunner, "claude");
+  assert.notEqual(cezarConfig.defaultRunner, "codex");
+  for (const wf of ["one-team-delivery.yaml", "two-team-delivery.yaml", "pr-independent-qa.yaml", "daily-founder-report.yaml"]) {
+    const text = read(`.ai/cezar/workflows/${wf}`);
+    assert.doesNotMatch(text, /^\s*runner:\s*codex\b/im, wf);
+    assert.match(text, /^\s*runner:\s*claude\b/m, wf);
+  }
+  const historical = JSON.parse(read("pilot/evidence/live-roles.json"));
+  assert.equal(historical.currentQualification, false);
+  assert.match(historical.status, /superseded/i);
+});

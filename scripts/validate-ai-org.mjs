@@ -84,4 +84,39 @@ if (/subprocess\.run|codex\s+exec|\.codex\/agents/.test(legacyRunner) ||
   fail("Legacy Codex execution must remain retired");
 }
 
+const cezarConfig = JSON.parse(readFileSync(at(".ai/cezar/config.json"), "utf8"));
+if (cezarConfig.defaultRunner === "codex" || cezarConfig.defaultRunner !== "claude") {
+  fail(`Cezar defaultRunner must not be codex (expected claude, got ${cezarConfig.defaultRunner})`);
+}
+for (const wf of [
+  ".ai/cezar/workflows/one-team-delivery.yaml",
+  ".ai/cezar/workflows/two-team-delivery.yaml",
+  ".ai/cezar/workflows/pr-independent-qa.yaml",
+  ".ai/cezar/workflows/daily-founder-report.yaml",
+]) {
+  const content = readFileSync(at(wf), "utf8");
+  if (/^\s*runner:\s*codex\b/im.test(content)) {
+    fail(`Cezar workflow ${wf} still references retired codex runner`);
+  }
+}
+const historicalRoles = JSON.parse(readFileSync(at("pilot/evidence/live-roles.json"), "utf8"));
+if (historicalRoles.currentQualification !== false) {
+  fail("pilot/evidence/live-roles.json must explicitly record currentQualification: false");
+}
+
+const dashboard = readFileSync(at(".github/workflows/dashboard.yml"), "utf8");
+if (!dashboard.includes("scripts/course-pilot/eligibility.mjs") ||
+    !dashboard.includes("AI_ORG_PROVIDER_ELIGIBILITY") ||
+    dashboard.includes("NVIDIA_NIM_API_KEY")) {
+  fail("Dashboard workflow must gate ENGINE_FREE on verified AI_ORG_PROVIDER_ELIGIBILITY, never NVIDIA_NIM_API_KEY");
+}
+
+const workflowDir = at(".github/workflows/");
+for (const file of readdirSync(workflowDir).filter((name) => /\.ya?ml$/.test(name))) {
+  const text = readFileSync(new URL(file, workflowDir), "utf8");
+  if (/CODEX_AUTH|\bcodex\s+exec\b|runner:\s*codex\b/i.test(text)) {
+    fail(`GitHub workflow ${file} contains prohibited Codex runner reference`);
+  }
+}
+
 console.log(`AI organization valid: Cezar ${installed} (mock-only live gate), Superpowers ${manifest.version}, ${skillCount} skills, 4 workflows, 2 automations, provider eligibility fail-closed.`);

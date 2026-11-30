@@ -3,7 +3,7 @@
   "superpowersVersion": "7.0.2",
   "cezarVersion": "0.20.0",
   "cezarLiveEnabled": false,
-  "cezarReason": "Pinned Cezar workflows currently name Codex runners. Only zero-spend mock/synthetic workflows are permitted; no live Cezar route is admitted.",
+  "cezarReason": "Cezar live execution remains blocked pending an owner-reviewed free-only adapter and independent synthetic qualification; only zero-spend mock/dry-run workflows are permitted.",
   "skills": {
     "brainstorming": {
       "gitBlobSha": "9eb0edc7fedf26e1d3e2f3f223e5bcc5058aed6a",

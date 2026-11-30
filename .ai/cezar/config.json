@@ -1,7 +1,7 @@
 {
   "skillsRepos": [],
   "worktreeRetention": 10,
-  "defaultRunner": "codex",
+  "defaultRunner": "claude",
   "modelsLocked": false,
   "baseBranch": "main",
   "branchNaming": "Use ai/<team>/<short-outcome> with lowercase words and hyphens.",

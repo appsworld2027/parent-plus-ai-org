@@ -240,3 +240,26 @@ touch() { :; }
     assert.equal(calls.includes("--add-label ai:blocked"), scenario !== "ok", scenario);
   }
 });
+
+test("dashboard workflow checks AI_ORG_PROVIDER_ELIGIBILITY before claiming Groq free engine", () => {
+  const raw = read("../.github/workflows/dashboard.yml");
+  const workflow = parseDocument(raw).toJS();
+  const steps = workflow.jobs.build.steps;
+  const eligibilityIdx = steps.findIndex(s => s.id === "provider_eligibility");
+  const buildIdx = steps.findIndex(s => s.name === "Build dashboard");
+  assert.ok(eligibilityIdx >= 0 && eligibilityIdx < buildIdx);
+  assert.equal(steps[eligibilityIdx].env.AI_ORG_PROVIDER_ELIGIBILITY, "${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}");
+  assert.ok(steps[eligibilityIdx].run.includes("scripts/course-pilot/eligibility.mjs"));
+  assert.equal(steps[buildIdx].env.ENGINE_FREE, "${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' }}");
+  assert.ok(!raw.includes("NVIDIA_NIM_API_KEY"));
+  const dashboardScript = read("../scripts/build-dashboard.mjs");
+  assert.ok(dashboardScript.includes("not verified / paused"));
+});
+
+test("no GitHub workflow defines Codex or paid OpenAI execution paths", () => {
+  const dir = new URL("../.github/workflows/", import.meta.url);
+  for (const file of readdirSync(dir).filter(f => /[.]ya?ml$/.test(f))) {
+    const text = readFileSync(new URL(file, dir), "utf8");
+    assert.doesNotMatch(text, /CODEX_AUTH|OPENAI_API_KEY|\bcodex\s+exec\b/i, file);
+  }
+});
