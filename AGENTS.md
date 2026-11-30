@@ -1,5 +1,10 @@
 # AppsWorld AI Organization — Operating Handbook (v2)
 
+## Mandatory global Git policy — founder directive, 30 November 2026
+
+**Read [BRANCH_MANAGEMENT.md](BRANCH_MANAGEMENT.md) before creating, using, or completing work on any branch.** The Zero Unmerged Branch Policy is mandatory for all agents, tools, human contributors and scheduled workers. Record immediate parent, purpose, starting SHA and intended destination; review/sync/test; merge INTO the correct parent; verify the remote merge and post-merge checks; reconcile every branch in a durable register before reporting COMPLETED. If a branch or required verification remains outstanding, report IN PROGRESS or BLOCKED. Never delete branches without explicit founder authorization. This later, explicit policy is non-negotiable; existing platform protections, required reviews/checks, release and data restrictions still apply. No permission to promote unrelated held work.
+
+
 Read the [Founder Operating Charter](FOUNDER_OPERATING_CHARTER.md) first for current development-stage policy and precedence.
 
 > Every AI (Claude Code, Codex, Claude chat, ChatGPT, GitHub Actions agents) MUST read this file
