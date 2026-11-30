@@ -75,10 +75,13 @@ test("worker receipts bracket model execution and verification",()=>{
   const pos=name=>names.indexOf(name);
   assert.ok(pos("Record task attempt")>=0);
   assert.ok(pos("Record task attempt")<pos("Prepare the product workspace (dependencies + test browser)"));
+  assert.ok(pos("Verify provider eligibility before any inference")<pos("Route"));
+  assert.ok(pos("Route")<pos("Record task attempt"));
   assert.ok(pos("Record model-execution boundary")<pos("Run agent with the selected free provider (FCC compatibility adapter)"));
   assert.ok(pos("Record completed attempt")>pos("Handover check"));
   assert.ok(steps[pos("Report a failed run")].run.includes("state=%s stage=%s run=%s attempt=%s mode=%s"));
-  assert.ok(steps[pos("Pause (no engine connected)")].run.includes("state=blocked"));
+  assert.ok(pos("Resolve pause reason")<pos("Pause (no verified free engine connected)"));
+  assert.ok(steps[pos("Pause (no verified free engine connected)")].run.includes("state=blocked"));
 });
 
 test("standard recovery requires a Groq credential, not an NVIDIA evaluation credential",()=>{

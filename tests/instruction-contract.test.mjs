@@ -72,7 +72,7 @@ test("reusable agent workflows enforce receipt-gated free-only unattended execut
   assert.doesNotMatch(caller, /(?:CLAUDE_CODE_OAUTH_TOKEN|CODEX_AUTH_JSON):/);
   assert.ok(caller.includes("GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}"));
   assert.ok(!caller.includes("NVIDIA_NIM_API_KEY"));
-  assert.ok(caller.includes("AI_ORG_PROVIDER_ELIGIBILITY"));
+  assert.ok(worker.includes("AI_ORG_PROVIDER_ELIGIBILITY"));
   assert.ok(!caller.includes("id-token: write"));
 
   const routeStart = worker.indexOf("      - name: Route");
