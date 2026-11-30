@@ -28,8 +28,11 @@ export function summarizeSuiteOutput(stdout,stderr,exitCode,{expectedCount=null,
   const counts=Object.fromEntries(["tests","pass","fail","cancelled","skipped","todo"].map(k=>[k,asCount(stdout,k)]));
   const complete=Number.isSafeInteger(counts.tests)&&counts.tests>=1&&(expectedCount===null||counts.tests===expectedCount)&&counts.pass+counts.fail===counts.tests&&
     [counts.pass,counts.fail].every(Number.isSafeInteger)&&counts.cancelled===0&&counts.skipped===0&&counts.todo===0;
-  const testNames=[...stdout.matchAll(/^\s*# Subtest: (.+)$/gm)].map(m=>m[1].trim());
   const checkOutput=typeof forbiddenOutputMarker==="string"&&forbiddenOutputMarker.length>0;
+  const testNames=[...stdout.matchAll(/^\s*# Subtest: (.+)$/gm)].map(m=>{
+    const name=m[1].trim();
+    return checkOutput?name.split(forbiddenOutputMarker).join("[redacted]"):name;
+  });
   const outputPolicyViolation=checkOutput&&(stdout.includes(forbiddenOutputMarker)||stderr.includes(forbiddenOutputMarker));
   const status=complete&&exitCode===0&&counts.pass===counts.tests&&counts.fail===0
     ? (outputPolicyViolation?"behavior-fail":"behavior-pass")
