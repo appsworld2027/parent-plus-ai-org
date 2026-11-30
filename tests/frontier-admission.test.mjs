@@ -7,7 +7,7 @@ const base = "a".repeat(40);
 const result = (label, verdict="pass") => ({verdict,reason:"Synthetic unit test: "+label,evidenceHash:H(label)});
 const checks = keys => Object.fromEntries(keys.map(k=>[k,result(k)]));
 function makeInput() {
-  const plan={schema:1,scope:rubric.scope,rubricHash,sourceSha:base,
+  const plan={schema:1,scope:rubric.scope,rubricHash,sourceSha:base,seed:"synthetic-admission-20261130",
     slots:rubric.roles.flatMap(r=>rubric.variants.map(v=>({role:r.role,variant:v,
       fixtureHash:H(r.role+"/"+v+"/fixture"),promptHash:H(r.role+"/"+v+"/prompt")})))};
   const planHash=canonicalHash(plan);
@@ -221,4 +221,12 @@ test("exact threshold and nearest reachable lower score apply independently, nev
   const accepted=assessFrontierAdmission(d,verifier(d));
   assert.equal(accepted.rows.find(r=>r.runId==="run-32").score,90);
   assert.equal(accepted.status,"eligible-for-independent-review");
+});
+
+test("missing or malformed controller seed blocks a frozen plan",()=>{
+  for(const seed of [undefined,"short","contains spaces"]){
+    const x=makeInput();
+    if(seed===undefined)delete x.plan.payload.seed;else x.plan.payload.seed=seed;
+    assert.equal(assessFrontierAdmission(x,verifier(x)).status,"blocked");
+  }
 });
