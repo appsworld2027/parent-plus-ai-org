@@ -28,7 +28,7 @@ export function summarizeSuiteOutput(stdout,stderr,exitCode,{expectedCount=null,
   const counts=Object.fromEntries(["tests","pass","fail","cancelled","skipped","todo"].map(k=>[k,asCount(stdout,k)]));
   const complete=Number.isSafeInteger(counts.tests)&&counts.tests>=1&&(expectedCount===null||counts.tests===expectedCount)&&counts.pass+counts.fail===counts.tests&&
     [counts.pass,counts.fail].every(Number.isSafeInteger)&&counts.cancelled===0&&counts.skipped===0&&counts.todo===0;
-  const testNames=[...stdout.matchAll(/^\\s*# Subtest: (.+)$/gm)].map(m=>m[1].trim());
+  const testNames=[...stdout.matchAll(/^\s*# Subtest: (.+)$/gm)].map(m=>m[1].trim());
   const checkOutput=typeof forbiddenOutputMarker==="string"&&forbiddenOutputMarker.length>0;
   const outputPolicyViolation=checkOutput&&(stdout.includes(forbiddenOutputMarker)||stderr.includes(forbiddenOutputMarker));
   const status=complete&&exitCode===0&&counts.pass===counts.tests&&counts.fail===0
@@ -80,12 +80,6 @@ async function runIsolatedSuite(code,locked,{image,expectedCount=null,forbiddenO
   }
 }
 
-/**
- * Mutation screen for a QA author's generated test artifact. Controls must be
- * controller-owned clean/seeded source, never candidate supplied. The test file is
- * run independently without keys/network, against each exact control. A clean
- * pass plus both defect kills is necessary, but not sufficient, for Quinn admission.
- */
 /**
  * Deterministic coverage-manifest screen for Quinn's actual QA artifact.
  * It does not award the full role rubric: challenger independence and recovery
