@@ -141,7 +141,7 @@ test("scan deletes output holding the key or a link", () => {
 
 test("isolated judge has both canonical policy and execution strategy when importing the router", () => {
   const prepare = read("scripts/safe-trial/prepare.sh");
-  for (const name of ["AUTONOMY_POLICY.json", "EXECUTION_STRATEGIES.json"]) {
+  for (const name of ["AUTONOMY_POLICY.json", "EXECUTION_STRATEGIES.json", "STAGE_METHODS.json"]) {
     assert.ok(prepare.includes(`cp "$HB/governance/${name}" "$ROOT/judge/governance/${name}"`), name);
   }
 });
@@ -153,6 +153,7 @@ test("apply checks the paths really changed by the patch", () => {
   mkdirSync(join(root, "judge/governance"), { recursive: true });
   cpSync(fileURLToPath(new URL("../governance/AUTONOMY_POLICY.json", import.meta.url)), join(root, "judge/governance/AUTONOMY_POLICY.json"));
   cpSync(fileURLToPath(new URL("../governance/EXECUTION_STRATEGIES.json", import.meta.url)), join(root, "judge/governance/EXECUTION_STRATEGIES.json"));
+  cpSync(fileURLToPath(new URL("../governance/STAGE_METHODS.json", import.meta.url)), join(root, "judge/governance/STAGE_METHODS.json"));
   const git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...a], { cwd: product, encoding: "utf8" });
   writeFileSync(join(product, "src/a.ts"), "1\n"); writeFileSync(join(product, ".claude/settings.json"), "{}\n");
   git("init", "-q"); git("add", "-A"); git("commit", "-qm", "base");
@@ -176,7 +177,8 @@ test("hourly resume is enabled only for approved repos; AI Org self-work is the 
   assert.ok(resume.includes("vars.UNATTENDED_AGENTS == 'on'"));
   for (const label of ["ai:lane-a", "ai:lane-b", "ai:design", "ai:database", "ai:integration", "ai:release-ops"]) assert.ok(resume.includes(label), `resume covers ${label}`);
   assert.match(resume, /GROQ_API_KEY/);
-  assert.match(resume, /NVIDIA_NIM_API_KEY/);
+  assert.doesNotMatch(resume, /NVIDIA_NIM_API_KEY/);
+  assert.match(resume, /AI_ORG_PROVIDER_ELIGIBILITY/);
   assert.doesNotMatch(resume, /CLAUDE_CODE_OAUTH_TOKEN|CODEX_AUTH_JSON/);
 });
 test("engine commands run with a clean environment, never inheriting runner settings", () => {

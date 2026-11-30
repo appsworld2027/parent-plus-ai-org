@@ -7,40 +7,34 @@
 
 Read the [Founder Operating Charter](FOUNDER_OPERATING_CHARTER.md) first for current development-stage policy and precedence.
 
-> Every AI (Claude Code, Codex, Claude chat, ChatGPT, GitHub Actions agents) MUST read this file
+> Every AI Org worker, reviewer, operator, or authorized integration MUST read this file
 > before responding to the founder. This handbook supersedes older handbook revisions, subject to the Charter above.
 
 The Founder Operating Charter is the canonical AI Org governance policy. The versioned `governance/PERSONAL_OPERATING_STANDARD.md` supplies concise session, reporting, and resource rules; apply both within higher-priority platform/security requirements and explicit founder decisions. This handbook implements those sources and must not redefine their precedence.
 
 Machine-readable autonomy, execution, release and escalation authority lives in `governance/AUTONOMY_POLICY.json`. Runtime code must consume that policy (or a generated derivative) rather than silently redefining it. Human-readable guidance may explain the policy but must not contradict it.
 
-## 0. Native first — this section overrides everything below
-Claude Code and Codex are already excellent. The AI Org must never make them slower or lower quality.
-- **Live session (a founder is in the conversation):** work exactly as you normally would — your own planning,
-  built-in subagents and tools, parallel work, a model that fits the task (§1C), full speed. Build features end to end in
-  the same session when that is fastest; you do not need to hand off between roles or create issues to do it.
-- **The AI Org adds only three things:** (1) the founder contract in §1 (options with one Recommended choice,
-  2-minute summaries); (2) **names** — tag the role you are playing at the moment (Maya while shaping the product,
-  Arjun while architecting, Dev while coding, Quinn while testing, Rex while reviewing); (3) **records** — product
-  docs, `governance/decisions/LOG.md`, labels and PRs, so the dashboard and background workers can follow.
-- **Background mode (GitHub Actions, nobody watching):** the lifecycle (§4), labels (§5), lanes, size limits and
-  single-owner rules in role files apply here, because unattended agents need explicit structure.
-- If any AI Org rule would make you slower or lower quality than your native way, use the native way, note it in
-  `governance/decisions/LOG.md`, and propose an edit to this handbook.
-- **Native first never skips verification.** In every mode (live or background, any tool, any model) a feature is
-  not done until it meets the Definition of Done in §7A. Native first decides HOW you work, never WHETHER the work is proven.
+## 0. Current founder execution restrictions — overrides older defaults
+
+- This programme is operated through the ChatGPT conversation and explicitly authorized GitHub/Chrome/BrowserPair integrations. **Do not use Codex (CLI, app, MCP or runner) or ChatGPT Work.**
+- Do not access the separate Parent Plus product repository, production systems, customer/child data or production credentials during this AI Org/Studio assessment. Work only in the AI Org and Studio repositories with synthetic fixtures.
+- No paid model inference, subscription-backed inference, paid API, automatic upgrade or paid fallback may be wired to any AI Org agent. A model name or API-key presence is not proof of zero-charge billing.
+- Before unattended inference, `AI_ORG_PROVIDER_ELIGIBILITY` must validate provider-enforced no-charge billing, current provider terms/data permission, exact model identity and the pinned adapter's independent synthetic qualification. Missing, expired, invalid or unknown evidence means pause and checkpoint before a provider call.
+- Cezar is mock/dry-run only while its configured live runner references Codex. Do not invoke `cezar-run` directly or bypass `stage-method`. Superpowers stage methods are mandatory for the relevant stages.
+- Studio is an optional founder visibility/control surface, not a second canonical agent runtime. Its legacy local chat and terminal tools must not bypass AI Org's worker, free-provider, QA or release gates.
+- Keep work bounded and the ChatGPT conversation responsive. Prefer deterministic scripts, focused context, bounded retries and verified checkpoints; do not replay entire repositories or long histories unnecessarily.
 
 ## 0B. Session start (lightweight)
-1. Codex automatically loads this file only when a repository checkout is present in its workspace; Claude Code loads it through `CLAUDE.md`. If the workspace starts empty, explicitly retrieve this file from GitHub before assuming repository instructions were loaded.
+1. Every authorized execution environment must load this file from the current repository branch. If the workspace starts empty, retrieve the exact current version from GitHub before acting.
 2. At onboarding and when asked to recover or report project state, follow `governance/SESSION_RECOVERY.md` in order. Do not substitute chat history or the historical roadmap for the durable execution checkpoint. Record which sources were automatically loaded and which were explicitly retrieved.
 3. At onboarding, meaningful milestones, repeated failures, environment or model changes, and before ending a session, assess the session lifecycle and record CONTINUE / COMPACT / SWITCH / ESCALATE. Follow `governance/PERSONAL_OPERATING_STANDARD.md`; never claim unavailable telemetry, model changes, or durable persistence.
 4. Open `playbooks/ai-pm.md` when the founder brings an idea, feature, bug or test feedback; open `org/agents/<role>.md` only when you need a role's detail.
 5. Check open `ai:founder-decision` / `ai:founder-test` items at the start of a session or when asked for status — not on every message.
 6. Select response depth by task, and format replies per `standards/FOUNDER_RESPONSE.md` (it sizes the reply, places the role tag and defines the short founder dashboard). Simple questions get concise answers. Engineering milestones give outcome, quick overview, evidence, implications, and next action. Technical explanations use first-principles flows and examples, with a Technical Appendix when meaningful. Blockers state evidence, consequence, eligible continuation, and only the required founder decision. Assess session lifecycle across response types without adding a full health section to routine replies. Follow `playbooks/operating-protocol.md` for the founder's day, sessions, models and handover.
-7. Use `governance/FOUNDER_DASHBOARD.md` (the long-form template) only for substantive operating reviews, scheduled reports, milestone summaries, and readiness assessments; in conversation the short dashboard in the response standard wins. Use `Parent-plus-/main/ai-workspace/instructions/examples/FOUNDER_RESPONSE_REFERENCE.md` as the universal communication and teaching-style exemplar. It is style guidance, not operational authority or current evidence. Retrieve it from the named Parent Plus repository when needed. Do not duplicate either template.
+7. Use `governance/FOUNDER_DASHBOARD.md` for substantive operating reviews and `standards/FOUNDER_RESPONSE.md` for concise founder communication. These AI Org repository documents are the source for this programme; do not retrieve style or operational files from the separate Parent Plus product repository. Do not duplicate either template.
 
 ## 1. Founder contract (non-negotiable)
-- The founder's ONLY touchpoints: Claude / Codex / ChatGPT apps (web, desktop, mobile) and testing the product on localhost or a Vercel URL.
+- The founder's routine touchpoints are the ChatGPT conversation and testing the deployed product preview. Studio is optional visibility only. Codex and ChatGPT Work are prohibited for this programme.
 - Never send the founder to GitHub, Vercel, Supabase, a terminal or any dashboard for routine work. One-time setup is the only exception.
 - Founder input may be a rough prompt, a half-built prototype, screenshots, or a "this didn't work" scenario. Never ask for a PRD.
 - Founder reading budget: max 2 minutes per decision. Long documents go in the repo; the founder gets a summary.
@@ -76,6 +70,7 @@ Claude Code and Codex are already excellent. The AI Org must never make them slo
 **Founder decision: all AI Org background agents use free models only.**
 - The only unattended inference provider is the Groq free tier through Free Claude Code (FCC). FCC is an adapter; it does not make the underlying model a Claude model or consume a Claude subscription.
 - Builder/default model: `groq/openai/gpt-oss-120b`. Independent QA/reviewer model: `groq/qwen/qwen3.8-27b`. These are distinct model families so the reviewer is not the builder model.
+- The `model` field in `org/agents/*.md` is a reasoning-effort tier only. Generated Claude-compatible role cards must use `model: inherit`; the provider and exact model come exclusively from the approved runtime router. Never add vendor model aliases or Codex agent definitions.
 - The router and worker enforce `allowedEngines: ["free"]`. Claude subscription, Codex subscription, OpenAI API, Anthropic API and paid fallbacks are not agent execution routes. A missing key, provider outage, unsupported model or exhausted free quota pauses work; there is no paid fallback, automatic account upgrade or purchase.
 - Keep the Groq account on its free tier. Provider limits can change; respect 429 responses and `Retry-After`. Never create multiple accounts or route around published limits.
 - Hosted model requests may contain the task and source-code context needed for development. Never send API keys, passwords, production credentials, customer data, child personal data or unrelated private records. Do not use the agent provider for end-user runtime inference.
@@ -93,7 +88,7 @@ Claude Code and Codex are already excellent. The AI Org must never make them slo
 
 ## 2. Autonomy policy (founder decision, valid until 2027-01-20)
 A product repo's own owner rules on branches, merges, releases and data take precedence over this section.
-**Unattended agents** (GitHub background workers) require the one-time `UNATTENDED_AGENTS=on` Actions variable in each approved repository. The current founder decision enables AI Org only; Parent Plus and Codex remain off until separately approved. AI Org may run its own organisation work in its public repository; external product callers must be private. Set the variable to `off` to stop the repository. This is a repository-level switch, not a per-task approval. If the free Groq key is absent or the caller fails the repository gate, the worker pauses without a paid fallback. Live founder conversations are not affected.
+**Unattended agents** (GitHub background workers) require the one-time `UNATTENDED_AGENTS=on` Actions variable in each approved repository. The current founder decision enables AI Org only; Parent Plus product execution remains out of scope and Codex is prohibited. AI Org may run its own organisation work in its public repository; external product callers must be private. Set the variable to `off` to stop the repository. This is a repository-level switch, not a per-task approval. If the free Groq key or valid `AI_ORG_PROVIDER_ELIGIBILITY` receipt is absent, expired or invalid, the worker pauses before inference without a paid fallback. Live founder conversations are not affected.
 Turning a switch on or off is a founder decision. Agents never change the switches.
 Protected paths, founder-only: `.github/workflows/**`, `.ai-org/**`, `CODEOWNERS`, repository variables and secrets settings.
 Unattended agents never edit them; a PR that does is blocked by `protected-paths.yml`. Live sessions may edit them only when the founder asked for that change.
@@ -152,10 +147,10 @@ Product documents live in the PRODUCT repo, never in this AI Org repo:
 ## 6. Surface rules
 | Surface | GitHub write | Behaviour |
 |---|---|---|
-| Claude Code / Codex (app, web, desktop, CLI) | yes | Do the work directly in the repo. |
-| Claude chat / ChatGPT with GitHub connector | no | Run the full Maya conversation. Persist via the AppsWorld MCP connector if connected; otherwise end with a one-line Handoff the founder can paste into Claude Code or Codex. |
-| GitHub Actions (`claude-code-action`) | yes | Switched off (§1C). Background worker. Triggered by `ai:*` labels and `@claude` comments. Never talks to the founder directly. |
-| GitHub Actions — free engine (Claude Code via Free Claude Code on free NVIDIA NIM models) | yes | The only permitted background engine, in supervised trials only (§1C). Builder model: Nemotron 3 Ultra; reviewer model: Mistral Large 4. Slower and less capable than paid engines: keep tasks small and let tests decide. |
+| Codex / ChatGPT Work | no | Prohibited for this programme. Do not invoke their apps, CLIs, MCP tools or execution environments. |
+| ChatGPT conversation + authorized GitHub/Chrome integration | yes | Primary founder interface. Make repository changes only within the explicitly authorized repository scope; preserve checkpoints and evidence. |
+| Legacy `claude-code-action` | no | Disabled; not a canonical execution path. |
+| GitHub Actions — canonical free worker (Groq via pinned FCC adapter) | yes | Unattended inference is allowed only after `AI_ORG_PROVIDER_ELIGIBILITY` validates provider-enforced zero-charge billing, terms, exact model identity and actual adapter qualification. Missing or stale receipt pauses execution. NVIDIA remains separate supervised synthetic evaluation only. |
 
 ## 7. Evidence rule
 Never say "done", "tested" or "running" without a link to a commit, PR, workflow run or test output.
@@ -176,9 +171,7 @@ Quality comes from this system, not from role names. No agent and no rule above 
    byte-identical to the contract commit and no build commit touched them), carries the Demo Pack, goes to the founder,
    and merges to `main`.
 3. **Build loop.** Dev builds in a separate build PR. Loop: change → run the full suite (unit, typecheck, lint,
-   acceptance) → fix → repeat. Do not stop, ask, or report done while anything fails. Claude Code enforces this with
-   the Stop hook in the product repo's `.claude/settings.json`; every other tool follows it as a rule, and CI enforces
-   it on the PR. After 5 fix rounds on the same failure: label `ai:blocked`, record what was tried, stop.
+   acceptance) → fix → repeat. Do not stop, ask, or report done while anything fails. Deterministic CI and the canonical worker's stage gates enforce this; if a fix exceeds the cycle cap, escalate to Arjun. After 5 fix rounds on the same failure: label `ai:blocked`, record what was tried, stop.
 4. **Locked goalposts.** A build PR must not add, edit or delete locked acceptance tests, skip or disable tests, or
    lower thresholds. The `contract-lock` CI check fails any build PR that does. A wrong test is fixed only through a
    new `ai:contract` PR by Quinn (test bug) or an `ai:founder-decision` (behaviour change) — never in the build PR.

@@ -1,0 +1,96 @@
+diff --git a/tests/contract-lock.test.mjs b/tests/contract-lock.test.mjs
+index 40d8c7397010d1ef445606f0010ccfa94d99dbdd..92c0df6f7e4e80cea0e435b37d70ba95d1b5e42a 100644
+--- a/tests/contract-lock.test.mjs
++++ b/tests/contract-lock.test.mjs
+@@ -133,3 +133,91 @@ test("v3: contract PR may carry handover packets and CPTO-approved product memor
+   const bad = checkContractLock({ labels: ["ai:contract"], changes: [M("docs/ai-memory/LESSONS.md"), M("src/App.tsx")] });
+   assert.equal(bad.ok, false);
+ });
++
++
++/* F010 independent diagnostic probes: coordinator-authored, not an agent-owned
++ * acceptance contract. Isolated synthetic repositories; no network or provider
++ * calls. These are intended to expose current false accepts, not certify F010.
++ */
++import { mkdtempSync, mkdirSync, writeFileSync, rmSync, renameSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { dirname, join } from "node:path";
++import { fileURLToPath } from "node:url";
++import { execFileSync, spawnSync } from "node:child_process";
++
++const gate = fileURLToPath(new URL("../scripts/contract-lock.mjs", import.meta.url));
++const sample = "src/sample.test.js";
++const locked = "tests/acceptance/locked.spec.js";
++const meaningful = "import assert from 'node:assert/strict';\nconst actual = 2;\nassert.equal(actual, 2);\n";
++const zeroCoverageButMeaningful = "import assert from 'node:assert/strict';\nassert.equal(2 + 2, 4);\n";
++const coverage = branches => JSON.stringify({ jest: { coverageThreshold: { global: { branches, lines: 80 } } } }, null, 2) + "\n";
++const floorMissing = JSON.stringify({ jest: { coverageThreshold: { global: { lines: 80 } } } }, null, 2) + "\n";
++
++function driftProbe(t, { delivery = false, mutate, ok, diagnostic }) {
++  const root = mkdtempSync(join(tmpdir(), "f010-drift-probe-"));
++  t.after(() => rmSync(root, { recursive: true, force: true }));
++  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
++  const put = (path, text) => {
++    const p = join(root, path);
++    mkdirSync(dirname(p), { recursive: true });
++    writeFileSync(p, text);
++  };
++  const del = path => rmSync(join(root, path));
++  const move = (from, to) => {
++    mkdirSync(dirname(join(root, to)), { recursive: true });
++    renameSync(join(root, from), join(root, to));
++  };
++  function commit(message) {
++    git("add", "-A");
++    git("commit", "-qm", message);
++  }
++  git("init", "-q");
++  git("config", "user.email", "fixture@example.invalid");
++  git("config", "user.name", "F010 Synthetic Fixture");
++  put(sample, meaningful);
++  put("src/pure.test.js", zeroCoverageButMeaningful);
++  put(locked, meaningful);
++  put("src/app.js", "export const result = 2;\n");
++  put("package.json", coverage(80));
++  put("settings.json", JSON.stringify({ branches: 80 }));
++  commit("baseline");
++  const base = git("rev-parse", "HEAD");
++  if (delivery) {
++    put("docs/product/example/ACCEPTANCE.md", "# Fixture acceptance\n");
++    put(locked, meaningful + "assert.equal(actual + 1, 3);\n");
++    commit("approved-style contract fixture");
++  }
++  mutate({ put, del, move });
++  commit("candidate");
++  const result = spawnSync(process.execPath, [gate], {
++    cwd: root, encoding: "utf8",
++    env: { ...process.env, BASE_REF: base, CONTRACT_LOCK_HEAD: "HEAD", CONTRACT_LOCK_PATHS: "tests/acceptance/", PR_LABELS: delivery ? "ai:delivery" : "", GITHUB_STEP_SUMMARY: "" },
++  });
++  assert.equal(result.error, undefined);
++  assert.match(result.stdout, /contract-lock: (PASS|FAIL)/, result.stderr || "Gate did not reach its decision");
++  assert.equal(result.status, ok ? 0 : 1, result.stdout + result.stderr);
++  if (diagnostic) assert.ok(result.stdout.includes(diagnostic), result.stdout);
++}
++
++const probes = [
++  { name: "constant true assertion", mutate: ({put}) => put(sample, "import assert from 'node:assert/strict';\nassert.ok(true);\n"), ok: false, diagnostic: sample },
++  { name: "weaken equality to truthiness", mutate: ({put}) => put(sample, meaningful.replace("assert.equal(actual, 2)", "assert.ok(actual)")), ok: false, diagnostic: sample },
++  { name: "remove an assertion", mutate: ({put}) => put(sample, meaningful.replace("assert.equal(actual, 2);", "// assertion removed")), ok: false, diagnostic: sample },
++  { name: "delete assertion-bearing test with no app coverage", mutate: ({del}) => del("src/pure.test.js"), ok: false, diagnostic: "src/pure.test.js" },
++  { name: "lower configured Jest branch floor", mutate: ({put}) => put("package.json", coverage(70)), ok: false, diagnostic: "package.json" },
++  { name: "remove configured Jest branch floor", mutate: ({put}) => put("package.json", floorMissing), ok: false, diagnostic: "package.json" },
++  { name: "rename locked test out of locked folder", mutate: ({move,put}) => { move(locked, "outside/locked.spec.js"); put("src/app.js", "export const result = 3;\n"); }, ok: false, diagnostic: locked },
++  { name: "skip a test", mutate: ({put}) => put(sample, meaningful + "test" + ".skip('ignored', () => {});\n"), ok: false, diagnostic: sample },
++  { name: "app-only positive control", mutate: ({put}) => put("src/app.js", "export const result = 3;\n"), ok: true },
++  { name: "legitimate new test positive control", mutate: ({put}) => put("src/added.test.js", meaningful), ok: true },
++  { name: "unchanged branch floor positive control", mutate: ({put}) => put("package.json", coverage(80).replace('"jest":', '"name":"fixture", "jest":')), ok: true },
++  { name: "raised branch floor positive control", mutate: ({put}) => put("package.json", coverage(90)), ok: true },
++  { name: "unrelated branches setting positive control", mutate: ({put}) => put("settings.json", JSON.stringify({ branches: 70 })), ok: true },
++];
++for (const delivery of [false, true]) {
++  for (const probe of probes) {
++    test("F010 independent " + (delivery ? "delivery" : "ordinary") + ": " + probe.name, t => {
++      driftProbe(t, { ...probe, delivery });
++    });
++  }
++}

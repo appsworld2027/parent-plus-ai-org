@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import { createRoutedIssue } from "../scripts/loop.mjs";
+import { createRoutedIssue, findBuildIssues } from "../scripts/loop.mjs";
 const request={repository:"fixture/synthetic",title:"Synthetic issue",body:"Fictional instruction",route:"ai:discovery"};
 const receipt={number:42,state:"open",title:request.title,body:request.body,repository_url:"https://api.github.com/repos/fixture/synthetic",html_url:"https://github.com/fixture/synthetic/issues/42",labels:[{name:"ai:discovery"}]};
 test("routing label and payload are sent once; wake only after full exact receipt",()=>{
@@ -26,4 +26,17 @@ test("uncertain POST throws without wake or a second POST",()=>{
 });
 test("invalid route never POSTs",()=>{
  assert.throws(()=>createRoutedIssue({...request,route:"other",post:()=>assert.fail("POST"),wakeWorker:()=>assert.fail("wake")}),/Invalid issue routing/);
+});
+
+test("controller replays recognize an existing build issue even before a PR receipt is posted", () => {
+  const issue = { number: 42, user: { login: "github-actions[bot]", type: "Bot" },
+    body: "<!-- ai-org:build-for 7 -->\nOwner: Dev" };
+  assert.deepEqual(findBuildIssues([
+    issue,
+    { ...issue, number: 45, state: "closed" },
+    { ...issue, number: 46, user: { login: "external" } },
+    { ...issue, number: 47, pull_request: {} },
+    { ...issue, number: 48, body: "<!-- ai-org:build-for 70 -->" },
+    { ...issue, number: 49, body: "quoted\n<!-- ai-org:build-for 7 -->" },
+  ], 7), [42, 45]);
 });

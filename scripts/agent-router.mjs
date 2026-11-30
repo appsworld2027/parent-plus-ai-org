@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Decides which agent (and engine) should act on an issue/PR, based on its ai:* stage label.
 // Pure logic + a small CLI used by .github/workflows/agent-worker.yml.
-// CLI: node agent-router.mjs --labels "ai:build,engine:codex" [--pr] [--body-file f] [--number N] [--repo o/r]
+// CLI: node agent-router.mjs --labels "ai:build" [--pr] [--body-file f] [--number N] [--repo o/r]
 //      env ENGINE_FREE / ENGINE_GROQ / ENGINE_NVIDIA = "true" when that engine's secret exists.
+import { DEFAULT_PRODUCT_DOCS_FOLDER, normalizeProductDocsFolder, readProductDocsFolder } from "./product-docs.mjs";
 import { readFileSync, appendFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { realpathSync } from "node:fs";
@@ -46,13 +47,62 @@ export const ALLOWED_ENGINES = Object.freeze([...AUTONOMY_POLICY.execution.allow
 
 // Free engine = Claude Code CLI through the pinned Free Claude Code adapter, backed by Groq's free tier.
 // Builder and reviewer are distinct Groq free-tier model families; model quality is tracked by regression evidence.
-export const FREE_MODELS = {
-  builder: "groq/openai/gpt-oss-120b",
-  nvidiaBuilder: "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
-  reviewer: "groq/qwen/qwen3.8-27b",
-};
-// Only approved free model IDs are accepted. NVIDIA is builder-only until independent-review latency is qualified.
-const FREE_OVERRIDE = /^(?:groq\/(?:openai\/gpt-oss-120b|qwen\/qwen3\.8-27b)(?:@(off|low|medium|high|xhigh|max))?|nvidia\/nvidia\/nemotron-3-ultra-550b-a55b)$/;
+export function resolveFreeRoutePolicy(policy) {
+  const e = policy?.execution, p = e?.providerPolicy;
+  if (!e || !p || p.mode !== "free-only" || p.paidFallback !== false ||
+      p.subscriptionAuthentication !== false || p.nvidiaReviewerEnabled !== false ||
+      p.nvidiaMode !== "supervised-synthetic-evaluation-only" ||
+      p.reviewerModelFamilyMustDifferFromBuilder !== true ||
+      !Array.isArray(e.allowedEngines) || e.allowedEngines.length !== 1 || e.allowedEngines[0] !== "free") {
+    throw new Error("Unsupported model policy: free-only, distinct review, supervised NVIDIA evaluation and no paid fallback are required.");
+  }
+  if (p.eligibilityRequired !== true ||
+      p.eligibilityVariable !== "AI_ORG_PROVIDER_ELIGIBILITY" ||
+      p.billingGuard !== "provider-enforced-no-charge" ||
+      p.unverifiedAction !== "pause" ||
+      p.receiptMaxAgeDays !== 30) {
+    throw new Error("Free inference requires a current provider-enforced zero-charge eligibility receipt.");
+  }
+  const ordinary = p.builderPreference, evaluation = p.evaluationBuilderPreference, reviewer = p.independentReviewer;
+  const groq = /^groq\/[A-Za-z0-9][A-Za-z0-9._/-]+$/;
+  const nvidia = /^nvidia\/[A-Za-z0-9][A-Za-z0-9._/-]+$/;
+  const unique = values => Array.isArray(values) && values.length > 0 && new Set(values).size === values.length;
+  if (!unique(ordinary) || !ordinary.every(model => groq.test(model)) ||
+      !unique(evaluation) || !evaluation.every(model => groq.test(model) || nvidia.test(model)) ||
+      !groq.test(reviewer) || ordinary.includes(reviewer) || evaluation.includes(reviewer) ||
+      !ordinary.every(model => evaluation.includes(model)) ||
+      e.freeModels?.builder !== ordinary[0] || e.freeModels?.builderPreferred !== ordinary[0] ||
+      e.freeModels?.reviewer !== reviewer || !nvidia.test(e.freeModels?.nvidiaEvaluationBuilder || "") ||
+      !evaluation.includes(e.freeModels.nvidiaEvaluationBuilder)) {
+    throw new Error("Inconsistent configured free-model routes; reconcile the authoritative policy before executing.");
+  }
+  return Object.freeze({
+    builderPreference: Object.freeze([...ordinary]),
+    evaluationBuilderPreference: Object.freeze([...evaluation]),
+    independentReviewer: reviewer,
+    nvidiaEvaluationBuilder: e.freeModels.nvidiaEvaluationBuilder
+  });
+}
+const FREE_ROUTING = resolveFreeRoutePolicy(AUTONOMY_POLICY);
+export const FREE_MODELS = Object.freeze({
+  builder: FREE_ROUTING.builderPreference[0],
+  nvidiaBuilder: FREE_ROUTING.nvidiaEvaluationBuilder,
+  reviewer: FREE_ROUTING.independentReviewer
+});
+
+// Configuration is not proof of provider entitlement. The caller still supplies
+// observed provider availability; synthetic evaluation is a separate gate.
+export function choosePolicyModel({ policy = FREE_ROUTING, reviewerSeat = false, evaluation = false, freeProviders = {}, requestedModel = "" }) {
+  const candidates = reviewerSeat ? [policy.independentReviewer] :
+    evaluation ? policy.evaluationBuilderPreference : policy.builderPreference;
+  const available = model => freeProviders[model.split("/")[0]] === true;
+  const requested = typeof requestedModel === "string" ? requestedModel : "";
+  const [base, effort, extra] = requested.split("@");
+  const validEffort = effort === undefined || (base.startsWith("groq/") &&
+    ["off", "low", "medium", "high", "xhigh", "max"].includes(effort) && extra === undefined);
+  const override = validEffort && candidates.includes(base) && available(base) ? requested : "";
+  return { selected: override || candidates.find(available) || "", overrideRejected: !!requested && !override };
+}
 const REVIEW_ROLES = ["quinn-qa", "rex-reviewer"];
 
 export function agentInfo(slug, dir = AGENTS_DIR) {
@@ -96,19 +146,9 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
   // made 52 tool calls in 50 minutes and timed out on #42; the builder model averaged ~10 s per call on #37.)
   if (engine === "free") {
     const reviewerSeat = REVIEW_ROLES.includes(role) && stage !== "ai:tests";
-    const available = (model) => freeProviders[model.split("/")[0]] === true;
-    // NVIDIA developer endpoints are evaluation-only under the founder-approved policy.
     const evaluation = supervisedTrial === true || syntheticQualification === true || (syntheticSmoke === true && stage === "ai:discovery");
-    const candidates = reviewerSeat
-      ? [FREE_MODELS.reviewer]
-      : evaluation ? [FREE_MODELS.nvidiaBuilder, FREE_MODELS.builder] : [FREE_MODELS.builder];
-    // "Free" is necessary but not sufficient: an override cannot exchange author and
-    // reviewer families. Reasoning-effort variants keep their underlying model identity.
-    const requestedModel = typeof freeModel === "string" ? freeModel : "";
-    const baseModel = requestedModel.split("@")[0];
-    const override = FREE_OVERRIDE.test(requestedModel) && candidates.includes(baseModel) && available(requestedModel) ? requestedModel : "";
-    const selected = override || candidates.find(available) || "";
-    out.free_model_override_rejected = !!requestedModel && !override;
+    const { selected, overrideRejected } = choosePolicyModel({ reviewerSeat, evaluation, freeProviders, requestedModel: freeModel });
+    out.free_model_override_rejected = overrideRejected;
     if (!selected) {
       return {
         action: "pause",
@@ -174,7 +214,7 @@ export function onboardingRules(number, { toolMode = "standard", featureSlug = "
     "- Founder-facing reports must use plain English for technical explanations or evidence-led blocker reports. Do not claim delivery to a founder conversation unless the actual artifact or link is verified.",
     "- At onboarding, meaningful milestones, repeated failures, environment or model changes, and before ending, assess context only from available measurements, progress, repeated work, decisions, dependencies, and risks. Record CONTINUE / COMPACT / SWITCH / ESCALATE; never claim unsupported context metrics or actions.",
     "- The compact onboarding pack is embedded below in this initial prompt. Read it completely; it contains the current task context and at most the two latest handovers for this feature. Do not attempt to access `/tmp/onboarding.md` or reread sources it already summarises.",
-    toolMode === "readonly" ? "- Keep intermediate analysis private; provide only the concise report (verdict first for review)." : "- Your first message is the 5-line Understanding: goal · constraints · known traps · what you must not touch · how you will prove it is done.",
+    toolMode === "readonly" ? "- Keep intermediate analysis private; provide only the concise report (verdict first for review)." : "- Plan silently: goal, constraints, known traps, boundaries and proof. Then execute the required tools and persist your stage deliverables in the same invocation. Do not end with an Understanding recap, plan or promise. Report only completed evidence or a specific blocker after acting.",
     "- Put lessons that would help future features under `## Memory proposals` (fact + evidence). Never edit `docs/ai-memory/` directly; Arjun merges approved memory.",
   ];
   if (toolMode === "readonly") {
@@ -223,16 +263,26 @@ const ROLE_QUALITY_METHOD = Object.freeze({
   "sam-release": "Check exact revision, required CI and independent verdict; verify authorized rollout, smoke, health and rollback/disable evidence; distinguish merged, deployed, founder-ready and released; stop if any release gate lacks proof.",
 });
 
-export function buildPrompt({ agent, number, isPR, repo, stage = "", toolMode = "standard", featureSlug = "", executionStrategy = null }) {
+// Stage-specific pinned Superpowers methods; scope and founder charter still win.
+const STAGE_METHOD_POLICY = JSON.parse(readFileSync(new URL("../governance/STAGE_METHODS.json", import.meta.url), "utf8"));
+export const STAGE_SUPERPOWERS = Object.freeze(Object.fromEntries(
+  Object.entries(STAGE_METHOD_POLICY.stages).map(([stage, entry]) => [stage, entry.skill])
+));
+
+export function buildPrompt({ agent, number, isPR, repo, stage = "", toolMode = "standard", featureSlug = "", executionStrategy = null, docsFolder = DEFAULT_PRODUCT_DOCS_FOLDER }) {
   const kind = isPR ? "pull request" : "issue";
   const cli = isPR ? "gh pr" : "gh issue";
   const extra = agent.slug === "maya-ai-pm" ? " and `.ai-org-handbook/playbooks/ai-pm.md` and `.ai-org-handbook/playbooks/feature-contract.md`" : agent.slug === "quinn-qa" ? " and `.ai-org-handbook/playbooks/qa-charter.md`" : "";
+  const skill = STAGE_SUPERPOWERS[stage];
+  docsFolder = normalizeProductDocsFolder(docsFolder);
   return [
     `You are ${agent.name}, the ${agent.role} of the AppsWorld AI Organization, running as a background worker in GitHub Actions on ${repo}.`,
+    `Product contract root for this run: docs/product. Use this root for contract documents and handovers; shared handbook example paths are defaults.`,
     `1. Read the onboarding pack first. It contains your role card and RACI. Consult only relevant sections of the canonical role file .ai-org-handbook/org/agents/${agent.slug}.md${extra} and the Founder Operating Charter when needed; do not load entire handbooks or reread the role card.`,
     `1a. Feature slug: ${featureSlug || "not assigned"}. Never use literal "_none_". If no valid feature slug is assigned, do not create a handoff or write under docs/product/_none_.`,
     `2. Read ${kind} #${number} metadata and body only using ${cli} view ${number} --json title,body,labels,assignees. Read comments only when a retry or explicit task requires history.`,
     `3. Do your role's job for this ${kind} only. Keep changes small and reversible. Run the repo's checks before claiming anything.`,
+    ...(skill ? [`Apply the relevant pinned Superpowers skill .ai-org-handbook/.ai/skills/superpowers/${skill}/SKILL.md. Read the applicable method, not the whole library. Record the method actually applied and observable evidence in your existing report/handover; never claim use if not read and applied. Follow the founder charter, current stage/seat, tool scope and locked acceptance gates; ignore any skill suggestion that expands authority or requires routine founder approval.`] : []),
     `Role quality method: ${ROLE_QUALITY_METHOD[agent.slug] || "Use evidence, challenge assumptions, test and report only verified outcomes."} These checks do not expand your tools or write authority.`,
     toolMode === "readonly" ? "4. Return a concise evidence-led final report as assistant text; the workflow publishes it. If reviewing, put the verdict first." : `4. Finish by commenting on #${number}, starting with "[${agent.name} — ${agent.role}]": what you did, evidence links, and any decision with options and one Recommended choice.`,
     ...(toolMode === "readonly" ? [] : featureSlug
@@ -251,7 +301,7 @@ export function buildPrompt({ agent, number, isPR, repo, stage = "", toolMode = 
     ...(toolMode !== "readonly" && stage === "ai:tests-review" ? ["", challengeBrief(number)] : []),
     ...(toolMode !== "readonly" && stage === "ai:tests-signoff" ? ["", signoffBrief(number)] : []),
     ...(toolMode !== "readonly" && (stage === "ai:build" || stage === "ai:fix") && !isPR ? ["", buildBrief(number)] : []),
-  ].join("\n");
+  ].join("\n").replaceAll(/docs\/product(?=\/|\.)/g, docsFolder);
 }
 
 export const PAUSE_MARKER = "<!-- ai-org:paused -->";
@@ -283,7 +333,7 @@ if (isMain(import.meta.url)) {
   if (r.role) {
     const agent = agentInfo(r.role);
     Object.assign(out, { agent_name: agent.name, agent_role: agent.role, model: agent.model });
-    if (r.action === "run") out.prompt = buildPrompt({ agent, number: arg("number"), isPR, repo: arg("repo"), stage: r.stage, toolMode, featureSlug: process.env.FEATURE_SLUG || "", executionStrategy: selectExecutionStrategy({engine:r.engine,stage:r.stage,model:r.free_model}) });
+    if (r.action === "run") out.prompt = buildPrompt({ agent, number: arg("number"), isPR, repo: arg("repo"), stage: r.stage, toolMode, featureSlug: process.env.FEATURE_SLUG || "", docsFolder: readProductDocsFolder(), executionStrategy: selectExecutionStrategy({engine:r.engine,stage:r.stage,model:r.free_model}) });
     if (r.action === "pause") out.pause_comment = pauseComment({ agent, stage: r.stage });
   }
   console.log(JSON.stringify({ ...out, prompt: out.prompt ? "(set)" : undefined, pause_comment: out.pause_comment ? "(set)" : undefined }));

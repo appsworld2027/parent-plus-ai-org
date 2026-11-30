@@ -1,14 +1,22 @@
 # Automated AI organization operations
 
+## Current execution guard — 30 November 2026
+
+- The canonical unattended worker is Groq through the pinned Free Claude Code adapter, only after the `AI_ORG_PROVIDER_ELIGIBILITY` repository variable validates provider-enforced zero-charge billing, current terms/data permission, exact model identity and independent adapter qualification.
+- API-key presence, a free-model label or a successful API probe is not proof of zero-charge billing. Missing, expired, invalid or unknown receipt means the worker pauses before inference.
+- No paid API, subscription inference, paid fallback, Codex or ChatGPT Work. Cezar is mock/dry-run only; Superpowers stage methods are enforced for applicable stages.
+- NVIDIA NIM remains a separate supervised synthetic-evaluation candidate; it is not an unattended agent-worker route.
+
+
 ## Mental model
 
 Founder or GitHub event → AI Org GitHub Actions orchestration → isolated worktree
-→ named role agent on NVIDIA NIM free builder and Groq free reviewer/fallback models through FCC → deterministic checks
+→ named role agent through FCC on the approved Groq free builder and distinct Groq free reviewer → deterministic checks
 → independent QA on a different model family → pull request and verified release gate.
 
 ## Installation
 
-Requirements: Node 22+, Git, GitHub Actions access, a Groq free-tier key for independent review/fallback, and optionally an NVIDIA NIM free-endpoint key for builder work. Unattended agents use no subscription login, paid inference API or paid fallback.
+Requirements: Node 22+, Python 3.11+, Git, GitHub Actions access, a Groq API key and a valid `AI_ORG_PROVIDER_ELIGIBILITY` receipt. The authoritative route and exact model identifiers are defined in `governance/AUTONOMY_POLICY.json`. The receipt must prove provider-enforced zero-charge billing, current terms/data permission and actual adapter qualification. A missing/expired/invalid receipt, missing key or exhausted quota pauses work before inference. NVIDIA NIM is not admitted to unattended agent execution.
 
 ```bash
 npm ci --ignore-scripts --no-audit --no-fund
@@ -29,26 +37,19 @@ npm run ai:pilot
 This uses Cezar's mock agent, creates an isolated worktree, runs the one-team
 workflow, executes both quality gates and records mock usage without model spend.
 
-## Live cockpit
+## Legacy cockpit (live route blocked; dry-run only)
 
 ```bash
-npm run ai:cockpit
+npm run ai:dry-run
 ```
 
 The cockpit binds to loopback by default. Do not expose it publicly: Cezar has no
 built-in authentication. For remote use, place it behind an authenticated HTTPS
 reverse proxy and approve that infrastructure separately.
 
-In another terminal, import the portable automations:
+The Cezar templates retain historical Codex runner names for mock fixtures. The live `ai:cockpit` and `ai:automations:import` entry points fail closed until an owner-reviewed free-only adapter and independent synthetic qualification are available. Do not invoke `cezar-run` directly to bypass this boundary. Mock workflows are not evidence of live Cezar execution. GitHub Actions owns live dispatch and recovery.
 
-```bash
-npm run ai:automations:import
-```
-
-Imports are paused by design. Preview the GitHub filter before enabling it. Enable
-the schedule only after confirming the cockpit timezone.
-
-## Available workflows
+## Historical Cezar dry-run workflows
 
 - `one-team-delivery`: PM → Database → Integration → TDD Coding → checks → QA → gate.
 - `two-team-delivery`: CPTO dispatches at most two PM teams and requires cross-team QA.
@@ -57,7 +58,7 @@ the schedule only after confirming the cockpit timezone.
   then `npm run ai:verify`, and fails closed when none exists.
 - `daily-founder-report`: reports delivery, decisions, quality, usage and missing data.
 
-## Portable automations
+## Historical portable automations (disabled)
 
 - Daily founder report at 09:00 in the cockpit timezone.
 - Independent QA for future newly opened pull requests, polling every five minutes.

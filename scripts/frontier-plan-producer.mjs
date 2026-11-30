@@ -1,5 +1,4 @@
 // Controller-owned frozen-plan receipt producer. No model/provider calls.
-import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -27,12 +26,12 @@ export function validateFrontierPlanProducerContext(context) {
   return {repository:REPOSITORY,runId,attempt,workflowSha:context.workflowSha,sourceSha:context.sourceSha,seed};
 }
 
-export function createFrontierPlanReceipt({context,roleDefinitions}={}) {
+export function createFrontierPlanReceipt({context,roleDefinitions,stageMethods}={}) {
   const run=validateFrontierPlanProducerContext(context);
   if(!roleDefinitions||typeof roleDefinitions!=="object"||Array.isArray(roleDefinitions)||
     Object.keys(roleDefinitions).length!==rubric.roles.length)
     throw Error("all eleven canonical role definitions are required");
-  const book=prepareFrontierCasebook({sourceSha:run.sourceSha,seed:run.seed,roleDefinitions});
+  const book=prepareFrontierCasebook({sourceSha:run.sourceSha,seed:run.seed,roleDefinitions,stageMethods});
   if(book.cases.length!==33||book.payload.seed!==run.seed||book.payload.sourceSha!==run.sourceSha)
     throw Error("frozen casebook does not match controller source");
   const payload=book.payload;
@@ -40,12 +39,6 @@ export function createFrontierPlanReceipt({context,roleDefinitions}={}) {
     source:{repository:run.repository,runId:run.runId,attempt:run.attempt,workflowSha:run.workflowSha},
     subjectHash:canonicalHash(payload),payload};
   return {receipt,planHash:book.planHash,slotCount:book.cases.length,seed:run.seed};
-}
-
-function readCanonicalRoleDefinitions() {
-  return Object.fromEntries(rubric.roles.map(({role})=>[
-    role,readFileSync(new URL("../org/agents/"+role+".md",import.meta.url),"utf8")
-  ]));
 }
 
 async function main() {
@@ -66,7 +59,9 @@ async function main() {
     attempt:process.env.GITHUB_RUN_ATTEMPT
   };
   if(context.sourceSha!==checkedOutSha)throw Error("source SHA does not match checked-out integration commit");
-  const result=createFrontierPlanReceipt({context,roleDefinitions:readCanonicalRoleDefinitions()});
+  // Loaded from the exact integration checkout; old plans remain reproducible but are not executable.
+  const {loadFrontierSourceInputs}=await import("./frontier-stage-inputs.mjs");
+  const result=createFrontierPlanReceipt({context,...loadFrontierSourceInputs()});
   const outputPath=resolve(output);
   await mkdir(dirname(outputPath),{recursive:true});
   await writeFile(outputPath,JSON.stringify(result.receipt,null,2)+"\n",{encoding:"utf8",flag:"wx",mode:0o600});

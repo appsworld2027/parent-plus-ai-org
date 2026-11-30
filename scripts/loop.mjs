@@ -6,6 +6,8 @@
 //   next     - start eligible backlog items under the delivery lane policy
 // Founder touches only two gates: approve the Feature Contract, and approve the Demo Pack (ship to main).
 // Everything else (contract tests, build, QA, review, merge into the feature branch, release checks) is automatic.
+import { DEFAULT_PRODUCT_DOCS_FOLDER, normalizeProductDocsFolder, resolveProductDocsFolder } from "./product-docs.mjs";
+import { discoveryFeatureSlug, isWorkflowBot, verifiedContractReady } from "./verify-discovery-output.mjs";
 import { execFileSync } from "node:child_process";
 import { selectDeliveryItems, verifyScopedChanges } from "./delivery-lanes.mjs";
 import {selectExecutionStrategy,resolveFeatureLoop} from "./execution-strategy.mjs";
@@ -42,10 +44,17 @@ export function qaChainStep({ raci, verdicts = {}, fixRounds = 0 }) {
   if (verdicts.signoff === "changes") return fixRounds < 2 ? "fix" : "block";
   return "wait";
 }
-// Agents commit handover notes after the tests, so the branch head moves. Gate statuses are looked up on every commit
-// since the locked tests last changed (newest first), never only on the head.
-export function gateStatusSince(commitsNewestFirst = [], statusesOf = () => []) {
-  for (const sha of commitsNewestFirst) { const st = statusesOf(sha); if (st.some((s) => s.context === "acceptance-gate")) return st; }
+// A handover-only commit can inherit the preceding gate. Changes to the
+// contract, application, configuration or tests require a fresh result.
+export function gateStatusSince(commitsNewestFirst, statusesOf, pathsChanged, handoffPrefix) {
+  for (const [index, sha] of commitsNewestFirst.entries()) {
+    if (index > 0) {
+      const paths = pathsChanged(sha, commitsNewestFirst[index - 1]);
+      if (!paths.every(path => path.startsWith(handoffPrefix))) return [];
+    }
+    const statuses = statusesOf(sha);
+    if (statuses.some(status => status.context === "acceptance-gate")) return statuses;
+  }
   return [];
 }
 const IN_FLIGHT = ["ai:discovery", "ai:tests", "ai:tests-review", "ai:tests-signoff", "ai:contract", "ai:delivery", "ai:release", "ai:founder-test", "ai:build", "ai:fix", "ai:qa", "ai:review"];
@@ -131,16 +140,55 @@ export function nextBacklogItem(md = "", usedSlugs = []) {
   }
   return null;
 }
-// A contract is waiting for the founder when Maya's latest contract-ready marker is newer than the latest founder /changes.
-export function contractState(comments = [], founders = []) {
-  let ready = null, changedAt = "";
-  for (const c of [...comments].sort((a, b) => (a.created_at || "").localeCompare(b.created_at || ""))) {
-    const m = (c.body || "").match(new RegExp(`${MARK.contractReady}\\s+([a-z0-9-]+)`));
-    if (m) ready = { slug: m[1], at: c.created_at || "" };
-    if (parseCommand(c.body || "")?.cmd === "changes" && isFounder(c.user?.login, c.author_association, founders)) changedAt = c.created_at || "";
+// Only an authenticated, evidence-bound workflow publication starts a
+// founder decision cycle. Candidate reports and quoted marker text do not.
+const chronological = (a,b) => String(a.created_at || "").localeCompare(String(b.created_at || "")) || Number(a.id || 0)-Number(b.id || 0);
+export function contractState(comments = [], founders = [], expectedSlug = "") {
+  let ready = null, awaiting = false;
+  const seenHeads = new Set();
+  for (const c of [...comments].sort(chronological)) {
+    const evidence = verifiedContractReady(c, comments, expectedSlug);
+    if (evidence && !seenHeads.has(evidence.head)) {
+      seenHeads.add(evidence.head);
+      ready = evidence;
+      awaiting = true;
+    }
+    if (parseCommand(c.body || "")?.cmd === "changes" && isFounder(c.user?.login, c.author_association, founders)) awaiting = false;
   }
-  return { slug: ready?.slug || null, ready: !!ready && ready.at > changedAt };
+  return { slug: ready?.slug || null, ready: awaiting, head: ready?.head || null };
 }
+
+/**
+ * Reconcile only the latest direction from each configured founder in the active
+ * contract or demo cycle. Different change requests require human reconciliation;
+ * the controller must not guess whether their meanings are compatible.
+ */
+export function founderDecisionState(comments = [], founders = [], cycle = "contract", expectedSlug = "") {
+  const ordered = [...comments].sort(chronological);
+  const latest = new Map();
+  const seenHeads = new Set();
+  for (const c of ordered) {
+    const body = c.body || "";
+    const evidence = cycle === "contract" ? verifiedContractReady(c, comments, expectedSlug) : null;
+    const demoStart = cycle === "demo" && isWorkflowBot(c) && body.split(/\r?\n/)[0] === `<!-- ${MARK.demo} -->`;
+    if (demoStart || (evidence && !seenHeads.has(evidence.head))) {
+      if (evidence) seenHeads.add(evidence.head);
+      latest.clear();
+      continue;
+    }
+    if (!isFounder(c.user?.login, c.author_association, founders)) continue;
+    const direction = parseCommand(body);
+    if (!direction || !["approve", "changes", "stop"].includes(direction.cmd)) continue;
+    const login = String(c.user.login).toLowerCase();
+    latest.delete(login);
+    latest.set(login, { id: c.id, login, cmd: direction.cmd, text: direction.text });
+  }
+  const directions = [...latest.values()];
+  const choices = new Set(directions.map(d =>
+    d.cmd === "changes" ? `changes:${d.text.replace(/\s+/g, " ").trim()}` : d.cmd));
+  return { conflict: choices.size > 1, directions };
+}
+
 export const slugOfBranch = (b = "") => (b.match(/^ai\/contract-(.+)$/) || [])[1] || null;
 export function demoPack({ pr, title, why, acs, preview, founders = [], checksUrl = "" }) {
   const rows = acs.map((a) => `| ${a.id} | ${a.when || "—"} | ${a.then} | ✅ |`).join("\n");
@@ -154,9 +202,9 @@ export function demoPack({ pr, title, why, acs, preview, founders = [], checksUr
     "- \"change: <what to change>\" → it posts `/changes <what to change>`: agents fix it and send a new Demo Pack", "",
     `Evidence: full validation, locked acceptance tests, QA lab and contract-lock passed on the head commit${checksUrl ? ` (${checksUrl})` : ""}.`].join("\n");
 }
-export function buildIssueBody({ pr, branch, slug }) {
+export function buildIssueBody({ pr, branch, slug, docsFolder = DEFAULT_PRODUCT_DOCS_FOLDER }) {
   return [`<!-- ${MARK.buildFor} ${pr} -->`, "Owner: Dev", `Stage: build (stacked on contract PR #${pr})`, "",
-    "## Goal", `Build exactly what the approved Feature Contract says: \`docs/product/${slug}/ACCEPTANCE.md\` on branch \`${branch}\`.`,
+    "## Goal", `Build exactly what the approved Feature Contract says: \`${normalizeProductDocsFolder(docsFolder)}/${slug}/ACCEPTANCE.md\` on branch \`${branch}\`.`,
     `Locked tests: \`e2e/acceptance/\` on that branch. They fail today; make all of them pass.`, "",
     "## Hard rules (AI Org AGENTS.md §7A)",
     `1. \`git fetch origin && git switch -c ai/build-${slug} origin/${branch}\` — never from main.`,
@@ -174,15 +222,15 @@ export function fixIssueBody({ pr, branch, slug, text, author, n }) {
     "3. Done only when the acceptance tests and `npm run check` pass. Quote the result lines.",
     `4. Open the PR with base \`${branch}\`, body starting \`Closes #<this issue>\`, label it \`ai:qa\`. Never merge.`].join("\n");
 }
-export function discoveryIssueBody(item) {
-  return [`Owner: Maya`, `Stage: discovery — backlog item \`${item.slug}\`${item.ref ? ` (${item.ref})` : ""}`, "",
+export function discoveryIssueBody(item, docsFolder = DEFAULT_PRODUCT_DOCS_FOLDER) {
+  return [`Owner: Maya`, `Feature slug: ${item.slug}`, `Stage: discovery — backlog item \`${item.slug}\`${item.ref ? ` (${item.ref})` : ""}`, "",
     `## Idea`, item.title, "",
     "## What Maya does (AI Org playbooks/ai-pm.md + playbooks/feature-contract.md)",
     `1. Research silently (code, prototype in founders/prototypes/, PRD.md, roadmap). Decide what a good PM decides alone.`,
-    `2. Write \`docs/product/${item.slug}/ACCEPTANCE.md\` (template: AI Org playbooks/feature-contract.md, incl. loading/empty/error/offline/large-data ACs) and \`SUMMARY.md\` (≤2 min).`,
-    `3. Commit both on branch \`ai/contract-${item.slug}\` (create it from main the first time; on later rounds \`git fetch origin && git switch ai/contract-${item.slug}\`) and push that branch. NEVER commit to \`main\`. No app code, no tests.`,
-    `4. Comment here: 2-minute summary, the AC table, out-of-scope list, any product question with options + one Recommended; end with \`<!-- ${MARK.contractReady} ${item.slug} -->\`.`,
-    "5. Label this issue `ai:founder-decision` and remove `ai:discovery`. The founder decides in their AI chat; it posts `/approve` or `/changes <text>` here."].join("\n");
+    `2. Write \`${normalizeProductDocsFolder(docsFolder)}/${item.slug}/ACCEPTANCE.md\` (template: AI Org playbooks/feature-contract.md, incl. loading/empty/error/offline/large-data ACs) and \`SUMMARY.md\` (≤2 min) and \`PRODUCT_THINKING.md\`.`,
+    `3. Commit all three on branch \`ai/contract-${item.slug}\` (create it from main the first time; on later rounds \`git fetch origin && git switch ai/contract-${item.slug}\`) and push that branch. NEVER commit to \`main\`. No app code, no tests.`,
+    `4. Comment here: 2-minute summary, the AC table, out-of-scope list, any product question with options + one Recommended; end with \`<!-- ai-org:contract-candidate ${item.slug} -->\`.`,
+    "5. Do not publish readiness or edit stage labels. The workflow verifies the exact branch and new or revised contract documents, publishes readiness, and the controller moves the issue to `ai:founder-decision`. The founder decides in their AI chat; it posts `/approve` or `/changes <text>` here."].join("\n");
 }
 
 // ---------- IO ----------
@@ -198,7 +246,7 @@ const apiItems = (path, query) => gh("api", "--paginate", `repos/${REPO}/${path}
 const log = (...a) => console.log(...a);
 function act(desc, fn) { log(`${DRY ? "[dry-run] would" : "→"} ${desc}`); if (!DRY) return fn(); }
 const manifest = () => existsSync(".ai-org/manifest.json") ? JSON.parse(readFileSync(".ai-org/manifest.json", "utf8")) : {};
-const cfg = () => { const m = manifest(); const strategy=selectExecutionStrategy({engine:"free",stage:"ai:build"}); const limits=resolveFeatureLoop(strategy,m.loop||{}); return { founders: m.governance?.founders || [], raci: m.raci || null, loop: { backlog: "docs/product/BACKLOG.md", agentsWorkflow: "ai-agents.yml", checksWorkflow: "checks.yml", qaWorkflow: "qa-lab.yml", requiredChecks: ["foundation"], lockedPaths: "e2e/acceptance/", ...(m.loop || {}), ...limits, executionStrategy:strategy.id } }; };
+const cfg = () => { const m = manifest(); const strategy=selectExecutionStrategy({engine:"free",stage:"ai:build"}); const limits=resolveFeatureLoop(strategy,m.loop||{}); const docsFolder = resolveProductDocsFolder(m); return { docsFolder, founders: m.governance?.founders || [], raci: m.raci || null, loop: { backlog: `${docsFolder}/BACKLOG.md`, agentsWorkflow: "ai-agents.yml", checksWorkflow: "checks.yml", qaWorkflow: "qa-lab.yml", requiredChecks: ["foundation"], lockedPaths: "e2e/acceptance/", ...(m.loop || {}), ...limits, executionStrategy:strategy.id } }; };
 const comments = (n) => api(`issues/${n}/comments?per_page=100`) || [];
 const comment = (n, body) => act(`comment on #${n}: ${body.split("\n").find((l) => l && !l.startsWith("<!--")).slice(0, 90)}`, () => gh("api", "-X", "POST", `repos/${REPO}/issues/${n}/comments`, "-f", `body=${body}`));
 const label = (n, add = [], remove = []) => act(`#${n} labels +[${add}] -[${remove}]`, () => {
@@ -228,6 +276,16 @@ export function createRoutedIssue({ repository, title, body, route, post, wakeWo
   wakeWorker(String(number));
   return String(number);
 }
+export function findBuildIssues(issues, contractPr) {
+  const marker = `<!-- ${MARK.buildFor} ${contractPr} -->`;
+  return issues.filter(issue =>
+    !issue.pull_request &&
+    Number.isSafeInteger(issue.number) && issue.number > 0 &&
+    (isWorkflowBot(issue) || ["OWNER", "MEMBER", "COLLABORATOR"].includes(issue.author_association)) &&
+    typeof issue.body === "string" && issue.body.split(/\r?\n/, 1)[0] === marker
+  ).map(issue => issue.number);
+}
+
 function newIssue(title, body, lbl) {
   return act(`open issue "${title}" (${lbl})`, () => createRoutedIssue({
     repository: REPO, title, body, route: lbl,
@@ -340,7 +398,7 @@ function advanceRelease(pr) {
   }
   if (!lock("main", pr.headRefName, pr.headRefOid, ["ai:delivery"]).ok) { label(pr.number, ["ai:blocked"], ["ai:release"]); return comment(pr.number, "**[Sam — Release]** Delivery lock failed: locked tests differ from the approved contract. Blocked for review."); }
   const slug = slugOfBranch(pr.headRefName);
-  let md = ""; try { md = run("git", ["show", `origin/${pr.headRefName}:docs/product/${slug}/ACCEPTANCE.md`]); } catch { /* none */ }
+  let md = ""; try { md = run("git", ["show", `origin/${pr.headRefName}:${cfg().docsFolder}/${slug}/ACCEPTANCE.md`]); } catch { /* none */ }
   const a = parseAcceptance(md);
   comment(pr.number, demoPack({ pr: pr.number, title: a.title || pr.title, why: a.why, acs: a.acs, preview: previewUrl(pr.headRefOid), founders: cfg().founders }));
   label(pr.number, ["ai:founder-test"], ["ai:release"]);
@@ -350,13 +408,17 @@ function advanceContract(pr) {
   if (prComments.some((c) => new RegExp(`${MARK.buildFor} ${pr.number} [0-9a-f]{7,40}`).test(c.body || "") || ((c.body || "").includes(`${MARK.buildFor} ${pr.number}`) && !cfg().raci?.["ai:tests"]))) return log(`#${pr.number}: build already requested`);
   const slug = slugOfBranch(pr.headRefName); if (!slug) return;
   if (cfg().loop.acceptanceGate !== false) {
-    let commits = [pr.headRefOid];
+    const head = pr.headRefOid;
+    const statusesOf = sha => api(`commits/${sha}/status`)?.statuses || [];
+    let statuses;
     try {
       run("git", ["fetch", "-q", "origin", pr.headRefName]);
-      const specSha = run("git", ["log", "-1", "--format=%H", `origin/${pr.headRefName}`, "--", cfg().loop.lockedPaths]).trim();
-      if (specSha) commits = run("git", ["rev-list", `${specSha}^..origin/${pr.headRefName}`]).trim().split("\n").filter(Boolean);
-    } catch { /* fall back to the head */ }
-    const statuses = gateStatusSince(commits.slice(0, 30), (sha) => api(`commits/${sha}/status`)?.statuses || []);
+      const commits = run("git", ["rev-list", "--first-parent", "--max-count=30", head]).trim().split("\n");
+      const pathsChanged = (before, after) =>
+        run("git", ["diff", "--name-only", "-z", "--no-renames", before, after, "--"])
+          .split("\0").slice(0, -1);
+      statuses = gateStatusSince(commits, statusesOf, pathsChanged, `${cfg().docsFolder}/${slug}/handoffs/`);
+    } catch { statuses = statusesOf(head); }
     const fails = prComments.filter((c) => (c.body || "").includes(MARK.gateFail)).length;
     const d = gateDecision(statuses, fails, cfg().loop.maxAcceptanceGateRetries);
     const issue = referencedIssues(pr.body)[0];
@@ -396,18 +458,32 @@ function advanceContract(pr) {
     if (step === "block") { label(issue, ["ai:blocked"]); return comment(pr.number, "**[Kiran — Project Manager]** Sign-off still asks for changes after the fix round. Paused for the founder (`ai:blocked`)."); }
     if (step === "wait") return log(`#${pr.number}: waiting for QA verdicts`);
   }
-  const n = newIssue(`Build: ${pr.title.replace(/^Contract:\s*/i, "")} (stacked on #${pr.number})`, buildIssueBody({ pr: pr.number, branch: pr.headRefName, slug }), "ai:build");
-  comment(pr.number, `<!-- ${MARK.buildFor} ${pr.number} ${pr.headRefOid} -->\n**[Kiran — Project Manager]** Locked tests are in${cfg().raci?.["ai:tests"] ? " and signed off" : ""}. Build issue ${n ? `#${n}` : "(opened)"} assigned to Dev, with the full handover chain in \`docs/product/${slug}/handoffs/\`.`);
+  if (!DRY) {
+    const existing = findBuildIssues(apiItems("issues?state=all&per_page=100", ".[]"), pr.number);
+    if (existing.length) {
+      return log(`#${pr.number}: build issue already exists (${existing.map(n => `#${n}`).join(", ")}). Reconcile its dispatch before retrying.`);
+    }
+  }
+  const n = newIssue(`Build: ${pr.title.replace(/^Contract:\s*/i, "")} (stacked on #${pr.number})`, buildIssueBody({ pr: pr.number, branch: pr.headRefName, slug, docsFolder: cfg().docsFolder }), "ai:build");
+  comment(pr.number, `<!-- ${MARK.buildFor} ${pr.number} ${pr.headRefOid} -->\n**[Kiran — Project Manager]** Locked tests are in${cfg().raci?.["ai:tests"] ? " and signed off" : ""}. Build issue ${n ? `#${n}` : "(opened)"} assigned to Dev, with the full handover chain in \`${cfg().docsFolder}/${slug}/handoffs/\`.`);
+}
+const discoveryComments = n => apiItems(`issues/${n}/comments?per_page=100`, ".[]");
+function matchesContractHead(state) {
+  if (!state.slug || !state.head) return false;
+  try {
+    const ref = api(`git/ref/heads/ai/contract-${state.slug}`);
+    return ref?.ref === `refs/heads/ai/contract-${state.slug}` && ref.object?.type === "commit" && ref.object.sha === state.head;
+  } catch { return false; }
 }
 function advanceDiscovery() {
-  const open = ghj("issue", "list", "--repo", REPO, "--state", "open", "--label", "ai:discovery", "--limit", "50", "--json", "number,labels");
+  const open = ghj("issue", "list", "--repo", REPO, "--state", "open", "--label", "ai:discovery", "--limit", "50", "--json", "number,labels,body,title");
   for (const item of open) {
     if (labelsOf(item).includes("ai:blocked")) continue;
     const { number } = item;
-    const st = contractState(comments(number), cfg().founders);
-    if (!st.ready) { log(`#${number}: Maya still working on the contract`); continue; }
+    const st = contractState(discoveryComments(number), cfg().founders, discoveryFeatureSlug(item));
+    if (!st.ready || !matchesContractHead(st)) { log(`#${number}: awaiting current verified contract evidence`); continue; }
     label(number, ["ai:founder-decision"], ["ai:discovery"]);
-    comment(number, `**[Kiran — Project Manager]** Contract \`${st.slug}\` is ready for the founder's decision (\`docs/product/${st.slug}/\` on branch \`ai/contract-${st.slug}\`).`);
+    comment(number, `**[Kiran — Project Manager]** Contract \`${st.slug}\` is ready for the founder's decision (\`${cfg().docsFolder}/${st.slug}/\` on branch \`ai/contract-${st.slug}\`).`);
   }
 }
 export function advance() {
@@ -446,7 +522,7 @@ export function next() {
   const completed = Object.keys(scopes).length ? ghj("pr", "list", "--repo", REPO, "--state", "merged", "--base", "main", "--limit", "300", "--json", "headRefName").map(p => slugOfBranch(p.headRefName)).filter(Boolean) : [];
   const selected = selectDeliveryItems({items, active:busy, scopes, completed, maxLanes:policy.execution.maxConcurrentDeliveryLanes});
   if (!selected.length) return log("next: capacity, unresolved dependency, unknown scope or overlap; scheduling paused");
-  for (const item of selected) newIssue(`Discovery: ${item.title} [${item.slug}]`, discoveryIssueBody(item), "ai:discovery");
+  for (const item of selected) newIssue(`Discovery: ${item.title} [${item.slug}]`, discoveryIssueBody(item, cfg().docsFolder), "ai:discovery");
 }
 function command() {
   const id = process.env.COMMENT_ID; if (!id) return log("command: no COMMENT_ID");
@@ -456,6 +532,25 @@ function command() {
   if (!isFounder(c.user.login, c.author_association, cfg().founders)) return log(`command: ignored /${parsed.cmd} from ${c.user.login} (not a founder)`);
   const item = api(`issues/${n}`), L = labelsOf(item), isPR = !!item.pull_request;
   const who = c.user.login;
+  const expectedSlug = isPR ? "" : discoveryFeatureSlug(item);
+
+  // Reconcile known directions before any contract/release transition. Stop remains
+  // immediate and /next remains independent of the affected decision.
+  if (["approve", "changes"].includes(parsed.cmd) &&
+      (isPR ? L.includes("ai:founder-test") : (L.includes("ai:founder-decision") || L.includes("ai:discovery")))) {
+    const history = apiItems(`issues/${n}/comments?per_page=100`, ".[]");
+    if (!history.some(x => String(x.id) === String(id))) history.push(c);
+    const state = founderDecisionState(history, cfg().founders, isPR ? "demo" : "contract", expectedSlug);
+    if (!state.directions.some(d => String(d.id) === String(id))) {
+      return log(`#${n}: obsolete founder direction; no action`);
+    }
+    if (state.conflict) {
+      const marker = `<!-- ai-org:founder-conflict ${state.directions.map(d => d.id).join(",")} -->`;
+      if (history.some(x => (x.body || "").includes(marker))) return log(`#${n}: founder conflict already recorded`);
+      return comment(n, `${marker}\n**[Kiran — Project Manager]** Founder directions differ in this decision cycle: ${state.directions.map(d => `@${d.login}: /${d.cmd} (comment ${d.id})`).join("; ")}. The affected transition is paused. Please align the latest directions; unrelated work can continue.`);
+    }
+  }
+
   if (parsed.cmd === "next") return next();
   if (parsed.cmd === "stop") { label(n, ["ai:blocked"]); return comment(n, `**[Kiran — Project Manager]** Stopped by @${who}. Reply \`/changes <direction>\` to resume.`); }
   if (L.includes("ai:blocked") && parsed.cmd === "approve") return log(`#${n}: blocked; resume work before approving`);
@@ -488,17 +583,27 @@ function command() {
       return comment(n, `**[Kiran — Project Manager]** Got it, @${who}. Fix issue ${fx ? `#${fx}` : ""} goes to Dev → Quinn → Rex; a new Demo Pack follows.`);
     }
   }
-  const all = isPR ? [] : comments(n);
-  if (!isPR && (L.includes("ai:founder-decision") || (L.includes("ai:discovery") && contractState(all.filter((x) => String(x.id) !== String(id)), cfg().founders).ready))) {
-    const ready = all.map((x) => (x.body || "").match(new RegExp(`${MARK.contractReady}\\s+([a-z0-9-]+)`))).filter(Boolean).at(-1);
-    if (parsed.cmd === "approve" && ready) {
+  const all = isPR ? [] : discoveryComments(n);
+  const ready = contractState(all.filter(x => String(x.id) !== String(id)), cfg().founders, expectedSlug);
+  if (!isPR && (L.includes("ai:founder-decision") || (L.includes("ai:discovery") && ready.ready))) {
+    if (parsed.cmd === "approve" && expectedSlug) {
+      // The founder-decision label remains in place when conflicting directions
+      // never triggered a transition; a subsequent consensus can approve that
+      // same verified revision. Accepted /changes move the issue to discovery,
+      // where an old ready report cannot be reused.
+      if ((!ready.ready && !L.includes("ai:founder-decision")) || !matchesContractHead(ready)) return log(`#${n}: approval held; current verified contract evidence unavailable`);
       label(n, ["ai:tests"], ["ai:founder-decision", "ai:discovery"]);
-      comment(n, `**[Kiran — Project Manager]** Contract \`${ready[1]}\` approved by @${who}. Quinn: write the locked acceptance tests on branch \`ai/contract-${ready[1]}\` (\`git fetch origin && git switch ai/contract-${ready[1]}\`), then Dev builds. Next time the founder hears from us is the Demo Pack.`);
+      comment(n, `**[Kiran — Project Manager]** Contract \`${ready.slug}\` approved by @${who}. Quinn: write the locked acceptance tests on branch \`ai/contract-${ready.slug}\` (\`git fetch origin && git switch ai/contract-${ready.slug}\`), then Dev builds. Next time the founder hears from us is the Demo Pack.`);
       return wake(n);
     }
-    if (parsed.cmd === "approve") { label(n, [], ["ai:founder-decision", "ai:discovery"]); return comment(n, `**[Kiran — Project Manager]** Decision recorded: approved by @${who}.`); }
+    if (parsed.cmd === "approve") {
+      // A generic founder-decision issue may not be a contract. Never remove
+      // discovery labels or advance an unbound discovery as a generic decision.
+      if (L.includes("ai:discovery") || /^(?:Feature slug:|Stage: discovery)/m.test(item.body || "") || /^Discovery:/.test(item.title || "")) return log(`#${n}: approval held; assigned feature slug unavailable`);
+      label(n, [], ["ai:founder-decision"]); return comment(n, `**[Kiran — Project Manager]** Decision recorded: approved by @${who}.`);
+    }
     if (parsed.cmd === "changes") {
-      const slug = ready?.[1], where = slug ? `\n\nMaya: revise \`docs/product/${slug}/\` on branch \`ai/contract-${slug}\` (\`git fetch origin && git switch ai/contract-${slug}\`). Never commit to \`main\`.` : "";
+      const slug = ready.slug || expectedSlug, where = slug ? `\n\nMaya: revise \`${cfg().docsFolder}/${slug}/\` on branch \`ai/contract-${slug}\` (\`git fetch origin && git switch ai/contract-${slug}\`). Never commit to \`main\`.` : "";
       label(n, ["ai:discovery"], ["ai:founder-decision", "ai:blocked"]); comment(n, `**[Kiran — Project Manager]** @${who} asked for changes — back to Maya:\n\n> ${parsed.text.replace(/\n/g, "\n> ")}${where}`); return wake(n);
     }
   }

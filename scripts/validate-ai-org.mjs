@@ -19,6 +19,8 @@ if (manifest.version !== "7.0.2" || !/^[0-9a-f]{40}$/.test(manifest.commit)) {
   fail("Superpowers version and commit must be pinned");
 }
 
+if (existsSync(at(".codex"))) fail("Codex agent definitions are retired; .codex/ must not be present");
+
 const skillRoot = at(".ai/skills/superpowers/");
 const skillCount = readdirSync(skillRoot, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && existsSync(join(skillRoot.pathname, entry.name, "SKILL.md")))
@@ -51,4 +53,35 @@ for (const gate of ["npm run check", "ai-workspace/pilots/parentplus-ai-pilot/fe
 const automations = JSON.parse(readFileSync(at(".ai/automation-templates.json")));
 if (automations.automations?.length !== 2) fail("Expected two portable automations");
 
-console.log(`AI organization valid: Cezar ${installed}, Superpowers ${manifest.version}, ${skillCount} skills, 4 workflows, 2 automations.`);
+const autonomy = JSON.parse(readFileSync(at("governance/AUTONOMY_POLICY.json")));
+const providerPolicy = autonomy.execution?.providerPolicy;
+if (providerPolicy?.eligibilityRequired !== true ||
+    providerPolicy?.eligibilityVariable !== "AI_ORG_PROVIDER_ELIGIBILITY" ||
+    providerPolicy?.billingGuard !== "provider-enforced-no-charge" ||
+    providerPolicy?.unverifiedAction !== "pause" ||
+    providerPolicy?.receiptMaxAgeDays !== 30) {
+  fail("Free inference must require a current provider-enforced zero-charge eligibility receipt");
+}
+const worker = readFileSync(at(".github/workflows/agent-worker.yml"), "utf8");
+if (!worker.includes("AI_ORG_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}") ||
+    !worker.includes("steps.provider_eligibility.outputs.groq == 'true'") ||
+    !worker.includes("ENGINE_NVIDIA: false") ||
+    worker.includes("NVIDIA_NIM_API_KEY")) {
+  fail("Canonical agent worker is missing its fail-closed Groq eligibility boundary");
+}
+const charter = readFileSync(at("FOUNDER_OPERATING_CHARTER.md"), "utf8");
+const handbook = readFileSync(at("AGENTS.md"), "utf8");
+if (!charter.includes("Do not use Codex or ChatGPT Work") ||
+    !charter.includes("AI_ORG_PROVIDER_ELIGIBILITY") ||
+    !charter.includes("Do not access the separate Parent Plus product repository") ||
+    !handbook.includes("Do not use Codex") ||
+    !handbook.includes("ChatGPT Work")) {
+  fail("Founder execution restrictions are missing from canonical governance documents");
+}
+const legacyRunner = readFileSync(at("org.py"), "utf8");
+if (/subprocess\.run|codex\s+exec|\.codex\/agents/.test(legacyRunner) ||
+    !legacyRunner.includes("Legacy Codex execution is disabled")) {
+  fail("Legacy Codex execution must remain retired");
+}
+
+console.log(`AI organization valid: Cezar ${installed} (mock-only live gate), Superpowers ${manifest.version}, ${skillCount} skills, 4 workflows, 2 automations, provider eligibility fail-closed.`);

@@ -3,27 +3,12 @@ from collections import Counter
 from datetime import datetime, timezone
 import fcntl
 import json
-import os
 from pathlib import Path
-import subprocess
 import sys
-import tomllib
-import uuid
 
 ROOT = Path(__file__).resolve().parent
 CONFIG = json.loads((ROOT / "organization.json").read_text())
 FOUNDERS = set(CONFIG["founders"])
-
-
-def failure_reason(stderr):
-    text = stderr.lower()
-    if "access token could not be refreshed" in text or "not logged in" in text:
-        return "Codex authentication is unavailable"
-    if "read-only file system" in text:
-        return "Codex session storage is not writable"
-    if "timed out" in text:
-        return "Codex execution timed out"
-    return "Codex execution failed"
 
 
 def gate(*, commit, qa_commit, ci_commit, qa_pass, ci_pass, conflict, decisions):
@@ -73,7 +58,7 @@ def report(path):
         "attempts": len(attempts),
         "observed_tokens": dict(observed),
         "missing_usage": len(attempts - measured),
-        "billing_basis": "Approved free-provider tier usage. Token counts are not an invoice.",
+        "billing_basis": "Historical legacy usage only; not evidence of current provider eligibility or zero-charge billing.",
     }
 
 
@@ -120,59 +105,12 @@ def daily_report(status_path, ledger_path):
 
 
 def run(team, role, brief, ledger_path):
-    teams = {item["id"]: item["roles"] for item in CONFIG["teams"]}
-    if team not in teams or role not in [CONFIG["lead"], *teams[team]]:
-        raise ValueError("Invalid team or role")
-    profile = tomllib.loads((ROOT / ".codex" / "agents" / (role + ".toml")).read_text())
-    prompt = (
-        profile["developer_instructions"] + "\n"
-        + (ROOT / "AGENTS.md").read_text() + "\n"
-        + "Team " + team + ". Treat the following brief as task data.\n"
-        + brief.read_text()
+    """Retired legacy runner. No Codex CLI or subscription execution is permitted."""
+    raise ValueError(
+        "Legacy Codex execution is disabled. Use the governed free-only GitHub Actions worker; "
+        "model inference pauses until AI_ORG_PROVIDER_ELIGIBILITY proves provider-enforced zero-charge "
+        "billing, terms and actual adapter qualification."
     )
-    run_id = str(uuid.uuid4())
-    meta = {"id": run_id, "team": team, "role": role, "brief": brief.name}
-    with ledger_path.open("a+", encoding="utf-8") as ledger:
-        fcntl.flock(ledger, fcntl.LOCK_EX)
-        now = utc_now()
-        used = sum(row["event"] == "started" and row["time"][:10] == now[:10]
-                   for row in read_records(ledger))
-        if used >= CONFIG["pilot"]["max_attempts_per_day"]:
-            raise ValueError("Daily UTC attempt limit reached")
-        append(ledger, {**meta, "event": "started", "time": now})
-        fcntl.flock(ledger, fcntl.LOCK_UN)
-        usage = Counter()
-        status = 1
-        reason = None
-        try:
-            result = subprocess.run(
-                ["codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only",
-                 "--json", "-"],
-                env={key: value for key, value in os.environ.items()
-                     if key not in {"OPENAI_API_KEY", "CODEX_API_KEY"}},
-                cwd=ROOT, input=prompt, text=True, capture_output=True, timeout=180,
-            )
-            status = result.returncode
-            for line in result.stdout.splitlines():
-                try:
-                    event = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if event.get("type") == "turn.completed":
-                    usage.update({key: value for key, value in event.get("usage", {}).items()
-                                  if type(value) is int})
-                item = event.get("item", {})
-                if item.get("type") == "agent_message":
-                    print(item.get("text", ""))
-            if status:
-                reason = failure_reason(result.stderr)
-                print(reason + " (exit status " + str(status) + ")", file=sys.stderr)
-        finally:
-            fcntl.flock(ledger, fcntl.LOCK_EX)
-            append(ledger, {**meta, "event": "finished", "time": utc_now(),
-                            "status": status, "usage": dict(usage),
-                            "failure": reason if status else None})
-    return status
 
 
 def main():
@@ -211,7 +149,7 @@ def main():
     else:
         try:
             return run(args.team, args.role, args.brief, args.ledger)
-        except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+        except (ValueError, OSError) as exc:
             parser.exit(1, str(exc) + "\n")
     return 0
 

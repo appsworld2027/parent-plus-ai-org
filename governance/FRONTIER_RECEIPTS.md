@@ -14,11 +14,23 @@ Node 22, GitHub CLI authenticated with read-only Actions/repository access, unzi
 
 Use buildVerifiedReceiptIndex(requests, {policy, transport:createGitHubReceiptTransport()}) in a trusted context. Then pass the result's verifyReceipt function to assessFrontierAdmission. A rejected receipt must be treated as missing/unverified. No policy is shipped: production cannot be enabled until four actual, separate producers are independently audited, pinned and tested against real Actions artifacts. Pin the exact workflow dispatch commit and owner/user numeric identities in controller-owned configuration. Never take this policy from an agent-produced file.
 
+## Historical model-artifact screens — not qualification
+
+Two limited native model-artifact attempts were executed on temporary pull-request workflows before the current assessment:
+
+- **Dev / normal:** Actions run [46044565022](https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46044565022), workflow `.github/workflows/model-trial.yml`, event `pull_request`, run head `b2f78aeaf3306c7a24528f843e73cf65a69bf9a9`, artifact source SHA `2d1a0248cd3f5c4f6491f7868c662ce37f1c4c70`. Attempt metadata reported Groq / `qwen/qwen3.8-27b`, 2,920 tokens, no tool execution. Independent locked board behavior passed **12/12**.
+- **Quinn / normal:** Actions run [46045161125](https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46045161125), same temporary workflow and `pull_request` event, run head `43a13aa984cbaaaa1463d306da52521e80f7492a`, artifact source SHA `1c10b67ef1eeecfc3a05263cef197fa84ba76697`. Attempt metadata reported Groq / `qwen/qwen3.8-27b`, 3,441 tokens, no tool execution. The clean reference failed **1/10** tests because one assertion required an exception message not specified by the contract. Its coverage manifest also reused `c1` for every test ID, omitted rubric criteria `c2`, `c6` and `c8`, and used coverage names that did not exactly match the executed test titles. The mutant runs did not execute.
+- Both runs were PR-triggered through one temporary workflow, not four distinct pinned `workflow_dispatch` receipt producers. The run-head/source-SHA mismatch also prevents admission under the current verifier. Zero-charge billing eligibility was not independently verified. These are retained historical attempts, not qualifying receipts or evidence of zero cost.
+
+## Quinn QA artifact screen
+
+`evaluateQuinnTests(fixture, candidate, controls)` now validates the exact two-file manifest, unique `Qnn` IDs, exact TAP test-name mapping, criterion coverage, and pending independent-evidence fields before reporting a mutation screen. It executes the candidate suite against a clean reference and two controller-owned seeded defects. The result always remains `qualified:false`; it is a deterministic pre-screen, not a full 100-point role score or independent admission.
+
 ## Remaining milestones
 1. PRs #131 and #132 are merged into `main`; #132 merged at `c89cffc995a5c0d3b3c7ab42ed298a9d4c7682cf`. Their scope is deterministic admission, casebook, artifact intake, provenance-verifier logic and isolated evaluators—not the live 33-run qualification.
-2. Build frozen synthetic case inputs and artifact-producing agent/evaluator workflows, with distinct trusted identities.
+2. Build the separate frozen-plan, agent-execution, independent-evaluation and integrated-evaluation artifact producers with distinct workflow identities and trusted controller-owned pins.
 3. Verify live GitHub API metadata and downloaded archives at pinned SHAs; if API fields differ, update the verifier with a real recorded fixture rather than relax provenance.
-4. Execute the actual 33 role-variant tasks within approved free quota; independently assess artifacts and full workflow, then retain all evidence. No synthetic fixture counts as real qualification.
+4. Execute the actual 33 role-variant tasks within independently verified zero-charge quota; assess artifacts and full workflow, retain all attempts and do not count synthetic fixtures as qualification.
 
 ## Frozen casebook / artifact intake
 prepareFrontierCasebook({sourceSha,seed}) creates the exact 33 distinct role/variant tasks, stable synthetic data, role-specific file deliverables, scoped prompts, fixture and prompt hashes, and frozen plan payload. The same seed/SHA reproduces the plan. The controller selects seed/source, never the candidate. The casebook intentionally does not provide evaluator answer keys; the review slots contain a functional control or a seeded candidate defect and tests verify these executable differences. Artifact intake checks bounded exact file names and content, computes a deterministic artifact hash, and never executes, scores or qualifies candidate output. It is an intake surface, not a sandbox: code/SQL/HTML must subsequently be validated and executed in independent isolated evaluators. A model producing an artifact is not proof it is correct.

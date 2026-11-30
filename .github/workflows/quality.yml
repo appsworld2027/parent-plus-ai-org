@@ -15,12 +15,21 @@ on:
       - '.github/workflows/quality.yml'
   workflow_dispatch:
     inputs:
+      live_recovery:
+        description: Run the read-only strict live programme recovery proof (no model or writes)
+        type: boolean
+        required: false
+        default: false
       repository_inventory:
         description: Read-only current branch and Actions inventory
         type: boolean
         default: false
       extended_isolation:
         description: Run isolated browser and database regressions
+        type: boolean
+        default: false
+      offline_fcc_probe:
+        description: Run synthetic loopback FCC probe with no model or network egress
         type: boolean
         default: false
 permissions:
@@ -76,6 +85,22 @@ jobs:
           tests/frontier-planning-evaluator.test.mjs
           tests/frontier-receipts.test.mjs
 
+  recovery-live:
+    # Consolidated replacement for the obsolete branch-specific M0 proof. Never runs automatically.
+    if: github.event_name == 'workflow_dispatch' && inputs.live_recovery == true && github.repository == 'appsworld2027/parent-plus-ai-org'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Recover current programme from live exact sources without chat history
+        run: node scripts/fresh-recovery-smoke.mjs
+
   plan-producer-regression:
     needs: quality
     if: needs.quality.outputs.plan == 'true'
@@ -89,9 +114,31 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
-      - name: Verify frozen-plan producer (admission/casebook already in quality)
-        run: node --test tests/frontier-plan-producer.test.mjs
+      - name: Verify frozen-plan producer and observed execution (admission/casebook already in quality)
+        run: node --test tests/frontier-plan-producer.test.mjs tests/frontier-execution-preflight.test.mjs
 
+
+  offline-adapter-probe:
+    # Explicit diagnostic PR only; routine regression runs remain deterministic.
+    needs: quality
+    if: (github.event_name == 'pull_request' && startsWith(github.head_ref, 'feat/frontier-fcc-offline-')) || (github.event_name == 'workflow_dispatch' && inputs.offline_fcc_probe == true)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Build exact wheel diagnostic without credentials
+        run: |
+          set -euo pipefail
+          docker build --pull -t frontier-fcc-offline:probe trial/frontier-fcc-offline
+          docker image inspect frontier-fcc-offline:probe --format 'Probe image ID: {{.Id}}'
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sha256sum frontier-fcc-offline:probe /opt/fcc-dependency-versions.txt
+      - name: Run real FCC against synthetic loopback with no network egress
+        run: |
+          set -euo pipefail
+          timeout 100 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 1g --cpus 2 --tmpfs /tmp:rw,nosuid,noexec,size=256m,mode=1777 frontier-fcc-offline:probe
 
   receipt-regression:
     needs: quality

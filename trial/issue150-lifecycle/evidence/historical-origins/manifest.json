@@ -1,0 +1,82 @@
+{
+  "schema": "historical-origin-fixtures/v1",
+  "originVerificationRun": 46374049876,
+  "retentionRun": 46377780101,
+  "sourceCommit": "3abf3b39813df9478b2add80024788d5f52e1b9b",
+  "qualification": false,
+  "modelCodeExecuted": false,
+  "files": [
+    {
+      "phase": "plan",
+      "filename": "call.json",
+      "sha": "237cd0bb9b9eaf26046cffd771632f130e892055",
+      "sha256": "a1cc20d08f8c77d5c46a2d76ba6509c7ecb7784277b2ee1abc30cbf2f795a06e",
+      "bytes": 1010,
+      "artifactId": 15228523702,
+      "path": "plan/call.json"
+    },
+    {
+      "phase": "plan",
+      "filename": "raw.txt",
+      "sha": "1c91156dae3d3514fa2d1b282d343e39bb9d9275",
+      "sha256": "b281c45e68d4a5a245b91397691ee813840eb29560723fe41680bbe28a22e6de",
+      "bytes": 2466,
+      "artifactId": 15228523702,
+      "path": "plan/raw.txt"
+    },
+    {
+      "phase": "build",
+      "filename": "call.json",
+      "sha": "16ffc25229ac9b7651e2ccef142484c65e5c5801",
+      "sha256": "7792a485c22fedaf5d3937a336508cda1bb7bcf037f4259cfd987c29ad3585d6",
+      "bytes": 1142,
+      "artifactId": 15228459557,
+      "path": "build/call.json"
+    },
+    {
+      "phase": "build",
+      "filename": "raw.txt",
+      "sha": "344e1f37bbe4cd43727d46e6110a10000d4b336e",
+      "sha256": "29997e11c7746a10a724099143764a87cb9720fb62b70f134dfd9b60f735ac0c",
+      "bytes": 2508,
+      "artifactId": 15228459557,
+      "path": "build/raw.txt"
+    },
+    {
+      "phase": "build",
+      "filename": "board.mjs",
+      "sha": "a4abbfc2500676dcbbda5d7117cd6ecb0af22e0c",
+      "sha256": "2ea1c899acbb18a2e714dc679342047157bfed8c159ce748a6fbdcadfeb4c3a2",
+      "bytes": 2509,
+      "artifactId": 15228459557,
+      "path": "build/board.mjs"
+    },
+    {
+      "phase": "review",
+      "filename": "call.json",
+      "sha": "284369d1be44e99904237405197d0cdf53d63d8c",
+      "sha256": "508f8b089db4f3ba3a060c9c7493f507d1096069ecf87708f5c4789b128c5aa7",
+      "bytes": 1156,
+      "artifactId": 15230395380,
+      "path": "review/call.json"
+    },
+    {
+      "phase": "review",
+      "filename": "raw.txt",
+      "sha": "de8fba986a6a4ed2ac743cefa7e3ceedeb7a7538",
+      "sha256": "0726c488e0e0f8411b3446f095c55ada0994fad6e29e24b4b14a7b96fbe785e9",
+      "bytes": 724,
+      "artifactId": 15230395380,
+      "path": "review/raw.txt"
+    },
+    {
+      "phase": "review",
+      "filename": "review.json",
+      "sha": "018ac473c0ea5be407555634dbc5bee23c692172",
+      "sha256": "aa2fc1dd562d1fd8375c311ef8b4916b1778ce1b48c9275cbf32f94375969030",
+      "bytes": 725,
+      "artifactId": 15230395380,
+      "path": "review/review.json"
+    }
+  ]
+}

@@ -1,5 +1,16 @@
 # Delivery milestones
 
+## Current readiness override — 30 November 2026
+
+- The integration candidate passed hosted deterministic checks on its latest code-bearing and documentation-only revisions: 11 Python tests, 359 Node tests, 21 behavioral receipt regressions, 5 PostgreSQL migration/mutation regressions, Course contract checks and GitLab mirror.
+- The Course workflow's eligibility, build, baseline, prebuild-lock, grade, review and release-simulation jobs were skipped. These checks do not demonstrate a live Course feature or model-based agent delivery.
+- No live model-based agent execution was dispatched during this assessment. The canonical worker requires a valid `AI_ORG_PROVIDER_ELIGIBILITY` receipt and pauses if billing, terms, model identity or adapter qualification is missing, expired or unverified.
+- Historical limited model-artifact attempts before this assessment: Dev normal passed 12/12 independent board checks; Quinn normal failed 1/10 on an assertion beyond the contract and incomplete coverage metadata. Both were temporary PR-triggered runs, not trusted qualification receipts; provider zero-charge eligibility remains unverified. Preserve both attempts and the Quinn failure.
+- The legacy local Codex CLI runner is retired. Cezar live entry points remain blocked and mock/dry-run only; Superpowers stage-method enforcement is exercised by the canonical worker and deterministic tests.
+- Eleven-agent qualification (33 scored runs), a complete synthetic product delivered by all relevant roles, real two-lane overlap, independent model-based QA/review and fresh-session worker recovery remain unproven.
+- Parent Plus product repository and production systems remain out of scope. Use synthetic fixtures only.
+
+
 ## Milestone 1 — Independent organization foundation
 
 Status: complete.
@@ -83,20 +94,20 @@ Hosted evidence: pull request #8, Actions run `44299136249`, and merge
 
 ## Milestone 8 — Free-only autonomous agent execution
 
-Status: implementation branch prepared; pending CI and required caller credentials.
+Status: canonical free-only policy merged; authenticated end-to-end unattended delivery and independent role qualification remain pending. See programme issue #82 for current evidence (this milestone is not a live execution ledger).
 
 Scope:
-- Enforce free-only multi-provider routing: NVIDIA NIM builder when available, Groq independent reviewer and approved free builder fallback.
+- Enforce the canonical free-only routing policy from `governance/AUTONOMY_POLICY.json`: Groq builder and independent Groq reviewer; NVIDIA NIM supervised synthetic evaluation only.
 - Remove Claude/Codex paid-subscription execution paths from unattended agents.
 - Enable background execution by default with an explicit emergency-off variable.
-- Resume paused work when an approved NVIDIA or Groq free key is available; reviewer stages still require Groq.
+- Resume ordinary delivery only when the approved Groq route has capacity; reviewer stages require a qualified distinct Groq model.
 - Replace the unavailable private-repository GitHub Pages deployment with a retained dashboard artifact.
 - Record numeric Groq usage as provider/model evidence without storing transcripts.
 
 Exit evidence required:
 - AI Org quality workflow passes on the merge candidate.
 - Router tests prove paid labels and credentials cannot select a paid engine.
-- NVIDIA builder and Groq reviewer tool-call probes pass; NVIDIA capacity failure falls back only to the approved Groq free builder.
+- Approved Groq builder and distinct Groq reviewer tool-call probes pass; unavailable routes pause rather than activate an unqualified model.
 - A supervised, synthetic task completes through discovery, plan, build, independent QA, repair and PR.
 - Parent Plus and Studio private handbook checkouts succeed after owner-side deploy-key setup.
 - A real product feature passes locked acceptance tests and independent review before any release.

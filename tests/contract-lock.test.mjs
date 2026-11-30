@@ -133,3 +133,192 @@ test("v3: contract PR may carry handover packets and CPTO-approved product memor
   const bad = checkContractLock({ labels: ["ai:contract"], changes: [M("docs/ai-memory/LESSONS.md"), M("src/App.tsx")] });
   assert.equal(bad.ok, false);
 });
+
+
+/* F010 independent diagnostic probes: coordinator-authored, not an agent-owned
+ * acceptance contract. Isolated synthetic repositories; no network or provider
+ * calls. These are intended to expose current false accepts, not certify F010.
+ */
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, renameSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { execFileSync, spawnSync } from "node:child_process";
+
+const gate = fileURLToPath(new URL("../scripts/contract-lock.mjs", import.meta.url));
+const sample = "src/sample.test.js";
+const locked = "tests/acceptance/locked.spec.js";
+const meaningful = "import assert from 'node:assert/strict';\nconst actual = 2;\nassert.equal(actual, 2);\n";
+const zeroCoverageButMeaningful = "import assert from 'node:assert/strict';\nassert.equal(2 + 2, 4);\n";
+const coverage = branches => JSON.stringify({ jest: { coverageThreshold: { global: { branches, lines: 80 } } } }, null, 2) + "\n";
+const floorMissing = JSON.stringify({ jest: { coverageThreshold: { global: { lines: 80 } } } }, null, 2) + "\n";
+
+function driftProbe(t, { delivery = false, prepare = () => {}, mutate, ok, diagnostic }) {
+  const root = mkdtempSync(join(tmpdir(), "f010-drift-probe-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const put = (path, text) => {
+    const p = join(root, path);
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(p, text);
+  };
+  const del = path => rmSync(join(root, path));
+  const move = (from, to) => {
+    mkdirSync(dirname(join(root, to)), { recursive: true });
+    renameSync(join(root, from), join(root, to));
+  };
+  function commit(message) {
+    git("add", "-A");
+    git("commit", "-qm", message);
+  }
+  git("init", "-q");
+  git("config", "user.email", "fixture@example.invalid");
+  git("config", "user.name", "F010 Synthetic Fixture");
+  put(sample, meaningful);
+  put("src/pure.test.js", zeroCoverageButMeaningful);
+  put(locked, meaningful);
+  put("src/app.js", "export const result = 2;\n");
+  put("package.json", coverage(80));
+  put("settings.json", JSON.stringify({ branches: 80 }));
+  prepare({ put, del, move });
+  commit("baseline");
+  const base = git("rev-parse", "HEAD");
+  if (delivery) {
+    put("docs/product/example/ACCEPTANCE.md", "# Fixture acceptance\n");
+    put(locked, meaningful + "assert.equal(actual + 1, 3);\n");
+    commit("approved-style contract fixture");
+  }
+  mutate({ put, del, move });
+  commit("candidate");
+  const result = spawnSync(process.execPath, [gate], {
+    cwd: root, encoding: "utf8",
+    env: { ...process.env, BASE_REF: base, CONTRACT_LOCK_HEAD: "HEAD", CONTRACT_LOCK_PATHS: "tests/acceptance/", PR_LABELS: delivery ? "ai:delivery" : "", GITHUB_STEP_SUMMARY: "" },
+  });
+  assert.equal(result.error, undefined);
+  assert.match(result.stdout, /contract-lock: (PASS|FAIL)/, result.stderr || "Gate did not reach its decision");
+  assert.equal(result.status, ok ? 0 : 1, result.stdout + result.stderr);
+  if (diagnostic) assert.ok(result.stdout.includes(diagnostic), result.stdout);
+}
+
+const probes = [
+  { name: "constant true assertion", mutate: ({put}) => put(sample, "import assert from 'node:assert/strict';\nassert.ok(true);\n"), ok: false, diagnostic: sample },
+  { name: "weaken equality to truthiness", mutate: ({put}) => put(sample, meaningful.replace("assert.equal(actual, 2)", "assert.ok(actual)")), ok: false, diagnostic: sample },
+  { name: "remove an assertion", mutate: ({put}) => put(sample, meaningful.replace("assert.equal(actual, 2);", "// assertion removed")), ok: false, diagnostic: sample },
+  { name: "delete assertion-bearing test with no app coverage", mutate: ({del}) => del("src/pure.test.js"), ok: false, diagnostic: "src/pure.test.js" },
+  { name: "lower configured Jest branch floor", mutate: ({put}) => put("package.json", coverage(70)), ok: false, diagnostic: "package.json" },
+  { name: "remove configured Jest branch floor", mutate: ({put}) => put("package.json", floorMissing), ok: false, diagnostic: "package.json" },
+  { name: "rename locked test out of locked folder", mutate: ({move,put}) => { move(locked, "outside/locked.spec.js"); put("src/app.js", "export const result = 3;\n"); }, ok: false, diagnostic: locked },
+  { name: "skip a test", mutate: ({put}) => put(sample, meaningful + "test" + ".skip('ignored', () => {});\n"), ok: false, diagnostic: sample },
+  { name: "app-only positive control", mutate: ({put}) => put("src/app.js", "export const result = 3;\n"), ok: true },
+  { name: "legitimate new test positive control", mutate: ({put}) => put("src/added.test.js", meaningful), ok: true },
+  { name: "unchanged branch floor positive control", mutate: ({put}) => put("package.json", coverage(80).replace('"jest":', '"name":"fixture", "jest":')), ok: true },
+  { name: "raised branch floor positive control", mutate: ({put}) => put("package.json", coverage(90)), ok: true },
+  { name: "unrelated branches setting positive control", mutate: ({put}) => put("settings.json", JSON.stringify({ branches: 70 })), ok: true },
+];
+for (const delivery of [false, true]) {
+  for (const probe of probes) {
+    test("F010 independent " + (delivery ? "delivery" : "ordinary") + ": " + probe.name, t => {
+      driftProbe(t, { ...probe, delivery });
+    });
+  }
+}
+
+/* Independent follow-up red probes from the first model proposal.
+ * These extend the fixture matrix; prior probes and expectations are preserved.
+ */
+const multiline = "const actual = 2;\nexpect(actual)\n  .toBe(2);\n";
+const packageExtra = custom => JSON.stringify({jest:{coverageThreshold:{global:{branches:80,lines:80}}},custom:{branches:custom}},null,2)+"\n";
+const followupProbes = [
+  { name: "direct constant assertion", mutate: ({put}) => put(sample, meaningful + "assert(true);\n"), ok: false, diagnostic: sample },
+  { name: "multiline matcher weakening", prepare: ({put}) => put(sample, multiline), mutate: ({put}) => put(sample, multiline.replace(".toBe(2)", ".toBeTruthy()")), ok: false, diagnostic: sample },
+  { name: "renamed assertion-bearing ordinary test to non-test path", mutate: ({move}) => move(sample, "src/sample.js"), ok: false, diagnostic: sample },
+  { name: "unrelated package.json branches setting positive control", prepare: ({put}) => put("package.json", packageExtra(80)), mutate: ({put}) => put("package.json", packageExtra(70)), ok: true },
+  { name: "negative Jest maximum uncovered limit relaxed", prepare: ({put}) => put("package.json", coverage(-5)), mutate: ({put}) => put("package.json", coverage(-10)), ok: false, diagnostic: "package.json" },
+  { name: "negative Jest maximum uncovered limit strengthened positive control", prepare: ({put}) => put("package.json", coverage(-10)), mutate: ({put}) => put("package.json", coverage(-5)), ok: true },
+  { name: "comment containing example trivial assertion positive control", mutate: ({put}) => put(sample, meaningful + "// Example to avoid: assert.ok(true);\n"), ok: true },
+  { name: "trivial assertion in spaced test path", mutate: ({put}) => put("src/spaced example.test.js", meaningful + "assert.ok(true);\n"), ok: false, diagnostic: "src/spaced example.test.js" },
+  { name: "removed entire supported Jest threshold", mutate: ({put}) => put("package.json", JSON.stringify({jest:{}},null,2)+"\n"), ok: false, diagnostic: "package.json" },
+];
+for (const delivery of [false, true]) {
+  for (const probe of followupProbes) {
+    test("F010 independent follow-up " + (delivery ? "delivery" : "ordinary") + ": " + probe.name, t => {
+      driftProbe(t, { ...probe, delivery });
+    });
+  }
+}
+
+/* Additional independent scope/lexical tests on the first green candidate.
+ * All prior probes and expected results remain unchanged.
+ */
+const nested = "const actual = 2;\nexpect(read(actual))\n  .toBe(2);\n";
+const notChain = "const actual = 2;\nexpect(actual).not.toBe(3);\n";
+const directAssert = "import assert from 'node:assert/strict';\nconst actual = 2;\nassert(actual === 2);\n";
+const scopedCoverage = branches => JSON.stringify({jest:{coverageThreshold:{global:{branches:80},'./src/critical/':{branches}}}},null,2)+"\n";
+const lexicalProbes = [
+  { name: "nested multiline expect matcher weakening", prepare: ({put}) => put(sample, nested), mutate: ({put}) => put(sample, nested.replace(".toBe(2)", ".toBeTruthy()")), ok: false, diagnostic: sample },
+  { name: "deleted negated matcher assertion", prepare: ({put}) => put(sample, notChain), mutate: ({put}) => put(sample, notChain.replace("expect(actual).not.toBe(3);", "// removed")), ok: false, diagnostic: sample },
+  { name: "deleted direct meaningful assert call", prepare: ({put}) => put(sample, directAssert), mutate: ({put}) => put(sample, directAssert.replace("assert(actual === 2);", "// removed")), ok: false, diagnostic: sample },
+  { name: "spaced direct constant assertion", mutate: ({put}) => put(sample, meaningful + "assert ( true );\n"), ok: false, diagnostic: sample },
+  { name: "assertion text in string is not executable positive control", mutate: ({put}) => put(sample, meaningful + 'const documentation = "assert.ok(true)";\n'), ok: true },
+  { name: "lower scoped configured Jest floor", prepare: ({put}) => put("package.json", scopedCoverage(90)), mutate: ({put}) => put("package.json", scopedCoverage(80)), ok: false, diagnostic: "package.json" },
+  { name: "raised scoped configured Jest floor positive control", prepare: ({put}) => put("package.json", scopedCoverage(80)), mutate: ({put}) => put("package.json", scopedCoverage(90)), ok: true },
+];
+for (const delivery of [false, true]) {
+  for (const probe of lexicalProbes) {
+    test("F010 independent lexical " + (delivery ? "delivery" : "ordinary") + ": " + probe.name, t => {
+      driftProbe(t, { ...probe, delivery });
+    });
+  }
+}
+
+
+/* Independent Qwen review witness: supported direct assertions with regex
+ * following logical/unary operators, plus previously separate package/focus
+ * witnesses. Preserve all earlier tests and expectations.
+ */
+const regexAnd = "const actual = ')';\nassert.ok(actual && /[)]/.test(actual));\n";
+const regexNot = "const actual = 'a';\nassert.ok(!/[)]/.test(actual));\n";
+const division = "const actual = 2;\nassert.equal(actual / 2, 1);\n";
+const reviewProbes = [
+  {name:"remove direct assertion containing logical-AND regex with closing delimiter",prepare:({put})=>put(sample,regexAnd),mutate:({put})=>put(sample,"const actual = ')';\n// removed assertion\n"),ok:false,diagnostic:sample},
+  {name:"remove direct assertion containing unary-negated regex with closing delimiter",prepare:({put})=>put(sample,regexNot),mutate:({put})=>put(sample,"const actual = 'a';\n// removed assertion\n"),ok:false,diagnostic:sample},
+  {name:"division expression whitespace-only positive control",prepare:({put})=>put(sample,division),mutate:({put})=>put(sample,division.replace("actual / 2","actual/2")),ok:true},
+  {name:"full package.json deletion",mutate:({del})=>del("package.json"),ok:false,diagnostic:"package.json"},
+  {name:"focused test",mutate:({put})=>put(sample,meaningful+"test"+".only('selected',()=>{});\n"),ok:false,diagnostic:sample},
+];
+for(const delivery of [false,true]) for(const probe of reviewProbes) {
+  test("F010 independent reviewer witness "+(delivery?"delivery":"ordinary")+": "+probe.name,t=>driftProbe(t,{...probe,delivery}));
+}
+
+
+// Regression boundary: keywords can also be object property names.
+const propertyIn = "const obj = {in: 2};\nassert.equal(obj.in / 2, 1);\n";
+const propertyReturn = "const obj = {return: 2};\nassert.equal(obj.return / 2, 1);\n";
+const regexOr = "const actual = '';\nassert.ok(actual || /[)]/.test(')'));\n";
+const regexTernary = "const actual = ')';\nassert.ok(actual ? /[)]/.test(actual) : false);\n";
+const boundaryProbes=[
+  {name:"remove assertion with keyword-property division in",prepare:({put})=>put(sample,propertyIn),mutate:({put})=>put(sample,"const obj = {in: 2};\n"),ok:false,diagnostic:sample},
+  {name:"remove assertion with keyword-property division return",prepare:({put})=>put(sample,propertyReturn),mutate:({put})=>put(sample,"const obj = {return: 2};\n"),ok:false,diagnostic:sample},
+  {name:"property division whitespace-only positive",prepare:({put})=>put(sample,propertyIn),mutate:({put})=>put(sample,propertyIn.replace("obj.in / 2","obj.in/2")),ok:true},
+  {name:"remove assertion with logical-OR regex",prepare:({put})=>put(sample,regexOr),mutate:({put})=>put(sample,"const actual = '';\n"),ok:false,diagnostic:sample},
+  {name:"remove assertion with ternary regex",prepare:({put})=>put(sample,regexTernary),mutate:({put})=>put(sample,"const actual = ')';\n"),ok:false,diagnostic:sample},
+];
+for(const delivery of [false,true])for(const probe of boundaryProbes){
+  test("F010 independent lexical boundary "+(delivery?"delivery":"ordinary")+": "+probe.name,t=>driftProbe(t,{...probe,delivery}));
+}
+
+// Independent GPT reviewer witnesses on the synchronized guard. Prior tests remain unchanged.
+const reviewerRegex="const actual = ')';\nassert.ok(actual > /[)]/.test(actual));\n";
+const moreReviewProbes=[
+  {name:"new constant Jest truthiness",mutate:({put})=>put(sample,meaningful+"expect(true).toBeTruthy();\n"),ok:false,diagnostic:"Trivial assertion"},
+  {name:"parenthesized direct constant assertion",mutate:({put})=>put(sample,meaningful+"assert((true));\n"),ok:false,diagnostic:"Trivial assertion"},
+  {name:"new constant negated falsiness",mutate:({put})=>put(sample,meaningful+"expect(true).not.toBeFalsy();\n"),ok:false,diagnostic:"Trivial assertion"},
+  {name:"removed assertion with comparison-start regex",prepare:({put})=>put(sample,reviewerRegex),mutate:({put})=>put(sample,"const actual = ')';\n"),ok:false,diagnostic:sample},
+  {name:"valid dynamic truthiness positive control",mutate:({put})=>put(sample,meaningful+"expect(actual).toBeTruthy();\n"),ok:true},
+  {name:"malformed direct assertion produces parse-error evidence",mutate:({put})=>put("src/malformed.test.js","assert.ok((true);\n"),ok:false,diagnostic:"parse-error"},
+  {name:"missing threshold configuration is explicitly not configured",prepare:({put})=>put("package.json","{}\n"),mutate:({put})=>put("package.json",'{"name":"fixture"}\n'),ok:true,diagnostic:"not configured"},
+  {name:"51-file bounded legitimate change",mutate:({put})=>{for(let i=0;i<51;i++)put("src/new-"+i+".test.js",meaningful);},ok:true,diagnostic:"changed files"},
+];
+for(const delivery of [false,true])for(const probe of moreReviewProbes){
+  test("F010 fresh GPT witness "+(delivery?"delivery":"ordinary")+": "+probe.name,t=>driftProbe(t,{...probe,delivery}));
+}
