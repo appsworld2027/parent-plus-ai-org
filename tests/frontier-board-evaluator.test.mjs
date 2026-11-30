@@ -99,6 +99,6 @@ test("Quinn mutation screen rejects malformed artifact and non-distinct controls
 test("Quinn's reusable role instructions require contract fidelity and evidence discipline",async()=>{
   const profile=await readFile(new URL("../org/agents/quinn-qa.md",import.meta.url),"utf8");
   assert.match(profile,/Do not assert exception messages or other implementation details unless the contract explicitly defines them/i);
-  assert.match(profile,/unique stable test IDs/i);
+  assert.match(profile,/unique stable test ID/i);
   assert.match(profile,/independent mutation evidence remains pending/i);
 });
