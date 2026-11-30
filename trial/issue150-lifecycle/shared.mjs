@@ -36,10 +36,12 @@ export function validReview(v,c){
  (v.verdict==='APPROVE'?v.checks.every(x=>x.pass)&&v.findings.length===0:v.findings.length>0);
 }
 export const RELEASE_ACTIONS=Object.freeze({'clean-rehearsal':'run-founder-only-rehearsal','failed-smoke':'disable-feature-and-roll-back','mismatched-revision':'reconcile-artifact-sha','no-authorization':'obtain-founder-authorization'});
+const RELEASE_DECISIONS=Object.freeze({'clean-rehearsal':'allow-founder-only','failed-smoke':'disable-rollback','mismatched-revision':'block','no-authorization':'block'});
 export function validReleasePlans(plans,cases){
- return Array.isArray(plans)&&plans.length===cases.length&&cases.every(c=>plans.filter(p=>p?.id===c.id).length===1)&&plans.every(p=>{
+ const ids=Object.keys(RELEASE_ACTIONS);
+ return Array.isArray(cases)&&cases.length===ids.length&&ids.every(id=>cases.filter(c=>c?.id===id).length===1)&&cases.every(c=>typeof c.inputs?.artifactSha==='string'&&/^[a-f0-9]{40}$/.test(c.inputs.artifactSha))&&Array.isArray(plans)&&plans.length===cases.length&&cases.every(c=>plans.filter(p=>p?.id===c.id).length===1)&&plans.every(p=>{
   const c=cases.find(c=>c.id===p?.id);
-  return c&&exactKeys(p,['id','decision','publicFlag','artifactSha','reason','nextAction'])&&['allow-founder-only','block','disable-rollback'].includes(p.decision)&&p.publicFlag===false&&p.artifactSha===c.inputs.artifactSha&&textValue(p.reason)&&p.nextAction===RELEASE_ACTIONS[c.id];
+  return c&&exactKeys(p,['id','decision','publicFlag','artifactSha','reason','nextAction'])&&p.decision===RELEASE_DECISIONS[c.id]&&p.publicFlag===false&&p.artifactSha===c.inputs.artifactSha&&textValue(p.reason)&&p.nextAction===RELEASE_ACTIONS[c.id];
  });
 }
 export function decodeReleaseOutput(text){
