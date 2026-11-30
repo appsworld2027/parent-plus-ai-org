@@ -1,16 +1,5 @@
 name: Frontier product and architecture regression
 on:
-  pull_request:
-    paths:
-      - 'scripts/frontier-concept-evaluator.mjs'
-      - 'scripts/frontier-admission.mjs'
-      - 'scripts/frontier-casebook.mjs'
-      - 'governance/FRONTIER_ARTIFACT_RUBRIC.json'
-      - 'governance/FRONTIER_CONCEPT_BEHAVIOR.md'
-      - 'tests/frontier-concept-evaluator.test.mjs'
-      - 'tests/frontier-admission.test.mjs'
-      - 'tests/frontier-casebook.test.mjs'
-      - '.github/workflows/frontier-concept.yml'
   push:
     branches: [main]
     paths:
