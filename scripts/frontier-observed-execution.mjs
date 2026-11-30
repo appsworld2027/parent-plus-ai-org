@@ -40,9 +40,9 @@ function noTools(x) {
 function validateRequest(request,packet){
   assert(keys(request,["url","method","body"])&&request.url===ENDPOINT&&request.method==="POST","unexpected-egress");
   const body=parse(request.body,REQUEST_MAX,"invalid-upstream-request");
-  const allowed=["model","messages","stream","max_tokens","max_completion_tokens","temperature","top_p","n","tools","tool_choice","parallel_tool_calls","reasoning_effort","include_reasoning","reasoning_format"];
+  const allowed=["model","messages","stream","max_tokens","max_completion_tokens","temperature","top_p","n","tools","tool_choice","parallel_tool_calls","reasoning_effort","include_reasoning","reasoning_format","stream_options"];
   assert(obj(body)&&Object.keys(body).every(k=>allowed.includes(k)),"unapproved-request-parameter");
-  assert(body.model===packet.route.model&&body.stream===false&&noTools(body)&&
+  assert(body.model===packet.route.model&&(body.stream===false&&body.stream_options===undefined||body.stream===true&&keys(body.stream_options,["include_usage"])&&body.stream_options.include_usage===true)&&noTools(body)&&
     (body.n===undefined||body.n===1)&&
     (body.parallel_tool_calls===undefined||body.parallel_tool_calls===false),"unapproved-route-or-tools");
   assert(Array.isArray(body.messages)&&body.messages.length===1&&keys(body.messages[0],["role","content"])&&
@@ -52,12 +52,67 @@ function validateRequest(request,packet){
   assert(int(limit)&&limit>0&&limit<=TOKEN_MAX,"token-ceiling-exceeded");
   if(body.temperature!==undefined)assert(typeof body.temperature==="number"&&body.temperature>=0&&body.temperature<=2,"invalid-temperature");
   if(body.top_p!==undefined)assert(typeof body.top_p==="number"&&body.top_p>=0&&body.top_p<=1,"invalid-top-p");
-  return limit;
+  return {limit,stream:body.stream};
 }
-function validateResponse(response,packet,limit){
+// Narrow buffered SSE dialect for the synthetic contract. No network or
+// provider compatibility claim. Unknown fields and partial streams fail closed.
+function validateStreamingResponse(raw,packet,limit) {
+  assert(Buffer.isBuffer(raw)&&raw.length>0&&raw.length<=RESPONSE_MAX,"invalid-provider-stream");
+  let transcript;
+  try{transcript=new TextDecoder("utf-8",{fatal:true}).decode(raw);}
+  catch{throw new ObservationError("invalid-provider-stream");}
+  transcript=transcript.replace(/\r\n/g,"\n");
+  assert(!transcript.includes("\r")&&transcript.endsWith("\n\n"),"invalid-provider-stream");
+  const records=transcript.slice(0,-2).split("\n\n");
+  assert(records.length>=3&&records.length<=4096&&records[records.length-1]==="data: [DONE]","incomplete-provider-stream");
+  let providerRequestId,roleSeen=false,stopped=false,usage,serviceTier=null,content="";
+  const allowed=["id","object","created","model","choices","usage","service_tier","system_fingerprint"];
+  for(const record of records.slice(0,-1)){
+    assert(record.startsWith("data: ")&&!record.includes("\n")&&record!=="data: [DONE]","invalid-provider-stream");
+    let frame;
+    try{frame=JSON.parse(record.slice(6));}catch{throw new ObservationError("invalid-provider-stream");}
+    assert(obj(frame)&&Object.keys(frame).every(k=>allowed.includes(k))&&frame.object==="chat.completion.chunk"&&
+      id(frame.id)&&frame.model===packet.route.model&&(!providerRequestId||providerRequestId===frame.id),"provider-model-unconfirmed");
+    providerRequestId=frame.id;
+    assert(frame.service_tier===undefined||frame.service_tier===null||frame.service_tier==="default","unapproved-service-tier");
+    if(frame.service_tier==="default")serviceTier="default";
+    assert(Array.isArray(frame.choices)&&!usage,"invalid-provider-stream");
+    if(frame.choices.length===0){
+      assert(stopped&&obj(frame.usage),"incomplete-provider-stream");
+    }else{
+      assert(!stopped&&frame.choices.length===1,"incomplete-provider-stream");
+      const c=frame.choices[0],d=c?.delta;
+      assert(obj(c)&&Object.keys(c).every(k=>["index","delta","finish_reason","logprobs"].includes(k))&&
+        c.index===0&&(c.logprobs===undefined||c.logprobs===null)&&obj(d)&&
+        Object.keys(d).every(k=>["role","content"].includes(k))&&noTools(d),"incomplete-or-tool-response");
+      if(d.role!==undefined&&d.role!==null){
+        assert(!roleSeen&&d.role==="assistant","incomplete-or-tool-response");
+        roleSeen=true;
+      }
+      if(d.content!==undefined&&d.content!==null){
+        assert(roleSeen&&typeof d.content==="string","incomplete-or-tool-response");
+        content+=d.content;
+        assert(Buffer.byteLength(content)<=OUTPUT_MAX,"output-limit-exceeded");
+      }
+      assert(c.finish_reason===null||c.finish_reason==="stop","incomplete-or-tool-response");
+      stopped=c.finish_reason==="stop";
+    }
+    if(frame.usage!==undefined&&frame.usage!==null){
+      const u=frame.usage;
+      assert(stopped&&keys(u,["prompt_tokens","completion_tokens","total_tokens"])&&int(u.prompt_tokens)&&u.prompt_tokens>0&&int(u.completion_tokens)&&u.completion_tokens>0&&
+        u.completion_tokens<=limit&&int(u.total_tokens)&&u.total_tokens===u.prompt_tokens+u.completion_tokens,"provider-usage-unconfirmed");
+      usage={input:u.prompt_tokens,output:u.completion_tokens,total:u.total_tokens};
+    }
+  }
+  assert(roleSeen&&stopped&&content.trim(),"incomplete-provider-stream");
+  assert(usage,"provider-usage-unconfirmed");
+  return {providerRequestId,observedModel:packet.route.model,content,usage,serviceTier};
+}
+function validateResponse(response,packet,{limit,stream}){
   assert(keys(response,["status","body"])&&int(response.status),"invalid-provider-response");
   if(response.status===429)throw new ObservationError("quota-exhausted");
   assert(response.status===200,"provider-request-failed");
+  if(stream)return validateStreamingResponse(response.body,packet,limit);
   const body=parse(response.body,RESPONSE_MAX,"invalid-provider-response");
   assert(obj(body)&&body.object==="chat.completion"&&id(body.id)&&body.model===packet.route.model,"provider-model-unconfirmed");
   assert(body.service_tier===undefined||body.service_tier===null||body.service_tier==="default","unapproved-service-tier");
@@ -112,13 +167,13 @@ export async function observeFrontierExecution({preflightArgs,launchAdapter,upst
     if(attempts!==1){violated=true;failure="duplicate-attempt";throw new ObservationError(failure);}
     try{
       checkCurrentEligibility();
-      const limit=validateRequest(request,packet);
+      const requestContract=validateRequest(request,packet);
       requestBytes=Buffer.from(request.body);
       attemptStatus="sent";
       const raw=await upstream({url:ENDPOINT,method:"POST",body:Buffer.from(requestBytes),signal:abort.signal});
       assert(!closed&&!abort.signal.aborted,"execution-closed");
       if(Buffer.isBuffer(raw?.body)&&raw.body.length<=RESPONSE_MAX)responseBytes=Buffer.from(raw.body);
-      observation=validateResponse(raw,packet,limit);
+      observation=validateResponse(raw,packet,requestContract);
       attemptStatus="complete";
       return {status:200,body:Buffer.from(responseBytes)};
     }catch(e){violated=true;failure=safeCode(e);attemptStatus=attemptStatus==="sent"?"failed-after-send":"rejected-before-send";
