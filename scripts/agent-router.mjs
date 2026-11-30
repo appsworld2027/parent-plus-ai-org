@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Decides which agent (and engine) should act on an issue/PR, based on its ai:* stage label.
 // Pure logic + a small CLI used by .github/workflows/agent-worker.yml.
-// CLI: node agent-router.mjs --labels "ai:build,engine:codex" [--pr] [--body-file f] [--number N] [--repo o/r]
+// CLI: node agent-router.mjs --labels "ai:build" [--pr] [--body-file f] [--number N] [--repo o/r]
 //      env ENGINE_FREE / ENGINE_GROQ / ENGINE_NVIDIA = "true" when that engine's secret exists.
 import { DEFAULT_PRODUCT_DOCS_FOLDER, normalizeProductDocsFolder, readProductDocsFolder } from "./product-docs.mjs";
 import { readFileSync, appendFileSync, existsSync } from "node:fs";

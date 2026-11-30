@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { agentInfo, buildPrompt } from "../scripts/agent-router.mjs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -121,17 +121,23 @@ test("interactive recovery and scheduled reports resolve the same canonical temp
   );
 });
 
-test("autonomy rule keeps its escalation limits; role models are routed and the registry matches the 11 roles", () => {
+test("autonomy rule keeps its escalation limits; role tiers set effort while subagents inherit the selected free model", () => {
   assert.match(agents, /Never ask the founder to approve a task, sub-feature/);
   assert.match(agents, /does \*\*not\*\* bypass anything enforced elsewhere/);
   assert.match(agents, /irreversible, destructive or privacy\/security risk/);
   const registry = JSON.parse(read("orchestration/agent-registry.json")).agents;
   assert.equal(registry.length, 11);
-  const model = (slug) => read(`.claude/agents/${slug}.md`).match(/^model: (\w+)\neffort: (\w+)$/m).slice(1).join(" ");
-  assert.equal(model("arjun-cpto"), "opus high");
-  assert.equal(model("dev-coder"), "sonnet medium");
-  assert.equal(model("kiran-pjm-a"), "haiku low");
-  for (const a of registry) assert.doesNotMatch(read(`.claude/agents/${a.agentId}.md`), /^model: inherit$/m);
+  const model = (slug) => read(`.claude/agents/${slug}.md`).match(/^model: (\\w+)\\neffort: (\\w+)$/m).slice(1);
+  assert.deepEqual(model("arjun-cpto"), ["inherit", "high"]);
+  assert.deepEqual(model("dev-coder"), ["inherit", "medium"]);
+  assert.deepEqual(model("kiran-pjm-a"), ["inherit", "low"]);
+  for (const a of registry) {
+    const roleCard = read(`.claude/agents/${a.agentId}.md`);
+    assert.match(roleCard, /^model: inherit$/m, a.agentId);
+    assert.doesNotMatch(roleCard, /^model: (?:opus|sonnet|haiku)$/m, a.agentId);
+  }
+  assert.equal(existsSync(new URL("../.codex", import.meta.url)), false);
+  assert.match(read("scripts/sync-agents.mjs"), /model: inherit/);
 });
 
 test("cross-repository private handbook checkout uses a read-only deploy key without persisting it", () => {

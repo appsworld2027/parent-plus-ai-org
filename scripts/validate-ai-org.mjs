@@ -19,6 +19,8 @@ if (manifest.version !== "7.0.2" || !/^[0-9a-f]{40}$/.test(manifest.commit)) {
   fail("Superpowers version and commit must be pinned");
 }
 
+if (existsSync(at(".codex"))) fail("Codex agent definitions are retired; .codex/ must not be present");
+
 const skillRoot = at(".ai/skills/superpowers/");
 const skillCount = readdirSync(skillRoot, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && existsSync(join(skillRoot.pathname, entry.name, "SKILL.md")))
