@@ -55,15 +55,17 @@ test("CLI writes exactly one canonical receipt from the checked-out source and n
   const dir=await mkdtemp(join(tmpdir(),"frontier-plan-producer-"));
   try{
     const output=join(dir,"receipt.json");
+    const {stdout:sourceHead}=await exec("git",["rev-parse","HEAD"]);
+    const sourceSha=sourceHead.trim();
     const {stdout}=await exec(process.execPath,["scripts/frontier-plan-producer.mjs",output],{
       env:{...process.env,GITHUB_REPOSITORY:"appsworld2027/parent-plus-ai-org",GITHUB_EVENT_NAME:"workflow_dispatch",
         GITHUB_ACTOR:"appsworld2027",GITHUB_REF:"refs/heads/main",GITHUB_WORKFLOW:"Frontier frozen plan producer",
         GITHUB_SHA:shaB,FRONTIER_SOURCE_REF:"refs/heads/integration/all-branches-20261130",
-        FRONTIER_SOURCE_SHA:execFileSyncGitHead(),GITHUB_RUN_ID:"46362236234",GITHUB_RUN_ATTEMPT:"1"}
+        FRONTIER_SOURCE_SHA:sourceSha,GITHUB_RUN_ID:"46362236234",GITHUB_RUN_ATTEMPT:"1"}
     });
     const receipt=JSON.parse(await readFile(output,"utf8"));
     assert.equal(receipt.kind,"frozen-plan");assert.equal(receipt.source.workflowSha,shaB);
-    assert.equal(receipt.payload.sourceSha,execFileSyncGitHead());assert.equal(receipt.payload.slots.length,33);
+    assert.equal(receipt.payload.sourceSha,sourceSha);assert.equal(receipt.payload.slots.length,33);
     assert.match(stdout,/frozen-plan-created/);
   } finally {await rm(dir,{recursive:true,force:true});}
 });
