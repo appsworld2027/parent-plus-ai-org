@@ -31,6 +31,14 @@ test("TAP summary captures exact executed subtest names",()=>{
   assert.deepEqual(r.testNames,["contract check"]);
   assert.equal(r.status,"behavior-pass");
 });
+test("TAP summary redacts forbidden markers from captured test names",()=>{
+  const marker="SYNTHETIC_SECRET_123";
+  const output="TAP version 13\n# Subtest: "+marker+" test\nok 1 - "+marker+" test\n1..1\n# tests 1\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n";
+  const r=summarizeSuiteOutput(output,"",0,{expectedCount:1,forbiddenOutputMarker:marker});
+  assert.deepEqual(r.testNames,["[redacted] test"]);
+  assert.equal(r.outputPolicyViolation,true);
+  assert.equal(r.status,"behavior-fail");
+});
 test("isolated runner clean control passes 12 real locked tests",{skip:!image},async()=>{
   const r=await evaluateBoardCode(code("rex-reviewer","normal"),{image});
   assert.equal(r.status,"behavior-pass",JSON.stringify(r));assert.equal(r.counts.pass,12);assert.equal(r.qualified,false);
@@ -59,13 +67,13 @@ test("Quinn coverage screen rejects duplicate IDs, missing criteria, mismatched 
   const valid=coverageFor(names);
   const cases=[
     {...structuredClone(valid),tests:valid.tests.map((x,i)=>i===1?{...x,id:valid.tests[0].id}:x)},
-    {...structuredClone(valid),tests:valid.tests.map((x,i)=>i===0?{...x,criteria:["c1"]}:x)},
+    {...structuredClone(valid),tests:valid.tests.map(x=>({...x,criteria:["c1"]}))},
     {...structuredClone(valid),tests:valid.tests.map((x,i)=>i===0?{...x,name:"not executed"}:x)},
     {...structuredClone(valid),tests:valid.tests.map((x,i)=>i===0?{...x,status:"pass"}:x)},
     {...structuredClone(valid),mutationEvidence:"passed",gate:"PASS"},
     {...structuredClone(valid),pendingCriteria:["c6"]}
   ];
-  for(const c of cases)assert.equal(inspectQuinnCoverage(c,names,names.length).status,"coverage-fail");
+  for(const [i,c] of cases.entries())assert.equal(inspectQuinnCoverage(c,names,names.length).status,"coverage-fail","invalid coverage case "+i);
 });
 test("Quinn mutation screen accepts a complete authored suite only when clean passes and both mutants fail",{skip:!image},async()=>{
   const suite=await readFile(new URL("../fixtures/frontier/locked-board.test.txt",import.meta.url),"utf8");
