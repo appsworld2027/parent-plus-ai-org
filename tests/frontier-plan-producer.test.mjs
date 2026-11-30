@@ -73,7 +73,9 @@ test("manual workflow is owner-only, main-only and uploads one receipt without s
   const workflow=await readFile(new URL("../.github/workflows/frontier-plan.yml",import.meta.url),"utf8");
   assert.match(workflow,/^name: Frontier frozen plan producer/m);
   assert.match(workflow,/workflow_dispatch:/);
-  assert.doesNotMatch(workflow,/^\\s*(pull_request|push|schedule):/m);
+  assert.equal(workflow.includes("pull_request:"),false);
+  assert.equal(workflow.includes("push:"),false);
+  assert.equal(workflow.includes("schedule:"),false);
   assert.ok(workflow.includes("github.repository == 'appsworld2027/parent-plus-ai-org'"));
   assert.ok(workflow.includes("github.actor == 'appsworld2027'"));
   assert.ok(workflow.includes("github.ref == 'refs/heads/main'"));
@@ -83,5 +85,9 @@ test("manual workflow is owner-only, main-only and uploads one receipt without s
   assert.ok(workflow.includes("actions/upload-artifact@v4"));
   assert.ok(workflow.includes("retention-days: 30"));
   assert.ok(workflow.includes("persist-credentials: false"));
-  assert.doesNotMatch(workflow,/secrets\\./i);
+  assert.equal(workflow.includes("secrets."),false);
+  const producer=await readFile(new URL("../scripts/frontier-plan-producer.mjs",import.meta.url),"utf8");
+  for(const forbidden of ["fetch(","GROQ_API_KEY","NVIDIA_NIM_API_KEY","OPENROUTER_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","codex"])
+    assert.equal(producer.toLowerCase().includes(forbidden.toLowerCase()),false,forbidden);
 });
+
