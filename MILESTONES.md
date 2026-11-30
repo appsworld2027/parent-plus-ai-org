@@ -2,10 +2,11 @@
 
 ## Current readiness override — 30 November 2026
 
-- The consolidation candidate has deterministic CI evidence, but the updated provider-eligibility and legacy-runner safeguards are awaiting a fresh CI run.
-- No live model-based agent execution was dispatched during this assessment. The canonical worker now requires a valid `AI_ORG_PROVIDER_ELIGIBILITY` receipt and pauses if billing, terms, model identity or adapter qualification is unverified.
-- The legacy local Codex CLI runner is retired. Cezar is mock/dry-run only; Superpowers stage-method enforcement remains in the canonical worker.
-- Eleven-agent qualification, a complete synthetic product delivered by all relevant roles, real two-lane overlap, independent model-based QA/review and fresh-session worker recovery remain unproven.
+- Current integration head `f79d12faeb6aa68f1994a5349dbe2a6b20472cc9` passed hosted deterministic checks: 11 Python tests, 359 Node tests, 21 behavioral receipt regressions, 5 PostgreSQL migration/mutation regressions, Course contract checks and GitLab mirror.
+- The Course workflow's eligibility, build, baseline, prebuild-lock, grade, review and release-simulation jobs were skipped. These checks do not demonstrate a live Course feature or model-based agent delivery.
+- No live model-based agent execution was dispatched during this assessment. The canonical worker requires a valid `AI_ORG_PROVIDER_ELIGIBILITY` receipt and pauses if billing, terms, model identity or adapter qualification is missing, expired or unverified.
+- The legacy local Codex CLI runner is retired. Cezar live entry points remain blocked and mock/dry-run only; Superpowers stage-method enforcement is exercised by the canonical worker and deterministic tests.
+- Eleven-agent qualification (33 scored runs), a complete synthetic product delivered by all relevant roles, real two-lane overlap, independent model-based QA/review and fresh-session worker recovery remain unproven.
 - Parent Plus product repository and production systems remain out of scope. Use synthetic fixtures only.
 
 
