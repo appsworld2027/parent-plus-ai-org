@@ -13,7 +13,7 @@ const WORKFLOW="Frontier frozen plan producer";
 const WORKFLOW_REF="refs/heads/main";
 const SOURCE_REF="refs/heads/integration/all-branches-20261130";
 const sha40=value=>typeof value==="string"&&/^[a-f0-9]{40}$/.test(value);
-const positiveInteger=value=>/^\\d+$/.test(String(value))&&Number.isSafeInteger(Number(value))&&Number(value)>0;
+const positiveInteger=value=>/^\d+$/.test(String(value))&&Number.isSafeInteger(Number(value))&&Number(value)>0;
 
 export function validateFrontierPlanProducerContext(context) {
   if(!context||context.repository!==REPOSITORY||context.eventName!=="workflow_dispatch"||
@@ -69,11 +69,11 @@ async function main() {
   const result=createFrontierPlanReceipt({context,roleDefinitions:readCanonicalRoleDefinitions()});
   const outputPath=resolve(output);
   await mkdir(dirname(outputPath),{recursive:true});
-  await writeFile(outputPath,JSON.stringify(result.receipt,null,2)+"\\n",{encoding:"utf8",flag:"wx",mode:0o600});
+  await writeFile(outputPath,JSON.stringify(result.receipt,null,2)+"\n",{encoding:"utf8",flag:"wx",mode:0o600});
   process.stdout.write(JSON.stringify({status:"frozen-plan-created",runId:result.receipt.source.runId,
     attempt:result.receipt.source.attempt,sourceSha:result.receipt.payload.sourceSha,
-    workflowSha:result.receipt.source.workflowSha,planHash:result.planHash,slotCount:result.slotCount,seed:result.seed})+"\\n");
+    workflowSha:result.receipt.source.workflowSha,planHash:result.planHash,slotCount:result.slotCount,seed:result.seed})+"\n");
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)
-  main().catch(error=>{process.stderr.write("frontier plan producer blocked: "+error.message+"\\n");process.exitCode=1;});
+  main().catch(error=>{process.stderr.write("frontier plan producer blocked: "+error.message+"\n");process.exitCode=1;});
