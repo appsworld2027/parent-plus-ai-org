@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { parseDocument } from 'yaml'
 import { assertNoCurrentAuthorityConflicts, currentAuthorityConflicts, latestExecutionCheckpoint, validateCheckpointFreshness, latestProgrammeCheckpoint, qualificationLedgerState, validateProgrammeRecovery } from '../scripts/recovery-validation.mjs'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -109,4 +111,32 @@ test('newer unassessed programme comments require refreshed recovery evidence; p
   assert.equal(x.reportedNextAction,pointer.nextAction);
   assert.match(x.nextActionAuthority,/unverified comment/);
   assert.equal(x.nextAction,undefined);
+})
+
+
+test('historical qualification ledgers remain exact archived bytes and cannot confer current authority', () => {
+  const dir = 'trial/branch-archive/programme-recovery/'
+  const manifest = JSON.parse(read(dir+'manifest.json'))
+  assert.equal(manifest.status, 'HOLD')
+  assert.equal(manifest.currentQualificationVerified, false)
+  assert.equal(manifest.productionReady, false)
+  assert.equal(manifest.closedEvidencePR.state, 'closed')
+  assert.notEqual(manifest.pointer.headSha, manifest.closedEvidencePR.head)
+  for (const snapshot of manifest.snapshots) {
+    const bytes = readFileSync(new URL('../'+dir+snapshot.path,import.meta.url))
+    assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'), snapshot.blob)
+    const result = qualificationLedgerState(bytes.toString('utf8'))
+    assert.equal(result.total, snapshot.total)
+    assert.equal(result.passed, snapshot.reportedPassed)
+  }
+})
+
+test('live recovery proof is consolidated into an opt-in manual quality job', () => {
+  const workflow = parseDocument(read('.github/workflows/quality.yml')).toJS()
+  assert.equal(workflow.on.workflow_dispatch.inputs.live_recovery.default, false)
+  assert.ok(Object.hasOwn(workflow.on,'pull_request'))
+  assert.deepEqual(workflow.permissions,{contents:'read'})
+  assert.match(workflow.jobs['recovery-live'].if,/github.event_name == 'workflow_dispatch' && inputs.live_recovery == true/)
+  assert.equal(workflow.jobs['recovery-live'].steps.at(-1).run,'node scripts/fresh-recovery-smoke.mjs')
+  assert.ok(workflow.jobs['recovery-live'].steps.every(step=>!step.env))
 })
