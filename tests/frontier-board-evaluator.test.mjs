@@ -9,7 +9,7 @@ const code=(role,variant)=>book.cases.find(c=>c.fixture.role===role&&c.fixture.v
 const quinnFixture=book.cases.find(c=>c.fixture.role==="quinn-qa"&&c.fixture.variant==="normal").fixture;
 const image=process.env.FRONTIER_TEST_NODE_IMAGE;
 const controls=()=>({image,clean:code("rex-reviewer","normal"),mutants:[code("rex-reviewer","edge"),code("rex-reviewer","adversarial")]});
-const namesFrom=source=>[...source.matchAll(/test\(["'`]([^"'`]+)["'`]/g)].map(m=>m[1]);
+const namesFrom=source=>[...source.matchAll(/test\((["'])(.*?)\1/g)].map(m=>m[2]);
 const coverageFor=names=>{
   const mappings=[["c1","c2"],["c1"],["c1","c3"],["c1","c5"],["c1","c3"],["c1","c2","c7"],
     ["c1","c3"],["c1","c2","c3"],["c1","c7"],["c1","c5"],["c3","c4"],["c3","c4"]];
@@ -98,7 +98,7 @@ test("Quinn mutation screen rejects malformed artifact and non-distinct controls
 });
 test("Quinn's reusable role instructions require contract fidelity and evidence discipline",async()=>{
   const profile=await readFile(new URL("../org/agents/quinn-qa.md",import.meta.url),"utf8");
-  assert.match(profile,/Do not assert exception messages or other behavior the approved contract does not specify/i);
+  assert.match(profile,/Do not assert exception messages or other implementation details unless the contract explicitly defines them/i);
   assert.match(profile,/unique stable test IDs/i);
   assert.match(profile,/independent mutation evidence remains pending/i);
 });
