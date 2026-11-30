@@ -1,0 +1,2212 @@
+{
+  "schema": "c2-branch-deletion-readiness/v1",
+  "date": "2026-11-30",
+  "sourceSnapshot": {
+    "source": "86b0ffd3fc7be7152d16021ebdbdfc88c4239854",
+    "main": "7f665fd0bdb3ccd77804aef75762697a1652b589",
+    "originalCount": 50,
+    "headMatches": 50,
+    "mainAncestors": 6,
+    "integrationAncestors": 50,
+    "dispositions": {
+      "RETAIN_INTEGRATION_ONLY": 13,
+      "SAFE_CANDIDATE_IN_REPO": 3,
+      "BLOCKED_OPEN_PR": 34
+    },
+    "openPRs": 33,
+    "registeredWorkflows": 99,
+    "mainWorkflowFiles": 22,
+    "candidateWorkflowFiles": 22,
+    "workflowStates": {
+      "disabled_manually": 35,
+      "active": 64
+    },
+    "workflowDispositions": {
+      "DISABLED_HISTORICAL": 35,
+      "RETAIN_TRACKED": 21,
+      "ACTIVE_ORPHAN_REGISTRATION": 2,
+      "CANDIDATE_ONLY": 1,
+      "ACTIVE_HISTORICAL_BRANCH_ONLY": 39,
+      "PENDING_CONSOLIDATION": 1
+    },
+    "reportDigest": "e14cf59115853d579ff325ec65beba62658c8236daf2c8281c795ecf074add90"
+  },
+  "sourceReportRun": 46376463252,
+  "workflowRetirementRuns": [
+    46376991255,
+    46377224608
+  ],
+  "workflowRetirement": [
+    {
+      "id": 435362561,
+      "path": ".github/workflows/c2-historical-provenance.yml",
+      "temporary": false,
+      "prior": "disabled_manually",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434238806,
+      "path": ".github/workflows/free-model-catalog-preflight.yml",
+      "temporary": false,
+      "prior": "disabled_manually",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 433123883,
+      "path": ".github/workflows/issue150-nim-lifecycle.yml",
+      "temporary": false,
+      "prior": "disabled_manually",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 433607149,
+      "path": ".github/workflows/nim-alternate-review.yml",
+      "temporary": false,
+      "prior": "disabled_manually",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 433609973,
+      "path": ".github/workflows/nim-glm-review.yml",
+      "temporary": false,
+      "prior": "disabled_manually",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 433382049,
+      "path": ".github/workflows/nim-hybrid-planning.yml",
+      "temporary": false,
+      "prior": "disabled_manually",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 433391836,
+      "path": ".github/workflows/nim-minimax-review.yml",
+      "temporary": false,
+      "prior": "disabled_manually",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 433183000,
+      "path": ".github/workflows/nim-per-file.yml",
+      "temporary": false,
+      "prior": "disabled_manually",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 433160293,
+      "path": ".github/workflows/nim-role-screens.yml",
+      "temporary": false,
+      "prior": "disabled_manually",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 433388462,
+      "path": ".github/workflows/nim-ultra-exact-review.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 433385183,
+      "path": ".github/workflows/nim-ultra-mistral.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434338421,
+      "path": ".github/workflows/recovery-live-proof.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 433709447,
+      "path": ".github/workflows/trial-concept-cloud.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434381180,
+      "path": ".github/workflows/trial-f010-existing-native-kilo-resume.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434378128,
+      "path": ".github/workflows/trial-f010-existing-native-kilo.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434373556,
+      "path": ".github/workflows/trial-f010-fcc-custom-config.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434373103,
+      "path": ".github/workflows/trial-f010-harness-diagnosis.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434375292,
+      "path": ".github/workflows/trial-f010-kilo-audited-harness.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434390136,
+      "path": ".github/workflows/trial-f010-kilo-catalogue-diagnostic.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434374283,
+      "path": ".github/workflows/trial-f010-kilo-custom-harness.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434372335,
+      "path": ".github/workflows/trial-f010-kilo-existing-harness.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434400693,
+      "path": ".github/workflows/trial-f010-kilo-reviewed-copyedit.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434370693,
+      "path": ".github/workflows/trial-f010-kilo-tool-qualification.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434369364,
+      "path": ".github/workflows/trial-f010-maya-final-evidence.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434378489,
+      "path": ".github/workflows/trial-f010-native-adapter-review.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434379238,
+      "path": ".github/workflows/trial-f010-native-adapter-text-review.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434384013,
+      "path": ".github/workflows/trial-f010-native-complete-doc-review.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434381799,
+      "path": ".github/workflows/trial-f010-native-report-diagnosis.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434371341,
+      "path": ".github/workflows/trial-f010-persist-final-doc-evidence.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434249739,
+      "path": ".github/workflows/trial-q012-graph-repair.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434243229,
+      "path": ".github/workflows/trial-q012-repair-cloud.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434252213,
+      "path": ".github/workflows/trial-q012-review-only.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434328419,
+      "path": ".github/workflows/trial-q013-diagnostic.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434363886,
+      "path": ".github/workflows/trial-q013-iris-prefix.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434269781,
+      "path": ".github/workflows/trial-q013-iris-reuse.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434264117,
+      "path": ".github/workflows/trial-q013-iris-v2.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434261901,
+      "path": ".github/workflows/trial-q013-iris.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434360972,
+      "path": ".github/workflows/trial-q016-dev-review.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434342363,
+      "path": ".github/workflows/trial-q016-dev.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 434344915,
+      "path": ".github/workflows/trial-q016-diagnostic.yml",
+      "temporary": false,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    },
+    {
+      "id": 435377277,
+      "path": ".github/workflows/c2-branch-retention-inventory.yml",
+      "temporary": true,
+      "prior": "active",
+      "liveRefs": [],
+      "reusable": false,
+      "activeRuns": [],
+      "reasons": [],
+      "state": "disabled_manually",
+      "result": "disabled-preserving-history"
+    }
+  ],
+  "preservationRun": 46378011121,
+  "finalRegistry": {
+    "registered": 100,
+    "active": 23,
+    "disabled": 77,
+    "activePaths": [
+      ".github/workflows/agent-resume.yml",
+      ".github/workflows/agent-worker.yml",
+      ".github/workflows/ai-agents.yml",
+      ".github/workflows/ai-loop.yml",
+      ".github/workflows/contract-lock.yml",
+      ".github/workflows/course-pilot.yml",
+      ".github/workflows/dashboard.yml",
+      ".github/workflows/fcc-smoke.yml",
+      ".github/workflows/free-agent-smoke.yml",
+      ".github/workflows/frontier-concept.yml",
+      ".github/workflows/frontier-iris.yml",
+      ".github/workflows/frontier-plan-tests.yml",
+      ".github/workflows/frontier-plan.yml",
+      ".github/workflows/frontier-planning.yml",
+      ".github/workflows/frontier-receipts.yml",
+      ".github/workflows/handbook-connectivity.yml",
+      ".github/workflows/mirror.yml",
+      ".github/workflows/model-trial.yml",
+      ".github/workflows/nim-probe.yml",
+      ".github/workflows/protected-paths.yml",
+      ".github/workflows/quality.yml",
+      ".github/workflows/role-qualification.yml",
+      ".github/workflows/safe-trial.yml"
+    ]
+  },
+  "originalBranches": [
+    {
+      "branch": "ai/contract-f010-quality-drift",
+      "head": "229d47675217a1f640ef88a41b97c28117988657",
+      "base": "6a6693ab41daaabe4d5138591bf9860c568c7010",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 3,
+      "deltaDigest": "fc3ab28ccf55d6b6f81c81dd17dad222fa23d3c6845d450e385a9892ce07f9b7",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "ai/controller-atomic-routing-20261128",
+      "head": "922ffe461572ef1e8cb1db164235c0463581da21",
+      "base": "922ffe461572ef1e8cb1db164235c0463581da21",
+      "mainAncestor": true,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 0,
+      "deltaDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "liveRefs": [],
+      "disposition": "SAFE_CANDIDATE_IN_REPO",
+      "finalPRs": []
+    },
+    {
+      "branch": "ai/frontier-database-evaluator-20261127",
+      "head": "2f29db417e2570fa024271be7ec391d1bf82f46a",
+      "base": "2f29db417e2570fa024271be7ec391d1bf82f46a",
+      "mainAncestor": true,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        146
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 0,
+      "deltaDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "liveRefs": [],
+      "disposition": "SAFE_CANDIDATE_IN_REPO",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/f010-free-alternative-20261129",
+      "head": "f860343e1a46bfc10b4cbb28278084eb19cd9811",
+      "base": "1738fa8027e094c95aeb944916668588799123fe",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 124,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 124,
+      "deltaDigest": "0402f8c02ac71dd60d8523092aa892ebc34ead7daff1662ce82a09b65a04b608",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/f010-independent-red-probes-20261129",
+      "head": "706e2c0146a1c9d402eea3db04581257ed1b891b",
+      "base": "1738fa8027e094c95aeb944916668588799123fe",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        179
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 1,
+      "deltaDigest": "0f4c067ad8db91a425b44a9c043e68b2f8fa5bc394ae68c299bee9a99cf2f7f8",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/f010-kilo-dev-proof-20261129",
+      "head": "056facd2c24b7d38876795a3e4ffdc7a135296e1",
+      "base": "706e2c0146a1c9d402eea3db04581257ed1b891b",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        182,
+        181
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 2,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 2,
+      "deltaDigest": "adaba19ceccd5b21e6957ff73cd53f8880c3c3b76d01f082e18d5340777a9466",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/f010-kilo-native-adapter-20261129",
+      "head": "629987c832e073c2bb8f3330d949411bf642b578",
+      "base": "056facd2c24b7d38876795a3e4ffdc7a135296e1",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        182
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 1,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 2,
+      "deltaDigest": "c39c10c78af0227ad1c196accc2f65925709a972e7d41d3bddfd23ecf511034d",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/f010-maya-20b-qualification-20261128",
+      "head": "d45ce7df872fc05348adbb4c1c5cafff3db2154d",
+      "base": "fbca760558a1afc065241a8d4bef405ee4c221e5",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 3,
+        "EVOLVED": 8,
+        "ABSENT": 1,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 12,
+      "deltaDigest": "f64270e1f1f2f6419193618131b575301e5921d2c6c20356b28c635133bfa110",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/f010-pilot-20261128",
+      "head": "1738fa8027e094c95aeb944916668588799123fe",
+      "base": "d45ce7df872fc05348adbb4c1c5cafff3db2154d",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        181,
+        179,
+        175
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 8,
+        "ABSENT": 3,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 11,
+      "deltaDigest": "770fd8d79e1691f8bf23ea6541eaa2190222946e92b1d736f6746ceb92c3b378",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/gemini-canonical-router-policy-20261128",
+      "head": "5ec936bac742304819c756c9ffc2bf8a052ee02f",
+      "base": "a8f40771bccde8ba0db307e3b9ad94453f0b7411",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        174
+      ],
+      "changes": {
+        "EXACT": 10,
+        "EVOLVED": 14,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 24,
+      "deltaDigest": "1a1af38ee120c5f41cec5fb2d746af9d83f041ceb4f7b8809525443086495d57",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/gemini-founder-sync-20261128",
+      "head": "a7b3530b2f3b0e15b5dd0d9ed04e0c80a070e079",
+      "base": "6a6693ab41daaabe4d5138591bf9860c568c7010",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        169
+      ],
+      "changes": {
+        "EXACT": 1,
+        "EVOLVED": 2,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 3,
+      "deltaDigest": "bb09d6c815c51de408cf3ef2a8bab7026ac6cc20af0c9f35fdbdbb463aa35913",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/gemini-integrated-nonsecurity-20261128",
+      "head": "3871fb5639cb345809e2bd98465ba6a637938a03",
+      "base": "a8f40771bccde8ba0db307e3b9ad94453f0b7411",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        171,
+        168
+      ],
+      "changes": {
+        "EXACT": 3,
+        "EVOLVED": 11,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 14,
+      "deltaDigest": "d8231801ee261c503f0719b433c81a1f59fe83f0e28003611d5cad48a8ccecfa",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/gemini-portable-contract-20261128",
+      "head": "c62281f8de867a2406396a34e07c45b54259cec1",
+      "base": "c62281f8de867a2406396a34e07c45b54259cec1",
+      "mainAncestor": true,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 0,
+      "deltaDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "liveRefs": [],
+      "disposition": "SAFE_CANDIDATE_IN_REPO",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/gemini-product-path-20261128",
+      "head": "ece8c6d35cf17f4762679c339191865ae56a076e",
+      "base": "a8f40771bccde8ba0db307e3b9ad94453f0b7411",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        173,
+        171
+      ],
+      "changes": {
+        "EXACT": 5,
+        "EVOLVED": 14,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 19,
+      "deltaDigest": "537d31036dd7fdb6e41694c135f03bf6891dfe3a696c157af975af5173acf30e",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/gemini-programme-recovery-20261129",
+      "head": "83615e69a3574f458119487f93c30e4ada77d499",
+      "base": "6a6693ab41daaabe4d5138591bf9860c568c7010",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        180
+      ],
+      "changes": {
+        "EXACT": 1,
+        "EVOLVED": 3,
+        "ABSENT": 1,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 5,
+      "deltaDigest": "aafc8bb8c33de3fdbdab6667f367e02ba04c667c6d9f4fc2a78a8653f94db86d",
+      "liveRefs": [],
+      "disposition": "BLOCKED_OPEN_PR",
+      "finalPRs": [
+        180
+      ]
+    },
+    {
+      "branch": "audit/gemini-quality-evidence-20261128",
+      "head": "38840fe415205df790621fc66974983ee6ae2ed1",
+      "base": "38840fe415205df790621fc66974983ee6ae2ed1",
+      "mainAncestor": true,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 0,
+      "deltaDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "liveRefs": [],
+      "disposition": "SAFE_CANDIDATE_IN_REPO",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/gemini-registry-interoperability-20261128",
+      "head": "fbca760558a1afc065241a8d4bef405ee4c221e5",
+      "base": "a8f40771bccde8ba0db307e3b9ad94453f0b7411",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        174,
+        173
+      ],
+      "changes": {
+        "EXACT": 8,
+        "EVOLVED": 14,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 22,
+      "deltaDigest": "7c83fa686dd8b5c179751be7d36271273cecf6b79c17f7e962effa724471ecb8",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/gemini-runtime-policy-alignment",
+      "head": "9e7bdb1d228b5033a6760adf79acbbef84f691d2",
+      "base": "6a6693ab41daaabe4d5138591bf9860c568c7010",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        165
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 8,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 8,
+      "deltaDigest": "3c2f9a2ede73ed3b72a0e549a5ef2ddac9560defd304fbba714ca05a3a2fce84",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/runtime-completion-20261128",
+      "head": "4d066707e5644c16fa4ea298930921ae8783bffc",
+      "base": "6a6693ab41daaabe4d5138591bf9860c568c7010",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        172
+      ],
+      "changes": {
+        "EXACT": 2,
+        "EVOLVED": 8,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 10,
+      "deltaDigest": "71625d6e968069cfd380b26614217c457bbd306e10a3d675bfb3e89306d00936",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "audit/runtime-merge-verification-20261130",
+      "head": "c5c8c57946ef36b2d8ed4ef2b8dfd2d3f57bdd02",
+      "base": "251c267424b959ddd4bcd8f57a965b2e4bb19adc",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        187
+      ],
+      "changes": {
+        "EXACT": 27,
+        "EVOLVED": 13,
+        "ABSENT": 1,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 41,
+      "deltaDigest": "b3c5d1ad6f2dd1d1212d275e12f97df9882a449c3fd5406d384bccbffd4cac2d",
+      "liveRefs": [],
+      "disposition": "BLOCKED_OPEN_PR",
+      "finalPRs": [
+        187
+      ]
+    },
+    {
+      "branch": "feat/frontier-integration-evaluator-20261127",
+      "head": "d0e924aeb66547a808b37dde7f5367b31e1577d3",
+      "base": "d0e924aeb66547a808b37dde7f5367b31e1577d3",
+      "mainAncestor": true,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        143,
+        142
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 0,
+      "deltaDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "liveRefs": [],
+      "disposition": "SAFE_CANDIDATE_IN_REPO",
+      "finalPRs": []
+    },
+    {
+      "branch": "feat/frontier-pilot-isolated-harness-20261127",
+      "head": "e7475ef0537d588ede2d528dc493b39d8ebb1c98",
+      "base": "e4a1a9df2b411d6eea22c3ceda53cf4c43af02b0",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        130
+      ],
+      "changes": {
+        "EXACT": 21,
+        "EVOLVED": 6,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 27,
+      "deltaDigest": "462411323a3cb33a8bea7db9bed3b20d7c60a1b9722573441f66d273fdab3551",
+      "liveRefs": [],
+      "disposition": "BLOCKED_OPEN_PR",
+      "finalPRs": [
+        130
+      ]
+    },
+    {
+      "branch": "feat/frontier-review-evaluator-20261127",
+      "head": "3ed337eacf1ad54b507e9616c3ce674a8db8ca52",
+      "base": "3ed337eacf1ad54b507e9616c3ce674a8db8ca52",
+      "mainAncestor": true,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        139
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 0,
+      "deltaDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "liveRefs": [],
+      "disposition": "SAFE_CANDIDATE_IN_REPO",
+      "finalPRs": []
+    },
+    {
+      "branch": "fix/stage-method-enforcement-20261128",
+      "head": "b7aa9319b6c136a6acf142b0f9c199ffe8c39ab5",
+      "base": "6a6693ab41daaabe4d5138591bf9860c568c7010",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        163
+      ],
+      "changes": {
+        "EXACT": 5,
+        "EVOLVED": 4,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 9,
+      "deltaDigest": "afa43f64dafc43b48701964ac589bcb55beb8daf83a85bfb3e5fad66f347150d",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "maintenance/verified-f010-contract-lock-20261129",
+      "head": "974eac5861e5f1b397c1c2bb733d7de87898f95b",
+      "base": "b5927880ee07fe619bf61f8dbb68945eaecbb404",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 27,
+        "EVOLVED": 18,
+        "ABSENT": 1,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 46,
+      "deltaDigest": "5451fd6803fd133489390206b908d7f27318e5531bfd3a30c383782b8698dc16",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "maintenance/verified-runtime-integration-20261129",
+      "head": "ebaa91ec380a2410aee14cbfc363b20e88700ba4",
+      "base": "251c267424b959ddd4bcd8f57a965b2e4bb19adc",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        187,
+        185
+      ],
+      "changes": {
+        "EXACT": 26,
+        "EVOLVED": 14,
+        "ABSENT": 1,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 41,
+      "deltaDigest": "46d13b09bc347a0d57e8f3252c2ab9397044989b021abef05dd5ea6c1c1543e9",
+      "liveRefs": [],
+      "disposition": "BLOCKED_OPEN_PR",
+      "finalPRs": [
+        187,
+        185
+      ]
+    },
+    {
+      "branch": "review/course-doc-preflight-20261128",
+      "head": "158e8add79363b3a5ea4ce62efee4ec7cb1fe79e",
+      "base": "cba56a0b7e39d789d457832ea80f762162c123a6",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 1,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 1,
+      "deltaDigest": "4451fc65f595a25c2070fb8174abcfec1bc85f7be5a5253dcedfec5fee9b792f",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/course-pilot-harness-20261127",
+      "head": "cba56a0b7e39d789d457832ea80f762162c123a6",
+      "base": "2fe5be7db975b679c5cbbdbae635c369fd4b3c5b",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 10,
+        "EVOLVED": 7,
+        "ABSENT": 71,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 88,
+      "deltaDigest": "377453526f2ffdf4c18c2e03ff68052aff8b549cddfcde6477fd905cc97a087f",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/frontier-admission-20261127",
+      "head": "ccef1b77dc7f9ca8c3ec3e0dc26bb6a59b39074b",
+      "base": "83167caa99d9f5c10d165ec510ea4f066d271b85",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 1,
+      "deltaDigest": "32e3b8bf91d139de0b5580b862d4d406bd6a49d68cfe775f6645e3b11a6fbe42",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/frontier-artifact-harness-20261127",
+      "head": "83f44ae6aee980349089d76e6aa6d62721faf610",
+      "base": "554d92dd0b87afac7118377c00010434aaf6a139",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 1,
+      "deltaDigest": "e0c24b8016d7687c4ddb7505e4b87b18bffef44c3a723dc5c8adf5e74cdf76d5",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/frontier-dev-artifact-20261127",
+      "head": "b2f78aeaf3306c7a24528f843e73cf65a69bf9a9",
+      "base": "2d1a0248cd3f5c4f6491f7868c662ce37f1c4c70",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 1,
+      "deltaDigest": "f0faef344f87fc1442650e1ce707ca0e80ad5b6025c54942ae7ee59a1fc008bd",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/frontier-nim-lifecycle-20261128",
+      "head": "3abf3b39813df9478b2add80024788d5f52e1b9b",
+      "base": "b64e9c02622361fbcfc88ffe042239d2ba1b7a43",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        151
+      ],
+      "changes": {
+        "EXACT": 4,
+        "EVOLVED": 4,
+        "ABSENT": 4,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 12,
+      "deltaDigest": "f60e8a6bbd51c7b84fd4fdd2acda06f633b5040974ef8f91725462323e9ecc5e",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/frontier-quinn-artifact-20261127",
+      "head": "f80ebbc3d7382ae5ebb0627ce7c2e6a19bf82dc2",
+      "base": "1c10b67ef1eeecfc3a05263cef197fa84ba76697",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 1,
+      "deltaDigest": "51cf24fa73d3f7eb85a3658a08378fd69437bda6426798449af3d44ea5e67532",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/frontier-ravi-artifact-20261127",
+      "head": "3369e1755246d7eb8b0f6e2156d4caf6e0040e54",
+      "base": "d0e924aeb66547a808b37dde7f5367b31e1577d3",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        142
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 1,
+      "deltaDigest": "1368c865ad313e7ddb8304741e3d8ee96a10a92bf4883109ef76cd8db895b48a",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/frontier-ravi-evaluator-20261127",
+      "head": "0a64f574a1d4a7033d30d6478e3790d3c304b86b",
+      "base": "d0e924aeb66547a808b37dde7f5367b31e1577d3",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        143
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 1,
+      "deltaDigest": "0ec0111ede3b0e687eb5e3be9bc0a3f5175ffeafa01b55c4afdf23696246c24a",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/frontier-rex-artifact-20261127",
+      "head": "093ea4b9ca6735a6db44188519b2b668783dcde0",
+      "base": "4123c492cfe618b75b5f75f75af455bf2cc5f75b",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 1,
+      "deltaDigest": "51e64080c75137d46b1f8ef0fee6cf02b79bf2fa3d2cd680f989890d2d4fe266",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/frontier-role-evaluators-20261127",
+      "head": "9615cc466bdd0b1ba416b0a0fda3c921d179a596",
+      "base": "3ed337eacf1ad54b507e9616c3ce674a8db8ca52",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 1,
+      "deltaDigest": "e08c65c6d6e0beacb341ab5f823fd720fa52aa1f6ffd0e954b27d0a8ba577334",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/frontier-sam-artifact-20261127",
+      "head": "7fa0eb5d446e44401fc57eff322c682f93784744",
+      "base": "3ed337eacf1ad54b507e9616c3ce674a8db8ca52",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        139
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 1,
+      "deltaDigest": "d0b0b02523ee3a27842e2847ea2c21beff0e8d4c5992863b78e0e98c03f1906d",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/frontier-tara-artifact-20261127",
+      "head": "fc2bbba627fb634717fdb85986b9932e278a30df",
+      "base": "2f29db417e2570fa024271be7ec391d1bf82f46a",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 1,
+      "deltaDigest": "03b551c1f82a155c557c4a31b7ee6980c2cf3fd5e895857ac3f684fb8f2a3746",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/frontier-tara-nim-20261127",
+      "head": "5d4861976ddda2ecfa327e87202d24143a6d297a",
+      "base": "fc2bbba627fb634717fdb85986b9932e278a30df",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        146
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 1,
+      "deltaDigest": "623980ffa10c4439016cd9e2d85201896eb1f82cacccecc217c040d8a0c9cb45",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/integrated-qualification-20261128",
+      "head": "8301d3e7ecb507764acb0225df349506aaa8e7ef",
+      "base": "2f29db417e2570fa024271be7ec391d1bf82f46a",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        152
+      ],
+      "changes": {
+        "EXACT": 13,
+        "EVOLVED": 10,
+        "ABSENT": 1,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 24,
+      "deltaDigest": "381684d157e4c260445e2269888f5e655cff804b6812d9624e13ae168be41a7a",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/nim-alternate-review-20261128",
+      "head": "87815da83f8be750fe483c0dc6b6619996d3c17b",
+      "base": "de58e2a82907a3fbfa8f0dfc174857ea789768fc",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        177,
+        176
+      ],
+      "changes": {
+        "EXACT": 2,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 5,
+      "deltaDigest": "87b5e646e02722a89f9db88e7578a4b4bf7c04ef9667172f9b8fe589654bcc6b",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/nim-glm-exact-review-20261128",
+      "head": "dc2103aaca5d9e1fd22239f8fe835106338ebaed",
+      "base": "87815da83f8be750fe483c0dc6b6619996d3c17b",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        178,
+        177
+      ],
+      "changes": {
+        "EXACT": 2,
+        "EVOLVED": 0,
+        "ABSENT": 2,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 4,
+      "deltaDigest": "437afd701471823e8119e3045ea3c825059633f411c26c9200ac53395f2ecd2b",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/nim-hybrid-planning-20261128",
+      "head": "2de0edf5503d020096c109afb751032c247dead0",
+      "base": "da5d190603974f9335647750dc58a48bbdcee32c",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        159,
+        158
+      ],
+      "changes": {
+        "EXACT": 2,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 5,
+      "deltaDigest": "73f7091999365d1fe29458d5881d1db90023feb192a0d4e13cabc37f5971f39d",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/nim-minimax-review-20261128",
+      "head": "de58e2a82907a3fbfa8f0dfc174857ea789768fc",
+      "base": "c8bdb260dbf3ee3fa09614de0f27f4651ed8434b",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        176,
+        162
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 3,
+      "deltaDigest": "73b79ec8ae2c3a55c59e4a64430ab9c6fc191f91e448044a3a7f1f3079a51882",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/nim-per-file-20261128",
+      "head": "da5d190603974f9335647750dc58a48bbdcee32c",
+      "base": "415aff1a02cfd602415921ce5fa80c2e4b5c903e",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        158,
+        157
+      ],
+      "changes": {
+        "EXACT": 2,
+        "EVOLVED": 0,
+        "ABSENT": 4,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 6,
+      "deltaDigest": "1cd346bb188dab4b1690b74a4898846590bb6b1aaba3a3d2fe642bf2a516cb1d",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/nim-role-screens-20261128",
+      "head": "415aff1a02cfd602415921ce5fa80c2e4b5c903e",
+      "base": "8301d3e7ecb507764acb0225df349506aaa8e7ef",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        157,
+        153
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 5,
+        "ABSENT": 2,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 7,
+      "deltaDigest": "bb8098f4a9e88619e4585c93d1c48f19fa6ef86b76b04d43a843df98bd0f5561",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/nim-ultra-exact-review-20261128",
+      "head": "c8bdb260dbf3ee3fa09614de0f27f4651ed8434b",
+      "base": "03398e98b312077328b40ac3b355cac208b05654",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        162,
+        160
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 3,
+      "deltaDigest": "523f763d0724c564ae7452b5846c5fb22d79be3a8c806d682759dd79c89c5109",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/nim-ultra-mistral-20261128",
+      "head": "03398e98b312077328b40ac3b355cac208b05654",
+      "base": "2de0edf5503d020096c109afb751032c247dead0",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        160,
+        159
+      ],
+      "changes": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 3,
+      "deltaDigest": "1408fe4435be26b5cdb1b9bfb7925296be4fb6355cd57a036c33bf26f18d0949",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    },
+    {
+      "branch": "review/openrouter-free-exact-review-20261128",
+      "head": "54d81f24262bff24b0c9c58c3a3a2092f1ebfdf9",
+      "base": "dc2103aaca5d9e1fd22239f8fe835106338ebaed",
+      "mainAncestor": false,
+      "integrationAncestor": true,
+      "exactHead": true,
+      "prs": [
+        178
+      ],
+      "changes": {
+        "EXACT": 36,
+        "EVOLVED": 3,
+        "ABSENT": 795,
+        "DELETION_NOT_CARRIED": 0,
+        "DELETED_IN_CANDIDATE": 0
+      },
+      "deltaCount": 834,
+      "deltaDigest": "00ae129362ceff21cbdd30dd69ceffc0b552283c568f2e8d54cb4fc96cd727cd",
+      "liveRefs": [],
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "finalPRs": []
+    }
+  ],
+  "additionalSourceBranches": [
+    {
+      "branch": "feat/frontier-frozen-plan-producer-20261130",
+      "head": "fb84f5d9719dd3f191fb9fe4877e7b311b8e01e2",
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "headRetained": true,
+      "liveRefs": [],
+      "sourceMergeProof": {
+        "branch": "feat/frontier-frozen-plan-producer-20261130",
+        "head": "fb84f5d9719dd3f191fb9fe4877e7b311b8e01e2",
+        "merged": "7f665fd0bdb3ccd77804aef75762697a1652b589",
+        "paths": [
+          {
+            "path": ".github/workflows/frontier-plan-tests.yml",
+            "match": true
+          },
+          {
+            "path": ".github/workflows/frontier-plan.yml",
+            "match": true
+          },
+          {
+            "path": "governance/FRONTIER_PLAN_PRODUCER.md",
+            "match": true
+          },
+          {
+            "path": "governance/FRONTIER_RECEIPTS.md",
+            "match": true
+          },
+          {
+            "path": "scripts/frontier-admission.mjs",
+            "match": true
+          },
+          {
+            "path": "scripts/frontier-casebook.mjs",
+            "match": true
+          },
+          {
+            "path": "scripts/frontier-plan-producer.mjs",
+            "match": true
+          },
+          {
+            "path": "tests/frontier-admission.test.mjs",
+            "match": true
+          },
+          {
+            "path": "tests/frontier-casebook.test.mjs",
+            "match": true
+          },
+          {
+            "path": "tests/frontier-plan-producer.test.mjs",
+            "match": true
+          }
+        ]
+      }
+    },
+    {
+      "branch": "fix/frontier-quinn-qa-evaluator-20261130",
+      "head": "e377cf51bc2c61674424b45d55bd29847af635a1",
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "headRetained": true,
+      "liveRefs": [],
+      "sourceMergeProof": {
+        "branch": "fix/frontier-quinn-qa-evaluator-20261130",
+        "head": "e377cf51bc2c61674424b45d55bd29847af635a1",
+        "merged": "08b6b567d0a98da0108eda07a6be3604d8cf6284",
+        "paths": [
+          {
+            "path": ".claude/agents/quinn-qa.md",
+            "match": true
+          },
+          {
+            "path": "MILESTONES.md",
+            "match": true
+          },
+          {
+            "path": "governance/FRONTIER_RECEIPTS.md",
+            "match": true
+          },
+          {
+            "path": "org/agents/quinn-qa.md",
+            "match": true
+          },
+          {
+            "path": "scripts/frontier-board-evaluator.mjs",
+            "match": true
+          },
+          {
+            "path": "tests/frontier-board-evaluator.test.mjs",
+            "match": true
+          }
+        ]
+      }
+    },
+    {
+      "branch": "feat/frontier-execution-preflight-20261130",
+      "head": "58877dc078012772c4271b628327bd1f7a876af3",
+      "disposition": "RETAIN_INTEGRATION_ONLY",
+      "headRetained": true,
+      "liveRefs": [],
+      "sourceMergeProof": {
+        "mergePR": 195,
+        "headAncestor": true
+      }
+    }
+  ],
+  "prReconciliation": {
+    "closed": [
+      {
+        "number": 182,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "629987c832e073c2bb8f3330d949411bf642b578",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 181,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "056facd2c24b7d38876795a3e4ffdc7a135296e1",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 178,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "54d81f24262bff24b0c9c58c3a3a2092f1ebfdf9",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 179,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "706e2c0146a1c9d402eea3db04581257ed1b891b",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 175,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "1738fa8027e094c95aeb944916668588799123fe",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 174,
+        "result": "closed-with-retention",
+        "historical": false,
+        "sha": "5ec936bac742304819c756c9ffc2bf8a052ee02f",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 176,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "87815da83f8be750fe483c0dc6b6619996d3c17b",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 177,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "dc2103aaca5d9e1fd22239f8fe835106338ebaed",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 172,
+        "result": "closed-with-retention",
+        "historical": false,
+        "sha": "4d066707e5644c16fa4ea298930921ae8783bffc",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 171,
+        "result": "closed-with-retention",
+        "historical": false,
+        "sha": "ece8c6d35cf17f4762679c339191865ae56a076e",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 173,
+        "result": "closed-with-retention",
+        "historical": false,
+        "sha": "fbca760558a1afc065241a8d4bef405ee4c221e5",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 169,
+        "result": "closed-with-retention",
+        "historical": false,
+        "sha": "a7b3530b2f3b0e15b5dd0d9ed04e0c80a070e079",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 168,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "3871fb5639cb345809e2bd98465ba6a637938a03",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 165,
+        "result": "closed-with-retention",
+        "historical": false,
+        "sha": "9e7bdb1d228b5033a6760adf79acbbef84f691d2",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 163,
+        "result": "closed-with-retention",
+        "historical": false,
+        "sha": "b7aa9319b6c136a6acf142b0f9c199ffe8c39ab5",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 162,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "de58e2a82907a3fbfa8f0dfc174857ea789768fc",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 159,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "03398e98b312077328b40ac3b355cac208b05654",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 157,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "da5d190603974f9335647750dc58a48bbdcee32c",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 158,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "2de0edf5503d020096c109afb751032c247dead0",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 160,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "c8bdb260dbf3ee3fa09614de0f27f4651ed8434b",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 151,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "3abf3b39813df9478b2add80024788d5f52e1b9b",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 153,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "415aff1a02cfd602415921ce5fa80c2e4b5c903e",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 152,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "8301d3e7ecb507764acb0225df349506aaa8e7ef",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 146,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "5d4861976ddda2ecfa327e87202d24143a6d297a",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 139,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "7fa0eb5d446e44401fc57eff322c682f93784744",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 143,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "0a64f574a1d4a7033d30d6478e3790d3c304b86b",
+        "error": false,
+        "state": "closed"
+      },
+      {
+        "number": 142,
+        "result": "closed-with-retention",
+        "historical": true,
+        "sha": "3369e1755246d7eb8b0f6e2156d4caf6e0040e54",
+        "error": false,
+        "state": "closed"
+      }
+    ],
+    "retained": [
+      {
+        "number": 188,
+        "head": "integration/all-branches-20261130",
+        "base": "main",
+        "headSha": "86b0ffd3fc7be7152d16021ebdbdfc88c4239854"
+      },
+      {
+        "number": 187,
+        "head": "audit/runtime-merge-verification-20261130",
+        "base": "maintenance/verified-runtime-integration-20261129",
+        "headSha": "c5c8c57946ef36b2d8ed4ef2b8dfd2d3f57bdd02"
+      },
+      {
+        "number": 185,
+        "head": "maintenance/verified-runtime-integration-20261129",
+        "base": "main",
+        "headSha": "ebaa91ec380a2410aee14cbfc363b20e88700ba4"
+      },
+      {
+        "number": 180,
+        "head": "audit/gemini-programme-recovery-20261129",
+        "base": "main",
+        "headSha": "83615e69a3574f458119487f93c30e4ada77d499"
+      },
+      {
+        "number": 130,
+        "head": "feat/frontier-pilot-isolated-harness-20261127",
+        "base": "main",
+        "headSha": "e7475ef0537d588ede2d528dc493b39d8ebb1c98"
+      }
+    ],
+    "auditPR": 199
+  },
+  "originalDisposition": {
+    "safeInRepo": [
+      "ai/controller-atomic-routing-20261128",
+      "ai/frontier-database-evaluator-20261127",
+      "audit/gemini-portable-contract-20261128",
+      "audit/gemini-quality-evidence-20261128",
+      "feat/frontier-integration-evaluator-20261127",
+      "feat/frontier-review-evaluator-20261127"
+    ],
+    "blocked": [
+      {
+        "branch": "audit/gemini-programme-recovery-20261129",
+        "prs": [
+          180
+        ]
+      },
+      {
+        "branch": "audit/runtime-merge-verification-20261130",
+        "prs": [
+          187
+        ]
+      },
+      {
+        "branch": "feat/frontier-pilot-isolated-harness-20261127",
+        "prs": [
+          130
+        ]
+      },
+      {
+        "branch": "maintenance/verified-runtime-integration-20261129",
+        "prs": [
+          187,
+          185
+        ]
+      }
+    ],
+    "retained": 40
+  },
+  "permanentRefs": [
+    {
+      "name": "main",
+      "head": "7f665fd0bdb3ccd77804aef75762697a1652b589"
+    },
+    {
+      "name": "integration/all-branches-20261130",
+      "observedHead": "86b0ffd3fc7be7152d16021ebdbdfc88c4239854",
+      "disposition": "RETAIN_DRAFT"
+    },
+    {
+      "name": "integration/c2-actual-source-20261130",
+      "disposition": "RETAIN_WORK_REF"
+    }
+  ],
+  "historicalEvidence": [
+    {
+      "phase": "plan",
+      "filename": "call.json",
+      "sha": "237cd0bb9b9eaf26046cffd771632f130e892055",
+      "sha256": "a1cc20d08f8c77d5c46a2d76ba6509c7ecb7784277b2ee1abc30cbf2f795a06e",
+      "bytes": 1010,
+      "artifactId": 15228523702
+    },
+    {
+      "phase": "plan",
+      "filename": "raw.txt",
+      "sha": "1c91156dae3d3514fa2d1b282d343e39bb9d9275",
+      "sha256": "b281c45e68d4a5a245b91397691ee813840eb29560723fe41680bbe28a22e6de",
+      "bytes": 2466,
+      "artifactId": 15228523702
+    },
+    {
+      "phase": "build",
+      "filename": "call.json",
+      "sha": "16ffc25229ac9b7651e2ccef142484c65e5c5801",
+      "sha256": "7792a485c22fedaf5d3937a336508cda1bb7bcf037f4259cfd987c29ad3585d6",
+      "bytes": 1142,
+      "artifactId": 15228459557
+    },
+    {
+      "phase": "build",
+      "filename": "raw.txt",
+      "sha": "344e1f37bbe4cd43727d46e6110a10000d4b336e",
+      "sha256": "29997e11c7746a10a724099143764a87cb9720fb62b70f134dfd9b60f735ac0c",
+      "bytes": 2508,
+      "artifactId": 15228459557
+    },
+    {
+      "phase": "build",
+      "filename": "board.mjs",
+      "sha": "a4abbfc2500676dcbbda5d7117cd6ecb0af22e0c",
+      "sha256": "2ea1c899acbb18a2e714dc679342047157bfed8c159ce748a6fbdcadfeb4c3a2",
+      "bytes": 2509,
+      "artifactId": 15228459557
+    },
+    {
+      "phase": "review",
+      "filename": "call.json",
+      "sha": "284369d1be44e99904237405197d0cdf53d63d8c",
+      "sha256": "508f8b089db4f3ba3a060c9c7493f507d1096069ecf87708f5c4789b128c5aa7",
+      "bytes": 1156,
+      "artifactId": 15230395380
+    },
+    {
+      "phase": "review",
+      "filename": "raw.txt",
+      "sha": "de8fba986a6a4ed2ac743cefa7e3ceedeb7a7538",
+      "sha256": "0726c488e0e0f8411b3446f095c55ada0994fad6e29e24b4b14a7b96fbe785e9",
+      "bytes": 724,
+      "artifactId": 15230395380
+    },
+    {
+      "phase": "review",
+      "filename": "review.json",
+      "sha": "018ac473c0ea5be407555634dbc5bee23c692172",
+      "sha256": "aa2fc1dd562d1fd8375c311ef8b4916b1778ce1b48c9275cbf32f94375969030",
+      "bytes": 725,
+      "artifactId": 15230395380
+    }
+  ],
+  "exactHistoricalAndExtraHeads": {
+    "heads": 53,
+    "exactAll": true,
+    "allAncestors": true,
+    "tagCreated": false,
+    "modelCalls": 0
+  },
+  "tag": {
+    "name": "retention/ai-org-precleanup-20261130",
+    "created": false,
+    "error": "HTTP 403 Resource not accessible by integration",
+    "retry": false
+  },
+  "mirror": {
+    "project": "amverse-group/parent-plus-ai-org",
+    "all56MatchedAtStart": true,
+    "openMergeRequests": 0,
+    "propagatesDeletes": true
+  },
+  "limits": {
+    "classicBranchProtection": "not accessible (403)",
+    "externalRepositories": "not inspected; AI Org scope",
+    "liveQualification": false,
+    "deletion": false,
+    "mainMerge": false
+  }
+}
