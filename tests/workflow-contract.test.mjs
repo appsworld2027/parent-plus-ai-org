@@ -267,7 +267,7 @@ test("no GitHub workflow defines Codex or paid OpenAI execution paths", () => {
 test("fcc-smoke supports owner-only synthetic Groq native and pinned FCC 6.19.56 adapter probes", () => {
   const fcc = read("../.github/workflows/fcc-smoke.yml");
   const doc = parseDocument(fcc).toJS();
-  assert.deepEqual(doc.on.workflow_dispatch.inputs.mode.options, ["groq-native", "groq-adapter", "nvidia-adapter"]);
+  assert.deepEqual(doc.on.workflow_dispatch.inputs.mode.options, ["groq-native", "groq-adapter", "nvidia-adapter", "multi-provider-native"]);
   assert.ok(fcc.includes("free-claude-code==6.19.56"));
   assert.ok(fcc.includes("github.actor == github.repository_owner"));
   assert.ok(fcc.includes("unset GROQ_API_KEY"));

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Qualification probe mode (groq-native, groq-adapter, nvidia-adapter)
+        description: Qualification probe mode (groq-native, groq-adapter, nvidia-adapter, multi-provider-native)
         required: true
         default: groq-native
         type: choice
@@ -14,6 +14,7 @@ on:
           - groq-native
           - groq-adapter
           - nvidia-adapter
+          - multi-provider-native
 
 permissions:
   contents: read
@@ -151,7 +152,7 @@ jobs:
           set -euo pipefail
           [ -n "$GROQ_API_KEY" ] || { echo "::error::GROQ_API_KEY secret missing"; exit 1; }
           mkdir -p "$HOME/.fcc" "$HOME/.claude" /tmp/groq-adapter
-          printf 'GROQ_API_KEY=%s\nMODEL=%s\nHTTP_READ_TIMEOUT=600\nFCC_OPEN_BROWSER=false\n' "$GROQ_API_KEY" "$MODEL" > "$HOME/.fcc/.env"
+          printf 'GROQ_API_KEY=%s\nMODEL=%s\nLOG_LEVEL=DEBUG\nHTTP_READ_TIMEOUT=600\nFCC_OPEN_BROWSER=false\n' "$GROQ_API_KEY" "$MODEL" > "$HOME/.fcc/.env"
           if [ "$MODEL" = "groq/openai/gpt-oss-120b" ]; then
             printf 'REASONING_POLICY=medium\n' >> "$HOME/.fcc/.env"
           fi
@@ -163,6 +164,14 @@ jobs:
             sleep 1
           done
           echo "SMOKE|$MODEL|server|DID NOT START"; tail -40 /tmp/groq-adapter/fcc.log; exit 1
+
+      - name: Inspect FCC active model selection and env migrations
+        run: |
+          set -euo pipefail
+          grep -v 'API_KEY' "$HOME/.fcc/.env" | tee /tmp/groq-adapter/fcc-env-redacted.txt || true
+          curl -s http://127.0.0.1:8082/v1/models | tee /tmp/groq-adapter/fcc-models.json || true
+          curl -s http://127.0.0.1:8082/admin | head -c 2000 > /tmp/groq-adapter/fcc-admin.html || true
+          uv tool run --from free-claude-code python -c "import inspect, free_claude_code.config.env_migrations as m; print(inspect.getsource(m))" > /tmp/groq-adapter/env_migrations.py 2>&1 || true
 
       - name: Claude Code synthetic tool test through pinned FCC
         env:
@@ -182,7 +191,7 @@ jobs:
           if grep -q "FCC TOOL OK" proof.txt 2>/dev/null; then result=PASS; else result=FAIL; fi
           sha=$(sha256sum /tmp/groq-adapter/agent.jsonl | cut -d' ' -f1)
           echo "ADAPTER_GROQ|$MODEL|result=$result|exit=$rc|secs=${secs}s|sha=$sha"
-          tail -n 20 /tmp/groq-adapter/fcc.log || true
+          cat /tmp/groq-adapter/fcc.log || true
           tail -n 20 /tmp/groq-adapter/agent.stderr || true
           jq -c 'select(.type=="result") | {subtype,is_error,num_turns,modelUsage,result}' /tmp/groq-adapter/agent.jsonl 2>/dev/null || true
           [ "$result" = "PASS" ]
@@ -263,3 +272,136 @@ jobs:
           if grep -q "FCC TOOL OK" proof.txt 2>/dev/null; then result=PASS; else result=FAIL; fi
           echo "SMOKE|$MODEL|claude-code-tools|$result|exit $rc|${secs}s|$(tr '\n' ' ' < /tmp/claude.out | head -c 160)"
           if [ "$result" = FAIL ]; then echo "--- fcc log tail"; tail -30 /tmp/fcc.log; fi
+
+  multi-provider-native:
+    if: github.repository == 'appsworld2027/parent-plus-ai-org' && github.actor == github.repository_owner && inputs.mode == 'multi-provider-native'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Probe NVIDIA NIM, OpenRouter, OpenCode and Kilo free endpoints
+        env:
+          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+          OPEN_ROUTER_KEY: ${{ secrets.OPEN_ROUTER_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/multi-provider-native
+          node --input-type=module <<'NODE'
+          import { createHash } from "node:crypto";
+          import { writeFileSync } from "node:fs";
+
+          async function probeProvider(name, baseUrl, apiKey, preferredModels, filterFn) {
+            const out = { provider: name, baseUrl, catalogStatus: null, totalModels: 0, matchingModels: [], probes: [] };
+            const headers = { "Content-Type": "application/json" };
+            if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+            try {
+              const catResp = await fetch(`${baseUrl}/models`, { headers, signal: AbortSignal.timeout(20000) });
+              out.catalogStatus = catResp.status;
+              if (catResp.ok) {
+                const cat = await catResp.json();
+                const list = Array.isArray(cat.data) ? cat.data : [];
+                out.totalModels = list.length;
+                out.matchingModels = list.filter(filterFn).map((m) => m.id).slice(0, 25);
+              }
+            } catch (e) {
+              out.catalogError = String(e?.message || e);
+            }
+            const candidates = [...new Set([...preferredModels, ...out.matchingModels.slice(0, 2)])].slice(0, 4);
+            for (const model of candidates) {
+              const body = {
+                model,
+                temperature: 0,
+                max_tokens: 128,
+                messages: [{ role: "user", content: "Call the report_ready tool with ready=true and note='SYNTHETIC_OK'." }],
+                tools: [{
+                  type: "function",
+                  function: {
+                    name: "report_ready",
+                    description: "Report synthetic tool readiness.",
+                    parameters: {
+                      type: "object",
+                      properties: { ready: { type: "boolean" }, note: { type: "string" } },
+                      required: ["ready", "note"],
+                      additionalProperties: false,
+                    },
+                  },
+                }],
+                tool_choice: "required",
+              };
+              try {
+                const res = await fetch(`${baseUrl}/chat/completions`, {
+                  method: "POST",
+                  headers,
+                  body: JSON.stringify(body),
+                  signal: AbortSignal.timeout(45000),
+                });
+                const raw = await res.text();
+                let parsed = null;
+                try { parsed = JSON.parse(raw); } catch {}
+                const toolCalls = parsed?.choices?.[0]?.message?.tool_calls || [];
+                const passed = res.status === 200 && toolCalls.length > 0 && typeof parsed?.model === "string";
+                out.probes.push({
+                  model,
+                  status: res.status,
+                  observedIdentity: parsed?.model || null,
+                  toolCallCount: toolCalls.length,
+                  passed,
+                  receiptSha256: createHash("sha256").update(raw).digest("hex"),
+                  errorPreview: res.status === 200 ? null : raw.slice(0, 240),
+                });
+                console.log(`MULTI_PROBE|${name}|${model}|status=${res.status}|id=${parsed?.model || "none"}|tools=${toolCalls.length}|pass=${passed}`);
+              } catch (e) {
+                out.probes.push({ model, status: "error", passed: false, errorPreview: String(e?.message || e).slice(0, 240) });
+                console.log(`MULTI_PROBE|${name}|${model}|status=error|err=${String(e?.message || e).slice(0, 120)}`);
+              }
+            }
+            return out;
+          }
+
+          const report = {
+            schema: "multi-provider-native-report/v1",
+            run: process.env.RUN_URL,
+            generatedAt: new Date().toISOString(),
+            providers: [
+              await probeProvider(
+                "nvidia",
+                "https://integrate.api.nvidia.com/v1",
+                process.env.NVIDIA_NIM_API_KEY || "",
+                ["nvidia/nemotron-3-ultra-550b-a55b", "mistralai/mistral-large-4-1t-a52b"],
+                (m) => /nemotron|mistral-large|gpt-oss|qwen|deepseek/i.test(m.id || "")
+              ),
+              await probeProvider(
+                "openrouter",
+                "https://openrouter.ai/api/v1",
+                process.env.OPEN_ROUTER_KEY || "",
+                ["google/gemma-4-31b-it:free", "baidu/ernie-5.5-flash-preview:free"],
+                (m) => String(m.id || "").endsWith(":free")
+              ),
+              await probeProvider(
+                "opencode",
+                "https://opencode.ai/zen/v1",
+                "",
+                ["deepseek-v4.1-flash-free"],
+                (m) => String(m.id || "").includes("free")
+              ),
+              await probeProvider(
+                "kilo",
+                "https://api.kilo.ai/api/gateway",
+                "",
+                ["google/gemma-4-31b-it:free", "baidu/ernie-5.5-flash-preview:free"],
+                (m) => String(m.id || "").endsWith(":free")
+              ),
+            ],
+          };
+          writeFileSync("/tmp/multi-provider-native/report.json", JSON.stringify(report, null, 2));
+          NODE
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-provider-native-qualification
+          path: /tmp/multi-provider-native/
+          retention-days: 14
