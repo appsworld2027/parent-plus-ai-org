@@ -1,0 +1,271 @@
+{
+  "schema": "branch-retention-audit/v1",
+  "repository": "appsworld2027/parent-plus-ai-org",
+  "main": "7f665fd0bdb3ccd77804aef75762697a1652b589",
+  "integration": "86b0ffd3fc7be7152d16021ebdbdfc88c4239854",
+  "originals": [
+    {
+      "branch": "ai/contract-f010-quality-drift",
+      "head": "229d47675217a1f640ef88a41b97c28117988657",
+      "base": "6a6693ab41daaabe4d5138591bf9860c568c7010"
+    },
+    {
+      "branch": "ai/controller-atomic-routing-20261128",
+      "head": "922ffe461572ef1e8cb1db164235c0463581da21",
+      "base": null
+    },
+    {
+      "branch": "ai/frontier-database-evaluator-20261127",
+      "head": "2f29db417e2570fa024271be7ec391d1bf82f46a",
+      "base": null
+    },
+    {
+      "branch": "audit/f010-free-alternative-20261129",
+      "head": "f860343e1a46bfc10b4cbb28278084eb19cd9811",
+      "base": "1738fa8027e094c95aeb944916668588799123fe"
+    },
+    {
+      "branch": "audit/f010-independent-red-probes-20261129",
+      "head": "706e2c0146a1c9d402eea3db04581257ed1b891b",
+      "base": "1738fa8027e094c95aeb944916668588799123fe"
+    },
+    {
+      "branch": "audit/f010-kilo-dev-proof-20261129",
+      "head": "056facd2c24b7d38876795a3e4ffdc7a135296e1",
+      "base": "706e2c0146a1c9d402eea3db04581257ed1b891b"
+    },
+    {
+      "branch": "audit/f010-kilo-native-adapter-20261129",
+      "head": "629987c832e073c2bb8f3330d949411bf642b578",
+      "base": "056facd2c24b7d38876795a3e4ffdc7a135296e1"
+    },
+    {
+      "branch": "audit/f010-maya-20b-qualification-20261128",
+      "head": "d45ce7df872fc05348adbb4c1c5cafff3db2154d",
+      "base": "fbca760558a1afc065241a8d4bef405ee4c221e5"
+    },
+    {
+      "branch": "audit/f010-pilot-20261128",
+      "head": "1738fa8027e094c95aeb944916668588799123fe",
+      "base": "d45ce7df872fc05348adbb4c1c5cafff3db2154d"
+    },
+    {
+      "branch": "audit/gemini-canonical-router-policy-20261128",
+      "head": "5ec936bac742304819c756c9ffc2bf8a052ee02f",
+      "base": null
+    },
+    {
+      "branch": "audit/gemini-founder-sync-20261128",
+      "head": "a7b3530b2f3b0e15b5dd0d9ed04e0c80a070e079",
+      "base": null
+    },
+    {
+      "branch": "audit/gemini-integrated-nonsecurity-20261128",
+      "head": "3871fb5639cb345809e2bd98465ba6a637938a03",
+      "base": null
+    },
+    {
+      "branch": "audit/gemini-portable-contract-20261128",
+      "head": "c62281f8de867a2406396a34e07c45b54259cec1",
+      "base": null
+    },
+    {
+      "branch": "audit/gemini-product-path-20261128",
+      "head": "ece8c6d35cf17f4762679c339191865ae56a076e",
+      "base": null
+    },
+    {
+      "branch": "audit/gemini-programme-recovery-20261129",
+      "head": "83615e69a3574f458119487f93c30e4ada77d499",
+      "base": null
+    },
+    {
+      "branch": "audit/gemini-quality-evidence-20261128",
+      "head": "38840fe415205df790621fc66974983ee6ae2ed1",
+      "base": null
+    },
+    {
+      "branch": "audit/gemini-registry-interoperability-20261128",
+      "head": "fbca760558a1afc065241a8d4bef405ee4c221e5",
+      "base": null
+    },
+    {
+      "branch": "audit/gemini-runtime-policy-alignment",
+      "head": "9e7bdb1d228b5033a6760adf79acbbef84f691d2",
+      "base": null
+    },
+    {
+      "branch": "audit/runtime-completion-20261128",
+      "head": "4d066707e5644c16fa4ea298930921ae8783bffc",
+      "base": null
+    },
+    {
+      "branch": "audit/runtime-merge-verification-20261130",
+      "head": "c5c8c57946ef36b2d8ed4ef2b8dfd2d3f57bdd02",
+      "base": null
+    },
+    {
+      "branch": "feat/frontier-integration-evaluator-20261127",
+      "head": "d0e924aeb66547a808b37dde7f5367b31e1577d3",
+      "base": null
+    },
+    {
+      "branch": "feat/frontier-pilot-isolated-harness-20261127",
+      "head": "e7475ef0537d588ede2d528dc493b39d8ebb1c98",
+      "base": null
+    },
+    {
+      "branch": "feat/frontier-review-evaluator-20261127",
+      "head": "3ed337eacf1ad54b507e9616c3ce674a8db8ca52",
+      "base": null
+    },
+    {
+      "branch": "fix/stage-method-enforcement-20261128",
+      "head": "b7aa9319b6c136a6acf142b0f9c199ffe8c39ab5",
+      "base": null
+    },
+    {
+      "branch": "maintenance/verified-f010-contract-lock-20261129",
+      "head": "974eac5861e5f1b397c1c2bb733d7de87898f95b",
+      "base": null
+    },
+    {
+      "branch": "maintenance/verified-runtime-integration-20261129",
+      "head": "ebaa91ec380a2410aee14cbfc363b20e88700ba4",
+      "base": null
+    },
+    {
+      "branch": "review/course-doc-preflight-20261128",
+      "head": "158e8add79363b3a5ea4ce62efee4ec7cb1fe79e",
+      "base": "cba56a0b7e39d789d457832ea80f762162c123a6"
+    },
+    {
+      "branch": "review/course-pilot-harness-20261127",
+      "head": "cba56a0b7e39d789d457832ea80f762162c123a6",
+      "base": "2fe5be7db975b679c5cbbdbae635c369fd4b3c5b"
+    },
+    {
+      "branch": "review/frontier-admission-20261127",
+      "head": "ccef1b77dc7f9ca8c3ec3e0dc26bb6a59b39074b",
+      "base": "83167caa99d9f5c10d165ec510ea4f066d271b85"
+    },
+    {
+      "branch": "review/frontier-artifact-harness-20261127",
+      "head": "83f44ae6aee980349089d76e6aa6d62721faf610",
+      "base": "554d92dd0b87afac7118377c00010434aaf6a139"
+    },
+    {
+      "branch": "review/frontier-dev-artifact-20261127",
+      "head": "b2f78aeaf3306c7a24528f843e73cf65a69bf9a9",
+      "base": "2d1a0248cd3f5c4f6491f7868c662ce37f1c4c70"
+    },
+    {
+      "branch": "review/frontier-nim-lifecycle-20261128",
+      "head": "3abf3b39813df9478b2add80024788d5f52e1b9b",
+      "base": "b64e9c02622361fbcfc88ffe042239d2ba1b7a43"
+    },
+    {
+      "branch": "review/frontier-quinn-artifact-20261127",
+      "head": "f80ebbc3d7382ae5ebb0627ce7c2e6a19bf82dc2",
+      "base": "1c10b67ef1eeecfc3a05263cef197fa84ba76697"
+    },
+    {
+      "branch": "review/frontier-ravi-artifact-20261127",
+      "head": "3369e1755246d7eb8b0f6e2156d4caf6e0040e54",
+      "base": "d0e924aeb66547a808b37dde7f5367b31e1577d3"
+    },
+    {
+      "branch": "review/frontier-ravi-evaluator-20261127",
+      "head": "0a64f574a1d4a7033d30d6478e3790d3c304b86b",
+      "base": "d0e924aeb66547a808b37dde7f5367b31e1577d3"
+    },
+    {
+      "branch": "review/frontier-rex-artifact-20261127",
+      "head": "093ea4b9ca6735a6db44188519b2b668783dcde0",
+      "base": "4123c492cfe618b75b5f75f75af455bf2cc5f75b"
+    },
+    {
+      "branch": "review/frontier-role-evaluators-20261127",
+      "head": "9615cc466bdd0b1ba416b0a0fda3c921d179a596",
+      "base": "3ed337eacf1ad54b507e9616c3ce674a8db8ca52"
+    },
+    {
+      "branch": "review/frontier-sam-artifact-20261127",
+      "head": "7fa0eb5d446e44401fc57eff322c682f93784744",
+      "base": "3ed337eacf1ad54b507e9616c3ce674a8db8ca52"
+    },
+    {
+      "branch": "review/frontier-tara-artifact-20261127",
+      "head": "fc2bbba627fb634717fdb85986b9932e278a30df",
+      "base": "2f29db417e2570fa024271be7ec391d1bf82f46a"
+    },
+    {
+      "branch": "review/frontier-tara-nim-20261127",
+      "head": "5d4861976ddda2ecfa327e87202d24143a6d297a",
+      "base": "fc2bbba627fb634717fdb85986b9932e278a30df"
+    },
+    {
+      "branch": "review/integrated-qualification-20261128",
+      "head": "8301d3e7ecb507764acb0225df349506aaa8e7ef",
+      "base": "2f29db417e2570fa024271be7ec391d1bf82f46a"
+    },
+    {
+      "branch": "review/nim-alternate-review-20261128",
+      "head": "87815da83f8be750fe483c0dc6b6619996d3c17b",
+      "base": "de58e2a82907a3fbfa8f0dfc174857ea789768fc"
+    },
+    {
+      "branch": "review/nim-glm-exact-review-20261128",
+      "head": "dc2103aaca5d9e1fd22239f8fe835106338ebaed",
+      "base": "87815da83f8be750fe483c0dc6b6619996d3c17b"
+    },
+    {
+      "branch": "review/nim-hybrid-planning-20261128",
+      "head": "2de0edf5503d020096c109afb751032c247dead0",
+      "base": "da5d190603974f9335647750dc58a48bbdcee32c"
+    },
+    {
+      "branch": "review/nim-minimax-review-20261128",
+      "head": "de58e2a82907a3fbfa8f0dfc174857ea789768fc",
+      "base": "c8bdb260dbf3ee3fa09614de0f27f4651ed8434b"
+    },
+    {
+      "branch": "review/nim-per-file-20261128",
+      "head": "da5d190603974f9335647750dc58a48bbdcee32c",
+      "base": "415aff1a02cfd602415921ce5fa80c2e4b5c903e"
+    },
+    {
+      "branch": "review/nim-role-screens-20261128",
+      "head": "415aff1a02cfd602415921ce5fa80c2e4b5c903e",
+      "base": "8301d3e7ecb507764acb0225df349506aaa8e7ef"
+    },
+    {
+      "branch": "review/nim-ultra-exact-review-20261128",
+      "head": "c8bdb260dbf3ee3fa09614de0f27f4651ed8434b",
+      "base": "03398e98b312077328b40ac3b355cac208b05654"
+    },
+    {
+      "branch": "review/nim-ultra-mistral-20261128",
+      "head": "03398e98b312077328b40ac3b355cac208b05654",
+      "base": "2de0edf5503d020096c109afb751032c247dead0"
+    },
+    {
+      "branch": "review/openrouter-free-exact-review-20261128",
+      "head": "54d81f24262bff24b0c9c58c3a3a2092f1ebfdf9",
+      "base": "dc2103aaca5d9e1fd22239f8fe835106338ebaed"
+    }
+  ],
+  "mirror": {
+    "repository": "amverse-group/parent-plus-ai-org",
+    "matchedRefs": 56,
+    "githubRefs": 56,
+    "openMergeRequests": 0,
+    "propagatesDeletes": true,
+    "observedAt": "2026-11-30"
+  },
+  "policy": {
+    "deleteAllowed": false,
+    "mergeMainAllowed": false,
+    "providerCallsAllowed": false
+  }
+}
