@@ -1,0 +1,1637 @@
+{
+  "schema": "ai-org/source-reconciliation/v1",
+  "snapshot": {
+    "main": "7f665fd0bdb3ccd77804aef75762697a1652b589",
+    "integration": "7d8de8feee50c5bcb30926da9684edae337309a9",
+    "treeCount": 78
+  },
+  "branchCount": 60,
+  "sourceBranchCount": 56,
+  "branches": [
+    {
+      "name": "Delete/ai/controller-atomic-routing-20261128",
+      "sourceName": "ai/controller-atomic-routing-20261128",
+      "head": "922ffe461572ef1e8cb1db164235c0463581da21",
+      "base": "922ffe461572ef1e8cb1db164235c0463581da21",
+      "kind": "source",
+      "previousHead": "922ffe461572ef1e8cb1db164235c0463581da21",
+      "mainAncestor": true,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 10,
+      "treeDiffIntegration": 278
+    },
+    {
+      "name": "Delete/ai/frontier-database-evaluator-20261127",
+      "sourceName": "ai/frontier-database-evaluator-20261127",
+      "head": "2f29db417e2570fa024271be7ec391d1bf82f46a",
+      "base": "2f29db417e2570fa024271be7ec391d1bf82f46a",
+      "kind": "source",
+      "previousHead": "2f29db417e2570fa024271be7ec391d1bf82f46a",
+      "mainAncestor": true,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 63,
+      "treeDiffIntegration": 311
+    },
+    {
+      "name": "ai/contract-f010-quality-drift",
+      "sourceName": "ai/contract-f010-quality-drift",
+      "head": "229d47675217a1f640ef88a41b97c28117988657",
+      "base": "6a6693ab41daaabe4d5138591bf9860c568c7010",
+      "kind": "source",
+      "previousHead": "229d47675217a1f640ef88a41b97c28117988657",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 61,
+      "treeDiffIntegration": 313
+    },
+    {
+      "name": "archive/retain-ai-org-source-20261130",
+      "sourceName": "archive/retain-ai-org-source-20261130",
+      "head": "6cd8ae92da8b9820d67a0dc1250fe86d8096c78e",
+      "base": "7f665fd0bdb3ccd77804aef75762697a1652b589",
+      "kind": "retained-ref",
+      "previousHead": null,
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 71,
+        "ABSENT": 182,
+        "DELETE_NOT_CARRIED": 19,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 249,
+        "EVOLVED": 4,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 19
+      },
+      "treeDiffMain": 272,
+      "treeDiffIntegration": 4
+    },
+    {
+      "name": "audit/f010-free-alternative-20261129",
+      "sourceName": "audit/f010-free-alternative-20261129",
+      "head": "f860343e1a46bfc10b4cbb28278084eb19cd9811",
+      "base": "1738fa8027e094c95aeb944916668588799123fe",
+      "kind": "source",
+      "previousHead": "f860343e1a46bfc10b4cbb28278084eb19cd9811",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 124,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 124,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 200,
+      "treeDiffIntegration": 422
+    },
+    {
+      "name": "audit/f010-independent-red-probes-20261129",
+      "sourceName": "audit/f010-independent-red-probes-20261129",
+      "head": "706e2c0146a1c9d402eea3db04581257ed1b891b",
+      "base": "1738fa8027e094c95aeb944916668588799123fe",
+      "kind": "source",
+      "previousHead": "706e2c0146a1c9d402eea3db04581257ed1b891b",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 77,
+      "treeDiffIntegration": 298
+    },
+    {
+      "name": "audit/f010-kilo-dev-proof-20261129",
+      "sourceName": "audit/f010-kilo-dev-proof-20261129",
+      "head": "056facd2c24b7d38876795a3e4ffdc7a135296e1",
+      "base": "706e2c0146a1c9d402eea3db04581257ed1b891b",
+      "kind": "source",
+      "previousHead": "056facd2c24b7d38876795a3e4ffdc7a135296e1",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 2,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 2,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 77,
+      "treeDiffIntegration": 298
+    },
+    {
+      "name": "audit/f010-kilo-native-adapter-20261129",
+      "sourceName": "audit/f010-kilo-native-adapter-20261129",
+      "head": "629987c832e073c2bb8f3330d949411bf642b578",
+      "base": "056facd2c24b7d38876795a3e4ffdc7a135296e1",
+      "kind": "source",
+      "previousHead": "629987c832e073c2bb8f3330d949411bf642b578",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 2,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 1,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 77,
+      "treeDiffIntegration": 298
+    },
+    {
+      "name": "audit/f010-maya-20b-qualification-20261128",
+      "sourceName": "audit/f010-maya-20b-qualification-20261128",
+      "head": "d45ce7df872fc05348adbb4c1c5cafff3db2154d",
+      "base": "fbca760558a1afc065241a8d4bef405ee4c221e5",
+      "kind": "source",
+      "previousHead": "d45ce7df872fc05348adbb4c1c5cafff3db2154d",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 9,
+        "ABSENT": 3,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 3,
+        "EVOLVED": 8,
+        "ABSENT": 1,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 71,
+      "treeDiffIntegration": 295
+    },
+    {
+      "name": "audit/f010-pilot-20261128",
+      "sourceName": "audit/f010-pilot-20261128",
+      "head": "1738fa8027e094c95aeb944916668588799123fe",
+      "base": "d45ce7df872fc05348adbb4c1c5cafff3db2154d",
+      "kind": "source",
+      "previousHead": "1738fa8027e094c95aeb944916668588799123fe",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 6,
+        "ABSENT": 5,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 8,
+        "ABSENT": 3,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 76,
+      "treeDiffIntegration": 298
+    },
+    {
+      "name": "audit/gemini-canonical-router-policy-20261128",
+      "sourceName": "audit/gemini-canonical-router-policy-20261128",
+      "head": "5ec936bac742304819c756c9ffc2bf8a052ee02f",
+      "base": "a8f40771bccde8ba0db307e3b9ad94453f0b7411",
+      "kind": "source",
+      "previousHead": "5ec936bac742304819c756c9ffc2bf8a052ee02f",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 2,
+        "EVOLVED": 14,
+        "ABSENT": 8,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 10,
+        "EVOLVED": 14,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 67,
+      "treeDiffIntegration": 295
+    },
+    {
+      "name": "audit/gemini-founder-sync-20261128",
+      "sourceName": "audit/gemini-founder-sync-20261128",
+      "head": "a7b3530b2f3b0e15b5dd0d9ed04e0c80a070e079",
+      "base": "6a6693ab41daaabe4d5138591bf9860c568c7010",
+      "kind": "source",
+      "previousHead": "a7b3530b2f3b0e15b5dd0d9ed04e0c80a070e079",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 2,
+        "ABSENT": 1,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 1,
+        "EVOLVED": 2,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 60,
+      "treeDiffIntegration": 309
+    },
+    {
+      "name": "audit/gemini-integrated-nonsecurity-20261128",
+      "sourceName": "audit/gemini-integrated-nonsecurity-20261128",
+      "head": "3871fb5639cb345809e2bd98465ba6a637938a03",
+      "base": "a8f40771bccde8ba0db307e3b9ad94453f0b7411",
+      "kind": "source",
+      "previousHead": "3871fb5639cb345809e2bd98465ba6a637938a03",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 2,
+        "EVOLVED": 8,
+        "ABSENT": 4,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 3,
+        "EVOLVED": 11,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 57,
+      "treeDiffIntegration": 302
+    },
+    {
+      "name": "audit/gemini-portable-contract-20261128",
+      "sourceName": "audit/gemini-portable-contract-20261128",
+      "head": "c62281f8de867a2406396a34e07c45b54259cec1",
+      "base": "c62281f8de867a2406396a34e07c45b54259cec1",
+      "kind": "source",
+      "previousHead": "c62281f8de867a2406396a34e07c45b54259cec1",
+      "mainAncestor": true,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 20,
+      "treeDiffIntegration": 283
+    },
+    {
+      "name": "audit/gemini-product-path-20261128",
+      "sourceName": "audit/gemini-product-path-20261128",
+      "head": "ece8c6d35cf17f4762679c339191865ae56a076e",
+      "base": "a8f40771bccde8ba0db307e3b9ad94453f0b7411",
+      "kind": "source",
+      "previousHead": "ece8c6d35cf17f4762679c339191865ae56a076e",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 2,
+        "EVOLVED": 11,
+        "ABSENT": 6,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 5,
+        "EVOLVED": 14,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 62,
+      "treeDiffIntegration": 300
+    },
+    {
+      "name": "audit/gemini-programme-recovery-20261129",
+      "sourceName": "audit/gemini-programme-recovery-20261129",
+      "head": "83615e69a3574f458119487f93c30e4ada77d499",
+      "base": "6a6693ab41daaabe4d5138591bf9860c568c7010",
+      "kind": "source",
+      "previousHead": "83615e69a3574f458119487f93c30e4ada77d499",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 4,
+        "ABSENT": 1,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 4,
+        "ABSENT": 1,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 63,
+      "treeDiffIntegration": 311
+    },
+    {
+      "name": "audit/gemini-quality-evidence-20261128",
+      "sourceName": "audit/gemini-quality-evidence-20261128",
+      "head": "38840fe415205df790621fc66974983ee6ae2ed1",
+      "base": "38840fe415205df790621fc66974983ee6ae2ed1",
+      "kind": "source",
+      "previousHead": "38840fe415205df790621fc66974983ee6ae2ed1",
+      "mainAncestor": true,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 13,
+      "treeDiffIntegration": 278
+    },
+    {
+      "name": "audit/gemini-registry-interoperability-20261128",
+      "sourceName": "audit/gemini-registry-interoperability-20261128",
+      "head": "fbca760558a1afc065241a8d4bef405ee4c221e5",
+      "base": "a8f40771bccde8ba0db307e3b9ad94453f0b7411",
+      "kind": "source",
+      "previousHead": "fbca760558a1afc065241a8d4bef405ee4c221e5",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 2,
+        "EVOLVED": 13,
+        "ABSENT": 7,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 8,
+        "EVOLVED": 14,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 65,
+      "treeDiffIntegration": 297
+    },
+    {
+      "name": "audit/gemini-runtime-policy-alignment",
+      "sourceName": "audit/gemini-runtime-policy-alignment",
+      "head": "9e7bdb1d228b5033a6760adf79acbbef84f691d2",
+      "base": "6a6693ab41daaabe4d5138591bf9860c568c7010",
+      "kind": "source",
+      "previousHead": "9e7bdb1d228b5033a6760adf79acbbef84f691d2",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 6,
+        "ABSENT": 2,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 8,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 63,
+      "treeDiffIntegration": 310
+    },
+    {
+      "name": "audit/runtime-completion-20261128",
+      "sourceName": "audit/runtime-completion-20261128",
+      "head": "4d066707e5644c16fa4ea298930921ae8783bffc",
+      "base": "6a6693ab41daaabe4d5138591bf9860c568c7010",
+      "kind": "source",
+      "previousHead": "4d066707e5644c16fa4ea298930921ae8783bffc",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 8,
+        "ABSENT": 2,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 2,
+        "EVOLVED": 8,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 64,
+      "treeDiffIntegration": 308
+    },
+    {
+      "name": "audit/runtime-merge-verification-20261130",
+      "sourceName": "audit/runtime-merge-verification-20261130",
+      "head": "c5c8c57946ef36b2d8ed4ef2b8dfd2d3f57bdd02",
+      "base": "251c267424b959ddd4bcd8f57a965b2e4bb19adc",
+      "kind": "source",
+      "previousHead": "c5c8c57946ef36b2d8ed4ef2b8dfd2d3f57bdd02",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 25,
+        "ABSENT": 16,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 26,
+        "EVOLVED": 14,
+        "ABSENT": 1,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 51,
+      "treeDiffIntegration": 253
+    },
+    {
+      "name": "feat/frontier-execution-preflight-20261130",
+      "sourceName": "feat/frontier-execution-preflight-20261130",
+      "head": "58877dc078012772c4271b628327bd1f7a876af3",
+      "base": "18be6a4555177d971332c8acfdbb49785c4e2e6b",
+      "kind": "source",
+      "previousHead": "58877dc078012772c4271b628327bd1f7a876af3",
+      "mainAncestor": false,
+      "sourcePR": 195,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 3,
+        "ABSENT": 4,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 5,
+        "EVOLVED": 2,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 179,
+      "treeDiffIntegration": 101
+    },
+    {
+      "name": "feat/frontier-fcc-offline-probe-20261130",
+      "sourceName": "feat/frontier-fcc-offline-probe-20261130",
+      "head": "42557c7c288ceedca5df96ceb9fda57d11f7547c",
+      "base": "37a32764a0ba3ea8b85b502ede328ba4fac67e12",
+      "kind": "source",
+      "previousHead": "42557c7c288ceedca5df96ceb9fda57d11f7547c",
+      "mainAncestor": false,
+      "sourcePR": 201,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 3,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 3,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 268,
+      "treeDiffIntegration": 11
+    },
+    {
+      "name": "feat/frontier-fcc-offline-stream-contract-20261130",
+      "sourceName": "feat/frontier-fcc-offline-stream-contract-20261130",
+      "head": "7ee376d17153620aa32aef27826587b0cf38849b",
+      "base": "63a20f799eda663f30749807c5ae2af5a4bd3dea",
+      "kind": "source",
+      "previousHead": "7ee376d17153620aa32aef27826587b0cf38849b",
+      "mainAncestor": false,
+      "sourcePR": 203,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 4,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 4,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 268,
+      "treeDiffIntegration": 7
+    },
+    {
+      "name": "feat/frontier-frozen-plan-producer-20261130",
+      "sourceName": "feat/frontier-frozen-plan-producer-20261130",
+      "head": "fb84f5d9719dd3f191fb9fe4877e7b311b8e01e2",
+      "base": "251c267424b959ddd4bcd8f57a965b2e4bb19adc",
+      "kind": "source",
+      "previousHead": "fb84f5d9719dd3f191fb9fe4877e7b311b8e01e2",
+      "mainAncestor": false,
+      "sourcePR": 190,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 10,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 6,
+        "EVOLVED": 4,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 0,
+      "treeDiffIntegration": 272
+    },
+    {
+      "name": "feat/frontier-integration-evaluator-20261127",
+      "sourceName": "feat/frontier-integration-evaluator-20261127",
+      "head": "d0e924aeb66547a808b37dde7f5367b31e1577d3",
+      "base": "d0e924aeb66547a808b37dde7f5367b31e1577d3",
+      "kind": "source",
+      "previousHead": "d0e924aeb66547a808b37dde7f5367b31e1577d3",
+      "mainAncestor": true,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 68,
+      "treeDiffIntegration": 316
+    },
+    {
+      "name": "feat/frontier-observed-execution-20261130",
+      "sourceName": "feat/frontier-observed-execution-20261130",
+      "head": "d6b43e59741487e7a06b80c3c5657dba11402da8",
+      "base": "2b4338c02c77fbed6a217da24971778f1d4d3517",
+      "kind": "source",
+      "previousHead": "d6b43e59741487e7a06b80c3c5657dba11402da8",
+      "mainAncestor": false,
+      "sourcePR": 200,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 3,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 4,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 265,
+      "treeDiffIntegration": 14
+    },
+    {
+      "name": "feat/frontier-pilot-isolated-harness-20261127",
+      "sourceName": "feat/frontier-pilot-isolated-harness-20261127",
+      "head": "e7475ef0537d588ede2d528dc493b39d8ebb1c98",
+      "base": "e4a1a9df2b411d6eea22c3ceda53cf4c43af02b0",
+      "kind": "source",
+      "previousHead": "e7475ef0537d588ede2d528dc493b39d8ebb1c98",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 8,
+        "ABSENT": 18,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 21,
+        "EVOLVED": 5,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 48,
+      "treeDiffIntegration": 263
+    },
+    {
+      "name": "feat/frontier-review-evaluator-20261127",
+      "sourceName": "feat/frontier-review-evaluator-20261127",
+      "head": "3ed337eacf1ad54b507e9616c3ce674a8db8ca52",
+      "base": "3ed337eacf1ad54b507e9616c3ce674a8db8ca52",
+      "kind": "source",
+      "previousHead": "3ed337eacf1ad54b507e9616c3ce674a8db8ca52",
+      "mainAncestor": true,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 68,
+      "treeDiffIntegration": 316
+    },
+    {
+      "name": "fix/frontier-quinn-qa-evaluator-20261130",
+      "sourceName": "fix/frontier-quinn-qa-evaluator-20261130",
+      "head": "e377cf51bc2c61674424b45d55bd29847af635a1",
+      "base": "2f950240834c28aebca8bff5b6778a69a1f8a304",
+      "kind": "source",
+      "previousHead": "e377cf51bc2c61674424b45d55bd29847af635a1",
+      "mainAncestor": false,
+      "sourcePR": 189,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 6,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 6,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 163,
+      "treeDiffIntegration": 129
+    },
+    {
+      "name": "fix/stage-method-enforcement-20261128",
+      "sourceName": "fix/stage-method-enforcement-20261128",
+      "head": "b7aa9319b6c136a6acf142b0f9c199ffe8c39ab5",
+      "base": "6a6693ab41daaabe4d5138591bf9860c568c7010",
+      "kind": "source",
+      "previousHead": "b7aa9319b6c136a6acf142b0f9c199ffe8c39ab5",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 4,
+        "ABSENT": 5,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 5,
+        "EVOLVED": 4,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 66,
+      "treeDiffIntegration": 305
+    },
+    {
+      "name": "integration/all-branches-20261130",
+      "sourceName": "integration/all-branches-20261130",
+      "head": "7d8de8feee50c5bcb30926da9684edae337309a9",
+      "base": "7f665fd0bdb3ccd77804aef75762697a1652b589",
+      "kind": "retained-ref",
+      "previousHead": null,
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [
+        188
+      ],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 71,
+        "ABSENT": 182,
+        "DELETE_NOT_CARRIED": 19,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 253,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 19
+      },
+      "treeDiffMain": 272,
+      "treeDiffIntegration": 0
+    },
+    {
+      "name": "integration/c2-actual-source-20261130",
+      "sourceName": "integration/c2-actual-source-20261130",
+      "head": "be140f5b965e707f1214fdb4ca380522f271398b",
+      "base": "37a32764a0ba3ea8b85b502ede328ba4fac67e12",
+      "kind": "retained-ref",
+      "previousHead": null,
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 3,
+        "ABSENT": 4,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 7,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 269,
+      "treeDiffIntegration": 7
+    },
+    {
+      "name": "main",
+      "sourceName": "main",
+      "head": "7f665fd0bdb3ccd77804aef75762697a1652b589",
+      "base": "7f665fd0bdb3ccd77804aef75762697a1652b589",
+      "kind": "retained-ref",
+      "previousHead": null,
+      "mainAncestor": true,
+      "sourcePR": null,
+      "openPRs": [
+        188
+      ],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 0,
+      "treeDiffIntegration": 272
+    },
+    {
+      "name": "maintenance/verified-f010-contract-lock-20261129",
+      "sourceName": "maintenance/verified-f010-contract-lock-20261129",
+      "head": "974eac5861e5f1b397c1c2bb733d7de87898f95b",
+      "base": "b5927880ee07fe619bf61f8dbb68945eaecbb404",
+      "kind": "source",
+      "previousHead": "974eac5861e5f1b397c1c2bb733d7de87898f95b",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 7,
+        "EVOLVED": 23,
+        "ABSENT": 16,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 26,
+        "EVOLVED": 19,
+        "ABSENT": 1,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 65,
+      "treeDiffIntegration": 269
+    },
+    {
+      "name": "maintenance/verified-runtime-integration-20261129",
+      "sourceName": "maintenance/verified-runtime-integration-20261129",
+      "head": "ebaa91ec380a2410aee14cbfc363b20e88700ba4",
+      "base": "251c267424b959ddd4bcd8f57a965b2e4bb19adc",
+      "kind": "source",
+      "previousHead": "ebaa91ec380a2410aee14cbfc363b20e88700ba4",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 25,
+        "ABSENT": 16,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 25,
+        "EVOLVED": 15,
+        "ABSENT": 1,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 51,
+      "treeDiffIntegration": 254
+    },
+    {
+      "name": "review/course-doc-preflight-20261128",
+      "sourceName": "review/course-doc-preflight-20261128",
+      "head": "158e8add79363b3a5ea4ce62efee4ec7cb1fe79e",
+      "base": "cba56a0b7e39d789d457832ea80f762162c123a6",
+      "kind": "source",
+      "previousHead": "158e8add79363b3a5ea4ce62efee4ec7cb1fe79e",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 1,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 1,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 173,
+      "treeDiffIntegration": 378
+    },
+    {
+      "name": "review/course-pilot-harness-20261127",
+      "sourceName": "review/course-pilot-harness-20261127",
+      "head": "cba56a0b7e39d789d457832ea80f762162c123a6",
+      "base": "2fe5be7db975b679c5cbbdbae635c369fd4b3c5b",
+      "kind": "source",
+      "previousHead": "cba56a0b7e39d789d457832ea80f762162c123a6",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 4,
+        "ABSENT": 84,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 10,
+        "EVOLVED": 7,
+        "ABSENT": 71,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 172,
+      "treeDiffIntegration": 377
+    },
+    {
+      "name": "review/frontier-admission-20261127",
+      "sourceName": "review/frontier-admission-20261127",
+      "head": "ccef1b77dc7f9ca8c3ec3e0dc26bb6a59b39074b",
+      "base": "83167caa99d9f5c10d165ec510ea4f066d271b85",
+      "kind": "source",
+      "previousHead": "ccef1b77dc7f9ca8c3ec3e0dc26bb6a59b39074b",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 77,
+      "treeDiffIntegration": 324
+    },
+    {
+      "name": "review/frontier-artifact-harness-20261127",
+      "sourceName": "review/frontier-artifact-harness-20261127",
+      "head": "83f44ae6aee980349089d76e6aa6d62721faf610",
+      "base": "554d92dd0b87afac7118377c00010434aaf6a139",
+      "kind": "source",
+      "previousHead": "83f44ae6aee980349089d76e6aa6d62721faf610",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 73,
+      "treeDiffIntegration": 321
+    },
+    {
+      "name": "review/frontier-dev-artifact-20261127",
+      "sourceName": "review/frontier-dev-artifact-20261127",
+      "head": "b2f78aeaf3306c7a24528f843e73cf65a69bf9a9",
+      "base": "2d1a0248cd3f5c4f6491f7868c662ce37f1c4c70",
+      "kind": "source",
+      "previousHead": "b2f78aeaf3306c7a24528f843e73cf65a69bf9a9",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 74,
+      "treeDiffIntegration": 321
+    },
+    {
+      "name": "review/frontier-nim-lifecycle-20261128",
+      "sourceName": "review/frontier-nim-lifecycle-20261128",
+      "head": "3abf3b39813df9478b2add80024788d5f52e1b9b",
+      "base": "b64e9c02622361fbcfc88ffe042239d2ba1b7a43",
+      "kind": "source",
+      "previousHead": "3abf3b39813df9478b2add80024788d5f52e1b9b",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 12,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 4,
+        "EVOLVED": 4,
+        "ABSENT": 4,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 78,
+      "treeDiffIntegration": 314
+    },
+    {
+      "name": "review/frontier-quinn-artifact-20261127",
+      "sourceName": "review/frontier-quinn-artifact-20261127",
+      "head": "f80ebbc3d7382ae5ebb0627ce7c2e6a19bf82dc2",
+      "base": "1c10b67ef1eeecfc3a05263cef197fa84ba76697",
+      "kind": "source",
+      "previousHead": "f80ebbc3d7382ae5ebb0627ce7c2e6a19bf82dc2",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 74,
+      "treeDiffIntegration": 321
+    },
+    {
+      "name": "review/frontier-ravi-artifact-20261127",
+      "sourceName": "review/frontier-ravi-artifact-20261127",
+      "head": "3369e1755246d7eb8b0f6e2156d4caf6e0040e54",
+      "base": "d0e924aeb66547a808b37dde7f5367b31e1577d3",
+      "kind": "source",
+      "previousHead": "3369e1755246d7eb8b0f6e2156d4caf6e0040e54",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 69,
+      "treeDiffIntegration": 317
+    },
+    {
+      "name": "review/frontier-ravi-evaluator-20261127",
+      "sourceName": "review/frontier-ravi-evaluator-20261127",
+      "head": "0a64f574a1d4a7033d30d6478e3790d3c304b86b",
+      "base": "d0e924aeb66547a808b37dde7f5367b31e1577d3",
+      "kind": "source",
+      "previousHead": "0a64f574a1d4a7033d30d6478e3790d3c304b86b",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 69,
+      "treeDiffIntegration": 317
+    },
+    {
+      "name": "review/frontier-rex-artifact-20261127",
+      "sourceName": "review/frontier-rex-artifact-20261127",
+      "head": "093ea4b9ca6735a6db44188519b2b668783dcde0",
+      "base": "4123c492cfe618b75b5f75f75af455bf2cc5f75b",
+      "kind": "source",
+      "previousHead": "093ea4b9ca6735a6db44188519b2b668783dcde0",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 71,
+      "treeDiffIntegration": 319
+    },
+    {
+      "name": "review/frontier-role-evaluators-20261127",
+      "sourceName": "review/frontier-role-evaluators-20261127",
+      "head": "9615cc466bdd0b1ba416b0a0fda3c921d179a596",
+      "base": "3ed337eacf1ad54b507e9616c3ce674a8db8ca52",
+      "kind": "source",
+      "previousHead": "9615cc466bdd0b1ba416b0a0fda3c921d179a596",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 69,
+      "treeDiffIntegration": 317
+    },
+    {
+      "name": "review/frontier-sam-artifact-20261127",
+      "sourceName": "review/frontier-sam-artifact-20261127",
+      "head": "7fa0eb5d446e44401fc57eff322c682f93784744",
+      "base": "3ed337eacf1ad54b507e9616c3ce674a8db8ca52",
+      "kind": "source",
+      "previousHead": "7fa0eb5d446e44401fc57eff322c682f93784744",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 69,
+      "treeDiffIntegration": 317
+    },
+    {
+      "name": "review/frontier-tara-artifact-20261127",
+      "sourceName": "review/frontier-tara-artifact-20261127",
+      "head": "fc2bbba627fb634717fdb85986b9932e278a30df",
+      "base": "2f29db417e2570fa024271be7ec391d1bf82f46a",
+      "kind": "source",
+      "previousHead": "fc2bbba627fb634717fdb85986b9932e278a30df",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 64,
+      "treeDiffIntegration": 312
+    },
+    {
+      "name": "review/frontier-tara-nim-20261127",
+      "sourceName": "review/frontier-tara-nim-20261127",
+      "head": "5d4861976ddda2ecfa327e87202d24143a6d297a",
+      "base": "fc2bbba627fb634717fdb85986b9932e278a30df",
+      "kind": "source",
+      "previousHead": "5d4861976ddda2ecfa327e87202d24143a6d297a",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 1,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 64,
+      "treeDiffIntegration": 312
+    },
+    {
+      "name": "review/integrated-qualification-20261128",
+      "sourceName": "review/integrated-qualification-20261128",
+      "head": "8301d3e7ecb507764acb0225df349506aaa8e7ef",
+      "base": "2f29db417e2570fa024271be7ec391d1bf82f46a",
+      "kind": "source",
+      "previousHead": "8301d3e7ecb507764acb0225df349506aaa8e7ef",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 19,
+        "EVOLVED": 5,
+        "ABSENT": 0,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 13,
+        "EVOLVED": 10,
+        "ABSENT": 1,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 44,
+      "treeDiffIntegration": 299
+    },
+    {
+      "name": "review/nim-alternate-review-20261128",
+      "sourceName": "review/nim-alternate-review-20261128",
+      "head": "87815da83f8be750fe483c0dc6b6619996d3c17b",
+      "base": "de58e2a82907a3fbfa8f0dfc174857ea789768fc",
+      "kind": "source",
+      "previousHead": "87815da83f8be750fe483c0dc6b6619996d3c17b",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 5,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 2,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 76,
+      "treeDiffIntegration": 319
+    },
+    {
+      "name": "review/nim-glm-exact-review-20261128",
+      "sourceName": "review/nim-glm-exact-review-20261128",
+      "head": "dc2103aaca5d9e1fd22239f8fe835106338ebaed",
+      "base": "87815da83f8be750fe483c0dc6b6619996d3c17b",
+      "kind": "source",
+      "previousHead": "dc2103aaca5d9e1fd22239f8fe835106338ebaed",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 4,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 2,
+        "EVOLVED": 0,
+        "ABSENT": 2,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 80,
+      "treeDiffIntegration": 319
+    },
+    {
+      "name": "review/nim-hybrid-planning-20261128",
+      "sourceName": "review/nim-hybrid-planning-20261128",
+      "head": "2de0edf5503d020096c109afb751032c247dead0",
+      "base": "da5d190603974f9335647750dc58a48bbdcee32c",
+      "kind": "source",
+      "previousHead": "2de0edf5503d020096c109afb751032c247dead0",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 5,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 2,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 62,
+      "treeDiffIntegration": 309
+    },
+    {
+      "name": "review/nim-minimax-review-20261128",
+      "sourceName": "review/nim-minimax-review-20261128",
+      "head": "de58e2a82907a3fbfa8f0dfc174857ea789768fc",
+      "base": "c8bdb260dbf3ee3fa09614de0f27f4651ed8434b",
+      "kind": "source",
+      "previousHead": "de58e2a82907a3fbfa8f0dfc174857ea789768fc",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 71,
+      "treeDiffIntegration": 318
+    },
+    {
+      "name": "review/nim-per-file-20261128",
+      "sourceName": "review/nim-per-file-20261128",
+      "head": "da5d190603974f9335647750dc58a48bbdcee32c",
+      "base": "415aff1a02cfd602415921ce5fa80c2e4b5c903e",
+      "kind": "source",
+      "previousHead": "da5d190603974f9335647750dc58a48bbdcee32c",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 6,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 2,
+        "EVOLVED": 0,
+        "ABSENT": 4,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 57,
+      "treeDiffIntegration": 308
+    },
+    {
+      "name": "review/nim-role-screens-20261128",
+      "sourceName": "review/nim-role-screens-20261128",
+      "head": "415aff1a02cfd602415921ce5fa80c2e4b5c903e",
+      "base": "8301d3e7ecb507764acb0225df349506aaa8e7ef",
+      "kind": "source",
+      "previousHead": "415aff1a02cfd602415921ce5fa80c2e4b5c903e",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 5,
+        "ABSENT": 2,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 5,
+        "ABSENT": 2,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 51,
+      "treeDiffIntegration": 306
+    },
+    {
+      "name": "review/nim-ultra-exact-review-20261128",
+      "sourceName": "review/nim-ultra-exact-review-20261128",
+      "head": "c8bdb260dbf3ee3fa09614de0f27f4651ed8434b",
+      "base": "03398e98b312077328b40ac3b355cac208b05654",
+      "kind": "source",
+      "previousHead": "c8bdb260dbf3ee3fa09614de0f27f4651ed8434b",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 68,
+      "treeDiffIntegration": 315
+    },
+    {
+      "name": "review/nim-ultra-mistral-20261128",
+      "sourceName": "review/nim-ultra-mistral-20261128",
+      "head": "03398e98b312077328b40ac3b355cac208b05654",
+      "base": "2de0edf5503d020096c109afb751032c247dead0",
+      "kind": "source",
+      "previousHead": "03398e98b312077328b40ac3b355cac208b05654",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 3,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 65,
+      "treeDiffIntegration": 312
+    },
+    {
+      "name": "review/openrouter-free-exact-review-20261128",
+      "sourceName": "review/openrouter-free-exact-review-20261128",
+      "head": "54d81f24262bff24b0c9c58c3a3a2092f1ebfdf9",
+      "base": "dc2103aaca5d9e1fd22239f8fe835106338ebaed",
+      "kind": "source",
+      "previousHead": "54d81f24262bff24b0c9c58c3a3a2092f1ebfdf9",
+      "mainAncestor": false,
+      "sourcePR": null,
+      "openPRs": [],
+      "mainCounts": {
+        "EXACT": 0,
+        "EVOLVED": 0,
+        "ABSENT": 834,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "candidateCounts": {
+        "EXACT": 36,
+        "EVOLVED": 3,
+        "ABSENT": 795,
+        "DELETE_NOT_CARRIED": 0,
+        "DELETED": 0
+      },
+      "treeDiffMain": 914,
+      "treeDiffIntegration": 1078
+    }
+  ],
+  "caveat": "Historical branch delta uses actual recorded fork/merge base; exact path hashes, not automatic semantic equivalence. Main ancestor status refreshed with hosted Git."
+}
