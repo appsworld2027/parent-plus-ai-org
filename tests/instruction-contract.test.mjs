@@ -127,7 +127,10 @@ test("autonomy rule keeps its escalation limits; role tiers set effort while sub
   assert.match(agents, /irreversible, destructive or privacy\/security risk/);
   const registry = JSON.parse(read("orchestration/agent-registry.json")).agents;
   assert.equal(registry.length, 11);
-  const model = (slug) => read(`.claude/agents/${slug}.md`).match(/^model: (\\w+)\\neffort: (\\w+)$/m).slice(1);
+  const model = (slug) => {
+    const roleCard = read(`.claude/agents/${slug}.md`);
+    return [roleCard.match(/^model: ([a-z]+)$/m)?.[1], roleCard.match(/^effort: ([a-z]+)$/m)?.[1]];
+  };
   assert.deepEqual(model("arjun-cpto"), ["inherit", "high"]);
   assert.deepEqual(model("dev-coder"), ["inherit", "medium"]);
   assert.deepEqual(model("kiran-pjm-a"), ["inherit", "low"]);
