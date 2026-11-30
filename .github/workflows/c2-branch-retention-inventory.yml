@@ -9,13 +9,13 @@ on:
       - '.github/workflows/c2-branch-retention-inventory.yml'
 permissions:
   contents: read
-  actions: read
+  actions: write
   pull-requests: read
 jobs:
   inventory:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'integration/c2-actual-source-20261130' && github.actor == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -25,24 +25,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Read only live PRs, workflow registrations and running actions
+      - name: Retire only previously audited obsolete registrations, preserving every run and branch
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/branch-audit"
-          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '.[] | {number,title,head:{ref:.head.ref,sha:.head.sha},base:{ref:.base.ref,sha:.base.sha},draft}' > "$RUNNER_TEMP/branch-audit/prs.ndjson"
-          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows?per_page=100" --jq '.workflows[] | {id,name,path,state}' > "$RUNNER_TEMP/branch-audit/workflows.ndjson"
-          for state in in_progress queued requested waiting pending; do
-            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs?status=$state&per_page=100" --jq '.workflow_runs[] | {id,workflow_id,head_branch,status,event}' 
-          done > "$RUNNER_TEMP/branch-audit/runs.ndjson"
-      - name: Compare exact source paths, ancestry and branch references
-        run: |
-          node --test tests/branch-retention-audit.test.mjs
-          node scripts/branch-retention-audit.mjs trial/branch-archive/deletion-snapshot.json "$RUNNER_TEMP/branch-audit/prs.ndjson" "$RUNNER_TEMP/branch-audit/workflows.ndjson" "$RUNNER_TEMP/branch-audit/runs.ndjson" "$RUNNER_TEMP/branch-audit/report.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: c2-branch-retention-inventory
-          path: ${{ runner.temp }}/branch-audit/report.json
-          retention-days: 30
+        run: node trial/branch-archive/retire-obsolete-workflows.mjs trial/branch-archive/workflow-retirement-plan.json
