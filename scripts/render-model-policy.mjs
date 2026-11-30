@@ -23,6 +23,9 @@ export function renderRoutingPolicy(policy) {
     "| Provider eligibility | " + p.eligibilityRequired + " via " + p.eligibilityVariable + " (" + p.billingGuard + "; missing/expired/invalid → " + p.unverifiedAction + ") |",
     "| Paid fallback | " + p.paidFallback + " |",
     "| Quota exhaustion | " + p.quotaExhaustion + " |",
+    "| Multi-provider free fallback catalog | " + (p.freeFallbackCatalog?.providers?.join(", ") || "none") + " (zero-charge eligibility required; distinct reviewer family=" + (p.freeFallbackCatalog?.requireDistinctReviewerFamily === true) + ") |",
+    "| Builder free fallback chain | " + (p.freeFallbackCatalog?.builderFallbackChain?.join(" → ") || "none") + " |",
+    "| Reviewer free fallback chain | " + (p.freeFallbackCatalog?.reviewerFallbackChain?.join(" → ") || "none") + " |",
     "",
     "GitHub Actions is the canonical unattended orchestrator. Studio model recommendations are advisory.",
     ""

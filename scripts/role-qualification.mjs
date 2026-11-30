@@ -31,7 +31,7 @@ export function scoreFixture(id, report, route = {}, metadata = {}) {
   const checks = Object.entries(f.expected).map(([field, value]) => ({ field, passed: !!answer && Object.hasOwn(answer, field) && Object.is(answer[field], value) }));
   const exactShape = !!answer && Object.keys(answer).length === checks.length;
   const routeMatched = route.action === "run" && route.engine === "free" && route.role === f.role && route.stage === f.stage &&
-    typeof route.free_model === "string" && /^(groq|nvidia)\//.test(route.free_model) && route.free_provider === route.free_model.split("/")[0];
+    typeof route.free_model === "string" && /^(groq|nvidia|openrouter|kilo|opencode)\//.test(route.free_model) && route.free_provider === route.free_model.split("/")[0];
   const objectiveChecksPassed = exactShape && checks.every(c => c.passed);
   return { schema:1, fixture:f.id, version:f.version, fixtureHash:fixtureHash(f), promptHash:prepared.promptHash, role:f.role, stage:f.stage,
     mode:"synthetic-readonly", provider:route.free_provider || route.free_model?.split("/")[0] || null, model:route.free_model || null,
