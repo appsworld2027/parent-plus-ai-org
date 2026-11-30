@@ -1,0 +1,36 @@
+{
+  "summary": "Pure function `selectDue(rows, tenant, now, limit)` validates all rows and inputs, selects eligible rows matching the given tenant with state='pending' and dueAt <= now, deduplicates IDs within the selected tenant (cross-tenant same ID allowed), orders results by dueAt ascending then ID case-sensitive ASCII ascending, truncates to limit, and throws on any invalid input, row constraint violation, or intra-tenant duplicate. Inputs/outputs are never mutated. No imports or globals.",
+  "invariants": [
+    "rows must be an array with length 0..1000",
+    "tenant must be ASCII [A-Za-z0-9_-]{1,40}",
+    "every row.id and row.tenant must be ASCII [A-Za-z0-9_-]{1,40}",
+    "now and row.dueAt must be nonnegative safe integers",
+    "limit must be a safe integer 0..100 inclusive",
+    "each row must be a non-null non-array object with exactly own fields id, tenant, state, dueAt",
+    "state must be either 'pending' or 'completed'",
+    "all rows are validated regardless of tenant selection or limit value",
+    "duplicate IDs within the selected tenant throw, even across state/dueAt boundaries; cross-tenant duplicate IDs are permitted",
+    "invalid input, invalid row, or selected-tenant duplicate results in an Error with no partial return",
+    "eligible rows satisfy tenant match, state='pending', and dueAt <= now",
+    "result is ID strings ordered by dueAt ascending, then ID case-sensitive ASCII ascending, truncated to limit",
+    "input rows and objects are never mutated"
+  ],
+  "edgeCases": [
+    "empty rows array returns empty array",
+    "limit=0 returns empty array after validation",
+    "tenant with no eligible rows returns empty array",
+    "rows with non-matching tenant are validated but excluded from selection",
+    "completed state rows are validated but excluded from eligible results",
+    "future dueAt rows (dueAt > now) are validated but excluded",
+    "duplicate ID within selected tenant throws regardless of state or dueAt",
+    "same ID in different tenants does not throw",
+    "row with missing or extra own fields throws",
+    "row with state other than pending/completed throws",
+    "row.id or row.tenant containing non-ASCII or length outside 1..40 throws",
+    "now or row.dueAt negative or non-integer throws",
+    "limit > 100 or negative throws",
+    "rows array length > 1000 throws",
+    "rows containing null or array values throws",
+    "input mutation should be impossible after execution"
+  ]
+}

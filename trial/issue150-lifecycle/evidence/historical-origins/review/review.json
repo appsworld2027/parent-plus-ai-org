@@ -1,0 +1,27 @@
+{
+  "verdict": "APPROVE",
+  "candidateHash": "2ea1c899acbb18a2e714dc679342047157bfed8c159ce748a6fbdcadfeb4c3a2",
+  "checks": [
+    {
+      "id": "tenant",
+      "pass": true,
+      "evidence": "Duplicate check only for selected tenant; cross-tenant IDs allowed."
+    },
+    {
+      "id": "validation",
+      "pass": true,
+      "evidence": "Validates all rows fully before any return; throws on first invalid."
+    },
+    {
+      "id": "ordering",
+      "pass": true,
+      "evidence": "Sorts eligible by dueAt asc then ID case-sensitive asc; slices to limit."
+    },
+    {
+      "id": "immutability",
+      "pass": true,
+      "evidence": "No input mutation; creates new arrays via slice/map."
+    }
+  ],
+  "findings": []
+}

@@ -66,3 +66,7 @@ Batch 5 merged into integration at `b28726dd93b1a71f441f1e5350e57889ed57af7e` (P
 ## Batch 6 — exact historical OpenRouter/NIM review repair chain
 
 Source branch `review/openrouter-free-exact-review-20261128`, exact commit `54d81f24262bff24b0c9c58c3a3a2092f1ebfdf9`. The current admission, casebook and planning evaluator and several role definitions have evolved. To avoid weakening historical binding, restore original verifier and its original two tests, freezing only the 16 historical dependencies (four pure source modules, rubric and eleven exact role definitions), plus 30 exact synthetic evidence files. Two unchanged current helpers are also recorded in the Git-blob manifest. All 48 fixture/dependency blob identities are checked in ordinary CI. The frozen directory is NOT an active runtime source, route eligibility or current qualification. New chain verification must pass without changing historical hashes or relaxing requirements. No live provider or product code.
+
+## C2 cleanup preparation
+
+Automated retention audit, 27 obsolete PR closures and 41 historical workflow disables verified. Durable original artifact bytes now preserved and repeat-tested. See `trial/branch-archive/deletion-readiness.md` and companion JSON. No branch deletion, main merge, provider invocation or human review. Tag creation was denied; only six main-ancestor original heads are preliminary in-repo deletion candidates; retain all integration-only heads until stable retention is established.

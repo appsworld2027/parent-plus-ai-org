@@ -1,4 +1,6 @@
-# Branch cleanup review
+# Branch cleanup review (historical)
+
+**Superseded by [current deletion readiness](deletion-readiness.md). Do not use this historical table to authorize deletion.** Original recorded source heads are retained below.
 
 This review covers the source branches present when the parallel consolidation was built. Confirm the listed head SHA and check for new dependencies immediately before deleting any ref.
 

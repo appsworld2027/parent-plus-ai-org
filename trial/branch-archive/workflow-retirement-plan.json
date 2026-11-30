@@ -1,0 +1,257 @@
+{
+  "schema": "obsolete-workflow-retirement/v1",
+  "main": "7f665fd0bdb3ccd77804aef75762697a1652b589",
+  "integration": "86b0ffd3fc7be7152d16021ebdbdfc88c4239854",
+  "auditRun": 46376463252,
+  "entries": [
+    {
+      "id": 435377277,
+      "path": ".github/workflows/c2-branch-retention-inventory.yml",
+      "sourceBranchCount": 0,
+      "temporary": true
+    },
+    {
+      "id": 435362561,
+      "path": ".github/workflows/c2-historical-provenance.yml",
+      "sourceBranchCount": 0,
+      "temporary": false
+    },
+    {
+      "id": 434238806,
+      "path": ".github/workflows/free-model-catalog-preflight.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 433123883,
+      "path": ".github/workflows/issue150-nim-lifecycle.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 433607149,
+      "path": ".github/workflows/nim-alternate-review.yml",
+      "sourceBranchCount": 3,
+      "temporary": false
+    },
+    {
+      "id": 433609973,
+      "path": ".github/workflows/nim-glm-review.yml",
+      "sourceBranchCount": 2,
+      "temporary": false
+    },
+    {
+      "id": 433382049,
+      "path": ".github/workflows/nim-hybrid-planning.yml",
+      "sourceBranchCount": 7,
+      "temporary": false
+    },
+    {
+      "id": 433391836,
+      "path": ".github/workflows/nim-minimax-review.yml",
+      "sourceBranchCount": 4,
+      "temporary": false
+    },
+    {
+      "id": 433183000,
+      "path": ".github/workflows/nim-per-file.yml",
+      "sourceBranchCount": 8,
+      "temporary": false
+    },
+    {
+      "id": 433160293,
+      "path": ".github/workflows/nim-role-screens.yml",
+      "sourceBranchCount": 9,
+      "temporary": false
+    },
+    {
+      "id": 433388462,
+      "path": ".github/workflows/nim-ultra-exact-review.yml",
+      "sourceBranchCount": 5,
+      "temporary": false
+    },
+    {
+      "id": 433385183,
+      "path": ".github/workflows/nim-ultra-mistral.yml",
+      "sourceBranchCount": 6,
+      "temporary": false
+    },
+    {
+      "id": 434338421,
+      "path": ".github/workflows/recovery-live-proof.yml",
+      "sourceBranchCount": 4,
+      "temporary": false
+    },
+    {
+      "id": 433709447,
+      "path": ".github/workflows/trial-concept-cloud.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434381180,
+      "path": ".github/workflows/trial-f010-existing-native-kilo-resume.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434378128,
+      "path": ".github/workflows/trial-f010-existing-native-kilo.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434373556,
+      "path": ".github/workflows/trial-f010-fcc-custom-config.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434373103,
+      "path": ".github/workflows/trial-f010-harness-diagnosis.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434375292,
+      "path": ".github/workflows/trial-f010-kilo-audited-harness.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434390136,
+      "path": ".github/workflows/trial-f010-kilo-catalogue-diagnostic.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434374283,
+      "path": ".github/workflows/trial-f010-kilo-custom-harness.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434372335,
+      "path": ".github/workflows/trial-f010-kilo-existing-harness.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434400693,
+      "path": ".github/workflows/trial-f010-kilo-reviewed-copyedit.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434370693,
+      "path": ".github/workflows/trial-f010-kilo-tool-qualification.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434369364,
+      "path": ".github/workflows/trial-f010-maya-final-evidence.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434378489,
+      "path": ".github/workflows/trial-f010-native-adapter-review.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434379238,
+      "path": ".github/workflows/trial-f010-native-adapter-text-review.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434384013,
+      "path": ".github/workflows/trial-f010-native-complete-doc-review.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434381799,
+      "path": ".github/workflows/trial-f010-native-report-diagnosis.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434371341,
+      "path": ".github/workflows/trial-f010-persist-final-doc-evidence.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434249739,
+      "path": ".github/workflows/trial-q012-graph-repair.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434243229,
+      "path": ".github/workflows/trial-q012-repair-cloud.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434252213,
+      "path": ".github/workflows/trial-q012-review-only.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434328419,
+      "path": ".github/workflows/trial-q013-diagnostic.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434363886,
+      "path": ".github/workflows/trial-q013-iris-prefix.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434269781,
+      "path": ".github/workflows/trial-q013-iris-reuse.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434264117,
+      "path": ".github/workflows/trial-q013-iris-v2.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434261901,
+      "path": ".github/workflows/trial-q013-iris.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434360972,
+      "path": ".github/workflows/trial-q016-dev-review.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434342363,
+      "path": ".github/workflows/trial-q016-dev.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    },
+    {
+      "id": 434344915,
+      "path": ".github/workflows/trial-q016-diagnostic.yml",
+      "sourceBranchCount": 1,
+      "temporary": false
+    }
+  ],
+  "deleteBranches": false,
+  "deleteWorkflowHistory": false,
+  "disableOnly": true
+}
