@@ -107,7 +107,7 @@ export function assessFrontierAdmission(input, {verifyReceipt}={}) {
   }
   const plan=input?.plan?.payload;
   if (!object(plan) || plan.schema!==1 || plan.scope!==rubric.scope || plan.rubricHash!==rubricHash ||
-      !sha40(plan.sourceSha) || !Array.isArray(plan.slots) || plan.slots.length!==slots.length ||
+      !sha40(plan.sourceSha) || typeof plan.seed!=="string" || !/^[a-zA-Z0-9_-]{12,80}$/.test(plan.seed) || !Array.isArray(plan.slots) || plan.slots.length!==slots.length ||
       !plan.slots.every(s=>object(s)&&ROLES.includes(s.role)&&VARIANTS.includes(s.variant)&&sha64(s.fixtureHash)&&sha64(s.promptHash)) ||
       !sameSet(plan.slots.map(s=>slotKey(s.role,s.variant)),slots) ||
       new Set(plan.slots.map(s=>s.fixtureHash)).size!==slots.length ||
