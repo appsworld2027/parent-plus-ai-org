@@ -243,3 +243,68 @@ jobs:
           gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/runs?status=in_progress&per_page=100" > "$RUNNER_TEMP/running.json"
           node scripts/repository-inventory.mjs "$RUNNER_TEMP/workflows.json" "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/queued.json" "$RUNNER_TEMP/running.json"
 
+  retire-obsolete-registrations:
+    # One-time scoped cleanup; this job is removed before merging the sync PR.
+    needs: [quality, repository-inventory]
+    if: github.event_name == 'pull_request' && github.repository == 'appsworld2027/parent-plus-ai-org' && github.head_ref == 'integration/c2-actual-source-20261130' && github.base_ref == 'integration/all-branches-20261130'
+    permissions:
+      contents: read
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Disable exactly five verified superseded registrations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_MAIN: 3d1914ee39ced8d23e527849739e8d80e83e6a4f
+          EXPECTED_INTEGRATION: 2db183f761cc8d42a40b84cbc6b949902de2a7ef
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --prune origin '+refs/heads/*:refs/remotes/origin/*'
+          test "$(git rev-parse refs/remotes/origin/main)" = "$EXPECTED_MAIN"
+          test "$(git rev-parse refs/remotes/origin/integration/all-branches-20261130)" = "$EXPECTED_INTEGRATION"
+          cat > "$RUNNER_TEMP/retire.tsv" <<'RETIRED'
+          433088650	.github/workflows/frontier-concept.yml
+          433097960	.github/workflows/frontier-iris.yml
+          435297608	.github/workflows/frontier-plan-tests.yml
+          433063086	.github/workflows/frontier-planning.yml
+          432999505	.github/workflows/frontier-receipts.yml
+          RETIRED
+          for status in queued in_progress; do
+            gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/runs?status=$status&per_page=100" > "$RUNNER_TEMP/$status.json"
+          done
+          while IFS=$'\t' read -r id path; do
+            row="$(gh api "/repos/$GITHUB_REPOSITORY/actions/workflows/$id")"
+            jq -e --arg path "$path" --argjson id "$id" '.id==$id and .path==$path and (.state=="active" or .state=="disabled_manually")' <<<"$row" >/dev/null
+            for ref in refs/remotes/origin/main refs/remotes/origin/integration/all-branches-20261130; do
+              if git cat-file -e "$ref:$path" 2>/dev/null; then echo "Tracked workflow $path at $ref"; exit 1; fi
+              set +e
+              hits="$(git grep -I -l -F -e "$path" -e "${path##*/}" "$ref" -- .github/workflows scripts package.json org 2>/dev/null)"
+              rc=$?
+              set -e
+              test "$rc" = 1 || { printf 'Active reference or grep error for %s: %s\n' "$path" "$hits"; exit 1; }
+            done
+            jq -se --argjson id "$id" '[.[][] | .workflow_runs[] | select(.workflow_id==$id)]|length==0' "$RUNNER_TEMP/queued.json" "$RUNNER_TEMP/in_progress.json" >/dev/null
+          done < "$RUNNER_TEMP/retire.tsv"
+          # Apply only after every exact ID, path, live ref and active job passed preflight.
+          while IFS=$'\t' read -r id path; do
+            row="$(gh api "/repos/$GITHUB_REPOSITORY/actions/workflows/$id")"
+            if [[ "$(jq -r .state <<<"$row")" == active ]]; then
+              gh api -X PUT "/repos/$GITHUB_REPOSITORY/actions/workflows/$id/disable" --silent
+            fi
+            for attempt in 1 2 3 4 5; do
+              row="$(gh api "/repos/$GITHUB_REPOSITORY/actions/workflows/$id")"
+              if [[ "$(jq -r .state <<<"$row")" == disabled_manually ]]; then break; fi
+              sleep 2
+            done
+            jq -e --arg path "$path" '.path==$path and .state=="disabled_manually"' <<<"$row" >/dev/null
+            echo "RETIRE_RESULT $(jq -c '{id,path,name,state}' <<<"$row")"
+          done < "$RUNNER_TEMP/retire.tsv"
+          gh api --paginate --slurp "/repos/$GITHUB_REPOSITORY/actions/workflows?per_page=100" > "$RUNNER_TEMP/final-registry.json"
+          echo "RETIRE_SUMMARY $(jq -c '[.[].workflows[]] | {registered:length,active:map(select(.state=="active"))|length,disabled:map(select(.state!="active"))|length,activePaths:map(select(.state=="active")|.path)}' "$RUNNER_TEMP/final-registry.json")"
+          

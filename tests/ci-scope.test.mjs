@@ -29,5 +29,5 @@ test('consolidated quality preserves distinct checks and guards, removes only re
  assert.match(workflow.jobs['offline-adapter-probe'].if,/feat\/frontier-fcc-offline-/);
  assert.match(workflow.jobs['concept-regression'].if,/github.event_name == 'push'/);
  assert.deepEqual(workflow.jobs['repository-inventory'].permissions,{contents:'read',actions:'read','pull-requests':'read'});
- for(const path of ['frontier-plan-tests.yml','frontier-concept.yml','frontier-iris.yml','frontier-receipts.yml'])assert.equal(existsSync(new URL('../.github/workflows/'+path,import.meta.url)),false);
+ for(const path of ['frontier-plan-tests.yml','frontier-concept.yml','frontier-iris.yml','frontier-receipts.yml','frontier-planning.yml'])assert.equal(existsSync(new URL('../.github/workflows/'+path,import.meta.url)),false);
 });
