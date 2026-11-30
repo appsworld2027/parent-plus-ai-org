@@ -1,0 +1,454 @@
+{
+  "schema": "branch-retirement-marking/v1",
+  "date": "2026-11-30",
+  "scope": "Rename only. No branch deletion. All 60 noncanonical source heads verified ancestors of main. External cross-repository references not comprehensively enumerable; no live literal references within AI Org.",
+  "priorMain": "1935cabd65508b10f2c301057c6b21b491971d0f",
+  "preflight": {
+    "githubRefs": 63,
+    "gitlabRefs": 63,
+    "shaMatch": 63,
+    "openPRs": 0,
+    "openMRs": 0,
+    "protectedBranches": 0
+  },
+  "retained": [
+    "main",
+    "integration/all-branches-20261130",
+    "archive/retain-ai-org-source-20261130"
+  ],
+  "job": {
+    "run": 46398132038,
+    "job": 141777676655,
+    "status": "success"
+  },
+  "results": [
+    {
+      "branch": "Delete/ai/controller-atomic-routing-20261128",
+      "target": "Delete/ai/controller-atomic-routing-20261128",
+      "sha": "922ffe461572ef1e8cb1db164235c0463581da21",
+      "state": "ALREADY_MARKED",
+      "reason": "Exact ancestral head; no live dependencies"
+    },
+    {
+      "branch": "Delete/ai/frontier-database-evaluator-20261127",
+      "target": "Delete/ai/frontier-database-evaluator-20261127",
+      "sha": "2f29db417e2570fa024271be7ec391d1bf82f46a",
+      "state": "ALREADY_MARKED",
+      "reason": "Exact ancestral head; no live dependencies"
+    },
+    {
+      "branch": "ai/contract-f010-quality-drift",
+      "target": "Delete/ai/contract-f010-quality-drift",
+      "sha": "229d47675217a1f640ef88a41b97c28117988657",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/f010-free-alternative-20261129",
+      "target": "Delete/audit/f010-free-alternative-20261129",
+      "sha": "f860343e1a46bfc10b4cbb28278084eb19cd9811",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/f010-independent-red-probes-20261129",
+      "target": "Delete/audit/f010-independent-red-probes-20261129",
+      "sha": "706e2c0146a1c9d402eea3db04581257ed1b891b",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/f010-kilo-dev-proof-20261129",
+      "target": "Delete/audit/f010-kilo-dev-proof-20261129",
+      "sha": "056facd2c24b7d38876795a3e4ffdc7a135296e1",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/f010-kilo-native-adapter-20261129",
+      "target": "Delete/audit/f010-kilo-native-adapter-20261129",
+      "sha": "629987c832e073c2bb8f3330d949411bf642b578",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/f010-maya-20b-qualification-20261128",
+      "target": "Delete/audit/f010-maya-20b-qualification-20261128",
+      "sha": "d45ce7df872fc05348adbb4c1c5cafff3db2154d",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/f010-pilot-20261128",
+      "target": "Delete/audit/f010-pilot-20261128",
+      "sha": "1738fa8027e094c95aeb944916668588799123fe",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/gemini-canonical-router-policy-20261128",
+      "target": "Delete/audit/gemini-canonical-router-policy-20261128",
+      "sha": "5ec936bac742304819c756c9ffc2bf8a052ee02f",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/gemini-founder-sync-20261128",
+      "target": "Delete/audit/gemini-founder-sync-20261128",
+      "sha": "a7b3530b2f3b0e15b5dd0d9ed04e0c80a070e079",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/gemini-integrated-nonsecurity-20261128",
+      "target": "Delete/audit/gemini-integrated-nonsecurity-20261128",
+      "sha": "3871fb5639cb345809e2bd98465ba6a637938a03",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/gemini-portable-contract-20261128",
+      "target": "Delete/audit/gemini-portable-contract-20261128",
+      "sha": "c62281f8de867a2406396a34e07c45b54259cec1",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/gemini-product-path-20261128",
+      "target": "Delete/audit/gemini-product-path-20261128",
+      "sha": "ece8c6d35cf17f4762679c339191865ae56a076e",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/gemini-programme-recovery-20261129",
+      "target": "Delete/audit/gemini-programme-recovery-20261129",
+      "sha": "83615e69a3574f458119487f93c30e4ada77d499",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/gemini-quality-evidence-20261128",
+      "target": "Delete/audit/gemini-quality-evidence-20261128",
+      "sha": "38840fe415205df790621fc66974983ee6ae2ed1",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/gemini-registry-interoperability-20261128",
+      "target": "Delete/audit/gemini-registry-interoperability-20261128",
+      "sha": "fbca760558a1afc065241a8d4bef405ee4c221e5",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/gemini-runtime-policy-alignment",
+      "target": "Delete/audit/gemini-runtime-policy-alignment",
+      "sha": "9e7bdb1d228b5033a6760adf79acbbef84f691d2",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/runtime-completion-20261128",
+      "target": "Delete/audit/runtime-completion-20261128",
+      "sha": "4d066707e5644c16fa4ea298930921ae8783bffc",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "audit/runtime-merge-verification-20261130",
+      "target": "Delete/audit/runtime-merge-verification-20261130",
+      "sha": "c5c8c57946ef36b2d8ed4ef2b8dfd2d3f57bdd02",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "feat/frontier-execution-preflight-20261130",
+      "target": "Delete/feat/frontier-execution-preflight-20261130",
+      "sha": "58877dc078012772c4271b628327bd1f7a876af3",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "feat/frontier-fcc-offline-probe-20261130",
+      "target": "Delete/feat/frontier-fcc-offline-probe-20261130",
+      "sha": "42557c7c288ceedca5df96ceb9fda57d11f7547c",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "feat/frontier-fcc-offline-stream-contract-20261130",
+      "target": "Delete/feat/frontier-fcc-offline-stream-contract-20261130",
+      "sha": "7ee376d17153620aa32aef27826587b0cf38849b",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "feat/frontier-frozen-plan-producer-20261130",
+      "target": "Delete/feat/frontier-frozen-plan-producer-20261130",
+      "sha": "fb84f5d9719dd3f191fb9fe4877e7b311b8e01e2",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "feat/frontier-integration-evaluator-20261127",
+      "target": "Delete/feat/frontier-integration-evaluator-20261127",
+      "sha": "d0e924aeb66547a808b37dde7f5367b31e1577d3",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "feat/frontier-observed-execution-20261130",
+      "target": "Delete/feat/frontier-observed-execution-20261130",
+      "sha": "d6b43e59741487e7a06b80c3c5657dba11402da8",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "feat/frontier-pilot-isolated-harness-20261127",
+      "target": "Delete/feat/frontier-pilot-isolated-harness-20261127",
+      "sha": "e7475ef0537d588ede2d528dc493b39d8ebb1c98",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "feat/frontier-review-evaluator-20261127",
+      "target": "Delete/feat/frontier-review-evaluator-20261127",
+      "sha": "3ed337eacf1ad54b507e9616c3ce674a8db8ca52",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "fix/frontier-quinn-qa-evaluator-20261130",
+      "target": "Delete/fix/frontier-quinn-qa-evaluator-20261130",
+      "sha": "e377cf51bc2c61674424b45d55bd29847af635a1",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "fix/stage-method-enforcement-20261128",
+      "target": "Delete/fix/stage-method-enforcement-20261128",
+      "sha": "b7aa9319b6c136a6acf142b0f9c199ffe8c39ab5",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "governance/zero-unmerged-branches-integration-20261130",
+      "target": "Delete/governance/zero-unmerged-branches-integration-20261130",
+      "sha": "e35a455d1725c4a9b1bb1a31cfa4876575a48b2e",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "governance/zero-unmerged-branches-main-20261130",
+      "target": "Delete/governance/zero-unmerged-branches-main-20261130",
+      "sha": "6b61b30631d838869b8739fe8715069f4d18766f",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "integration/c2-actual-source-20261130",
+      "target": "Delete/integration/c2-actual-source-20261130",
+      "sha": "0873386b958502f576df467cccfa50907a74079f",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "maintenance/consolidate-quality-actions-20261130",
+      "target": "Delete/maintenance/consolidate-quality-actions-20261130",
+      "sha": "661cbbe36a5f0976a05f5260718cf058ea4c5622",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "maintenance/verified-f010-contract-lock-20261129",
+      "target": "Delete/maintenance/verified-f010-contract-lock-20261129",
+      "sha": "974eac5861e5f1b397c1c2bb733d7de87898f95b",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "maintenance/verified-runtime-integration-20261129",
+      "target": "Delete/maintenance/verified-runtime-integration-20261129",
+      "sha": "ebaa91ec380a2410aee14cbfc363b20e88700ba4",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/course-doc-preflight-20261128",
+      "target": "Delete/review/course-doc-preflight-20261128",
+      "sha": "158e8add79363b3a5ea4ce62efee4ec7cb1fe79e",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/course-pilot-harness-20261127",
+      "target": "Delete/review/course-pilot-harness-20261127",
+      "sha": "cba56a0b7e39d789d457832ea80f762162c123a6",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/frontier-admission-20261127",
+      "target": "Delete/review/frontier-admission-20261127",
+      "sha": "ccef1b77dc7f9ca8c3ec3e0dc26bb6a59b39074b",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/frontier-artifact-harness-20261127",
+      "target": "Delete/review/frontier-artifact-harness-20261127",
+      "sha": "83f44ae6aee980349089d76e6aa6d62721faf610",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/frontier-dev-artifact-20261127",
+      "target": "Delete/review/frontier-dev-artifact-20261127",
+      "sha": "b2f78aeaf3306c7a24528f843e73cf65a69bf9a9",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/frontier-nim-lifecycle-20261128",
+      "target": "Delete/review/frontier-nim-lifecycle-20261128",
+      "sha": "3abf3b39813df9478b2add80024788d5f52e1b9b",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/frontier-quinn-artifact-20261127",
+      "target": "Delete/review/frontier-quinn-artifact-20261127",
+      "sha": "f80ebbc3d7382ae5ebb0627ce7c2e6a19bf82dc2",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/frontier-ravi-artifact-20261127",
+      "target": "Delete/review/frontier-ravi-artifact-20261127",
+      "sha": "3369e1755246d7eb8b0f6e2156d4caf6e0040e54",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/frontier-ravi-evaluator-20261127",
+      "target": "Delete/review/frontier-ravi-evaluator-20261127",
+      "sha": "0a64f574a1d4a7033d30d6478e3790d3c304b86b",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/frontier-rex-artifact-20261127",
+      "target": "Delete/review/frontier-rex-artifact-20261127",
+      "sha": "093ea4b9ca6735a6db44188519b2b668783dcde0",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/frontier-role-evaluators-20261127",
+      "target": "Delete/review/frontier-role-evaluators-20261127",
+      "sha": "9615cc466bdd0b1ba416b0a0fda3c921d179a596",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/frontier-sam-artifact-20261127",
+      "target": "Delete/review/frontier-sam-artifact-20261127",
+      "sha": "7fa0eb5d446e44401fc57eff322c682f93784744",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/frontier-tara-artifact-20261127",
+      "target": "Delete/review/frontier-tara-artifact-20261127",
+      "sha": "fc2bbba627fb634717fdb85986b9932e278a30df",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/frontier-tara-nim-20261127",
+      "target": "Delete/review/frontier-tara-nim-20261127",
+      "sha": "5d4861976ddda2ecfa327e87202d24143a6d297a",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/integrated-qualification-20261128",
+      "target": "Delete/review/integrated-qualification-20261128",
+      "sha": "8301d3e7ecb507764acb0225df349506aaa8e7ef",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/nim-alternate-review-20261128",
+      "target": "Delete/review/nim-alternate-review-20261128",
+      "sha": "87815da83f8be750fe483c0dc6b6619996d3c17b",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/nim-glm-exact-review-20261128",
+      "target": "Delete/review/nim-glm-exact-review-20261128",
+      "sha": "dc2103aaca5d9e1fd22239f8fe835106338ebaed",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/nim-hybrid-planning-20261128",
+      "target": "Delete/review/nim-hybrid-planning-20261128",
+      "sha": "2de0edf5503d020096c109afb751032c247dead0",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/nim-minimax-review-20261128",
+      "target": "Delete/review/nim-minimax-review-20261128",
+      "sha": "de58e2a82907a3fbfa8f0dfc174857ea789768fc",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/nim-per-file-20261128",
+      "target": "Delete/review/nim-per-file-20261128",
+      "sha": "da5d190603974f9335647750dc58a48bbdcee32c",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/nim-role-screens-20261128",
+      "target": "Delete/review/nim-role-screens-20261128",
+      "sha": "415aff1a02cfd602415921ce5fa80c2e4b5c903e",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/nim-ultra-exact-review-20261128",
+      "target": "Delete/review/nim-ultra-exact-review-20261128",
+      "sha": "c8bdb260dbf3ee3fa09614de0f27f4651ed8434b",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/nim-ultra-mistral-20261128",
+      "target": "Delete/review/nim-ultra-mistral-20261128",
+      "sha": "03398e98b312077328b40ac3b355cac208b05654",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    },
+    {
+      "branch": "review/openrouter-free-exact-review-20261128",
+      "target": "Delete/review/openrouter-free-exact-review-20261128",
+      "sha": "54d81f24262bff24b0c9c58c3a3a2092f1ebfdf9",
+      "state": "RENAMED",
+      "reason": "Exact commit verified under new name"
+    }
+  ],
+  "counts": {
+    "renamed": 58,
+    "previouslyMarked": 2,
+    "held": 0,
+    "failed": 0,
+    "branchCount": 63
+  },
+  "note": "Each rename used native GitHub branch rename API, checked exact source SHA and main ancestry, protection, open PRs, active runs, live literal executable/config references and collisions. Exact target commit verified. Temporary job removed before merge. All old names absent in post-job GitHub ref read-back; final mirror verification recorded in merged PR."
+}
