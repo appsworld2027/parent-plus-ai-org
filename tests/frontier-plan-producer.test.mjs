@@ -85,6 +85,3 @@ test("manual workflow is owner-only, main-only and uploads one receipt without s
   assert.ok(workflow.includes("persist-credentials: false"));
   assert.doesNotMatch(workflow,/secrets\\./i);
 });
-function execFileSyncGitHead(){
-  return process.env.GITHUB_SHA_FOR_TEST_SOURCE??"a".repeat(40);
-}
