@@ -20,6 +20,7 @@ PROMPT = "Return exactly the controller synthetic marker."
 MOCK_PORT = 18765
 FCC_PORT = 18082
 OBSERVED = []
+RAW_REQUESTS = []
 LOCK = threading.Lock()
 
 class MockProvider(BaseHTTPRequestHandler):
@@ -50,6 +51,7 @@ class MockProvider(BaseHTTPRequestHandler):
         # Persist only synthetic request body in this disposable process.
         with LOCK:
             OBSERVED.append(body)
+            RAW_REQUESTS.append(raw)
             count = len(OBSERVED)
         if count > 1:
             return self.reply({"error":{"message":"repeat request blocked"}},429)
@@ -121,19 +123,23 @@ def main():
                              "tools","tool_choice","parallel_tool_calls","reasoning_effort","include_reasoning","reasoning_format"}
             extra=sorted(set(body)-contract_params)
             limits=[body[k] for k in ("max_tokens","max_completion_tokens") if k in body]
+            stream_request_shape=body.get("stream") is True and body.get("stream_options")=={"include_usage":True} and extra==["stream_options"]
             strict=bool(status==200 and len(calls)==1 and body.get("model")==MODEL and exact_prompt and body.get("stream") is False and
                         no_tools and not extra and len(limits)==1 and type(limits[0]) is int and 0<limits[0]<=8192 and
                         text==MARKER and result.get("stop_reason")=="end_turn" and len(content)==1 and content[0].get("type")=="text")
             report={"schema":1,"mode":"real-adapter-local-synthetic-mock","providerInferencePerformed":False,"qualified":False,
                     "networkInterfaces":["lo"],"providerPosts":len(calls),"requestedFccModel":CUSTOM+"/"+MODEL,
-                    "mockObservedModel":body.get("model"),"mockObservedStream":body.get("stream"),
+                    "mockObservedModel":body.get("model"),"mockObservedStream":body.get("stream"),"streamOptions":body.get("stream_options"),
+                    "candidateStreamRequestShapeMatches":stream_request_shape,
                     "promptUnchanged":exact_prompt,"noUpstreamTools":no_tools,"upstreamExtraKeys":extra,"upstreamTokenLimits":limits,
                     "adapterHttpStatus":status,"adapterStopReason":result.get("stop_reason"),"adapterContentMatches":text==MARKER,
-                    "rawMockRequestSha256":hashlib.sha256(json.dumps(body,sort_keys=True,separators=(",",":")).encode()).hexdigest(),
+                    "rawMockRequestSha256":hashlib.sha256(RAW_REQUESTS[0]).hexdigest() if RAW_REQUESTS else None,
                     "strictObservationContractCompatible":strict,"billingVerified":False,"liveProviderIdentityVerified":False}
             print("FCC_OFFLINE_PROBE "+json.dumps(report,sort_keys=True),flush=True)
             if status!=200 or len(calls)!=1 or body.get("model")!=MODEL or text!=MARKER:
                 raise RuntimeError("real-adapter-transport-calibration-failed")
+            if not stream_request_shape:
+                raise RuntimeError("candidate-stream-request-contract-differs-from-adapter")
             # A measured incompatible upstream shape is a successful diagnostic,
             # not a qualification or authorization to loosen the contract.
         finally:
