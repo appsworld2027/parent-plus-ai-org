@@ -13,7 +13,7 @@ test('fresh-session recovery reads authority, durable checkpoint, live PR eviden
   const live = recovery.indexOf('## 3. Current PR and CI evidence')
   const history = recovery.indexOf('## 4. Historical context last')
   assert.ok(authority >= 0 && authority < checkpoint && checkpoint < live && live < history)
-  assert.match(instructions, /If the workspace starts empty, explicitly retrieve this file from GitHub/)
+  assert.match(instructions, /retrieve the exact current version from GitHub before acting/)
   assert.match(instructions, /governance\/SESSION_RECOVERY\.md/)
 })
 

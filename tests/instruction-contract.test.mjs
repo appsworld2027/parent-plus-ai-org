@@ -35,7 +35,8 @@ test("the concise standard covers lifecycle, evidence, portable handover, direct
   assert.match(standard, /defaults that input to `main`/);
   assert.match(agents, /Engineering milestones give outcome, quick overview, evidence, implications, and next action/);
   assert.match(agents, /without adding a full health section to routine replies/);
-  assert.match(agents, /as the universal communication and teaching-style exemplar/);
+  assert.match(agents, /standards\/FOUNDER_RESPONSE\.md/);
+  assert.doesNotMatch(agents, /Parent-plus-\/main\/ai-workspace\/instructions\/examples\/FOUNDER_RESPONSE_REFERENCE/);
   assert.match(dashboard, /Use this dashboard only for substantive operating reviews, scheduled reports, milestone summaries, and readiness assessments/);
 });
 
@@ -64,27 +65,26 @@ test("the scheduled GitHub path loads the canonical handbook with compact task-s
   assert.ok(prompt.includes("Do not claim delivery to a founder conversation"));
 });
 
-test("reusable agent workflows enforce free-only multi-provider execution", () => {
+test("reusable agent workflows enforce receipt-gated free-only unattended execution", () => {
   const caller = read(".github/workflows/ai-agents.yml");
   assert.ok(caller.includes("permissions: {}"));
   assert.ok(!caller.includes("secrets: inherit"));
   assert.doesNotMatch(caller, /(?:CLAUDE_CODE_OAUTH_TOKEN|CODEX_AUTH_JSON):/);
   assert.ok(caller.includes("GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}"));
-  assert.ok(caller.includes("NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}"));
-  assert.ok(caller.split("resume:")[1]?.includes("NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}"));
-  assert.equal(caller.split("NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}").length - 1, 2);
+  assert.ok(!caller.includes("NVIDIA_NIM_API_KEY"));
+  assert.ok(caller.includes("AI_ORG_PROVIDER_ELIGIBILITY"));
   assert.ok(!caller.includes("id-token: write"));
 
   const routeStart = worker.indexOf("      - name: Route");
   const prepareStart = worker.indexOf("      - name: Prepare the product workspace", routeStart);
   assert.ok(routeStart >= 0 && prepareStart > routeStart);
   const route = worker.slice(routeStart, prepareStart);
-  assert.ok(route.includes("ENGINE_FREE: ${{ secrets.GROQ_API_KEY != '' || secrets.NVIDIA_NIM_API_KEY != '' }}"));
-  assert.ok(route.includes("ENGINE_GROQ: ${{ secrets.GROQ_API_KEY != '' }}"));
-  assert.ok(route.includes("ENGINE_NVIDIA: ${{ secrets.NVIDIA_NIM_API_KEY != '' }}"));
+  assert.ok(route.includes("ENGINE_FREE: ${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' }}"));
+  assert.ok(route.includes("ENGINE_GROQ: ${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' }}"));
+  assert.ok(route.includes("ENGINE_NVIDIA: false"));
   assert.doesNotMatch(route, /ENGINE_(?:CLAUDE|CODEX)|CLAUDE_CODE_OAUTH_TOKEN|CODEX_AUTH_JSON/);
   assert.ok(worker.includes('GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}'));
-  assert.ok(worker.includes('NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}'));
+  assert.doesNotMatch(worker, /NVIDIA_NIM_API_KEY|integrate\.api\.nvidia\.com/);
   assert.ok(worker.includes('uv tool install "free-claude-code==6.19.56"'));
   assert.ok(worker.includes("MODEL=%s"));
   assert.ok(worker.includes("Free provider tool-call preflight: PASS"));
