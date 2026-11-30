@@ -5,6 +5,8 @@ on:
       - 'scripts/frontier-plan-producer.mjs'
       - 'scripts/frontier-stage-inputs.mjs'
       - 'scripts/frontier-execution-preflight.mjs'
+      - 'scripts/frontier-observed-execution.mjs'
+      - 'governance/FRONTIER_OBSERVED_EXECUTION.md'
       - 'scripts/stage-method.mjs'
       - 'scripts/course-pilot/eligibility.mjs'
       - 'scripts/frontier-receipts.mjs'
@@ -33,5 +35,5 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
-      - name: Verify frozen-plan producer and admission binding
+      - name: Verify frozen-plan producer, admission binding and observed execution contract
         run: node --test tests/frontier-plan-producer.test.mjs tests/frontier-casebook.test.mjs tests/frontier-admission.test.mjs tests/frontier-execution-preflight.test.mjs
