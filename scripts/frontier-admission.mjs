@@ -82,7 +82,7 @@ function outcome(status, rows, problems, integrated=null) {
 
 /**
  * Input:
- * {plan:{payload:{schema,scope,rubricHash,sourceSha,slots:[{role,variant,fixtureHash,promptHash}]},receiptId},
+ * {plan:{payload:{schema,scope,rubricHash,sourceSha,seed,slots:[{role,variant,fixtureHash,promptHash}]},receiptId},
  *  runs:[{execution:{schema,scope,planHash,sourceSha,role,variant,fixtureHash,promptHash,
  *     runId,agentInstance,kind,provider,model,routeReceiptHash,toolReceiptHash,artifactHash,attemptHistoryHash},
  *     executionReceiptId, evaluation:{schema,executionHash,evaluatorId,evaluatorRunId,mode,
@@ -107,7 +107,7 @@ export function assessFrontierAdmission(input, {verifyReceipt}={}) {
   }
   const plan=input?.plan?.payload;
   if (!object(plan) || plan.schema!==1 || plan.scope!==rubric.scope || plan.rubricHash!==rubricHash ||
-      !sha40(plan.sourceSha) || !Array.isArray(plan.slots) || plan.slots.length!==slots.length ||
+      !sha40(plan.sourceSha) || typeof plan.seed!=="string" || !/^[a-zA-Z0-9_-]{12,80}$/.test(plan.seed) || !Array.isArray(plan.slots) || plan.slots.length!==slots.length ||
       !plan.slots.every(s=>object(s)&&ROLES.includes(s.role)&&VARIANTS.includes(s.variant)&&sha64(s.fixtureHash)&&sha64(s.promptHash)) ||
       !sameSet(plan.slots.map(s=>slotKey(s.role,s.variant)),slots) ||
       new Set(plan.slots.map(s=>s.fixtureHash)).size!==slots.length ||
