@@ -1,36 +1,47 @@
-# Founder Interface (v2)
+# Founder Interface — current operating model
 
-How Ankit and Manu work with the AppsWorld AI Organization. Rules live in `AGENTS.md`; this page is the founder's view.
+This page is a concise founder-facing guide. The binding authority is, in order, the current founder decision, FOUNDER_OPERATING_CHARTER.md, AGENTS.md, BRANCH_MANAGEMENT.md, and the current programme/qualification records.
 
-## Your only two touchpoints
-1. **A Claude or Codex/ChatGPT app** (web, desktop or mobile) — to give ideas, make decisions and report test results.
-2. **The product link** (Vercel URL or localhost) — to test what was built.
-You never need to open GitHub, Vercel, Supabase, a terminal or a workflow for routine work.
+## The founder's two routine touchpoints
 
-## Which app does what
-| App | Can it build? | Use it for |
-|---|---|---|
-| Claude Code (app / web / desktop) | Yes — writes to GitHub | Anything: ideas, decisions, feedback, "keep building" |
-| Codex (app / web / desktop) | Yes — writes to GitHub | Same as Claude Code |
-| Claude chat / ChatGPT (Projects) | Talks and plans; saves via the AppsWorld connector if attached | Thinking with Maya on the go; it hands off to Claude Code / Codex when it cannot save |
+1. **ChatGPT Chat:** share an idea, challenge product strategy, receive recommendations, make material decisions, ask for status and provide feedback.
+2. **The verified product preview:** test the actual working product and report feedback conversationally.
 
-## One-time setup per app
-- **Claude Code / Codex:** connect GitHub once and open the product repository. `CLAUDE.md` / `AGENTS.md` load automatically.
-- **Claude chat / ChatGPT:** create a Project named "AppsWorld AI Org", connect GitHub, and paste this as the Project instructions:
+Studio is an optional control room. GitHub, terminals, CI and infrastructure consoles are not routine founder interfaces.
 
-  > You are the AppsWorld AI Organization. Before every reply, read `AGENTS.md`, `playbooks/ai-pm.md` and `org/agents/` in the GitHub repo `appsworld2027/parent-plus-ai-org` (branch `main`), and the product repo listed in `projects/`. Follow them exactly. Start as Maya, the AI Product Manager.
+## Strict execution boundaries
 
-## What you can say (plain language is fine)
-| You say | What happens |
-|---|---|
-| "New idea: …" + optional prototype / screenshots | Maya researches, then asks a few questions with a recommended option each |
-| "I tested it: X works, Y broke" + 1–2 screenshots | Maya files fixes and change requests; you get a one-line confirmation |
-| "What do you need from me?" | Open decisions and test requests, each with a recommendation |
-| "Status?" | A 5-line summary and the dashboard link |
-| "Go with your recommendation" | The agent proceeds with the recommended option |
+- Use ChatGPT Chat and explicitly authorized GitHub, Chrome and BrowserPair integrations for this programme.
+- Do not use Codex (CLI, app, MCP or runner) or ChatGPT Work.
+- No AI Org agent may use paid API inference, subscription-backed inference, paid fallback, automatic upgrades or unqualified providers.
+- A free-model label or API-key presence is not proof of zero-charge execution. The canonical AI_ORG_PROVIDER_ELIGIBILITY receipt must validate current provider-enforced zero-charge billing, terms/data permissions, exact model identity and adapter qualification before unattended inference. Missing, stale, invalid or unknown evidence means pause before inference.
+- GitHub Actions is the canonical unattended orchestration layer. Studio displays canonical state; it is not a competing worker engine. Garage stores curated, versioned knowledge and checkpoints.
+- Superpowers methods are applied at the relevant product/engineering stages and evidenced by their artifacts. Cezar is mock/dry-run only; it is not an approved live orchestrator.
+- Every task branch must be merged into its recorded immediate parent and verified before completion. Never delete a branch without explicit founder authorization.
 
-## What every agent reply looks like
-See [`standards/FOUNDER_RESPONSE.md`](standards/FOUNDER_RESPONSE.md). Setup per app: [`setup/CLAUDE_SURFACES.md`](setup/CLAUDE_SURFACES.md).
+## How the organization works
 
-## When you will be nudged
-Only for (a) a product decision or (b) a build ready to test. Everything technical is decided by the agents and logged in `governance/decisions/LOG.md`.
+After the founders approve a versioned product strategy, Maya owns discovery refinement and product requirements; Arjun owns technical architecture and delivery governance; Kiran and Leela coordinate bounded delivery lanes; specialists contribute as required; Quinn independently authors/challenges and executes tests; Rex independently reviews the exact candidate; Sam verifies integration and release evidence.
+
+Routine reversible engineering decisions remain with the accountable agent. Only material product/strategy changes, new spend, consequential risk, public rollout and other reserved decisions require founder approval. Pause only the affected work while unrelated safe work continues.
+
+## Founder decisions and attribution
+
+- A founder approval must be an explicit, attributable action bound to the decision, strategy version and scope.
+- Never infer approval from silence.
+- Never post, sign or simulate an approval as a founder. The authorized founder must perform the approval through the supported interface.
+- A changed strategy, contract or candidate revision invalidates the affected prior approval/evidence as defined by policy.
+
+## What founders receive
+
+A concise outcome summary, completed/active/blocked work, next action, exact evidence, test status, known limitations, model/usage facts or explicit Unknown, and a verified preview link only when the release gates permit founder testing.
+
+## Authoritative references
+
+- Founder Operating Charter
+- Agent instructions
+- Founder response standard
+- Zero Unmerged Branch Policy
+- Current milestones
+- Programme #82
+- 11-agent qualification #129
