@@ -1,98 +1,27 @@
-# AppsWorld AI Organization — Execution TODO
+# Legacy execution TODO — superseded
 
-**Baseline:** `main` at the current consolidated AI Organization release  
-**Owner:** Codex acting as CPTO/CTO  
-**Products:** Product-agnostic core; Parent Plus is the first adapter
+**Status:** This file is retained for historical path compatibility only. It is not an active roadmap, execution instruction, task register or source of authority.
 
-## Operating rule
+The former roadmap named Codex as CPTO/runner, proposed a Codex-compatible Cezar runner, and included Parent Plus tasks that are no longer authorized for this AI Org/Studio qualification phase. Those directions are superseded and must not be executed.
 
-Routine planning, implementation, testing, reporting, and remediation proceed autonomously. Founder involvement is limited to product direction, material conflicts, paid services, credentials/secrets, production actions, and legal/privacy decisions.
+## Current sources of truth
 
-## Milestone plan
+- One Goal Master Charter and Founder Operating Charter
+- Current milestones and readiness gates in MILESTONES.md
+- Programme ledger #82
+- 11-agent qualification ledger #129
+- Zero Unmerged Branch Policy in BRANCH_MANAGEMENT.md
+- Stage-specific Superpowers and Cezar boundaries in governance/STAGE_METHODS.json
 
-### M1 — Core organization usable ✅
+## Current execution constraints
 
-- Keep `main` as the only long-lived branch.
-- Maintain reusable CPTO, PM, Database, Integration, Coding, and QA role definitions.
-- Validate Cezar/Superpowers/skills/workflows with `npm run ai:verify`.
+- ChatGPT Chat and authorized GitHub/Chrome/BrowserPair integrations only; no Codex and no ChatGPT Work.
+- No paid or subscription-backed inference, paid fallback, automatic upgrade or unqualified model route for any agent.
+- Unattended inference remains paused unless the current provider-enforced zero-charge eligibility and adapter qualification receipt is valid.
+- Cezar remains mock/dry-run only. Superpowers is used through the pinned, stage-specific methods.
+- Work only in AI Org, Studio and Garage for the current qualification programme. Do not access Parent Plus product source, production systems or customer/child data unless a separate later authorization and all applicable gates are satisfied.
+- Preserve existing quality and release gates. Do not turn skipped jobs into passes or claim autonomy from configuration alone.
 
-**Exit:** validator passes and the repository can be connected to a product through an adapter.
+## Completion rule
 
-### M2 — Product adapter enforcement ✅
-
-- Require `.ai-org/manifest.json` in connected product repositories.
-- Run adapter validation in pull requests.
-- Keep product-specific requirements in the product repository.
-
-**Exit:** a product pull request fails when the adapter is missing or invalid.
-
-### M3 — Parent Plus quality baseline 🟡
-
-- Merge the Parent Plus feature/scenario/traceability registry PR after checks.
-- Install dependencies in a clean runner and execute typecheck/unit tests.
-- Execute Parent and Coach journeys using disposable data.
-- Record every execution in `testing/test-matrix.csv` and `.xlsx`.
-
-**Exit:** no required scenario remains unclassified; all unexecuted scenarios are explicitly `NOT RUN` or `BLOCKED`.
-
-### M4 — Defect discovery and remediation 🟡
-
-- Run scheduled feature inventory.
-- Deduplicate inventory issues.
-- Route each issue to Database, Integration, Coding, QA, or PM.
-- Create an isolated remediation branch and draft PR.
-- Run independent quality checks before merge.
-
-**Exit:** every discovered issue has an owner, evidence, status, and next action.
-
-### M5 — Full quality gates 🟡
-
-- Add browser/UI/accessibility/responsive tests.
-- Add authorization/privacy/media tests.
-- Add API contract and database migration tests.
-- Add performance, resilience, recovery, and rollback tests.
-- Enforce release decision from evidence, not documentation.
-
-**Exit:** release gate reports coverage and pass rate separately; failed or unrun critical tests block release.
-
-### M6 — Autonomous runtime ⚠️
-
-- Provide an authenticated Codex-compatible runner for Cezar.
-- Configure scheduled read-only inventory and issue routing.
-- Keep production deployment and rollback behind explicit production authorization.
-- Add cost/usage telemetry when the runtime exposes usage data.
-
-**Exit:** a scheduled run can discover, route, test, and prepare remediation without manual prompting; no claim of full live autonomy until an actual run proves it.
-
-## Immediate task backlog
-
-| ID | Task | Dependency | Acceptance evidence | Priority |
-|---|---|---|---|---|
-| TODO-01 | Merge Parent Plus QA baseline PR | GitHub checks | PR merged with artifact links | P0 |
-| TODO-02 | Repair clean npm dependency install | Runner/cache | `npm ci` completes | P0 |
-| TODO-03 | Run Parent Plus typecheck and unit tests | TODO-02 | CI run URLs and matrix rows | P0 |
-| TODO-04 | Run Parent/Coach E2E journeys | TODO-02, test data | Playwright evidence | P0 |
-| TODO-05 | Execute authorization/privacy/media scenarios | Disposable database | PASS/FAIL evidence | P0 |
-| TODO-06 | Resolve duplicate batch and invitation-loop gaps | TODO-04/05 | Issue, fix PR, retest | P1 |
-| TODO-07 | Add accessibility/responsive/browser coverage | TODO-04 | Browser evidence | P1 |
-| TODO-08 | Add performance/reliability/recovery coverage | TODO-03 | Benchmark and recovery evidence | P1 |
-| TODO-09 | Validate scheduled inventory workflow | Product adapter | Hosted workflow run | P1 |
-| TODO-10 | Validate live Codex/Cezar runner | Authenticated runtime | Successful dry-run execution | P1 |
-| TODO-11 | Configure cost reporting | Runtime usage source | Daily usage artifact | P2 |
-| TODO-12 | Define production rollback runbook | Production authorization | Tested rollback evidence | P2 |
-
-## Dependency order
-
-```text
-TODO-02 → TODO-03 → TODO-04 → TODO-05
-                         ↓
-              TODO-06 / TODO-07 / TODO-08
-                         ↓
-              TODO-09 → TODO-10 → TODO-11
-                         ↓
-                       TODO-12
-```
-
-## Definition of done
-
-The organization is operational when the core validator passes, every connected product has a valid adapter, scheduled discovery works, remediation PRs are generated in isolation, quality evidence is produced automatically, and release gates prevent claims of success when critical coverage is missing.
+A milestone is complete only when its exact deliverable is integrated into its designated parent, the required checks pass on the exact integrated revision, evidence is retained, and the authoritative programme record is updated. A draft PR, a green partial workflow, or an unmerged branch is not completion.
