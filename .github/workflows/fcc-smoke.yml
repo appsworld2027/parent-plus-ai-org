@@ -1,15 +1,201 @@
-# Smoke test: run Free Claude Code (FCC) inside a GitHub runner with free NVIDIA NIM models and
-# check that Claude Code can use tools through it. Uses the NVIDIA_NIM_API_KEY secret. Manual only.
+# Manual synthetic smoke for Free Claude Code (FCC) and native Groq qualification.
+# Owner-only, read-only GitHub permissions, synthetic data only, no paid fallback.
 name: FCC smoke
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Qualification probe mode (groq-native, groq-adapter, nvidia-adapter)
+        required: true
+        default: groq-native
+        type: choice
+        options:
+          - groq-native
+          - groq-adapter
+          - nvidia-adapter
 
 permissions:
   contents: read
 
 jobs:
+  groq-native:
+    if: github.repository == 'appsworld2027/parent-plus-ai-org' && github.actor == github.repository_owner && inputs.mode == 'groq-native'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Run native Groq tool-call and identity qualification
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          [ -n "$GROQ_API_KEY" ] || { echo "::error::GROQ_API_KEY secret missing"; exit 1; }
+          mkdir -p /tmp/groq-native
+          node --input-type=module <<'NODE'
+          import { createHash } from "node:crypto";
+          import { writeFileSync } from "node:fs";
+
+          const key = process.env.GROQ_API_KEY;
+          const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+
+          const catResp = await fetch("https://api.groq.com/openai/v1/models", { headers, signal: AbortSignal.timeout(30000) });
+          const catJson = await catResp.json();
+          const catalogIds = (catJson.data || []).filter((m) => m.active !== false).map((m) => m.id).sort();
+          console.log("GROQ_ACTIVE_MODELS:", JSON.stringify(catalogIds));
+
+          const routes = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"];
+          const results = [];
+          let allPassed = true;
+          for (const model of routes) {
+            const payload = {
+              model,
+              temperature: 0,
+              max_completion_tokens: 128,
+              ...(model === "openai/gpt-oss-120b" ? { reasoning_effort: "medium" } : {}),
+              messages: [{ role: "user", content: "Call the report_ready tool with ready=true and note='SYNTHETIC_OK'." }],
+              tools: [{
+                type: "function",
+                function: {
+                  name: "report_ready",
+                  description: "Report synthetic tool readiness.",
+                  parameters: {
+                    type: "object",
+                    properties: { ready: { type: "boolean" }, note: { type: "string" } },
+                    required: ["ready", "note"],
+                    additionalProperties: false,
+                  },
+                },
+              }],
+              tool_choice: "required",
+            };
+            const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+              method: "POST",
+              headers,
+              body: JSON.stringify(payload),
+              signal: AbortSignal.timeout(60000),
+            });
+            const raw = await res.text();
+            let parsed = null;
+            try { parsed = JSON.parse(raw); } catch {}
+            const toolCalls = parsed?.choices?.[0]?.message?.tool_calls || [];
+            const observedIdentity = parsed?.model || null;
+            const toolArtifactVerified = res.status === 200 && toolCalls.length > 0 && observedIdentity === model;
+            if (!toolArtifactVerified) allPassed = false;
+            const receiptSha256 = createHash("sha256").update(raw).digest("hex");
+            const entry = {
+              id: `groq/${model}`,
+              httpStatus: res.status,
+              observedIdentity,
+              toolArtifactVerified,
+              syntheticQualificationPassed: toolArtifactVerified,
+              usage: parsed?.usage || null,
+              error: res.status === 200 ? null : (parsed?.error?.message || raw.slice(0, 300)),
+              receiptSha256,
+              run: process.env.RUN_URL,
+            };
+            results.push(entry);
+            console.log(`NATIVE_GROQ|${model}|HTTP ${res.status}|observed=${observedIdentity}|passed=${toolArtifactVerified}|sha=${receiptSha256}`);
+          }
+          const report = {
+            schema: "groq-native-qualification-report/v1",
+            run: process.env.RUN_URL,
+            catalogIds,
+            allPassed,
+            results,
+          };
+          writeFileSync("/tmp/groq-native/report.json", JSON.stringify(report, null, 2) + "\n");
+          if (!allPassed) process.exitCode = 1;
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: groq-native-qualification
+          path: /tmp/groq-native/report.json
+          retention-days: 14
+
+  groq-adapter:
+    if: github.repository == 'appsworld2027/parent-plus-ai-org' && github.actor == github.repository_owner && inputs.mode == 'groq-adapter'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        model:
+          - groq/openai/gpt-oss-120b
+          - groq/qwen/qwen3.8-27b
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      MODEL: ${{ matrix.model }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install uv, pinned FCC 6.19.56 and Claude Code
+        run: |
+          set -euo pipefail
+          curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          uv tool install "free-claude-code==6.19.56" >/dev/null
+          npm install -g @anthropic-ai/claude-code >/dev/null
+          echo "SMOKE|$MODEL|versions|fcc $(fcc-server --version 2>&1 | tail -1) | claude $(claude --version)"
+
+      - name: Start FCC server for Groq
+        run: |
+          set -euo pipefail
+          [ -n "$GROQ_API_KEY" ] || { echo "::error::GROQ_API_KEY secret missing"; exit 1; }
+          mkdir -p "$HOME/.fcc" "$HOME/.claude" /tmp/groq-adapter
+          printf 'GROQ_API_KEY=%s\nMODEL=%s\nHTTP_READ_TIMEOUT=600\nFCC_OPEN_BROWSER=false\n' "$GROQ_API_KEY" "$MODEL" > "$HOME/.fcc/.env"
+          if [ "$MODEL" = "groq/openai/gpt-oss-120b" ]; then
+            printf 'REASONING_POLICY=medium\n' >> "$HOME/.fcc/.env"
+          fi
+          chmod 600 "$HOME/.fcc/.env"
+          echo '{"includeCoAuthoredBy": false}' > "$HOME/.claude/settings.json"
+          nohup fcc-server > /tmp/groq-adapter/fcc.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -s -o /dev/null http://127.0.0.1:8082/v1/models; then echo "SMOKE|$MODEL|server|up after ${i}s"; exit 0; fi
+            sleep 1
+          done
+          echo "SMOKE|$MODEL|server|DID NOT START"; tail -40 /tmp/groq-adapter/fcc.log; exit 1
+
+      - name: Claude Code synthetic tool test through pinned FCC
+        env:
+          ANTHROPIC_BASE_URL: http://127.0.0.1:8082
+          ANTHROPIC_AUTH_TOKEN: freecc
+          API_TIMEOUT_MS: "600000"
+          DISABLE_AUTOUPDATER: "1"
+        run: |
+          set -uo pipefail
+          unset GROQ_API_KEY
+          mkdir -p /tmp/work && cd /tmp/work && git init -q
+          start=$(date +%s)
+          timeout 240 claude --bare -p "Create a file named proof.txt containing exactly the text FCC TOOL OK. Then run the shell command: cat proof.txt" \
+            --tools "Bash,Read,Write" --allowedTools "Bash,Read,Write" --max-turns 8 --output-format stream-json --verbose > /tmp/groq-adapter/agent.jsonl 2> /tmp/groq-adapter/agent.stderr
+          rc=$?
+          secs=$(( $(date +%s) - start ))
+          if grep -q "FCC TOOL OK" proof.txt 2>/dev/null; then result=PASS; else result=FAIL; fi
+          sha=$(sha256sum /tmp/groq-adapter/agent.jsonl | cut -d' ' -f1)
+          echo "ADAPTER_GROQ|$MODEL|result=$result|exit=$rc|secs=${secs}s|sha=$sha"
+          tail -n 20 /tmp/groq-adapter/fcc.log || true
+          tail -n 20 /tmp/groq-adapter/agent.stderr || true
+          jq -c 'select(.type=="result") | {subtype,is_error,num_turns,modelUsage,result}' /tmp/groq-adapter/agent.jsonl 2>/dev/null || true
+          [ "$result" = "PASS" ]
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: groq-adapter-qualification-${{ strategy.job-index }}
+          path: /tmp/groq-adapter/
+          retention-days: 14
+
   smoke:
+    if: github.repository == 'appsworld2027/parent-plus-ai-org' && github.actor == github.repository_owner && inputs.mode == 'nvidia-adapter'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -35,7 +221,7 @@ jobs:
           curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
-          uv tool install free-claude-code >/dev/null
+          uv tool install "free-claude-code==6.19.56" >/dev/null
           npm install -g @anthropic-ai/claude-code >/dev/null
           echo "SMOKE|$MODEL|versions|fcc $(fcc-server --version 2>&1 | tail -1) | claude $(claude --version)"
 
