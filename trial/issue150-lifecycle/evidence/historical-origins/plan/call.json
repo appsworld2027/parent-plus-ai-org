@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "scope": "NVIDIA-developer-trial-synthetic-only",
+  "phase": "plan",
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "sourceSha": "30bbe64527d01ac5af27e46d6f371a34f2275188",
+  "contractHash": "00b834ab24edb66767184b0d6fbfeec29ccd4ca5d19a9dbb6014d09632f460f3",
+  "testHash": "c90d628f444c5da54bbb339af3f463f9c939f6f79cae97919e1c98db6a5e0184",
+  "status": "blocked",
+  "paidFallback": false,
+  "catalogStatus": 200,
+  "catalogAllowed": [
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "nvidia/nemotron-3.5-super-vl-120b-a12b"
+  ],
+  "promptHash": "85165fbdbd37fae4060afed4a8c5f544026784b4d55475b50f05d0a2594bbaaf",
+  "maxTokens": 1800,
+  "wallMs": 66854,
+  "httpStatus": 200,
+  "responseHash": "9afdbadfa398b342add49ff56f9bf5c4ca1a9130537ec23ef016d324e67c35b2",
+  "reportedModel": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "finishReason": "stop",
+  "usage": {
+    "prompt_tokens": 389,
+    "completion_tokens": 1480,
+    "total_tokens": 1869
+  },
+  "failure": "invalid-plan-schema"
+}

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "scope": "NVIDIA-developer-trial-synthetic-only",
+  "phase": "build",
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "sourceSha": "e9175dc016738047c49f20bdf325e74c095af9ea",
+  "contractHash": "00b834ab24edb66767184b0d6fbfeec29ccd4ca5d19a9dbb6014d09632f460f3",
+  "testHash": "c90d628f444c5da54bbb339af3f463f9c939f6f79cae97919e1c98db6a5e0184",
+  "status": "accepted",
+  "paidFallback": false,
+  "inputHash": "9ed8088d9ebaedc59e08d6fc425f2ea67550b58fe306aa0b2523e58bde211f4d",
+  "catalogStatus": 200,
+  "catalogAllowed": [
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "nvidia/nemotron-3.5-super-vl-120b-a12b"
+  ],
+  "promptHash": "ae25c60c648424abf6a642b5713f1d6b6129e1f882065e515fdc363f29654a01",
+  "maxTokens": 2600,
+  "wallMs": 6827,
+  "httpStatus": 200,
+  "responseHash": "de33b481173d2933a18c59ab3dc3738aea8a26dc93c6a1875d5a6aa21fd235d6",
+  "reportedModel": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "finishReason": "stop",
+  "usage": {
+    "prompt_tokens": 969,
+    "completion_tokens": 1632,
+    "total_tokens": 2601
+  },
+  "resultHash": "2ea1c899acbb18a2e714dc679342047157bfed8c159ce748a6fbdcadfeb4c3a2"
+}

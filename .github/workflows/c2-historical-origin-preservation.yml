@@ -5,7 +5,7 @@ on:
     branches: [integration/all-branches-20261130]
     paths: ['.github/workflows/c2-historical-origin-preservation.yml','trial/branch-archive/preserve-historical-origins.mjs']
 permissions:
-  contents: write
+  contents: read
   actions: write
 jobs:
   preserve:
@@ -20,25 +20,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: issue150-plan
-          run-id: 46062252932
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/historical/plan
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: issue150-build
-          run-id: 46062821591
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/historical/build
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: issue150-review
-          run-id: 46063343920
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/historical/review
-      - name: Hash-verify source evidence and create only retention objects
+      - name: Verify permanent source evidence, exact ancestry and self-disable temporary registration
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node trial/branch-archive/preserve-historical-origins.mjs trial/branch-archive/historical-origin-retention-plan.json "$RUNNER_TEMP/historical"
+        run: |
+          node --test trial/issue150-lifecycle/retained-origins.test.mjs
+          node trial/branch-archive/preserve-historical-origins.mjs

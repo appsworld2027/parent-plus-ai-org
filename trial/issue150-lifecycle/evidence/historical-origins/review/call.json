@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "scope": "NVIDIA-developer-trial-synthetic-only",
+  "phase": "review",
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "sourceSha": "ec228fedc66e3a46e80821701b4c8603da081f4b",
+  "contractHash": "00b834ab24edb66767184b0d6fbfeec29ccd4ca5d19a9dbb6014d09632f460f3",
+  "testHash": "c90d628f444c5da54bbb339af3f463f9c939f6f79cae97919e1c98db6a5e0184",
+  "status": "accepted",
+  "paidFallback": false,
+  "inputHash": "2ea1c899acbb18a2e714dc679342047157bfed8c159ce748a6fbdcadfeb4c3a2",
+  "catalogStatus": 200,
+  "catalogAllowed": [
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "nvidia/nemotron-3-ultra-550b-a55b"
+  ],
+  "promptHash": "beb175f2e0c50891de965a0eae20dd0e9244dfdf89dc13f6366249aa02dbb72e",
+  "maxTokens": 3000,
+  "wallMs": 29684,
+  "httpStatus": 200,
+  "responseHash": "3f5e65a9e7c6adfa52fca05aca8b02a0a37eadd8c2cc9466c8895cc5569dc5ab",
+  "reportedModel": "nvidia/nemotron-3-ultra-550b-a55b",
+  "finishReason": "stop",
+  "usage": {
+    "prompt_tokens": 1264,
+    "completion_tokens": 1638,
+    "total_tokens": 2902
+  },
+  "verdict": "APPROVE",
+  "resultHash": "aa2fc1dd562d1fd8375c311ef8b4916b1778ce1b48c9275cbf32f94375969030"
+}
