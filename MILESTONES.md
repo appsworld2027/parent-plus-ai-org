@@ -2,7 +2,7 @@
 
 ## Current readiness override — 30 November 2026
 
-- Last code-bearing integration head `f79d12faeb6aa68f1994a5349dbe2a6b20472cc9` and current documentation-only head `af59d4080978ff4dc6913017d6e82ddfb7e3d23a` passed hosted deterministic checks: 11 Python tests, 359 Node tests, 21 behavioral receipt regressions, 5 PostgreSQL migration/mutation regressions, Course contract checks and GitLab mirror.
+- The integration candidate passed hosted deterministic checks on its latest code-bearing and documentation-only revisions: 11 Python tests, 359 Node tests, 21 behavioral receipt regressions, 5 PostgreSQL migration/mutation regressions, Course contract checks and GitLab mirror.
 - The Course workflow's eligibility, build, baseline, prebuild-lock, grade, review and release-simulation jobs were skipped. These checks do not demonstrate a live Course feature or model-based agent delivery.
 - No live model-based agent execution was dispatched during this assessment. The canonical worker requires a valid `AI_ORG_PROVIDER_ELIGIBILITY` receipt and pauses if billing, terms, model identity or adapter qualification is missing, expired or unverified.
 - The legacy local Codex CLI runner is retired. Cezar live entry points remain blocked and mock/dry-run only; Superpowers stage-method enforcement is exercised by the canonical worker and deterministic tests.
