@@ -56,6 +56,13 @@ export function resolveFreeRoutePolicy(policy) {
       !Array.isArray(e.allowedEngines) || e.allowedEngines.length !== 1 || e.allowedEngines[0] !== "free") {
     throw new Error("Unsupported model policy: free-only, distinct review, supervised NVIDIA evaluation and no paid fallback are required.");
   }
+  if (p.eligibilityRequired !== true ||
+      p.eligibilityVariable !== "AI_ORG_PROVIDER_ELIGIBILITY" ||
+      p.billingGuard !== "provider-enforced-no-charge" ||
+      p.unverifiedAction !== "pause" ||
+      p.receiptMaxAgeDays !== 30) {
+    throw new Error("Free inference requires a current provider-enforced zero-charge eligibility receipt.");
+  }
   const ordinary = p.builderPreference, evaluation = p.evaluationBuilderPreference, reviewer = p.independentReviewer;
   const groq = /^groq\/[A-Za-z0-9][A-Za-z0-9._/-]+$/;
   const nvidia = /^nvidia\/[A-Za-z0-9][A-Za-z0-9._/-]+$/;

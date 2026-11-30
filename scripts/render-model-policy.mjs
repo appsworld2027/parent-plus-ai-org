@@ -20,7 +20,8 @@ export function renderRoutingPolicy(policy) {
     "| NVIDIA reviewer enabled | " + p.nvidiaReviewerEnabled + " |",
     "| Distinct reviewer model family | " + p.reviewerModelFamilyMustDifferFromBuilder + " |",
     "| Subscription authentication | " + p.subscriptionAuthentication + " |",
-    "| Paid fallback | " + p.paidFallback + " |",
+    "| Provider eligibility | " + p.eligibilityRequired + " via " + p.eligibilityVariable + " (" + p.billingGuard + "; missing/expired/invalid → " + p.unverifiedAction + ") |",
+    "| Paid fallback | " + p.paidFallback + " |
     "| Quota exhaustion | " + p.quotaExhaustion + " |",
     "",
     "GitHub Actions is the canonical unattended orchestrator. Studio model recommendations are advisory.",

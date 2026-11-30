@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "free-model-autonomy-enabled",
+  "status": "free-only-policy-configured-eligibility-required",
   "authority": {
     "strategyApprovalRequired": true,
     "routinePostStrategyFounderApprovalRequired": false,
@@ -22,7 +22,7 @@
     "allowPaidFallback": false,
     "requirePrivateRepositoriesForConfidentialCode": true,
     "requireApprovedProviderForConfidentialCode": false,
-    "freeProvider": "nvidia-nim+groq",
+    "freeProvider": "groq",
     "freeModels": {
       "builder": "groq/openai/gpt-oss-120b",
       "builderPreferred": "groq/openai/gpt-oss-120b",
@@ -50,7 +50,12 @@
         "groq/openai/gpt-oss-120b"
       ],
       "nvidiaMode": "supervised-synthetic-evaluation-only",
-      "reviewerModelFamilyMustDifferFromBuilder": true
+      "reviewerModelFamilyMustDifferFromBuilder": true,
+      "eligibilityRequired": true,
+      "eligibilityVariable": "AI_ORG_PROVIDER_ELIGIBILITY",
+      "billingGuard": "provider-enforced-no-charge",
+      "unverifiedAction": "pause",
+      "receiptMaxAgeDays": 30
     }
   },
   "release": {
@@ -68,11 +73,13 @@
   "notes": [
     "Unattended execution requires the caller Actions variable UNATTENDED_AGENTS=on. AI Org may run organisation work in its own public repository; external product callers must be private. Parent Plus remains off until separately approved.",
     "This policy is the machine-readable authority contract for AI Org.",
-    "Unattended development agents use only the Groq free tier through the pinned Free Claude Code adapter.",
     "If the free key, model, or quota is unavailable, execution pauses; no paid fallback or automatic upgrade is permitted.",
     "Never send secrets, production credentials, customer data, or child personal data to hosted models.",
     "NVIDIA NIM free Nemotron is limited to supervised synthetic evaluation; ordinary delivery uses the approved Groq builder and pauses if unavailable.",
     "Groq Qwen is the independent reviewer. NVIDIA is not assigned reviewer work until separate latency and review-quality qualification passes.",
-    "Only exact model IDs in the free-provider allowlist may execute. Paid API fallback, subscription sign-in, automatic upgrades and unapproved provider substitution are prohibited."
+    "Only exact model IDs in the free-provider allowlist may execute. Paid API fallback, subscription sign-in, automatic upgrades and unapproved provider substitution are prohibited.",
+    "Unattended development agents use only the approved Groq route through the pinned Free Claude Code adapter, and only after AI_ORG_PROVIDER_ELIGIBILITY validates provider-enforced zero-charge billing, current terms/data permission, exact model identity, native synthetic qualification and independent actual-adapter qualification.",
+    "API-key presence, a free-model label or a successful native API probe is not proof of zero-charge inference. Missing, expired, invalid or incomplete eligibility evidence pauses all agent inference before the provider is called.",
+    "NVIDIA NIM remains limited to separately qualified supervised synthetic evaluation and is not an unattended agent-worker route."
   ]
 }

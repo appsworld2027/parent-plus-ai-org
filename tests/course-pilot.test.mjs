@@ -92,7 +92,7 @@ test('PRD free-only gate rejects missing, unknown, expired or unqualified routes
   const flow=read('.github/workflows/course-pilot.yml');
   assert.match(flow,/course-provider-eligibility/);
   assert.match(flow,/needs: \[baseline, eligibility, prebuild-lock\]/);
-  assert.equal((flow.match(/COURSE_PILOT_PROVIDER_ELIGIBILITY: /g)||[]).length,4);
+  assert.equal((flow.match(/AI_ORG_PROVIDER_ELIGIBILITY: /g)||[]).length,4);
   assert.match(read('scripts/course-pilot/engine.sh'),/node "\$J\/scripts\/course-pilot\/eligibility\.mjs"/);
 });
 

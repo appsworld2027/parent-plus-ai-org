@@ -44,4 +44,3 @@ jobs:
       qualification_fixture: ${{ inputs.fixture }}
     secrets:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-      NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}

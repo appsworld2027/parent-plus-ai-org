@@ -28,7 +28,7 @@ export function checkEligibility(raw, now=Date.now()) {
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
   try {
-    const result=checkEligibility(process.env.COURSE_PILOT_PROVIDER_ELIGIBILITY);
+    const result=checkEligibility((process.env.AI_ORG_PROVIDER_ELIGIBILITY ?? process.env.COURSE_PILOT_PROVIDER_ELIGIBILITY));
     if(process.argv[2]) writeFileSync(process.argv[2],JSON.stringify(result,null,2)+'\n',{mode:0o600});
     console.log('Current owner-supplied eligibility receipt validated; separate observed run receipts still required.');
   } catch(e) { console.error('::error::'+e.message); process.exitCode=1; }

@@ -13,6 +13,7 @@ Configured routes are not proof of provider availability, free entitlement or mo
 | NVIDIA reviewer enabled | false |
 | Distinct reviewer model family | true |
 | Subscription authentication | false |
+| Provider eligibility | true via AI_ORG_PROVIDER_ELIGIBILITY (provider-enforced-no-charge; missing/expired/invalid → pause) |
 | Paid fallback | false |
 | Quota exhaustion | pause-or-approved-free-fallback-only |
 

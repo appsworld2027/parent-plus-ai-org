@@ -51,4 +51,26 @@ for (const gate of ["npm run check", "ai-workspace/pilots/parentplus-ai-pilot/fe
 const automations = JSON.parse(readFileSync(at(".ai/automation-templates.json")));
 if (automations.automations?.length !== 2) fail("Expected two portable automations");
 
-console.log(`AI organization valid: Cezar ${installed}, Superpowers ${manifest.version}, ${skillCount} skills, 4 workflows, 2 automations.`);
+const autonomy = JSON.parse(readFileSync(at("governance/AUTONOMY_POLICY.json")));
+const providerPolicy = autonomy.execution?.providerPolicy;
+if (providerPolicy?.eligibilityRequired !== true ||
+    providerPolicy?.eligibilityVariable !== "AI_ORG_PROVIDER_ELIGIBILITY" ||
+    providerPolicy?.billingGuard !== "provider-enforced-no-charge" ||
+    providerPolicy?.unverifiedAction !== "pause" ||
+    providerPolicy?.receiptMaxAgeDays !== 30) {
+  fail("Free inference must require a current provider-enforced zero-charge eligibility receipt");
+}
+const worker = readFileSync(at(".github/workflows/agent-worker.yml"), "utf8");
+if (!worker.includes("AI_ORG_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}") ||
+    !worker.includes("steps.provider_eligibility.outputs.groq == 'true'") ||
+    !worker.includes("ENGINE_NVIDIA: false") ||
+    worker.includes("NVIDIA_NIM_API_KEY")) {
+  fail("Canonical agent worker is missing its fail-closed Groq eligibility boundary");
+}
+const legacyRunner = readFileSync(at("org.py"), "utf8");
+if (/subprocess\.run|codex\s+exec|\.codex\/agents/.test(legacyRunner) ||
+    !legacyRunner.includes("Legacy Codex execution is disabled")) {
+  fail("Legacy Codex execution must remain retired");
+}
+
+console.log(`AI organization valid: Cezar ${installed} (mock-only live gate), Superpowers ${manifest.version}, ${skillCount} skills, 4 workflows, 2 automations, provider eligibility fail-closed.`);
