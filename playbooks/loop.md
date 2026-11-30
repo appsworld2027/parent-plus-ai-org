@@ -1,22 +1,38 @@
-# The AI Org loop — how features move without the founder pushing them
+# AI Org delivery loop — canonical lifecycle
 
-Founders do two things only: **approve the Feature Contract** and **approve the Demo Pack**. They never open GitHub:
-they decide in their AI chat (Claude / Codex / ChatGPT), and the assistant posts `/approve` or `/changes <what to change>`
-on the item for them, signed as the founder's own account. Testing happens only on the Vercel link. Everything else is automatic.
+This playbook describes the intended product-delivery lifecycle. The binding controls are FOUNDER_OPERATING_CHARTER.md, AGENTS.md, the canonical machine policy and the current feature contract. A stage label or model statement never overrides a deterministic gate.
 
-| Stage label | Who acts | Moves on when |
+## End-to-end flow
+
+| Stage | Accountable role | Exit evidence |
 |---|---|---|
-| (backlog) `docs/product/BACKLOG.md` | loop `next` (scheduled, or founder `/next`) | nothing else in flight → opens `ai:discovery` issue |
-| `ai:discovery` | Maya | contract branch pushed → `ai:founder-decision` (if Maya forgets the label, loop `advance` moves it) |
-| `ai:founder-decision` | **founder** | `/approve` → `ai:tests` · `/changes` → back to Maya |
-| `ai:tests` | Quinn | locked tests fail for the right reason → contract PR `ai:contract` |
-| `ai:contract` (PR) | loop `advance` | opens `ai:build` issue for Dev |
-| `ai:build` → `ai:qa` → `ai:review` / `ai:fix` | Dev, Quinn, Rex | Rex `Verdict: APPROVE` on the latest commit |
-| (build PR approved) | loop `advance` | CI + contract-lock green → merges into the contract branch → delivery PR `ai:release` |
-| `ai:release` | loop `advance` | full validation + QA lab + delivery-lock green → Demo Pack → `ai:founder-test` |
-| `ai:founder-test` | **founder** | `/approve` → merged to `main`, next backlog item · `/changes` → fix issue for Dev |
+| Idea and discovery | Maya | Attributed initiative, user problem, evidence/assumptions, alternatives and measurable outcome |
+| Strategy decision | Founders | Explicit version-bound approval of objective, scope, non-goals and reserved decisions |
+| Product contract | Maya | Versioned PRD, stable acceptance-criteria IDs, behavior/state/permission matrix and traceability |
+| Architecture and UX | Arjun / Iris | ADR, data/API contracts, failure modes, accessible interaction states, rollback and risk plan |
+| Delivery planning | Arjun / Kiran / Leela | Dependency graph, one accountable owner per task, path/schema/API scope, resource locks and checkpoint |
+| Acceptance lock | Quinn / Arjun | Independently authored tests, intended RED evidence, challenger verdict, clean-control and mutation evidence, immutable lock |
+| Build and specialist work | Lane owner / Dev / Tara / Ravi | Scoped implementation, exact commit, reproducible checks, migration/integration evidence as applicable |
+| Independent QA | Quinn | Executed acceptance and regression results mapped to the exact candidate SHA |
+| Independent review | Rex | Fresh-context verdict on exact diff/SHA with findings and evidence; no self-review |
+| Integration | Sam / controller | Merge into the recorded immediate parent, post-merge verification and updated branch register |
+| Founder preview | Sam | Exact integrated revision deployed to an authorized isolated founder preview; smoke, access and rollback evidence |
+| Feedback and repair | Maya / lane owner | Feedback classified as defect/change/preference, linked to AC and version; repair and retest evidence |
+| Public rollout | Founders / Sam | Explicit version-bound rollout authorization, monitored release and verified rollback/disable capability |
 
-Safety rails: founder commands are accepted only from usernames in `.ai-org/manifest.json` `governance.founders` with repo
-access · nothing reaches `main` without founder `/approve` and green checks on the exact head commit · agent pushes don't
-trigger CI by themselves, so the loop dispatches CI and records the contract-lock result as a commit status · after 5 failed
-QA/review rounds the item is `ai:blocked` and the founder gets options · one feature in flight at a time.
+## Authority and approvals
+
+- Founders approve strategy and other reserved consequential decisions. Technical implementation, ordinary sequencing and reversible engineering choices remain with accountable agents inside the approved scope.
+- Approval is explicit, attributable and version-bound. Never infer approval from silence.
+- Never post or sign a founder approval on a founder's behalf. The authorized founder must perform the approval through the supported interface.
+- Do not add routine founder approval stops that are not required by the current policy; do not remove existing hard gates until replacement controls are implemented and independently verified.
+- A failed gate blocks only the affected transition. Other independent, safe tasks may continue.
+
+## Execution and trust rules
+
+- GitHub Actions is the canonical unattended orchestration layer. Studio is a read/command interface to canonical state, not a second autonomous engine. Garage holds curated, versioned memory and recovery records.
+- Unattended model inference is free-only and fail-closed. Require a current provider-enforced zero-charge eligibility receipt, approved data terms, exact model identity and qualified adapter before any call. Unknown or expired evidence means pause; never use a paid fallback.
+- No Codex or ChatGPT Work. Cezar is mock/dry-run only. Apply Superpowers stage-specific methods and retain evidence of their use.
+- No claim of execution from configuration, labels, planned tasks or a green workflow with skipped jobs. Every result is bound to exact inputs, outputs and commit/artifact hashes.
+- Retries are bounded and idempotent. Reconcile external effects before retrying. Preserve failures and repair evidence; never weaken acceptance criteria to make a run green.
+- Every working branch records its immediate parent, starting SHA, purpose and destination. Merge into that parent, verify it, then reconcile parent-to-parent until the authorized destination is reached. No task is complete with an outstanding unmerged branch.
