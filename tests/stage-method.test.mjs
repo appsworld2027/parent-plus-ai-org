@@ -63,7 +63,7 @@ test("canonical worker must load the verified packet before inference and publis
   assert.ok(load >= 0 && load < inject && inject < call);
   assert.match(workflow,/METHOD_ROLE: \$\{\{ steps\.router\.outputs\.role \}\}/);
   assert.match(workflow,/\/tmp\/agent-logs\/stage-method-preparation\.json/);
-  assert.match(workflow,/path: \/tmp\/agent-logs\//);
+  assert.match(workflow,/path: \|\n\s+\/tmp\/agent-logs\/started-at\n\s+\/tmp\/agent-logs\/worker-result\.json\n\s+\/tmp\/agent-logs\/stage-method-preparation\.json/);
 });
 
 test("retired Codex runner configs are absent across Cezar templates, workflows, and historical evidence", () => {
