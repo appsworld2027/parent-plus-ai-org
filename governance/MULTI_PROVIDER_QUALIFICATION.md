@@ -74,10 +74,10 @@ The repository currently has the secret names `AI_ORG_GROQ_QUALIFICATION_KEY` an
 
 | Provider/model | Result | What it proves | What it does not prove |
 |---|---|---|---|
-| Kilo / `baidu/ernie-5.5-flash-preview:free` | PASS | Exact model identity; zero input/output price in the live Kilo catalogue; one required tool call; 195 tokens | FCC/OpenCode adapter, role quality or unattended admission |
+| Kilo / `baidu/ernie-5.5-flash-preview:free` | PASS | Exact model identity; zero input/output price in the live Kilo catalogue; one required tool call; 205 tokens | FCC/OpenCode adapter, role quality or unattended admission |
 | NVIDIA direct / `nvidia/nemotron-3.5-lightning-30b-a3b` | PASS | Exact model identity; one required tool call; 388 tokens on the official free developer endpoint | Account entitlement/billing status, data terms acceptance, FCC adapter or role quality |
 | OpenRouter / `google/gemma-4-31b-it:free`; `baidu/ernie-5.5-flash-preview:free` | BLOCKED | Both exact candidates passed live zero-price catalogue checks | Both inference requests returned HTTP 429; no tool-call evidence. No retry or credit purchase was attempted |
-| Kilo / `nvidia/nemotron-3.5-super-vl:free` | CANDIDATE | Official Kilo model page reports $0 input/output, function calling and tool choice | Not yet passed this repository's live native smoke; keep disabled in FCC adapter until it does |
+| Kilo / `nvidia/nemotron-3.5-super-vl:free` | PASS | Exact model identity; zero input/output price in the live Kilo catalogue; one required tool call; 407 tokens | FCC/OpenCode adapter, role quality or unattended admission |
 
 Evidence sources:
 - Kilo live catalogue/API: https://kilo.ai/docs/gateway/models-and-providers
