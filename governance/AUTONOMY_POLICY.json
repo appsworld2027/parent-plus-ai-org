@@ -93,7 +93,7 @@
           "openrouter/google/gemma-4-31b-it:free": "gemma",
           "openrouter/google/gemma-4-26b-a4b-it:free": "gemma",
           "openrouter/baidu/ernie-5.5-flash-preview:free": "ernie",
-          "kilo/google/gemma-4-31b-it:free": "gemma",
+          "kilo/nvidia/nemotron-3.5-super-vl:free": "nemotron",
           "kilo/baidu/ernie-5.5-flash-preview:free": "ernie"
         }
       }
