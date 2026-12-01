@@ -33,14 +33,14 @@ function jsonArtifact(name,value){artifact(name,JSON.stringify(value,null,2)+'\n
 function event(type,details={}){const row={timestamp:new Date().toISOString(),type,...details},line=JSON.stringify(row);writeFileSync(JOURNAL,line+'\n',{flag:'a',mode:0o600});console.log('PILOT_EVENT '+line);}
 function safeFailure(error){
  const source=error?.details&&typeof error.details==='object'?error.details:{},details={};
- for(const key of ['round','sessionRequestNumber','globalRequestNumber','completionLimit','tokenBudget','requestTokens','sessionTokens','promptTokens','completionTokens','durationMs','httpStatus'])if(Number.isSafeInteger(source[key]))details[key]=source[key];
+ for(const key of ['round','sessionRequestNumber','globalRequestNumber','completionLimit','tokenBudget','requestTokens','sessionTokens','promptTokens','completionTokens','durationMs','httpStatus','retryAfterSeconds'])if(Number.isSafeInteger(source[key]))details[key]=source[key];
  if(typeof source.model==='string')details.model=source.model;
  if(typeof source.finishReason==='string')details.finishReason=source.finishReason;
  const code=typeof error?.code==='string'&&/^[A-Z0-9_]{1,64}$/.test(error.code)?error.code:'UNCLASSIFIED';
  for(const key of ['argumentsBytes','argumentKeyCount','requiredKeyCount','resultBytes','toolCallCount','contentBytes'])if(Number.isSafeInteger(source[key]))details[key]=source[key];
  for(const key of ['modelIdentityMatched','messagePresent','usageValid','finalContentPresent','requiredReadSatisfied','toolAllowed','hasCallId','argumentKeysMatch','allArgumentValuesStrings','pathAllowed','readHashPresent','readHashMatches','resultObject','resultOkBoolean','contentValid','pathMatches','hashMatches','beforeHashMatches','afterHashValid','afterHashChanged','contentHashMatches','toolCallsArray','toolCallCountValid','roundLimitReached','contentPresent'])if(typeof source[key]==='boolean')details[key]=source[key];
- for(const key of ['toolName','callType','argumentsType','causeType','reason','toolCallsFieldType'])if(typeof source[key]==='string'&&source[key].length<=64)details[key]=source[key];
- const messages={OBSERVED_TOKEN_BUDGET_EXCEEDED:'Observed token budget exceeded',TOKEN_BUDGET_EXHAUSTED_BEFORE_REQUEST:'Token budget exhausted before next request',TOOL_CALL_UNAPPROVED:'Model emitted an unapproved tool call',TOOL_ARGUMENTS_INVALID_JSON:'Model emitted invalid JSON tool arguments',TOOL_ARGUMENTS_REJECTED:'Model emitted arguments outside the exact tool contract',TOOL_REPLACE_WITHOUT_READ:'Model attempted replacement without the exact prior read',BOUNDED_TOOL_EXECUTION_FAILED:'Bounded tool executor failed before completing the tool',BOUNDED_TOOL_RESPONSE_INVALID:'Bounded tool executor returned an invalid response',BOUNDED_READ_RECEIPT_INVALID:'Bounded read receipt failed integrity validation',BOUNDED_REPLACE_RECEIPT_INVALID:'Bounded replace receipt failed integrity validation',BOUNDED_CREATE_RECEIPT_INVALID:'Bounded create receipt failed integrity validation',TOOL_ROUND_INVALID:'Model returned an invalid or incomplete tool round',PROVIDER_RESPONSE_INVALID:'Provider response failed identity or usage validation',SESSION_INCOMPLETE:'Model session ended without satisfying its required tool contract'};
+ for(const key of ['toolName','callType','argumentsType','causeType','reason','toolCallsFieldType','provider'])if(typeof source[key]==='string'&&source[key].length<=64)details[key]=source[key];
+ const messages={PROVIDER_RATE_LIMITED:'Free provider returned HTTP 429; pause until its retry window instead of retrying or falling back to paid inference',OBSERVED_TOKEN_BUDGET_EXCEEDED:'Observed token budget exceeded',TOKEN_BUDGET_EXHAUSTED_BEFORE_REQUEST:'Token budget exhausted before next request',TOOL_CALL_UNAPPROVED:'Model emitted an unapproved tool call',TOOL_ARGUMENTS_INVALID_JSON:'Model emitted invalid JSON tool arguments',TOOL_ARGUMENTS_REJECTED:'Model emitted arguments outside the exact tool contract',TOOL_REPLACE_WITHOUT_READ:'Model attempted replacement without the exact prior read',BOUNDED_TOOL_EXECUTION_FAILED:'Bounded tool executor failed before completing the tool',BOUNDED_TOOL_RESPONSE_INVALID:'Bounded tool executor returned an invalid response',BOUNDED_READ_RECEIPT_INVALID:'Bounded read receipt failed integrity validation',BOUNDED_REPLACE_RECEIPT_INVALID:'Bounded replace receipt failed integrity validation',BOUNDED_CREATE_RECEIPT_INVALID:'Bounded create receipt failed integrity validation',TOOL_ROUND_INVALID:'Model returned an invalid or incomplete tool round',PROVIDER_RESPONSE_INVALID:'Provider response failed identity or usage validation',SESSION_INCOMPLETE:'Model session ended without satisfying its required tool contract'};
  const message=messages[code]||'Pilot stopped; inspect the failing stage and sanitized workflow diagnostics';
  return{code,message,...(Object.keys(details).length?{details}:{})};
 }
@@ -111,39 +111,56 @@ async function adapterProbe({role,stage,model,prompt,policy,execute,allowWrite,m
  }catch(error){event('agent_stage_failed',{...context,requestCount:modelRequests-requestsBefore,failure:safeFailure(error)});throw error;}
  finally{activeContext=previous;}
 }
-async function qualifyProvider(sourceSha){
- event('provider_qualification_started',{provider:'kilo',models:['nvidia/nemotron-3.5-super-vl:free','baidu/ernie-5.5-flash-preview:free']});
- providerSmoke=await runProviderSmoke({provider:'kilo',sourceSha,runURL:process.env.GITHUB_SERVER_URL+'/'+process.env.GITHUB_REPOSITORY+'/actions/runs/'+process.env.GITHUB_RUN_ID});
+async function qualifyProvider(sourceSha,{builderOnly=false}={}){
+ const builderModel='nvidia/nemotron-3.5-super-vl:free',reviewerModel='baidu/ernie-5.5-flash-preview:free';
+ const requestedModels=builderOnly?[builderModel]:[builderModel,reviewerModel];
+ event('provider_qualification_started',{provider:'kilo',scope:builderOnly?'builder-only':'builder-and-reviewer',models:requestedModels});
+ providerSmoke=await runProviderSmoke({provider:'kilo',sourceSha,modelIds:requestedModels,runURL:process.env.GITHUB_SERVER_URL+'/'+process.env.GITHUB_REPOSITORY+'/actions/runs/'+process.env.GITHUB_RUN_ID});
  jsonArtifact('PILOT_PROVIDER_NATIVE_SMOKE.json',providerSmoke);nativeSmokeRequests=providerSmoke.results.length;
- event('provider_qualification_completed',{provider:'kilo',allPassed:providerSmoke.allPassed,models:providerSmoke.results.map(x=>({requestedModel:x.requestedModel,observedModel:x.observedModel,passed:x.nativeSmokePassed,zeroPriceVerified:x.zeroPriceVerified,totalTokens:x.usage?.total_tokens??null}))});
- if(!providerSmoke.allPassed||providerSmoke.results.length<2)fail('Kilo native tool-call smoke did not pass for both model families');
+ event('provider_qualification_completed',{provider:'kilo',scope:builderOnly?'builder-only':'builder-and-reviewer',allPassed:providerSmoke.allPassed,models:providerSmoke.results.map(x=>({requestedModel:x.requestedModel,observedModel:x.observedModel,passed:x.nativeSmokePassed,zeroPriceVerified:x.zeroPriceVerified,httpStatus:x.httpStatus,retryAfterSeconds:x.retryAfterSeconds??null,totalTokens:x.usage?.total_tokens??null}))});
+ const limited=providerSmoke.results.filter(x=>x.httpStatus===429);
+ if(limited.length){
+  const error=Error('Kilo free model endpoint rate limited; provider paused without retry');
+  error.code='PROVIDER_RATE_LIMITED';
+  error.details={provider:'kilo',model:limited[0].requestedModel,httpStatus:429,...(Number.isSafeInteger(limited[0].retryAfterSeconds)?{retryAfterSeconds:limited[0].retryAfterSeconds}:{})};
+  throw error;
+ }
+ if(!providerSmoke.allPassed||providerSmoke.results.length!==requestedModels.length)fail('Kilo native tool-call smoke did not pass for every required model');
  eligibleModels=providerSmoke.results.filter(x=>x.nativeSmokePassed&&x.zeroPriceVerified).map(x=>'kilo/'+x.requestedModel);
  const builder=route({labels:['ai:build'],engines:{free:true},supervisedTrial:true,multiProviderFallback:true,freeProviders:{kilo:true},builderModel:'',eligibleModels});
- if(builder.action!=='run'||builder.free_model!=='kilo/nvidia/nemotron-3.5-super-vl:free')fail('Multi-provider router did not select qualified Nemotron builder');
+ if(builder.action!=='run'||builder.free_model!=='kilo/'+builderModel)fail('Multi-provider router did not select qualified Nemotron builder');
  builderFull=builder.free_model;
- const reviewer=route({labels:['ai:review'],engines:{free:true},supervisedTrial:true,multiProviderFallback:true,freeProviders:{kilo:true},builderModel:builderFull,eligibleModels});
- if(reviewer.action!=='run'||reviewer.free_model!=='kilo/baidu/ernie-5.5-flash-preview:free'||reviewer.free_model_family===builder.free_model_family)fail('Multi-provider router did not select distinct-family ERNIE reviewer');
- reviewerFull=reviewer.free_model;kiloTransport=createNativeKiloTransport({qualifiedModels:eligibleModels.map(x=>x.replace(/^kilo\//,''))});
- jsonArtifact('PILOT_ROUTING_RECEIPT.json',{builder,reviewer,eligibleModels});
+ let reviewer=null;
+ if(!builderOnly){
+  reviewer=route({labels:['ai:review'],engines:{free:true},supervisedTrial:true,multiProviderFallback:true,freeProviders:{kilo:true},builderModel:builderFull,eligibleModels});
+  if(reviewer.action!=='run'||reviewer.free_model!=='kilo/'+reviewerModel||reviewer.free_model_family===builder.free_model_family)fail('Multi-provider router did not select distinct-family ERNIE reviewer');
+  reviewerFull=reviewer.free_model;
+ }else reviewerFull='';
+ kiloTransport=createNativeKiloTransport({qualifiedModels:eligibleModels.map(x=>x.replace(/^kilo\\//,''))});
+ jsonArtifact('PILOT_ROUTING_RECEIPT.json',{qualificationScope:builderOnly?'builder-only':'builder-and-reviewer',builder,reviewer,eligibleModels});
 }
-async function qualifyAdapter(){
- event('adapter_qualification_started',{builder:builderFull,reviewer:reviewerFull});
- const bm=builderFull.replace(/^kilo\//,''),rm=reviewerFull.replace(/^kilo\//,'');
+async function qualifyAdapter({builderOnly=false}={}){
+ event('adapter_qualification_started',{scope:builderOnly?'builder-only':'builder-and-reviewer',builder:builderFull,reviewer:reviewerFull||null});
+ const bm=builderFull.replace(/^kilo\\//,'');
  const bw=mkdtempSync(join(tmpdir(),'parent-plus-builder-'));chmodSync(bw,0o777);writeFileSync(join(bw,'probe.txt'),'before');chmodSync(join(bw,'probe.txt'),0o666);
  let b;
  try{
   b=await adapterProbe({role:'dev-coder',stage:'adapter-builder-probe',model:bm,prompt:'Read probe.txt, then Replace exactly once using the exact SHA from Read to change before to after. Finish with PILOT_TOOL_OK.',policy:{root:'/task',read:['probe.txt'],write:['probe.txt']},execute:workerFor(bw),allowWrite:true,maxRounds:4,completionLimit:500,tokenBudget:6000});
   if(readFileSync(join(bw,'probe.txt'),'utf8')!=='after'||b.readCount!==1||b.writeCount!==1||!b.final.includes('PILOT_TOOL_OK'))fail('Nemotron isolated Read/Replace qualification failed');
  }finally{rmSync(bw,{recursive:true,force:true});}
- const rw=mkdtempSync(join(tmpdir(),'parent-plus-reviewer-'));chmodSync(rw,0o777);writeFileSync(join(rw,'review.txt'),'READ_ONLY_REVIEW_OK');chmodSync(join(rw,'review.txt'),0o666);
- let r;
- try{
-  r=await adapterProbe({role:'rex-reviewer',stage:'adapter-reviewer-probe',model:rm,prompt:'Read review.txt and report its exact content. You have no write tool. Finish with READ_ONLY_REVIEW_OK.',policy:{root:'/task',read:['review.txt'],write:[]},execute:workerFor(rw),allowWrite:false,maxRounds:3,completionLimit:400,tokenBudget:3500});
-  if(r.readCount!==1||r.writeCount!==0||!r.final.includes('READ_ONLY_REVIEW_OK'))fail('ERNIE isolated read-only qualification failed');
- }finally{rmSync(rw,{recursive:true,force:true});}
- adapterReceipt={schema:'parent-plus-pilot-adapter-receipt/v1',builder:{model:builderFull,totalTokens:b.totalTokens,toolEvents:b.toolEvents},reviewer:{model:reviewerFull,totalTokens:r.totalTokens,toolEvents:r.toolEvents},workerImageId:IMAGE,workerNetwork:'none',workerCredentials:false,workerShell:false,productRepositoryWrites:false,paidFallback:false,status:'PASS'};
+ let reviewer=null;
+ if(!builderOnly){
+  const rm=reviewerFull.replace(/^kilo\\//,'');
+  const rw=mkdtempSync(join(tmpdir(),'parent-plus-reviewer-'));chmodSync(rw,0o777);writeFileSync(join(rw,'review.txt'),'READ_ONLY_REVIEW_OK');chmodSync(join(rw,'review.txt'),0o666);
+  try{
+   reviewer=await adapterProbe({role:'rex-reviewer',stage:'adapter-reviewer-probe',model:rm,prompt:'Read review.txt and report its exact content. You have no write tool. Finish with READ_ONLY_REVIEW_OK.',policy:{root:'/task',read:['review.txt'],write:[]},execute:workerFor(rw),allowWrite:false,maxRounds:3,completionLimit:400,tokenBudget:3500});
+   if(reviewer.readCount!==1||reviewer.writeCount!==0||!reviewer.final.includes('READ_ONLY_REVIEW_OK'))fail('ERNIE isolated read-only qualification failed');
+  }finally{rmSync(rw,{recursive:true,force:true});}
+ }
+ const scope=builderOnly?'builder-only':'builder-and-reviewer',status=builderOnly?'BUILDER_ONLY_PASS':'PASS';
+ adapterReceipt={schema:'parent-plus-pilot-adapter-receipt/v1',scope,builder:{model:builderFull,totalTokens:b.totalTokens,toolEvents:b.toolEvents},reviewer:reviewer?{model:reviewerFull,totalTokens:reviewer.totalTokens,toolEvents:reviewer.toolEvents}:null,workerImageId:IMAGE,workerNetwork:'none',workerCredentials:false,workerShell:false,productRepositoryWrites:false,paidFallback:false,status};
  jsonArtifact('PILOT_PROVIDER_ADAPTER_RECEIPT.json',adapterReceipt);
- event('adapter_qualification_completed',{builder:builderFull,reviewer:reviewerFull,builderTokens:b.totalTokens,reviewerTokens:r.totalTokens,status:'PASS'});
+ event('adapter_qualification_completed',{scope,builder:builderFull,reviewer:reviewerFull||null,builderTokens:b.totalTokens,reviewerTokens:reviewer?.totalTokens??null,status});
 }
 function parseCsvLine(line){const out=[];let value='',quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'&&quoted&&line[i+1]==='"'){value+='"';i++;}else if(ch==='"')quoted=!quoted;else if(ch===','&&!quoted){out.push(value);value='';}else value+=ch;}out.push(value);return out;}
 function csvCell(value){const s=String(value);return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
@@ -209,7 +226,8 @@ async function main(){
   jsonArtifact('PILOT_BASELINE_TESTS.json',baseline.results.map(({label,ok,outputSha256,excerpt})=>({label,ok,outputSha256,excerpt})));
   if(!baseline.ok)fail('Parent Plus baseline failed; model build was not started');
  }else event('pilot_baseline_reused',{sourceSha,priorRun:'46608133755',reason:'Exact same Parent Plus source SHA; baseline suites passed in pilot #3'});
- await qualifyProvider(sourceSha);await qualifyAdapter();
+ const diagnosticMode=mode==='discovery-diagnostic';
+ await qualifyProvider(sourceSha,{builderOnly:diagnosticMode});await qualifyAdapter({builderOnly:diagnosticMode});
  const discovery=await runDiscovery();
  artifact('MAYA_DISCOVERY_AND_CONTRACT.md',discovery);assertDiff();
  if(mode==='discovery-diagnostic'){
