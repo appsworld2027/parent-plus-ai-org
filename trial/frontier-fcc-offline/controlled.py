@@ -70,10 +70,11 @@ def verify_sse(raw,model):
         chunk=exact_json(data)
         if chunk.get("model")!=model:raise ValueError("observed upstream model mismatch")
         if chunk.get("usage") is not None:
-            if usage is not None:raise ValueError("duplicate usage")
             u=chunk["usage"]
             if any(type(u.get(k)) is not int or u[k]<0 for k in ("prompt_tokens","completion_tokens","total_tokens")) or u["total_tokens"]!=u["prompt_tokens"]+u["completion_tokens"] or not 0<u["completion_tokens"]<=CAP:raise ValueError("invalid usage")
-            usage={k:u[k] for k in ("prompt_tokens","completion_tokens","total_tokens")}
+            parsed_usage={k:u[k] for k in ("prompt_tokens","completion_tokens","total_tokens")}
+            if usage is not None and not (finished and parsed_usage==usage):raise ValueError("duplicate usage")
+            usage=parsed_usage
         choices=chunk.get("choices",[])
         if not isinstance(choices,list):raise ValueError("unexpected choice")
         if not choices:
@@ -100,7 +101,7 @@ def verify_sse(raw,model):
 def inspect_sse(raw,model):
     summary={"responseBytes":len(raw) if isinstance(raw,bytes) else 0,"dataChunkCount":0,"parseErrorCount":0,
         "done":False,"observedModels":[],"choiceCounts":[],"choiceIndices":[],"usageOnlyChunks":0,
-        "finishReasons":[],"toolNames":[],"toolCallIds":0,"argumentBytes":0,"usage":None}
+        "usageCount":0,"finishReasons":[],"toolNames":[],"toolCallIds":0,"argumentBytes":0,"usage":None}
     if not isinstance(raw,bytes):return summary
     ids=set()
     try:lines=raw.decode("utf-8").splitlines()
@@ -120,6 +121,7 @@ def inspect_sse(raw,model):
             summary["choiceCounts"].append(len(choices))
             if not choices and chunk.get("usage") is not None:summary["usageOnlyChunks"]+=1
         if chunk.get("usage") is not None:
+            summary["usageCount"]+=1
             u=chunk["usage"]
             if isinstance(u,dict):
                 summary["usage"]={k:u.get(k) for k in ("prompt_tokens","completion_tokens","total_tokens")}

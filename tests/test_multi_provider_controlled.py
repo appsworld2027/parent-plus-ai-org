@@ -142,6 +142,39 @@ class MultiProviderControlledTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             controlled.verify_sse(extra_tool_after_finish, model)
 
+    def test_sse_accepts_identical_terminal_and_trailing_usage_only(self):
+        model = controlled.ROUTES["groq"][0]
+        usage = {"prompt_tokens": 12, "completion_tokens": 4, "total_tokens": 16}
+        chunks = [
+            controlled.exact_json(line[6:].decode("utf-8"))
+            for line in controlled.make_sse(model).splitlines()
+            if line.startswith(b"data: ") and not line[6:].lstrip().startswith(b"[DONE]")
+        ]
+        chunks[2] = {**chunks[2], "usage": usage}
+        identical_repeat = b"".join(
+            b"data: " + controlled.encode(chunk) + b"\n\n" for chunk in chunks
+        ) + b"data: [DONE]\n\n"
+        self.assertEqual(controlled.verify_sse(identical_repeat, model)["usage"], usage)
+        self.assertEqual(controlled.inspect_sse(identical_repeat, model)["usageCount"], 2)
+
+        mismatched = list(chunks)
+        mismatched[3] = {**chunks[3], "usage": {"prompt_tokens": 12, "completion_tokens": 5, "total_tokens": 17}}
+        mismatched_bytes = b"".join(
+            b"data: " + controlled.encode(chunk) + b"\n\n" for chunk in mismatched
+        ) + b"data: [DONE]\n\n"
+        with self.assertRaises(ValueError):
+            controlled.verify_sse(mismatched_bytes, model)
+
+        premature = list(chunks)
+        premature[0] = {**chunks[0], "usage": usage}
+        premature[1] = {**chunks[1], "usage": usage}
+        premature[2] = {k: v for k, v in chunks[2].items() if k != "usage"}
+        premature_bytes = b"".join(
+            b"data: " + controlled.encode(chunk) + b"\n\n" for chunk in premature
+        ) + b"data: [DONE]\n\n"
+        with self.assertRaises(ValueError):
+            controlled.verify_sse(premature_bytes, model)
+
     def test_safe_error_code_maps_known_provider_failures(self):
         self.assertEqual(controlled.safe_error_code(ValueError("incomplete fixed tool evidence")), "tool_evidence_incomplete")
         self.assertEqual(controlled.safe_error_code(ValueError("provider model input/output price is not zero")), "nonzero_price")
