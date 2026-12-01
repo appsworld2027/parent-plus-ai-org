@@ -121,7 +121,7 @@ class MultiProviderControlledTests(unittest.TestCase):
         ]
         chunks.insert(3, chunks[2])
         duplicate_terminal = b"".join(
-            b"data: " + controlled.encode(chunk) + b"\\n\\n" for chunk in chunks
+            b"data: " + controlled.encode(chunk) + b"\n\n" for chunk in chunks
         ) + b"data: [DONE]\\n\\n"
         self.assertTrue(controlled.verify_sse(duplicate_terminal, model)["toolVerified"])
 
