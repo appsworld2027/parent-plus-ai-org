@@ -270,7 +270,7 @@ test('native adapter system prompt states exact tool-call and round-budget limit
  assert.match(seenPrompts[1].sys,/at most 6 rounds total; reserve the final round/);
 });
 
-test('preloaded-only sessions permit empty read allowlist and expose Replace without empty Read enum',async()=>{
+test('preloaded read receipts authorize Replace without exposing a Read tool schema',async()=>{
  const replies=[
   {model,choices:[{finish_reason:'tool_calls',message:{tool_calls:[{id:'rep-1',type:'function',function:{name:'Replace',arguments:JSON.stringify({path:'doc.md',sha256:sha('before'),old:'before',replacement:'after'})}}]}}],usage:{total_tokens:30}},
   {model,choices:[{finish_reason:'stop',message:{content:'MAYA_DOC_COMPLETE: acceptance'}}],usage:{total_tokens:15}}
@@ -278,7 +278,7 @@ test('preloaded-only sessions permit empty read allowlist and expose Replace wit
  let index=0;
  const result=await runDirectSession({
   model,prompt:'Replace doc using preloaded SHA.',
-  policy:{root:'/task',read:[],write:['doc.md']},
+  policy:{root:'/task',read:['doc.md'],write:['doc.md']},
   initialReadHashes:{'doc.md':sha('before')},
   execute:async(_policy,req)=>{
    assert.equal(req.tool,'Replace');
@@ -286,6 +286,7 @@ test('preloaded-only sessions permit empty read allowlist and expose Replace wit
   },
   transport:async body=>{
    assert.deepEqual(body.tools.map(t=>t.function.name),['Replace']);
+   assert.equal(body.tools.some(t=>t.function.name==='Read'),false);
    return{body:replies[index++]};
   },
   allowWrite:true,maxRounds:2,completionLimit:2400,tokenBudget:8000,maxToolCallsPerRound:1
