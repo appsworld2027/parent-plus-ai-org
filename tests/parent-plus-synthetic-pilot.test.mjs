@@ -44,3 +44,21 @@ test('pilot policy and workflow are synthetic-only, owner-triggered and write-is
  assert.match(workflow,/github\.actor == 'appsworld2027'/);assert.match(workflow,/PARENT PLUS SYNTHETIC PILOT ONLY/);
  assert.doesNotMatch(workflow,/secrets\.[A-Z0-9_]+|GITHUB_TOKEN:|git push|gh pr create/i);
 });
+
+test('pilot journals bounded stage and model progress without exposing prompts or file contents',()=>{
+ assert.ok(runner.includes('PILOT_EXECUTION_JOURNAL.jsonl'));
+ assert.match(runner,/model_request_heartbeat/);
+ assert.match(runner,/agent_stage_started/);
+ assert.match(runner,/agent_stage_completed/);
+ assert.match(runner,/agent_stage_failed/);
+ assert.match(runner,/safeFailure/);
+ assert.match(runner,/sanitized workflow diagnostics/);
+ assert.match(runner,/totalInferenceRequests:nativeSmokeRequests\+modelRequests/);
+ assert.doesNotMatch(runner,/console\.error\(error\)/);
+ assert.match(runner,/PILOT_EVENT/);
+ assert.match(runner,/tokenBudget:6000/);
+ assert.match(runner,/tokenBudget:3500/);
+ assert.match(runner,/maxRounds:4,completionLimit:500/);
+ assert.match(runner,/maxRounds:3,completionLimit:400/);
+ assert.doesNotMatch(runner,/PILOT_EXECUTION_JOURNAL.*(?:prompt|content)/i);
+});
