@@ -76,9 +76,9 @@ test('focused discovery diagnostic reuses exact-source baseline and does not pro
  assert.ok(runner.includes('patchProduced:false'));
  assert.ok(runner.includes('runDiscovery()'));
  assert.ok(runner.includes('initialReadHashes'));
- assert.ok(runner.includes('.ai-pilot-parent-message-discovery-context.md'));
+ assert.ok(runner.includes('.ai-pilot-parent-message-discovery-context-'));
  assert.ok(runner.includes('preloadedReadCount'));
- assert.ok(runner.includes('maxRounds:6,completionLimit:1400,tokenBudget:18000'));
+ assert.ok(runner.includes('maxRounds:3,completionLimit:2400,tokenBudget:8500,maxToolCallsPerRound:1'));\n assert.ok(runner.includes('runDiscoveryDocument')===false);\n assert.ok(runner.includes('assertDiscoveryDocs'));\n assert.ok(runner.includes('MAYA_DOC_COMPLETE: '));
  assert.ok(runner.includes('finally{rmSync(contextFile,{force:true});}'));
  assert.ok(runner.includes('maxToolCallsPerRound:1'));
  assert.ok(runner.includes('maxLines:12'));
@@ -100,7 +100,7 @@ test('preloaded discovery context is readable by the isolated worker before infe
  assert.ok(runner.includes("writeFileSync(contextFile,context,{flag:'wx',mode:0o644})"));
  assert.ok(runner.includes("chmodSync(contextFile,0o644)"));
  assert.ok(runner.includes("workerFor()({root:'/task',read:[contextPath],write:[]},{tool:'Read',path:contextPath})"));
- assert.ok(runner.includes("discovery_context_worker_read_verified"));
+ assert.ok(runner.includes("discovery_document_context_worker_read_verified"));
  assert.ok(runner.includes("workerReadProbe.result?.sha256!==sha(context)"));
 });
  
@@ -109,4 +109,15 @@ test('discovery diagnostic accepts only the exact previously baseline-qualified 
  assert.throws(()=>assertPilotBaseline({mode:'discovery-diagnostic',sourceSha:'a'.repeat(40),diagnosticBaselineSha:policy.product.diagnosticBaselineSha}),/exact previously baseline-qualified source SHA/);
  assert.equal(assertPilotBaseline({mode:'full',sourceSha:'a'.repeat(40),diagnosticBaselineSha:policy.product.diagnosticBaselineSha}),true);
  assert.ok(runner.includes('assertPilotBaseline'));
+});\ntest('discovery is split into bounded single-document sessions and requires exact four-document PASS',()=>{
+ assert.ok(runner.includes('for(const spec of specs)'));
+ assert.ok(runner.includes('write:[spec.path]'));
+ assert.ok(runner.includes('initialReadHashes:{[spec.path]:spec.snapshot.sha256}'));
+ assert.ok(runner.includes('assertDiscoveryDocs(changed)'));
+ assert.ok(runner.includes('documentValidation:\'PASS\''));
+ assert.ok(runner.includes('maxContextBytes:12000'));
+ assert.ok(runner.includes('completionLimit:2400'));
+ assert.ok(runner.includes('tokenBudget:8500'));
+ assert.ok(runner.includes('maxRounds:3'));
+ assert.ok(runner.includes('exactly the four approved documents'));
 });
