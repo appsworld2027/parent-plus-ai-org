@@ -122,6 +122,7 @@
     "Unattended development agents use only the approved Groq route through the pinned Free Claude Code adapter, and only after AI_ORG_PROVIDER_ELIGIBILITY validates provider-enforced zero-charge billing, current terms/data permission, exact model identity, native synthetic qualification and independent actual-adapter qualification.",
     "API-key presence, a free-model label or a successful native API probe is not proof of zero-charge inference. Missing, expired, invalid or incomplete eligibility evidence pauses all agent inference before the provider is called.",
     "NVIDIA NIM remains limited to separately qualified supervised synthetic evaluation and is not an unattended agent-worker route.",
-    "Kilo Nemotron 3.5 Super VL and ERNIE 5.5 are exact free-model candidates only; provider catalogue and actual adapter evidence are required before either is eligible."
+    "Kilo Nemotron 3.5 Super VL and ERNIE 5.5 are exact free-model candidates only; provider catalogue and actual adapter evidence are required before either is eligible.",
+    "Founder-approved one-time manual Parent Plus synthetic pilot is defined by governance/PARENT_PLUS_SYNTHETIC_PILOT.json. This does not enable general Parent Plus access or unattended/background callers; exact Kilo zero-price and native tool qualification are required for this run."
   ]
 }

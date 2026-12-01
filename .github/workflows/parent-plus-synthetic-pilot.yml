@@ -1,0 +1,88 @@
+name: Parent Plus synthetic-only E2E pilot
+on:
+  workflow_dispatch:
+    inputs:
+      product_base_sha:
+        description: Exact current MM/development commit SHA
+        type: string
+        required: true
+        default: e222af4e93e41ddc03fa3369dddaff0498bfc3f7
+      confirm:
+        description: Type PARENT PLUS SYNTHETIC PILOT ONLY
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: parent-plus-synthetic-pilot
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'appsworld2027/parent-plus-ai-org' && github.ref == 'refs/heads/main' && github.actor == 'appsworld2027' && github.triggering_actor == 'appsworld2027' && inputs.confirm == 'PARENT PLUS SYNTHETIC PILOT ONLY' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: main
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Clone public Parent Plus source at the exact approved development SHA
+        env:
+          PRODUCT_BASE_SHA: ${{ inputs.product_base_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$PRODUCT_BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git clone --depth=1 --no-tags --branch MM/development https://github.com/appsworld2027/Parent-plus-.git "$RUNNER_TEMP/parent-plus"
+          test "$(git -C "$RUNNER_TEMP/parent-plus" rev-parse HEAD)" = "$PRODUCT_BASE_SHA"
+          test "$(git -C "$RUNNER_TEMP/parent-plus" remote get-url origin | tr '[:upper:]' '[:lower:]')" = "https://github.com/appsworld2027/parent-plus-.git"
+          test -z "$(git -C "$RUNNER_TEMP/parent-plus" status --porcelain)"
+          chmod -R a+rwX "$RUNNER_TEMP/parent-plus"
+      - name: Install product dependencies and synthetic browser runtime
+        working-directory: ${{ runner.temp }}/parent-plus
+        env:
+          CI: 'true'
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_APP_ENV: test
+          EXPO_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_example_public_test_key
+          EXPO_PUBLIC_ENABLE_PARENT_ATTENDANCE: 'true'
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          python3 -m pip install --user openpyxl
+      - name: Pull isolated worker image and pin observed local image ID
+        run: |
+          set -euo pipefail
+          docker pull node:22-alpine
+          IMAGE_ID="$(docker image inspect --format '{{.Id}}' node:22-alpine)"
+          [[ "$IMAGE_ID" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "AI_ORG_ISOLATION_IMAGE=$IMAGE_ID" >> "$GITHUB_ENV"
+          echo "AI_ORG_ISOLATION_IMAGE_REF=node:22-alpine" >> "$GITHUB_ENV"
+      - name: Run bounded AI Org feature pilot (no product write token)
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          PARENT_PLUS_CONFIRM: ${{ inputs.confirm }}
+          PARENT_PLUS_BASE_SHA: ${{ inputs.product_base_sha }}
+          PARENT_PLUS_WORKSPACE: ${{ runner.temp }}/parent-plus
+          PILOT_ARTIFACT_DIR: ${{ runner.temp }}/parent-plus-pilot-artifacts
+        run: node scripts/parent-plus-synthetic-pilot.mjs
+      - name: Upload patch, changed files and evidence (never push from the worker)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: parent-plus-synthetic-pilot-${{ github.run_id }}
+          path: ${{ runner.temp }}/parent-plus-pilot-artifacts/
+          if-no-files-found: warn
+          retention-days: 7

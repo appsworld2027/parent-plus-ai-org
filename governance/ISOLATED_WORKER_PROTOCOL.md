@@ -20,3 +20,12 @@ After the separate judge passes, a controller alone materializes the exact revie
 - No paid fallback, no product or production access, no bypass of existing merge/release/held review rules.
 
 Run evidence: Organization quality, step "Prove isolated synthetic controller, worker and independent judge (no inference)", exact PR head and merged main. Inspect ISOLATED_WORKER_PROOF, controller-selected image ID, commit, positive/negative counts and admissions. A failing check must hold integration.
+
+
+## Founder-authorized Parent Plus synthetic-only pilot exception — 1 December 2026
+
+This is a narrow, manually dispatched, owner-only pilot, not standard worker admission or unattended execution. It reads the public appsworld2027/Parent-plus- repository at one exact MM/development SHA and uses public source plus synthetic fixtures only. No production systems, customer/child data, production credentials, hosted database, migrations, deployment or release are permitted.
+
+Before agent inference, the run performs Kilo native tool-call smoke for the exact :free models, checks provider catalogue pricing at zero, and qualifies the model families through the existing multi-provider free router. Each subsequent Kilo inference rechecks the live catalogue. No Authorization header, retry, paid fallback or provider substitution is allowed. If a model or route is unavailable, the run pauses and records the blocker.
+
+The model worker runs in the existing local-image, no-network, no-credential, no-shell bounded container and receives only exact file Read/Replace/Create tools for allowlisted paths. It cannot access GitHub, product remotes, databases, secrets or deployment tools. The workflow emits patch, changed-file and evidence artifacts only. The ChatGPT GitHub controller alone may inspect and apply the patch through a separate Parent Plus feature branch and PR. This exception does not admit Kilo to unattended execution, change the reusable worker public-caller guard, enable Cezar live execution or qualify all 11 roles. Superpowers stage methods are prepared and recorded; independent QA and review provide separate evidence.
