@@ -1,6 +1,6 @@
 # AI Org branch consolidation, 1 December 2026
 
-The receiving branch is `chatgpt`, based on `main` at `be4940a957d9b85cfe75d959dc145bee56181c93`. This register records the remote source tips and their relationship to integration commit `e8e1f57c8c93793e060d209efe0e57bc41aa823b`. The global policy changes are reviewed separately in [PR #253](https://github.com/appsworld2027/parent-plus-ai-org/pull/253).
+The receiving branch is `chatgpt`, based on `main` at `be4940a957d9b85cfe75d959dc145bee56181c93`. This register records the remote source tips and their relationship to integration commit `1e27bf2a8b366edef357e4548f56129c25e40f4c`. The global policy changes are reviewed separately in [PR #253](https://github.com/appsworld2027/parent-plus-ai-org/pull/253).
 
 | Remote source | Snapshot SHA | Status against the integration commit |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ The receiving branch is `chatgpt`, based on `main` at `be4940a957d9b85cfe75d959d
 | `fix/legacy-provider-admission-20261201` | `96da910201de4fbb4b3071063afd53cd57043da7` | Contained in main |
 | `fix/maya-sequential-preloaded-context-20261201` | `1bd2c4bf5b78fe709d20894c87469838d17ad993` | Contained in main |
 | `fix/multi-provider-catalog-response-20261201` | `febb3a376ef82eb832e4b141c6ed23abf3300b8e` | Conflict in `scripts/free-provider-smoke.mjs`, `tests/multi-provider-free-smoke.test.mjs` |
-| `fix/pilot-context-read-permissions-20261201` | `ed2320084e0c4b6c2a620a104f66e71798d8948f` | Conflict in `scripts/parent-plus-synthetic-pilot.mjs`, `tests/parent-plus-synthetic-pilot.test.mjs` |
+| `fix/pilot-context-read-permissions-20261201` | `ed2320084e0c4b6c2a620a104f66e71798d8948f` | Merged into chatgpt |
 | `fix/pilot-discovery-bounded-doc-sessions-20261201` | `a5f1e843d1cd62916783c89b32f2f5a292b2e7c0` | Conflict in `scripts/parent-plus-synthetic-pilot.mjs`, `tests/parent-plus-synthetic-pilot.test.mjs` |
 | `fix/pilot-discovery-bounded-doc-sessions-v2-20261201` | `34eb70600bbec72f02b00448f165ee09a2b6220b` | Conflict in `scripts/parent-plus-synthetic-pilot.mjs`, `tests/parent-plus-synthetic-pilot.test.mjs` |
 | `fix/pilot-discovery-completion-evidence-20261201` | `69e8c502ffa1e25971e784828230e4887fb85a44` | Merged into chatgpt |
@@ -35,7 +35,7 @@ The receiving branch is `chatgpt`, based on `main` at `be4940a957d9b85cfe75d959d
 | `fix/pilot-isolated-source-branch-20261201` | `362bf1a5302fbed3305f517fc3acc8d588646518` | Merged into chatgpt |
 | `fix/pilot-isolation-and-structured-doc-routing-20261201` | `57e0d40f848509fe93c64f6a9c88b7052d9bbcc7` | Conflict in `scripts/parent-plus-synthetic-pilot.mjs` |
 | `fix/pilot-preloaded-read-path-20261201` | `6a537895622654413ceafc498bbcbfdf31bc45ab` | Conflict in `scripts/parent-plus-synthetic-pilot.mjs`, `tests/kilo-native-adapter.test.mjs`, `tests/parent-plus-synthetic-pilot.test.mjs` |
-| `fix/pilot-preloaded-readonly-tool-20261201` | `9295008ecf32d4677fe111bbc426d4fa93ea3338` | Conflict in `scripts/parent-plus-synthetic-pilot.mjs`, `tests/parent-plus-synthetic-pilot.test.mjs` |
+| `fix/pilot-preloaded-readonly-tool-20261201` | `9295008ecf32d4677fe111bbc426d4fa93ea3338` | Merged into chatgpt |
 | `fix/pilot-scenario-output-budget-20261201` | `f3393075c2e470ad8db90095c68d476f63a50206` | Merged into chatgpt |
 | `fix/pilot-token-budget-observability` | `a369f0d0c46d6f18cb1841d71c7f87307bb67127` | Conflict in `scripts/course-pilot/native-adapter.mjs`, `scripts/parent-plus-synthetic-pilot.mjs`, `tests/parent-plus-synthetic-pilot.test.mjs` |
 | `fix/pilot-tool-diagnostics-20261201` | `0338273b67fd6e8d50f6ceb5d18befcb2598529f` | Contained in main |
@@ -53,5 +53,7 @@ The receiving branch is `chatgpt`, based on `main` at `be4940a957d9b85cfe75d959d
 | `main` | `be4940a957d9b85cfe75d959dc145bee56181c93` | Contained in main |
 
 Verification includes the local quality suite for the preceding integration snapshot, plus 26 passing focused tests for the final pilot and Kilo adapter changes. The isolated-source conflict was resolved by retaining the test's stricter prohibition on Git writes. The Gemini preloaded discovery conflict retained the existing cumulative test coverage.
+
+The context-permissions branch is covered by the existing verified per-document worker probes. The preloaded-read-only branch adds an adapter check that omits Read for controller-preloaded files while retaining the current completion budget. Its targeted tests passed. A separate preloaded-read-path branch also changes the worker policy schema and needs compatibility review across all its callers.
 
 For the pending branches, compare conflicting files with the current implementation by responsibility, preserve distinct changes, and verify the combined tree before updating the remote. Recheck the current remote source SHAs before reporting a complete merge. Source branch cleanup requires explicit authorization under the branch preservation policy.
