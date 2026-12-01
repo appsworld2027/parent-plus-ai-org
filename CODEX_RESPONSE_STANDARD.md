@@ -1,6 +1,6 @@
 # Legacy response and delivery standard — superseded
 
-> **Not an active execution instruction.** This file is retained only for historical path compatibility. Codex and ChatGPT Work are prohibited for the AppsWorld AI Org programme. Do not launch, invoke, configure or route work through Codex, Codex CLI, Codex app, Codex MCP or a Codex runner. The current founder-facing response format is standards/FOUNDER_RESPONSE.md; binding operating rules are in AGENTS.md, FOUNDER_OPERATING_CHARTER.md and BRANCH_MANAGEMENT.md.
+> This historical path points to the current [Founder Operating Charter](FOUNDER_OPERATING_CHARTER.md) and [founder response standard](standards/FOUNDER_RESPONSE.md). Both apply across AI tools.
 
 The test classification and evidence conventions below remain useful as general documentation guidance only. They do not authorize any retired execution tool or override current project policy.
 

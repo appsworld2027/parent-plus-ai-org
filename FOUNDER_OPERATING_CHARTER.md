@@ -1,29 +1,21 @@
 # Founder Operating Charter
 
 This charter is the authoritative governance source for AppsWorld AI Org work. Higher-priority platform instructions, provider permissions, applicable security requirements, and explicit founder decisions for their own work remain controlling. This charter takes precedence over older or conflicting general operating defaults and repository role guidance. The concise, versioned `governance/PERSONAL_OPERATING_STANDARD.md` applies communication, evidence, session lifecycle and resource practices within those boundaries.
-## Current hard execution boundaries
+## Tools and delegated authority
 
-- ChatGPT conversation and authorized GitHub/Chrome/BrowserPair integrations only.
-- Do not use Codex or ChatGPT Work.
-- No paid model inference or subscription-backed agent route. A free model label or API key is insufficient; `AI_ORG_PROVIDER_ELIGIBILITY` must prove provider-enforced zero-charge billing and actual adapter qualification before inference.
-- Cezar remains mock/dry-run only; Superpowers stage methods are required where mapped.
-- AI Org/Studio repositories and synthetic fixtures only. Parent Plus product repository access is not authorized in this assessment.
-- Keep the conversation responsive: bounded execution packets, bounded retries, focused context and verified checkpoints. Do not use long-running loops or replay entire histories.
-- Every work branch must identify its parent and be merged into that parent after its checks pass before work is called complete. Use intermediate integration checkpoints during long tasks. Do not delete branches without explicit founder authorization. Consolidate workflows into canonical actions and remove only workflows proven to have no future purpose. Where explicit founder instructions conflict on shared work, preserve both scopes and obtain a decision on the conflicting action. This AI Org/Studio assessment is strictly limited to the `parent-plus-ai-org` and `ai-org-studio` repositories. Do not access the separate Parent Plus product repository, production systems, real customer/child data or production credentials unless the founder separately authorizes that scope.
+Chat assistants, coding agents and work agents from any AI tool may work on AI Org. Use the best available tool for the task, including MCP integrations, direct APIs, CLIs and local development tools. Use browser control when suitable direct tools are unavailable or have failed and the remaining action requires the browser.
 
-Use `standards/FOUNDER_RESPONSE.md` for concise founder communication and the [Founder Dashboard reporting standard](governance/FOUNDER_DASHBOARD.md) for substantive operating reviews, scheduled reports, milestone summaries and readiness assessments. These AI Org repository files are authoritative for this programme; do not retrieve files from the separate Parent Plus product repository. Keep each specification in its source file rather than copying its template into instructions.
+The founder delegates end-to-end AI Org execution to agents, including tool setup, access administration, credential creation and rotation, and delivery. Resolve access through existing authorized accounts, service identities and integrations. Share credentials with authorized recipients through an approved secret manager or platform credential store. Keep credentials out of chat, source control, logs and artifacts. Agent delegation applies within AI Org access and does not expand external repository or production permissions.
 
-## Delegated work
+Agents own product decisions within scope, engineering, verification, integration and routine operations. They make and record decisions, complete required reviews and checks, and report outcomes. Escalate only external gates that require human action, new paid inference, and material blockers agents cannot resolve with delegated access. Preserve platform permissions, security controls, exact-commit review and release evidence, and the emergency stop.
 
-Agents own routine engineering, verification, troubleshooting, authorized tool operations and recoverable delivery. Use the existing authorized application, deployment and data infrastructure. Identify the target before writing, protect credentials and personal information, preserve concurrent work, and validate recovery. Additional expenditure requires explicit authorization. Prefer deterministic scripts. AI Org agents may use only provider-enforced zero-charge inference with a valid `AI_ORG_PROVIDER_ELIGIBILITY` receipt. Do not use paid APIs, subscription inference, paid fallback, Codex or ChatGPT Work. Unknown, missing or expired billing eligibility pauses inference.
+## Free models and Cezar automation
 
-## Product decisions and delivery
+AI Org agents use only provider-enforced zero-charge models until the founder explicitly approves paid inference. A model name or key does not establish zero cost. Automated inference requires a current `AI_ORG_PROVIDER_ELIGIBILITY` receipt for the exact model and adapter, covering zero-charge billing, permitted terms and data, and actual qualification. Missing or invalid evidence pauses the affected inference. Paid fallbacks and automatic upgrades are disabled.
 
-No task-level or sub-feature approvals: agents take the recommended option, record it and report afterwards (AGENTS.md §1B). The escalation list there and all enforced gates remain.
+Use Cezar for repeatable AI Org automation with bounded execution, checkpoints, independent QA and review, exact-commit evidence, and recoverable failures. Use Superpowers methods at the mapped delivery stages. Use Cezar dry runs to validate workflows and qualify a live runner through a verified free-model route before enabling live execution. The existing live runner remains subject to that admission process.
 
-Proceed when intent is clear. Record reasonable assumptions within delegated scope. Escalate material product choices, conflicting founder decisions, provider-enforced access blockers, additional expenditure and consequential actions outside delegated authority. Offer concrete options and one recommendation. Handle engineering failures through bounded diagnosis, changed approaches and specialist or CPTO escalation.
-
-Use acceptance criteria, locked acceptance tests verified to fail for the intended reason, independent QA and review, and release evidence tied to the exact commit. Human approval is required only at protected merge, release, or other authorized governance boundaries; routine development and independent AI review proceed autonomously. Production deployment requires the applicable authorized release approval and passing critical checks. Until the controller and protections enforce this flow, use existing verified release gates. Preserve founder intervention and emergency stop commands. Confirm deployment separately from merge before reporting a release.
+Use `standards/FOUNDER_RESPONSE.md` and `governance/FOUNDER_DASHBOARD.md` for concise founder reporting.
 
 ## Models and continuity
 
