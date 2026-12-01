@@ -108,7 +108,7 @@ export async function runDirectSession({model,prompt,policy,transport,execute,al
    const rawName=call?.function?.name,p=byName.get(rawName),rawArgs=call?.function?.arguments;
    const toolName=['Read','Replace','Create'].includes(rawName)?rawName:'unrecognized';
    const callMeta={round,model,toolName,toolAllowed:!!p,callType:call?.type==='function'?'function':'other',hasCallId:typeof call?.id==='string'&&call.id.length>0&&call.id.length<=128,argumentsType:typeof rawArgs,argumentsBytes:typeof rawArgs==='string'?Buffer.byteLength(rawArgs):0};
-   if(call.type!=='function'||typeof call.id!=='string'||call.id.length>128||seen.has(call.id)||!p||typeof rawArgs!=='string'||Buffer.byteLength(rawArgs)>64*1024)rejectTool(onEvent,'TOOL_CALL_UNAPPROVED','Unapproved tool call',callMeta);
+   if(call?.type!=='function'||typeof call?.id!=='string'||call.id.length>128||seen.has(call?.id)||!p||typeof rawArgs!=='string'||Buffer.byteLength(rawArgs)>64*1024)rejectTool(onEvent,'TOOL_CALL_UNAPPROVED','Unapproved tool call',callMeta);
    seen.add(call.id);
    let a;try{a=JSON.parse(rawArgs);}catch{rejectTool(onEvent,'TOOL_ARGUMENTS_INVALID_JSON','Tool arguments are not valid JSON',callMeta);}
    const argumentKeys=obj(a)?Object.keys(a):[];
@@ -118,7 +118,7 @@ export async function runDirectSession({model,prompt,policy,transport,execute,al
    const argumentMeta={...callMeta,argumentKeyCount:argumentKeys.length,requiredKeyCount:p.required.length,argumentKeysMatch,allArgumentValuesStrings,pathAllowed};
    emit(onEvent,{type:'tool_call_received',...argumentMeta});
    if(!obj(a)||!argumentKeysMatch||!allArgumentValuesStrings||!pathAllowed)rejectTool(onEvent,'TOOL_ARGUMENTS_REJECTED','Malformed or denied tool arguments',argumentMeta);
-   if(name==='Replace'&&reads.get(a.path)!==a.sha256)rejectTool(onEvent,'TOOL_REPLACE_WITHOUT_READ','Replacement without exact prior read',{...argumentMeta,readHashPresent:reads.has(a.path),readHashMatches:reads.get(a.path)===a.sha256});
+   if(rawName==='Replace'&&reads.get(a.path)!==a.sha256)rejectTool(onEvent,'TOOL_REPLACE_WITHOUT_READ','Replacement without exact prior read',{...argumentMeta,readHashPresent:reads.has(a.path),readHashMatches:reads.get(a.path)===a.sha256});
    const toolStarted=Date.now();let result;
    try{result=await execute(effective,{tool:rawName,...a});}
    catch(error){throw sessionFault('BOUNDED_TOOL_EXECUTION_FAILED','Bounded tool execution failed',{...argumentMeta,causeType:error?.name==='Error'?'Error':typeof error?.name==='string'?'OtherError':'UnknownError'});}
