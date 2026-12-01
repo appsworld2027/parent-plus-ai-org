@@ -142,3 +142,20 @@ test("manual smoke workflow is owner-only, main-only, read-only and credential-i
   assert.equal(nvidia.env.NVIDIA_API_KEY, "${{ secrets.NVIDIA_NIM_API_KEY }}");
   assert.equal(openrouter.env.OPENROUTER_API_KEY, "${{ secrets.OPEN_ROUTER_KEY }}");
 });
+
+test("large provider catalogues are accepted within the 10 MiB cap and still filter exact free models", async () => {
+  const largeCatalog = {
+    data: [
+      { id: "google/gemma-4-31b-it:free", pricing: { prompt: "0", completion: "0" }, description: "x".repeat(300000) },
+      { id: "baidu/ernie-5.5-flash-preview:free", pricing: { prompt: "0", completion: "0" } },
+    ],
+  };
+  const fetchImpl = async (url, init) => {
+    if (url.endsWith("/models")) return new Response(JSON.stringify(largeCatalog), { status: 200 });
+    const payload = JSON.parse(init.body);
+    return new Response(toolResponse(payload.model), { status: 200 });
+  };
+  const report = await runProviderSmoke({ provider: "kilo", fetchImpl });
+  assert.equal(report.allPassed, true);
+  assert.equal(report.results.length, 2);
+});
