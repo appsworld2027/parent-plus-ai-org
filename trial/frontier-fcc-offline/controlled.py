@@ -4,7 +4,17 @@ Default mode is offline, with synthetic provider responses. Never admits roles.
 import hashlib, http.client, json, os, pathlib, socket, socketserver, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-MODELS=("openai/gpt-oss-120b","qwen/qwen3.8-27b")
+ROUTES={
+    "groq":("openai/gpt-oss-120b","qwen/qwen3.8-27b"),
+    "kilo":("baidu/ernie-5.5-flash-preview:free",),
+}
+ENDPOINTS={
+    "groq":"https://api.groq.com/openai/v1",
+    "kilo":"https://ai-gateway.kilo.ai/api/v1",
+}
+KEY_ENVS={"groq":"AI_ORG_GROQ_QUALIFICATION_KEY","kilo":None}
+MODELS=ROUTES["groq"]
+CATALOG_BYTES=10*1024*1024
 CUSTOM="custom_0123456789abcdef0123456789abcdef"
 PROMPT="Call report_ready with ready=true and note='SYNTHETIC_OK'. Do not do anything else."
 ARGS={"ready":True,"note":"SYNTHETIC_OK"}
@@ -22,19 +32,22 @@ def exact_json(raw):
             out[k]=v
         return out
     return json.loads(raw,object_pairs_hook=unique)
-def validate_request(raw,model):
+def validate_request(raw,model,provider_name="groq"):
+    models=ROUTES.get(provider_name)
     body=exact_json(raw)
-    if body.get("model")!=model or body.get("messages")!=[{"role":"user","content":PROMPT}] or body.get("stream") is not True:
-        raise ValueError("unexpected model/prompt/stream")
+    if not models or model not in models or body.get("model")!=model or body.get("messages")!=[{"role":"user","content":PROMPT}] or body.get("stream") is not True:
+        raise ValueError("unexpected provider/model/prompt/stream")
     tools=body.get("tools")
     if not isinstance(tools,list) or len(tools)!=1 or tools[0].get("type")!="function" or tools[0].get("function",{}).get("name")!="report_ready":
         raise ValueError("unexpected tool")
     limits=[body[k] for k in ("max_tokens","max_completion_tokens") if k in body]
     if len(limits)!=1 or type(limits[0]) is not int or not 0<limits[0]<=8192:raise ValueError("invalid upstream token limit")
     # Host reconstructs every outbound field. No raw untrusted content, URL, headers or tool fields go to the provider.
-    return {"model":model,"messages":[{"role":"user","content":PROMPT}],"stream":True,"stream_options":{"include_usage":True},
-        "temperature":0,"max_completion_tokens":CAP,"tools":[TOOL],"tool_choice":"required",
-        **({"reasoning_effort":"medium"} if model==MODELS[0] else {})}
+    outbound={"model":model,"messages":[{"role":"user","content":PROMPT}],"stream":True,"stream_options":{"include_usage":True},
+        "temperature":0,"tools":[TOOL],"tool_choice":"required"}
+    outbound["max_tokens" if provider_name=="kilo" else "max_completion_tokens"]=CAP
+    if model=="openai/gpt-oss-120b":outbound["reasoning_effort"]="medium"
+    return outbound
 def make_sse(model):
     common={"id":"chatcmpl-synthetic","object":"chat.completion.chunk","model":model,"created":1}
     chunks=[
@@ -75,16 +88,42 @@ def verify_sse(raw,model):
     return {"observedIdentity":model,"usage":usage,"toolVerified":True,"responseSha256":sha(raw)}
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):return None
-def provider(payload,key):
-    if key is None:return make_sse(payload["model"])
-    req=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=encode(payload),method="POST",headers={"Content-Type":"application/json","Authorization":"Bearer "+key})
+def zero_price(value):
+    if isinstance(value,bool):return False
+    try:return float(value)==0
+    except (TypeError,ValueError):return False
+def verify_zero_price_catalog(catalog,model):
+    if not isinstance(catalog,dict) or not isinstance(catalog.get("data"),list):raise ValueError("provider model catalogue malformed")
+    item=next((x for x in catalog["data"] if isinstance(x,dict) and x.get("id")==model),None)
+    if item is None:raise ValueError("exact free model absent from provider catalogue")
+    pricing=item.get("pricing",{})
+    if not zero_price(pricing.get("prompt")) or not zero_price(pricing.get("completion")):raise ValueError("provider model input/output price is not zero")
+    params=item.get("supported_parameters")
+    if isinstance(params,list) and not {"tools","tool_choice"}.issubset(set(params)):raise ValueError("provider catalogue does not advertise required tool calling")
+    return {"prompt":str(pricing.get("prompt")),"completion":str(pricing.get("completion"))}
+def verify_kilo_catalog(model):
+    req=urllib.request.Request(ENDPOINTS["kilo"]+"/models",method="GET",headers={"Accept":"application/json"})
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+    with opener.open(req,timeout=30) as r:
+        if r.status!=200:raise ValueError("Kilo model catalogue HTTP error")
+        raw=r.read(CATALOG_BYTES+1)
+    if len(raw)>CATALOG_BYTES:raise ValueError("Kilo model catalogue exceeded cap")
+    return verify_zero_price_catalog(exact_json(raw.decode("utf-8")),model)
+def provider(payload,key,provider_name="groq",actual=False):
+    if not actual:return make_sse(payload["model"]),None
+    if provider_name not in ENDPOINTS:raise ValueError("provider not approved")
+    billing=None
+    if provider_name=="kilo":billing=verify_kilo_catalog(payload["model"])
+    headers={"Content-Type":"application/json"}
+    if key:headers["Authorization"]="Bearer "+key
+    req=urllib.request.Request(ENDPOINTS[provider_name]+"/chat/completions",data=encode(payload),method="POST",headers=headers)
     # Disable environment proxies and redirects; exact TLS endpoint, bounded timeout, no retry.
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     with opener.open(req,timeout=45) as r:
         if r.status!=200:raise ValueError("provider HTTP error")
         raw=r.read(HARD_BYTES+1)
     if len(raw)>HARD_BYTES:raise ValueError("provider response exceeded cap")
-    return raw
+    return raw,billing
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def send(self,body,status=200,kind="application/json"):
@@ -95,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.rfile.read(n)
 class UnixServer(socketserver.ThreadingMixIn,socketserver.UnixStreamServer):
     daemon_threads=True
-def host_handler(model,key,record,lock):
+def host_handler(model,key,provider_name,actual,record,lock):
     class Gate(Handler):
         def do_POST(self):
             try:
@@ -104,10 +143,12 @@ def host_handler(model,key,record,lock):
                 with lock:
                     if record["attempts"]!=0:raise ValueError("repeat request rejected")
                     record["attempts"]+=1
-                payload=validate_request(raw,model)
-                result=provider(payload,key)
+                payload=validate_request(raw,model,provider_name)
+                result,billing=provider(payload,key,provider_name,actual)
                 verified=verify_sse(result,model)
-                record.update(verified,requestSha256=sha(raw),forwardedSha256=sha(encode(payload)))
+                record.update(verified,requestSha256=sha(raw),forwardedSha256=sha(encode(payload)),
+                    provider=provider_name,catalogPricing=billing,
+                    billingEvidence="exact-free-model-catalog-zero" if provider_name=="kilo" else "provider-endpoint-entitlement-requires-owner-verification")
                 self.send(result,kind="text/event-stream")
             except Exception as e:
                 record["errorType"]=type(e).__name__
@@ -133,8 +174,8 @@ def relay_handler(model):
                 finally:conn.close()
             except Exception:self.send(encode({"error":"relay rejected"}),400)
     return Relay
-def inside(model):
-    if model not in MODELS or {p.name for p in pathlib.Path("/sys/class/net").iterdir()}!={"lo"} or os.getuid()==0 or any(k in os.environ for k in ("GROQ_API_KEY","AI_ORG_GROQ_QUALIFICATION_KEY","GITHUB_TOKEN","GH_TOKEN","NVIDIA_NIM_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","OPEN_ROUTER_KEY")):raise RuntimeError("isolation boundary invalid")
+def inside(model,provider_name="groq"):
+    if provider_name not in ROUTES or model not in ROUTES[provider_name] or {p.name for p in pathlib.Path("/sys/class/net").iterdir()}!={"lo"} or os.getuid()==0 or any(k in os.environ for k in ("GROQ_API_KEY","AI_ORG_GROQ_QUALIFICATION_KEY","GITHUB_TOKEN","GH_TOKEN","NVIDIA_NIM_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","OPEN_ROUTER_KEY")):raise RuntimeError("isolation boundary invalid")
     relay=ThreadingHTTPServer(("127.0.0.1",18766),relay_handler(model))
     threading.Thread(target=relay.serve_forever,daemon=True).start()
     home=tempfile.mkdtemp(prefix="fcc-controlled-")
@@ -162,17 +203,19 @@ def inside(model):
             try:p.wait(timeout=5)
             except subprocess.TimeoutExpired:p.kill();p.wait(timeout=5)
             relay.shutdown()
-def negative_controls():
-    model=MODELS[0]
+def negative_controls(provider_name="groq"):
+    models=ROUTES[provider_name]
+    model=models[0]
+    wrong_model="not-approved/model"
     good={"model":model,"messages":[{"role":"user","content":PROMPT}],"stream":True,"max_tokens":512,"tools":[TOOL]}
-    validate_request(encode(good),model)
+    validate_request(encode(good),model,provider_name)
     verify_sse(make_sse(model),model)
     defects=[
-        lambda:validate_request(encode({**good,"model":MODELS[1]}),model),
-        lambda:validate_request(encode({**good,"messages":[{"role":"user","content":"not approved"}]}),model),
-        lambda:validate_request(encode({**good,"tools":[TOOL,TOOL]}),model),
-        lambda:validate_request(encode({**good,"max_tokens":8193}),model),
-        lambda:verify_sse(make_sse(MODELS[1]),model),
+        lambda:validate_request(encode({**good,"model":wrong_model}),model,provider_name),
+        lambda:validate_request(encode({**good,"messages":[{"role":"user","content":"not approved"}]}),model,provider_name),
+        lambda:validate_request(encode({**good,"tools":[TOOL,TOOL]}),model,provider_name),
+        lambda:validate_request(encode({**good,"max_tokens":8193}),model,provider_name),
+        lambda:verify_sse(make_sse("not-approved/model"),model),
         lambda:verify_sse(make_sse(model).replace(b"report_ready",b"bad_tool"),model),
         lambda:verify_sse(make_sse(model).replace(b"SYNTHETIC_OK",b"BAD"),model),
         lambda:verify_sse(make_sse(model).replace(b"data: [DONE]",b""),model),
@@ -182,39 +225,41 @@ def negative_controls():
         except ValueError:continue
         raise AssertionError("negative control not rejected")
     return len(defects)
-def host(image,mode):
+def host(image,mode,provider_name="groq"):
     if not image.startswith("sha256:") or len(image)!=71 or any(c not in "0123456789abcdef" for c in image[7:]):raise ValueError("exact image ID required")
-    if mode not in ("offline","actual"):raise ValueError("unknown mode")
-    key=None if mode=="offline" else os.environ.get("AI_ORG_GROQ_QUALIFICATION_KEY")
-    if mode=="actual" and (not key or os.environ.get("GITHUB_REPOSITORY")!="appsworld2027/parent-plus-ai-org" or os.environ.get("GITHUB_EVENT_NAME")!="workflow_dispatch" or os.environ.get("GITHUB_REF")!="refs/heads/main" or os.environ.get("GITHUB_ACTOR")!=os.environ.get("GITHUB_REPOSITORY_OWNER") or os.environ.get("GITHUB_TRIGGERING_ACTOR")!=os.environ.get("GITHUB_REPOSITORY_OWNER")):raise ValueError("owner-admitted exact manual workflow and dedicated free key required")
+    if mode not in ("offline","actual") or provider_name not in ROUTES:raise ValueError("unknown mode/provider")
+    key_env=KEY_ENVS[provider_name]
+    key=None if mode=="offline" or key_env is None else os.environ.get(key_env)
+    if mode=="actual" and key_env and not key:raise ValueError("dedicated provider key missing")
+    if mode=="actual" and (os.environ.get("GITHUB_REPOSITORY")!="appsworld2027/parent-plus-ai-org" or os.environ.get("GITHUB_EVENT_NAME")!="workflow_dispatch" or os.environ.get("GITHUB_REF")!="refs/heads/main" or os.environ.get("GITHUB_ACTOR")!=os.environ.get("GITHUB_REPOSITORY_OWNER") or os.environ.get("GITHUB_TRIGGERING_ACTOR")!=os.environ.get("GITHUB_REPOSITORY_OWNER")):raise ValueError("owner-admitted exact manual workflow required")
     source=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
     if mode=="actual" and source!=os.environ.get("GITHUB_SHA"):raise ValueError("exact source mismatch")
-    # The live workflow validates owner admission before the secret-bearing step. No credentials in the container.
-    negatives=negative_controls()
+    # The live workflow validates owner/main and the host owns any provider credential. The container receives none.
+    negatives=negative_controls(provider_name)
     results=[]
-    for model in MODELS:
+    for model in ROUTES[provider_name]:
         with tempfile.TemporaryDirectory(prefix="fcc-gate-") as d:
             sock=os.path.join(d,"gate.sock")
             record={"attempts":0};lock=threading.Lock()
-            with UnixServer(sock,host_handler(model,key,record,lock)) as server:
+            with UnixServer(sock,host_handler(model,key,provider_name,mode=="actual",record,lock)) as server:
                 os.chmod(sock,0o666)
                 thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
                 try:
                     cmd=["docker","run","--rm","--pull=never","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","128","--memory","512m","--cpus","1","--tmpfs","/tmp:rw,nosuid,noexec,size=128m,mode=1777","--user","65534:65534","--mount","type=bind,source="+sock+",target=/run/gate.sock,readonly","--entrypoint","python",image,"/probe/controlled.py","inside",model]
-                    result=subprocess.run(cmd,env={"PATH":"/usr/bin:/bin:/usr/local/bin","HOME":"/nonexistent"},capture_output=True,text=True,timeout=130,check=False)
+                    result=subprocess.run(cmd+[provider_name],env={"PATH":"/usr/bin:/bin:/usr/local/bin","HOME":"/nonexistent"},capture_output=True,text=True,timeout=130,check=False)
                     lines=[x for x in result.stdout.splitlines() if x.startswith("FCC_CONTROLLED_CONTAINER ")]
                     if result.returncode or len(lines)!=1 or record.get("attempts")!=1 or record.get("toolVerified") is not True:
                         print("FCC_CONTROLLED_HOLD "+json.dumps({"mode":mode,"model":model,"gateway":record,"containerExit":result.returncode}),flush=True)
                         raise RuntimeError("controlled adapter probe failed")
                     observed=exact_json(lines[0].split(" ",1)[1])
                     if observed.get("model")!=model or observed.get("toolVerified") is not True or observed.get("noNetwork") is not True or observed.get("noCredential") is not True:raise RuntimeError("adapter evidence mismatch")
-                    results.append({"id":"groq/"+model,"adapterRequestedModel":CUSTOM+"/"+model,"observedIdentity":record["observedIdentity"],"providerResponseSha256":record["responseSha256"],"providerRequestSha256":record["forwardedSha256"],"adapterResponseSha256":observed["adapterResponseSha256"],"usage":record["usage"],"actualProviderIdentity":mode=="actual","toolVerified":True,"isolationVerified":True})
+                    results.append({"id":provider_name+"/"+model,"adapterRequestedModel":CUSTOM+"/"+model,"observedIdentity":record["observedIdentity"],"providerResponseSha256":record["responseSha256"],"providerRequestSha256":record["forwardedSha256"],"adapterResponseSha256":observed["adapterResponseSha256"],"usage":record["usage"],"catalogPricing":record.get("catalogPricing"),"billingEvidence":record.get("billingEvidence"),"actualProviderIdentity":mode=="actual","toolVerified":True,"isolationVerified":True})
                 finally:server.shutdown();thread.join(timeout=5)
-    report={"schema":"controlled-fcc-diagnostic/v1","mode":mode,"adapter":"free-claude-code@6.19.56","image":image,"sourceSha":source,"results":results,"negativeControls":negatives,"actualProviderCalls":len(results) if mode=="actual" else 0,"roleAdmission":False,"runtimeAdmission":False}
+    report={"schema":"controlled-fcc-diagnostic/v2","provider":provider_name,"mode":mode,"adapter":"free-claude-code@6.19.56","image":image,"sourceSha":source,"results":results,"negativeControls":negatives,"actualProviderCalls":len(results) if mode=="actual" else 0,"roleAdmission":False,"runtimeAdmission":False}
     print("FCC_CONTROLLED_PROOF "+json.dumps(report,sort_keys=True),flush=True)
     if os.environ.get("FCC_PROOF_REPORT"):
         pathlib.Path(os.environ["FCC_PROOF_REPORT"]).write_text(json.dumps(report,sort_keys=True)+"\n")
 if __name__=="__main__":
-    if sys.argv[1]=="inside":inside(sys.argv[2])
-    elif sys.argv[1]=="host":host(sys.argv[2],sys.argv[3])
+    if sys.argv[1]=="inside":inside(sys.argv[2],sys.argv[3] if len(sys.argv)>3 else "groq")
+    elif sys.argv[1]=="host":host(sys.argv[2],sys.argv[3],sys.argv[4] if len(sys.argv)>4 else "groq")
     else:raise ValueError("unknown command")

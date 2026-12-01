@@ -27,7 +27,7 @@ export const PROVIDERS = Object.freeze({
     baseURL: "https://ai-gateway.kilo.ai/api/v1",
     authEnv: "",
     models: Object.freeze([
-      "google/gemma-4-31b-it:free",
+      "nvidia/nemotron-3.5-super-vl:free",
       "baidu/ernie-5.5-flash-preview:free",
     ]),
     anonymousFreeOnly: true,

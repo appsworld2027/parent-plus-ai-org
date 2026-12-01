@@ -1,0 +1,49 @@
+name: Kilo FCC adapter smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  controlled-adapter:
+    if: >-
+      github.repository == 'appsworld2027/parent-plus-ai-org' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build and calibrate the isolated FCC adapter before provider calls
+        run: |
+          set -euo pipefail
+          docker build --pull -t controlled-fcc:kilo trial/frontier-fcc-offline
+          IMAGE="$(docker image inspect --format '{{.Id}}' controlled-fcc:kilo)"
+          python3 trial/frontier-fcc-offline/controlled.py host "$IMAGE" offline kilo
+          echo "CONTROLLED_FCC_IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - name: Execute the fixed synthetic tool task through Kilo and Free Claude Code
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          GITHUB_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          GITHUB_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FCC_PROOF_REPORT: ${{ runner.temp }}/kilo-fcc-proof.json
+        run: |
+          set -euo pipefail
+          python3 trial/frontier-fcc-offline/controlled.py host "$CONTROLLED_FCC_IMAGE" actual kilo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kilo-fcc-adapter-proof
+          path: ${{ runner.temp }}/kilo-fcc-proof.json
+          if-no-files-found: warn
+          retention-days: 14

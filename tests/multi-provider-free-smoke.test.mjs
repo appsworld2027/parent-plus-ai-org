@@ -12,6 +12,7 @@ import {
 
 const catalog = {
   data: [
+    { id: "nvidia/nemotron-3.5-super-vl:free", pricing: { prompt: "0", completion: "0" }, supported_parameters: ["tools", "tool_choice"] },
     { id: "google/gemma-4-31b-it:free", pricing: { prompt: "0", completion: "0" }, supported_parameters: ["tools", "tool_choice"] },
     { id: "baidu/ernie-5.5-flash-preview:free", pricing: { prompt: 0, completion: 0 }, supported_parameters: ["tools", "tool_choice"] },
     { id: "anthropic/claude-opus-4", pricing: { prompt: "0", completion: "0" }, supported_parameters: ["tools", "tool_choice"] },
@@ -58,7 +59,7 @@ test("provider registry uses exact pinned endpoints and no dynamic free routers"
 test("catalog selection admits only exact allowlisted :free models with zero input and output price and tool support", () => {
   const selected = selectCatalogModels("kilo", catalog);
   assert.deepEqual(selected.map(item => item.id), [
-    "google/gemma-4-31b-it:free",
+    "nvidia/nemotron-3.5-super-vl:free",
     "baidu/ernie-5.5-flash-preview:free",
   ]);
   const openrouter = selectCatalogModels("openrouter", catalog);
@@ -147,7 +148,7 @@ test("manual smoke workflow is owner-only, main-only, read-only and credential-i
 test("large provider catalogues are accepted within the 10 MiB cap and still filter exact free models", async () => {
   const largeCatalog = {
     data: [
-      { id: "google/gemma-4-31b-it:free", pricing: { prompt: "0", completion: "0" }, description: "x".repeat(300000) },
+      { id: "nvidia/nemotron-3.5-super-vl:free", pricing: { prompt: "0", completion: "0" }, description: "x".repeat(300000) },
       { id: "baidu/ernie-5.5-flash-preview:free", pricing: { prompt: "0", completion: "0" } },
     ],
   };
@@ -175,4 +176,18 @@ test("tool-call diagnostics expose only safe structural failure details", () => 
   assert.equal(result.toolCallCount, 0);
   assert.equal(Object.hasOwn(result, "raw"), false);
   assert.equal(Object.hasOwn(result, "content"), false);
+});
+
+test("Kilo FCC adapter workflow is owner-only, main-only, synthetic-only and uses no credential", () => {
+  const raw = readFileSync(new URL("../.github/workflows/kilo-fcc-smoke.yml", import.meta.url), "utf8");
+  const workflow = parseDocument(raw).toJS();
+  assert.deepEqual(workflow.permissions, { contents: "read" });
+  assert.equal(workflow.on.workflow_dispatch, null);
+  assert.equal(workflow.on.schedule, undefined);
+  assert.match(raw, /github\.repository == 'appsworld2027\/parent-plus-ai-org'/);
+  assert.match(raw, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(raw, /github\.actor == github\.repository_owner/);
+  assert.match(raw, /github\.triggering_actor == github\.repository_owner/);
+  assert.match(raw, /host "\$CONTROLLED_FCC_IMAGE" actual kilo/);
+  assert.doesNotMatch(raw, /secrets\.|GROQ_API_KEY|NVIDIA_NIM_API_KEY|OPEN_ROUTER_KEY|OPENROUTER_API_KEY/);
 });
