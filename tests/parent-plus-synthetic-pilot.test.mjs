@@ -78,7 +78,7 @@ test('focused discovery diagnostic reuses exact-source baseline and does not pro
  assert.ok(runner.includes('initialReadHashes'));
  assert.ok(runner.includes('.ai-pilot-parent-message-discovery-context-'));
  assert.ok(runner.includes('preloadedReadCount'));
- assert.ok(runner.includes('maxRounds:2,completionLimit:2400,tokenBudget:8000,maxToolCallsPerRound:1'));
+ assert.ok(runner.includes('maxRounds:2,completionLimit:2400,tokenBudget:18000,maxToolCallsPerRound:1'));
  assert.ok(runner.includes('finally{rmSync(contextFile,{force:true});}'));
  assert.ok(runner.includes('maxToolCallsPerRound:1'));
  assert.ok(runner.includes('maxLines:12'));
@@ -99,7 +99,7 @@ test("discovery diagnostic qualifies only its required builder and classifies pr
 test('preloaded discovery context is readable by the isolated worker before inference',()=>{
  assert.ok(runner.includes("writeFileSync(contextFile,context,{flag:'wx',mode:0o644})"));
  assert.ok(runner.includes("chmodSync(contextFile,0o644)"));
- assert.ok(runner.includes("workerFor()({root:'/task',read:[contextPath],write:[]},{tool:'Read',path:contextPath})"));
+ assert.ok(runner.includes("workerFor()({root:'/task',read:[contextPath],write:[],preloadedRead:[]},{tool:'Read',path:contextPath})"));
  assert.ok(runner.includes("discovery_document_context_worker_read_verified"));
  assert.ok(runner.includes("probe?.ok!==true||probe.result?.sha256!==sha(context)"));
 });
@@ -117,7 +117,7 @@ test('discovery uses four single-document preloaded sessions and validates exact
  assert.ok(runner.includes('assertDiscoveryDocs(changed)'));
  assert.ok(runner.includes("documentValidation:'PASS'"));
  assert.ok(runner.includes('completionLimit:2400'));
- assert.ok(runner.includes('tokenBudget:8000'));
+ assert.ok(runner.includes('tokenBudget:18000'));
  assert.ok(runner.includes('maxRounds:2'));
  assert.ok(runner.includes('fields.length!==14'));
  assert.ok(runner.includes("fields[9]!=='NOT RUN'"));
