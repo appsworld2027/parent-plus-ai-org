@@ -271,7 +271,7 @@ async function runDiscovery(){
   const contextBytes=Buffer.byteLength(context,'utf8');
   if(contextBytes>12000){const error=Error('Per-document discovery context exceeds bounded size');error.code='DISCOVERY_CONTEXT_TOO_LARGE';error.details={document:spec.slug,contextBytes,maxContextBytes:12000};throw error;}
   writeFileSync(contextFile,context,{flag:'wx',mode:0o644});chmodSync(contextFile,0o644);
-  const probe=workerFor()({root:'/task',read:[contextPath],write:[]},{tool:'Read',path:contextPath});
+  const probe=workerFor()({root:'/task',read:[contextPath],write:[],preloadedRead:[]},{tool:'Read',path:contextPath});
   if(probe?.ok!==true||probe.result?.sha256!==sha(context)||probe.result?.content!==context)fail('Isolated worker could not read exact '+spec.slug+' discovery context');
   event('discovery_document_context_worker_read_verified',{document:spec.slug,contextBytes,contextSha256:sha(context),fileMode:'0644',workerReadOnly:true,targetPath:spec.path});
   try{
