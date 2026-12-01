@@ -8,7 +8,7 @@
     "visibility": "public",
     "baseRef": "MM/development",
     "baseShaInput": "product_base_sha",
-    "baseShaDefault": "b97dbe2dc4308213d4911ae50289f83323c7e07f",
+    "baseShaDefault": "e222af4e93e41ddc03fa3369dddaff0498bfc3f7",
     "feature": "parent-side-unread-inbox"
   },
   "data": {

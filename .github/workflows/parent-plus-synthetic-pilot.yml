@@ -6,7 +6,7 @@ on:
         description: Exact current MM/development commit SHA
         type: string
         required: true
-        default: b97dbe2dc4308213d4911ae50289f83323c7e07f
+        default: e222af4e93e41ddc03fa3369dddaff0498bfc3f7
       confirm:
         description: Type PARENT PLUS SYNTHETIC PILOT ONLY
         type: string
