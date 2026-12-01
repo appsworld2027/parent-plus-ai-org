@@ -64,6 +64,11 @@ export function invokeIsolated(config,input=''){
   if(r.status===1&&result?.ok===false&&config.kind==='worker'&&!config.probe)return result;
   throw Error('Isolated execution rejected');
 }
+export function workerPolicy(policy){
+  // Preserve the controller's exact preloaded-read receipt across the isolation boundary.
+  // The worker validates that every preloaded path is also an exact writable task target.
+  return {root:'/task',read:policy.read,write:policy.write,preloadedRead:policy.preloadedRead??[]};
+}
 export function boundedWorker(config){
-  return (policy,request)=>invokeIsolated({...config,kind:'worker'},JSON.stringify({policy:{root:'/task',read:policy.read,write:policy.write},request}));
+  return (policy,request)=>invokeIsolated({...config,kind:'worker'},JSON.stringify({policy:workerPolicy(policy),request}));
 }
