@@ -247,7 +247,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         workerAdmission: false,
         roleAdmission: false,
       };
-      try { writeFileSync(reportPath, JSON.stringify(failure, null, 2) + "\\n", { mode: 0o600 }); } catch {}
+      try { writeFileSync(reportPath, JSON.stringify(failure, null, 2) + "\n", { mode: 0o600 }); } catch {}
     }
     console.error("::error::" + String(error?.message || "Provider smoke failed"));
     process.exitCode = 1;
