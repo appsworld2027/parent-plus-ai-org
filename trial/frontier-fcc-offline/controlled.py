@@ -47,6 +47,7 @@ def validate_request(raw,model,provider_name="groq"):
     outbound={"model":model,"messages":[{"role":"user","content":PROMPT}],"stream":True,"stream_options":{"include_usage":True},
         "temperature":0,"tools":[TOOL],"tool_choice":"required"}
     outbound["max_tokens" if provider_name=="kilo" else "max_completion_tokens"]=CAP
+    if provider_name=="kilo":outbound["n"]=1
     if model=="openai/gpt-oss-120b":outbound["reasoning_effort"]="medium"
     return outbound
 def make_sse(model):
@@ -73,12 +74,19 @@ def verify_sse(raw,model):
             u=chunk["usage"]
             if any(type(u.get(k)) is not int or u[k]<0 for k in ("prompt_tokens","completion_tokens","total_tokens")) or u["total_tokens"]!=u["prompt_tokens"]+u["completion_tokens"] or not 0<u["completion_tokens"]<=CAP:raise ValueError("invalid usage")
             usage={k:u[k] for k in ("prompt_tokens","completion_tokens","total_tokens")}
-        for c in chunk.get("choices",[]):
-            if c.get("index")!=0 or finished:raise ValueError("unexpected choice")
+        choices=chunk.get("choices",[])
+        if not isinstance(choices,list):raise ValueError("unexpected choice")
+        if not choices and chunk.get("usage") is not None:continue
+        for c in choices:
+            if c.get("index")!=0:raise ValueError("unexpected choice")
+            delta=c.get("delta",{})
+            if finished:
+                if c.get("finish_reason")=="tool_calls" and not delta:continue
+                raise ValueError("unexpected choice")
             if c.get("finish_reason") is not None:
                 if c["finish_reason"]!="tool_calls":raise ValueError("unexpected completion finish")
                 finished=True
-            for t in c.get("delta",{}).get("tool_calls",[]):
+            for t in delta.get("tool_calls",[]):
                 if t.get("index")!=0:raise ValueError("unexpected tool call index")
                 if t.get("id"):ids.add(t["id"])
                 if t.get("type") not in (None,"function"):raise ValueError("unexpected tool type")
@@ -89,8 +97,8 @@ def verify_sse(raw,model):
     return {"observedIdentity":model,"usage":usage,"toolVerified":True,"responseSha256":sha(raw)}
 def inspect_sse(raw,model):
     summary={"responseBytes":len(raw) if isinstance(raw,bytes) else 0,"dataChunkCount":0,"parseErrorCount":0,
-        "done":False,"observedModels":[],"finishReasons":[],"toolNames":[],"toolCallIds":0,
-        "argumentBytes":0,"usage":None}
+        "done":False,"observedModels":[],"choiceCounts":[],"choiceIndices":[],"usageOnlyChunks":0,
+        "finishReasons":[],"toolNames":[],"toolCallIds":0,"argumentBytes":0,"usage":None}
     if not isinstance(raw,bytes):return summary
     ids=set()
     try:lines=raw.decode("utf-8").splitlines()
@@ -105,11 +113,16 @@ def inspect_sse(raw,model):
             summary["parseErrorCount"]+=1;continue
         summary["dataChunkCount"]+=1
         if isinstance(chunk.get("model"),str):summary["observedModels"].append(chunk["model"])
+        choices=chunk.get("choices",[])
+        if isinstance(choices,list):
+            summary["choiceCounts"].append(len(choices))
+            if not choices and chunk.get("usage") is not None:summary["usageOnlyChunks"]+=1
         if chunk.get("usage") is not None:
             u=chunk["usage"]
             if isinstance(u,dict):
                 summary["usage"]={k:u.get(k) for k in ("prompt_tokens","completion_tokens","total_tokens")}
-        for choice in chunk.get("choices",[]) if isinstance(chunk.get("choices"),list) else []:
+        for choice in choices if isinstance(choices,list) else []:
+            if isinstance(choice.get("index"),int):summary["choiceIndices"].append(choice["index"])
             if isinstance(choice.get("finish_reason"),str):summary["finishReasons"].append(choice["finish_reason"])
             message=choice.get("delta",{})
             for call in message.get("tool_calls",[]) if isinstance(message,dict) and isinstance(message.get("tool_calls"),list) else []:
