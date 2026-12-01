@@ -93,7 +93,7 @@ export async function runDirectSession({model,prompt,policy,transport,execute,al
    const error=Error('Token budget exhausted before next request');error.code='TOKEN_BUDGET_EXHAUSTED_BEFORE_REQUEST';error.details=details;
    emit(onEvent,{type:'token_budget_exhausted_before_request',...details});throw error;
   }
-  const body={model,temperature:0,parallel_tool_calls:false,max_completion_tokens:completionLimit,messages,tools:defs,tool_choice:round===0&&requireRead?'required':'auto',...(model==='openai/gpt-oss-120b'?{reasoning_effort:'medium'}:{})};
+  const body={model,temperature:0,parallel_tool_calls:false,max_completion_tokens:completionLimit,messages,tools:defs,tool_choice:round===0&&requireRead?'required':'auto',...(model==='openai/gpt-oss-120b'?{reasoning_effort:'medium'}:KILO_DIRECT_MODELS.includes(model)?{reasoning:{max_tokens:Math.max(100,Math.min(1000,Math.floor(completionLimit*0.25)))}}:{})};
   const start=Date.now();emit(onEvent,{type:'model_request_started',model,round,sessionRequestNumber:round+1,completionLimit,tokenBudget});
   let r;try{r=await transport(body);}catch(error){emit(onEvent,{type:'model_request_failed',model,round,durationMs:Date.now()-start,httpStatus:Number.isInteger(error?.status)?error.status:null});throw error;}
   const j=r.body,c=j?.choices?.[0],m=c?.message;
