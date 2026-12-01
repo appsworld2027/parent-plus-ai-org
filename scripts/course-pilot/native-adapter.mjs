@@ -87,7 +87,7 @@ export async function runDirectSession({model,prompt,policy,transport,execute,al
   total+=j.usage.total_tokens;
   const usage={promptTokens:Number.isSafeInteger(j.usage.prompt_tokens)?j.usage.prompt_tokens:null,completionTokens:Number.isSafeInteger(j.usage.completion_tokens)?j.usage.completion_tokens:null,requestTokens:j.usage.total_tokens,sessionTokens:total};
   events.push({round,model:j.model,usage:j.usage,finish:c.finish_reason,ms:Date.now()-start,rate:r.rate??null});
-  emit(onEvent,{type:'model_request_completed',model,round,requestNumber:round+1,...usage,tokenBudget,finishReason:c.finish_reason,durationMs:Date.now()-start});
+  emit(onEvent,{type:'model_request_completed',model,round,sessionRequestNumber:round+1,...usage,tokenBudget,finishReason:c.finish_reason,durationMs:Date.now()-start});
   if(total>tokenBudget){
    const details={model,round,requestTokens:j.usage.total_tokens,sessionTokens:total,tokenBudget,promptTokens:usage.promptTokens,completionTokens:usage.completionTokens,finishReason:c.finish_reason};
    const error=Error('Observed token budget exceeded');error.code='OBSERVED_TOKEN_BUDGET_EXCEEDED';error.details=details;
