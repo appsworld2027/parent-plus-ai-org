@@ -100,7 +100,8 @@ test("the synthetic free-model smoke is manual and read-only; public access is l
   assert.ok(smoke.includes("workflow_dispatch:"));
   assert.ok(smoke.includes("vars.UNATTENDED_AGENTS == 'on'"));
   assert.ok(smoke.includes("github.repository == 'appsworld2027/parent-plus-ai-org'"));
-  assert.ok(smoke.includes("github.event.repository.private == true"));
+  assert.ok(!smoke.includes("github.event.repository.private == true"));
+  assert.ok(smoke.includes("github.ref == 'refs/heads/main'"));
   assert.ok(smoke.includes("tool_mode: readonly"));
   assert.equal(parseDocument(smoke).toJS().on.workflow_dispatch.inputs.stage.default, "ai:discovery");
 });
@@ -440,7 +441,7 @@ test("unsafe historical manual inference routes fail at no-secret admission befo
   assert.match(smoke.jobs.smoke.if,/inputs\.handbook_ref == github\.sha/);
   assert.equal(smoke.jobs.smoke.with.handbook_ref,"${{ github.sha }}");
   const resume=parseDocument(read("../.github/workflows/agent-resume.yml")).toJS();
-  assert.equal(resume.jobs.resume.if,"${{ false }}");
+  assert.match(resume.jobs.resume.if,/^false && vars\.UNATTENDED_AGENTS/);
 });
 
 test("canonical delivery controller never falls back to unauthenticated verdicts or deletes a branch on merge",()=>{
