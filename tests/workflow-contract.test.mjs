@@ -269,7 +269,8 @@ test("no GitHub workflow defines Codex or paid OpenAI execution paths", () => {
 import {checkSmokeAdmission, nativeToolVerified, adapterDiagnostic, SMOKE_MODELS} from "../scripts/provider-smoke-admission.mjs";
 const smokeSha="a".repeat(40), smokeNow=Date.parse("2026-12-01T00:00:00Z");
 const admission={schema:"ai-org-smoke-admission/v1",provider:"groq",sourceSha:smokeSha,
-  billingGuard:"provider-enforced-no-charge",paidFallback:false,dataClass:"synthetic-only",privateOrCustomerData:false,
+  billingGuard:"provider-enforced-no-charge",paidFallback:false,accountTier:"Free",freeTierConfirmed:true,paidUpgrade:false,autoRecharge:false,
+  dataClass:"synthetic-only",privateOrCustomerData:false,
   adapter:"free-claude-code@6.19.56",client:"claude-code@2.1.332",allowedModes:["groq-native","groq-adapter"],
   models:[...SMOKE_MODELS["groq-native"]],verifiedAt:"2026-11-30T00:00:00Z",expiresAt:"2026-12-02T00:00:00Z",
   billingEvidence:"https://console.groq.com/settings/billing",termsEvidence:"https://groq.com/terms"};
@@ -303,7 +304,8 @@ test("smoke admission rejects missing, expired, future, mismatched, paid or priv
   assert.deepEqual(run(admission,"groq-adapter").models,SMOKE_MODELS["groq-adapter"]);
   assert.throws(()=>checkSmokeAdmission("","groq-native",smokeSha,smokeNow));
   for(const changes of [
-    {billingGuard:"unverified"},{paidFallback:true},{privateOrCustomerData:true},{dataClass:"private"},
+    {billingGuard:"unverified"},{paidFallback:true},{accountTier:"Developer"},{freeTierConfirmed:false},{paidUpgrade:true},{autoRecharge:true},
+    {privateOrCustomerData:true},{dataClass:"private"},
     {billingEvidence:"https://attacker.example/receipt"},{termsEvidence:""},{sourceSha:"b".repeat(40)},
     {allowedModes:["groq-native","nvidia-adapter"]},{allowedModes:[]},{models:["groq/unknown"]},
     {models:[admission.models[0],admission.models[0]]},{adapter:"free-claude-code@latest"},{client:"claude-code@latest"},
