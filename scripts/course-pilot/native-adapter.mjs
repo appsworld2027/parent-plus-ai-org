@@ -73,7 +73,8 @@ export async function runDirectSession({model,prompt,policy,transport,execute,al
  if(Object.entries(initialReadHashes).some(([path,hash])=>!writes.includes(path)||typeof hash!=='string'||!(/^[a-f0-9]{64}$/).test(hash)))throw Error('Invalid controller-preloaded read receipts');
  if(!effective.read.length&&!Object.keys(initialReadHashes).length)throw Error('Invalid trusted session configuration');
  const preloaded=new Map(Object.entries(initialReadHashes));
- const defs=effective.read.length?[definition('Read',effective.read)]:[];
+ const readable=effective.read.filter(path=>!preloaded.has(path));
+ const defs=readable.length?[definition('Read',readable)]:[];
  if(writes.length){
   const replaceable=writes.filter(x=>effective.read.includes(x)||preloaded.has(x));
   if(replaceable.length)defs.push(definition('Replace',replaceable));
