@@ -8,8 +8,10 @@
     "visibility": "public",
     "baseRef": "MM/development",
     "baseShaInput": "product_base_sha",
-    "baseShaDefault": "e222af4e93e41ddc03fa3369dddaff0498bfc3f7",
-    "feature": "parent-side-unread-inbox"
+    "baseShaDefault": "836e32660ba33c8431d5227cc39436a12dc67005",
+    "feature": "parent-side-unread-inbox",
+    "pilotRef": "pilot/parent-inbox-unread-20261201",
+    "diagnosticBaselineSha": "836e32660ba33c8431d5227cc39436a12dc67005"
   },
   "data": {
     "source": "public-source-and-synthetic-fixtures-only",
