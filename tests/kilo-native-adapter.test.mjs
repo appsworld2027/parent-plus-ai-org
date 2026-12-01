@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {executeBoundedTool} from '../scripts/course-pilot/bounded-tool.mjs';
 import {createNativeKiloTransport,KILO_DIRECT_MODELS,GROQ_DIRECT_MODELS,runDirectSession} from '../scripts/course-pilot/native-adapter.mjs';
 
 const model='nvidia/nemotron-3.5-super-vl:free';
@@ -270,7 +274,7 @@ test('native adapter system prompt states exact tool-call and round-budget limit
  assert.match(seenPrompts[1].sys,/at most 6 rounds total; reserve the final round/);
 });
 
-test('preloaded-only sessions permit empty read allowlist and expose Replace without empty Read enum',async()=>{
+test('preloaded read receipts authorize Replace without exposing a Read tool schema',async()=>{
  const replies=[
   {model,choices:[{finish_reason:'tool_calls',message:{tool_calls:[{id:'rep-1',type:'function',function:{name:'Replace',arguments:JSON.stringify({path:'doc.md',sha256:sha('before'),old:'before',replacement:'after'})}}]}}],usage:{total_tokens:30}},
   {model,choices:[{finish_reason:'stop',message:{content:'MAYA_DOC_COMPLETE: acceptance'}}],usage:{total_tokens:15}}
@@ -278,7 +282,7 @@ test('preloaded-only sessions permit empty read allowlist and expose Replace wit
  let index=0;
  const result=await runDirectSession({
   model,prompt:'Replace doc using preloaded SHA.',
-  policy:{root:'/task',read:[],write:['doc.md']},
+  policy:{root:'/task',read:['doc.md'],write:['doc.md']},
   initialReadHashes:{'doc.md':sha('before')},
   execute:async(_policy,req)=>{
    assert.equal(req.tool,'Replace');
@@ -286,6 +290,7 @@ test('preloaded-only sessions permit empty read allowlist and expose Replace wit
   },
   transport:async body=>{
    assert.deepEqual(body.tools.map(t=>t.function.name),['Replace']);
+   assert.equal(body.tools.some(t=>t.function.name==='Read'),false);
    return{body:replies[index++]};
   },
   allowWrite:true,maxRounds:2,completionLimit:2400,tokenBudget:8000,maxToolCallsPerRound:1
@@ -309,4 +314,37 @@ test('Kilo direct sessions bound reasoning tokens below completion limit so tool
   requireRead:false,maxRounds:2,completionLimit:4500,tokenBudget:16000,maxToolCallsPerRound:1
  });
  assert.deepEqual(seen,[{max_tokens:1000}]);
+});
+test('controller-preloaded receipt authorizes exact Replace without exposing or granting Read',async()=>{
+ const root=mkdtempSync(join(tmpdir(),'kilo-preloaded-replace-'));
+ try{
+  writeFileSync(join(root,'doc.md'),'before');
+  const replies=[
+   {model,choices:[{finish_reason:'tool_calls',message:{tool_calls:[{id:'replace-preloaded',type:'function',function:{name:'Replace',arguments:JSON.stringify({path:'doc.md',sha256:sha('before'),old:'before',replacement:'after'})}}]}}],usage:{total_tokens:30}},
+   {model,choices:[{finish_reason:'stop',message:{content:'PRELOADED_REPLACE_OK'}}],usage:{total_tokens:15}}
+  ];
+  let index=0;
+  const calls=[];
+  const result=await runDirectSession({
+   model,prompt:'Use the controller-preloaded exact SHA to replace the unique old text once. Do not Read.',
+   policy:{root,read:[],write:['doc.md']},
+   initialReadHashes:{'doc.md':sha('before')},
+   execute:async(policy,request)=>{
+    calls.push(request.tool);
+    return{ok:true,result:executeBoundedTool(policy,request)};
+   },
+   transport:async body=>{
+    assert.deepEqual(body.tools.map(tool=>tool.function.name),['Replace']);
+    return{body:replies[index++]};
+   },
+   allowWrite:true,maxRounds:2,completionLimit:2400,tokenBudget:18000,maxToolCallsPerRound:1
+  });
+  assert.deepEqual(calls,['Replace']);
+  assert.equal(result.final,'PRELOADED_REPLACE_OK');
+  assert.equal(result.readCount,0);
+  assert.equal(result.preloadedReadCount,1);
+  assert.equal(result.writeCount,1);
+  assert.equal(readFileSync(join(root,'doc.md'),'utf8'),'after');
+  assert.throws(()=>executeBoundedTool({root,read:[],write:['doc.md'],preloadedRead:['doc.md']},{tool:'Read',path:'doc.md'}),/Path denied by exact task allowlist/);
+ }finally{rmSync(root,{recursive:true,force:true});}
 });

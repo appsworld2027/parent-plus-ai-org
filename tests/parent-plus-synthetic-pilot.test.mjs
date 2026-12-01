@@ -36,7 +36,7 @@ test('pilot policy and workflow are synthetic-only, owner-triggered and write-is
  assert.match(workflow,/refs\/heads\/MM\/development:refs\/remotes\/origin\/MM\/development/);
  assert.match(workflow,/merge-base --is-ancestor/);
  assert.match(workflow,/full mode requires current pilot branch tip/);
- assert.doesNotMatch(workflow,/git merge\s|git push\s/);
+ assert.doesNotMatch(workflow,/git merge\b|git push\b/);
  assert.ok(runner.includes('sourceRef:CONFIG.product.pilotRef'));
  assert.match(workflow,new RegExp('default: '+policy.product.baseShaDefault));
  assert.equal(policy.provider.routeMode,'multi-provider-router-single-qualified-provider');
@@ -81,7 +81,7 @@ test('focused discovery diagnostic reuses exact-source baseline and does not pro
  assert.ok(runner.includes('pilot_baseline_reused'));
  assert.ok(runner.includes('PILOT_DISCOVERY_DIAGNOSTIC.json'));
  assert.ok(runner.includes('patchProduced:false'));
- assert.ok(runner.includes('runDiscovery()'));
+ assert.ok(runner.includes('runDiscovery({structuredDiagnostic:diagnosticMode})'));
  assert.ok(runner.includes('initialReadHashes'));
  assert.ok(runner.includes('.ai-pilot-parent-message-discovery-context-'));
  assert.ok(runner.includes('preloadedReadCount'));
@@ -95,8 +95,10 @@ test('focused discovery diagnostic reuses exact-source baseline and does not pro
  assert.ok(runner.includes('contextBytes,maxContextBytes:12000'));
 });
 
-test("discovery diagnostic qualifies only its required builder and classifies provider capacity pauses",()=>{
- assert.ok(runner.includes("builderOnly:diagnosticMode"));
+test("discovery diagnostic qualifies the structured scenario writer and classifies provider capacity pauses",()=>{
+ assert.ok(runner.includes("qualifyAdapter({structuredDiagnostic:diagnosticMode})"));
+ assert.ok(runner.includes("structuredDiagnostic:structuredDiagnostic&&spec.slug==='scenarios'"));
+ assert.ok(runner.includes("adapter-reviewer-tool-write-probe"));
  assert.ok(runner.includes("scope:builderOnly?'builder-only':'builder-and-reviewer'"));
  assert.ok(runner.includes("PROVIDER_RATE_LIMITED"));
  assert.ok(runner.includes("retryAfterSeconds"));
@@ -119,7 +121,7 @@ test('discovery diagnostic accepts only the exact previously baseline-qualified 
 });
 test('discovery uses four single-document preloaded sessions and validates exact diagnostic output',()=>{
  assert.ok(runner.includes('for(const spec of specs)'));
- assert.ok(runner.includes('read:[spec.path],write:[spec.path]'));
+ assert.ok(runner.includes('read:[],write:[spec.path]'));
  assert.ok(runner.includes('initialReadHashes:{[spec.path]:spec.snapshot.sha256}'));
  assert.ok(runner.includes('assertDiscoveryDocs(changed)'));
  assert.ok(runner.includes("documentValidation:'PASS'"));

@@ -182,7 +182,9 @@ test("Kilo FCC adapter workflow is owner-only, main-only, synthetic-only and use
   const raw = readFileSync(new URL("../.github/workflows/kilo-fcc-smoke.yml", import.meta.url), "utf8");
   const workflow = parseDocument(raw).toJS();
   assert.deepEqual(workflow.permissions, { contents: "read" });
-  assert.equal(workflow.on.workflow_dispatch, null);
+  assert.deepEqual(workflow.on.workflow_dispatch.inputs.model.options, [
+    "nvidia/nemotron-3.5-super-vl:free", "baidu/ernie-5.5-flash-preview:free",
+  ]);
   assert.equal(workflow.on.schedule, undefined);
   assert.match(raw, /github\.repository == 'appsworld2027\/parent-plus-ai-org'/);
   assert.match(raw, /github\.ref == 'refs\/heads\/main'/);

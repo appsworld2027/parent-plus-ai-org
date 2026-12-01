@@ -47,7 +47,7 @@ The cockpit binds to loopback by default. Do not expose it publicly: Cezar has n
 built-in authentication. For remote use, place it behind an authenticated HTTPS
 reverse proxy and approve that infrastructure separately.
 
-The Cezar templates use the non-Codex `claude` runner identifier for zero-spend mock/dry-run fixtures only. The live `ai:cockpit` and `ai:automations:import` entry points fail closed until an owner-reviewed free-only adapter and independent synthetic qualification are available. Do not invoke `cezar-run` directly to bypass this boundary. Mock workflows are not evidence of live Cezar execution. GitHub Actions owns live dispatch and recovery.
+The Cezar templates use the non-Codex `claude` runner identifier for zero-spend mock/dry-run fixtures only. The live `ai:init`, `ai:cockpit` and `ai:automations:import` entry points fail closed until an owner-reviewed free-only adapter and independent synthetic qualification are available. Do not invoke `cezar-run` directly to bypass this boundary. Mock workflows are not evidence of live Cezar execution. GitHub Actions owns live dispatch and recovery.
 
 ## Historical Cezar dry-run workflows
 
