@@ -65,5 +65,5 @@ export function invokeIsolated(config,input=''){
   throw Error('Isolated execution rejected');
 }
 export function boundedWorker(config){
-  return (policy,request)=>invokeIsolated({...config,kind:'worker'},JSON.stringify({policy:{root:'/task',read:policy.read,write:policy.write},request}));
+  return (policy,request)=>invokeIsolated({...config,kind:'worker'},JSON.stringify({policy:{root:'/task',read:policy.read,write:policy.write,preloadedRead:policy.preloadedRead??[]},request}));
 }
