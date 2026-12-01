@@ -212,7 +212,9 @@ def host_handler(model,key,provider_name,actual,record,lock):
                 self.send(result,kind="text/event-stream")
             except Exception as e:
                 record["errorType"]=type(e).__name__
+                record["errorCode"]=safe_error_code(e)
                 if isinstance(e,urllib.error.HTTPError):record["httpStatus"]=e.code
+                if isinstance(locals().get("result"),bytes):record["streamDiagnostic"]=inspect_sse(result,model)
                 self.send(encode({"error":{"message":"controlled gateway rejected request"}}),400)
     return Gate
 class UnixHTTP(http.client.HTTPConnection):
@@ -328,13 +330,15 @@ def host(image,mode,provider_name="groq"):
                         server.shutdown();thread.join(timeout=5)
         except Exception as exc:
             results.append({"id":provider_name+"/"+model,"errorType":type(exc).__name__,
-                "gatewayErrorType":record.get("errorType"),"gatewayHttpStatus":record.get("httpStatus"),"gatewayAttempts":record.get("attempts"),
-                "observedIdentity":record.get("observedIdentity"),"providerResponseSha256":record.get("responseSha256"),
+                "gatewayErrorType":record.get("errorType"),"gatewayErrorCode":record.get("errorCode"),
+                "gatewayHttpStatus":record.get("httpStatus"),"gatewayAttempts":record.get("attempts"),
+                "streamDiagnostic":record.get("streamDiagnostic"),"observedIdentity":record.get("observedIdentity"),"providerResponseSha256":record.get("responseSha256"),
                 "catalogPricing":record.get("catalogPricing"),"billingEvidence":record.get("billingEvidence"),
                 "actualProviderIdentity":bool(mode=="actual" and record.get("observedIdentity")==model),
                 "toolVerified":False,"isolationVerified":False})
             print("FCC_CONTROLLED_MODEL_HOLD "+json.dumps({"provider":provider_name,"model":model,
                 "errorType":type(exc).__name__,"gatewayErrorType":record.get("errorType"),
+                "gatewayErrorCode":record.get("errorCode"),"streamDiagnostic":record.get("streamDiagnostic"),
                 "httpStatus":record.get("httpStatus"),"attempts":record.get("attempts")}),flush=True)
     all_passed=len(results)==len(models) and all(x.get("toolVerified") is True and x.get("isolationVerified") is True and (mode!="actual" or x.get("actualProviderIdentity") is True) for x in results)
     report={"schema":"controlled-fcc-diagnostic/v2","provider":provider_name,"mode":mode,"adapter":"free-claude-code@6.19.56",
