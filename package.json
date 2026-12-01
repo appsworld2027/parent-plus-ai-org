@@ -8,7 +8,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "ai:init": "cezar-run init",
+    "ai:init": "node scripts/stage-method.mjs cezar-live",
     "ai:cockpit": "node scripts/stage-method.mjs cezar-live",
     "ai:dry-run": "CEZ_HOME=$PWD/.ai/cezar/.runtime CEZ_AGENT_TMPDIR=0 CEZ_DRY_RUN=1 CEZ_NO_BANNER=1 cezar-run --no-open",
     "ai:pilot": "CEZ_HOME=$PWD/.ai/cezar/.runtime CEZ_AGENT_TMPDIR=0 CEZ_DRY_RUN=1 CEZ_NO_BANNER=1 cezar-run run --workflow one-team-delivery \"Validate the reusable AI organization without changing Parent Plus\"",

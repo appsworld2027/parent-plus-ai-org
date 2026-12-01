@@ -52,7 +52,7 @@ test("unqualified Cezar is blocked from supported live entry points; mock remain
   assert.equal(policy.cezarLiveEnabled, false);
   assert.throws(requireCezarLiveAdmission, /live execution is blocked/);
   const scripts = JSON.parse(read("package.json")).scripts;
-  for (const name of ["ai:cockpit","ai:automations:import"]) assert.equal(scripts[name], "node scripts/stage-method.mjs cezar-live");
+  for (const name of ["ai:init","ai:cockpit","ai:automations:import"]) assert.equal(scripts[name], "node scripts/stage-method.mjs cezar-live");
   for (const name of ["ai:dry-run","ai:pilot"]) assert.match(scripts[name], /CEZ_DRY_RUN=1/);
 });
 test("canonical worker must load the verified packet before inference and publish a preparation receipt", () => {
