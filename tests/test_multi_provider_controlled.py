@@ -114,11 +114,14 @@ class MultiProviderControlledTests(unittest.TestCase):
     def test_sse_accepts_only_a_duplicate_empty_terminal_tool_marker(self):
         model = controlled.ROUTES["kilo"][0]
         original = controlled.make_sse(model)
-        chunks = [
-            controlled.exact_json(line[6:].decode("utf-8"))
-            for line in original.splitlines()
-            if line.startswith(b"data: ") and line != b"data: [DONE]"
-        ]
+        chunks = []
+        for line in original.splitlines():
+            if not line.startswith(b"data: "):
+                continue
+            data = line[6:].strip()
+            if data == b"[DONE]":
+                continue
+            chunks.append(controlled.exact_json(data.decode("utf-8")))
         chunks.insert(3, chunks[2])
         duplicate_terminal = b"".join(
             b"data: " + controlled.encode(chunk) + b"\n\n" for chunk in chunks
