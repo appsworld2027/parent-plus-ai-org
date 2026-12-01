@@ -277,13 +277,18 @@ test("FCC live native and adapter probes depend on owner-supplied no-charge admi
   const fcc=read("../.github/workflows/fcc-smoke.yml"), doc=parseDocument(fcc).toJS();
   assert.deepEqual(doc.on.workflow_dispatch.inputs.mode.options,["groq-native","groq-adapter","nvidia-adapter"]);
   assert.deepEqual(doc.permissions,{contents:"read"});
-  for(const job of [doc.jobs["groq-native"],doc.jobs.adapter]){
+  for(const job of [doc.jobs["groq-native"],doc.jobs.adapter,doc.jobs["controlled-adapter"]]){
     assert.equal(job.needs,"admission");
     assert.match(job.if,/needs\.admission\.result == 'success'/);
     assert.ok(job.steps.some(s=>s.uses==="actions/checkout@v5"&&s.with?.["persist-credentials"]===false));
   }
   assert.doesNotMatch(JSON.stringify(doc.jobs.admission),/secrets\.|GROQ_API_KEY|NVIDIA_NIM_API_KEY/);
   assert.match(fcc,/AI_ORG_SMOKE_ADMISSION: /);
+  assert.match(fcc,/secrets\.AI_ORG_GROQ_QUALIFICATION_KEY/);
+  assert.match(doc.jobs["controlled-adapter"].if,/inputs\.mode == 'groq-adapter'/);
+  assert.match(doc.jobs.adapter.if,/inputs\.mode == 'nvidia-adapter'/);
+  assert.ok(doc.jobs["controlled-adapter"].steps.some(s=>s.run?.includes('controlled.py host "$IMAGE" offline')));
+  assert.ok(doc.jobs["controlled-adapter"].steps.some(s=>s.run?.includes('controlled.py host "$CONTROLLED_FCC_IMAGE" actual')));
   assert.match(fcc,/free-claude-code==6\.19\.56/);
   assert.match(fcc,/@anthropic-ai\/claude-code@2\.1\.332/);
   assert.match(fcc,/sudo -u fcc-smoke-agent env -i/);

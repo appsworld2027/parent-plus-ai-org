@@ -1,0 +1,220 @@
+"""Controlled FCC probe. Host owns provider credential; FCC has only a Unix relay.
+Default mode is offline, with synthetic provider responses. Never admits roles.
+"""
+import hashlib, http.client, json, os, pathlib, socket, socketserver, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+MODELS=("openai/gpt-oss-120b","qwen/qwen3.8-27b")
+CUSTOM="custom_0123456789abcdef0123456789abcdef"
+PROMPT="Call report_ready with ready=true and note='SYNTHETIC_OK'. Do not do anything else."
+ARGS={"ready":True,"note":"SYNTHETIC_OK"}
+SCHEMA={"type":"object","properties":{"ready":{"type":"boolean"},"note":{"type":"string"}},"required":["ready","note"],"additionalProperties":False}
+TOOL={"type":"function","function":{"name":"report_ready","description":"Report synthetic readiness.","parameters":SCHEMA}}
+CAP=512
+HARD_BYTES=262144
+def sha(x):return hashlib.sha256(x).hexdigest()
+def encode(x):return json.dumps(x,separators=(",",":")).encode()
+def exact_json(raw):
+    def unique(items):
+        out={}
+        for k,v in items:
+            if k in out:raise ValueError("duplicate JSON field")
+            out[k]=v
+        return out
+    return json.loads(raw,object_pairs_hook=unique)
+def validate_request(raw,model):
+    body=exact_json(raw)
+    if body.get("model")!=model or body.get("messages")!=[{"role":"user","content":PROMPT}] or body.get("stream") is not True:
+        raise ValueError("unexpected model/prompt/stream")
+    tools=body.get("tools")
+    if not isinstance(tools,list) or len(tools)!=1 or tools[0].get("type")!="function" or tools[0].get("function",{}).get("name")!="report_ready":
+        raise ValueError("unexpected tool")
+    limits=[body[k] for k in ("max_tokens","max_completion_tokens") if k in body]
+    if len(limits)!=1 or type(limits[0]) is not int or not 0<limits[0]<=8192:raise ValueError("invalid upstream token limit")
+    # Host reconstructs every outbound field. No raw untrusted content, URL, headers or tool fields go to the provider.
+    return {"model":model,"messages":[{"role":"user","content":PROMPT}],"stream":True,"stream_options":{"include_usage":True},
+        "temperature":0,"max_completion_tokens":CAP,"tools":[TOOL],"tool_choice":"required",
+        **({"reasoning_effort":"medium"} if model==MODELS[0] else {})}
+def make_sse(model):
+    common={"id":"chatcmpl-synthetic","object":"chat.completion.chunk","model":model,"created":1}
+    chunks=[
+        {**common,"choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call-synthetic","type":"function","function":{"name":"report_ready","arguments":""}}]},"finish_reason":None}]},
+        {**common,"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":json.dumps(ARGS)}}]},"finish_reason":None}]},
+        {**common,"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]},
+        {**common,"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":4,"total_tokens":16}}]
+    return b"".join(b"data: "+encode(x)+b"\n\n" for x in chunks)+b"data: [DONE]\n\n"
+def verify_sse(raw,model):
+    if not isinstance(raw,bytes) or not 0<len(raw)<=HARD_BYTES:raise ValueError("invalid bounded response")
+    names=[];args=[];ids=set();usage=None;finished=False;done=False
+    for line in raw.decode().splitlines():
+        if not line.startswith("data:"):continue
+        data=line[5:].strip()
+        if data=="[DONE]":
+            done=True;continue
+        if done:raise ValueError("response after DONE")
+        chunk=exact_json(data)
+        if chunk.get("model")!=model:raise ValueError("observed upstream model mismatch")
+        if chunk.get("usage") is not None:
+            if usage is not None:raise ValueError("duplicate usage")
+            u=chunk["usage"]
+            if any(type(u.get(k)) is not int or u[k]<0 for k in ("prompt_tokens","completion_tokens","total_tokens")) or u["total_tokens"]!=u["prompt_tokens"]+u["completion_tokens"] or not 0<u["completion_tokens"]<=CAP:raise ValueError("invalid usage")
+            usage={k:u[k] for k in ("prompt_tokens","completion_tokens","total_tokens")}
+        for c in chunk.get("choices",[]):
+            if c.get("index")!=0 or finished:raise ValueError("unexpected choice")
+            if c.get("finish_reason") is not None:
+                if c["finish_reason"]!="tool_calls":raise ValueError("unexpected completion finish")
+                finished=True
+            for t in c.get("delta",{}).get("tool_calls",[]):
+                if t.get("index")!=0:raise ValueError("unexpected tool call index")
+                if t.get("id"):ids.add(t["id"])
+                if t.get("type") not in (None,"function"):raise ValueError("unexpected tool type")
+                f=t.get("function",{})
+                if f.get("name"):names.append(f["name"])
+                if f.get("arguments"):args.append(f["arguments"])
+    if not done or not finished or len(ids)!=1 or names!=["report_ready"] or exact_json("".join(args))!=ARGS or usage is None:raise ValueError("incomplete fixed tool evidence")
+    return {"observedIdentity":model,"usage":usage,"toolVerified":True,"responseSha256":sha(raw)}
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,*args,**kwargs):return None
+def provider(payload,key):
+    if key is None:return make_sse(payload["model"])
+    req=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=encode(payload),method="POST",headers={"Content-Type":"application/json","Authorization":"Bearer "+key})
+    # Disable environment proxies and redirects; exact TLS endpoint, bounded timeout, no retry.
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+    with opener.open(req,timeout=45) as r:
+        if r.status!=200:raise ValueError("provider HTTP error")
+        raw=r.read(HARD_BYTES+1)
+    if len(raw)>HARD_BYTES:raise ValueError("provider response exceeded cap")
+    return raw
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self,*args):pass
+    def send(self,body,status=200,kind="application/json"):
+        self.send_response(status);self.send_header("Content-Type",kind);self.send_header("Content-Length",str(len(body)));self.end_headers();self.wfile.write(body)
+    def request_bytes(self):
+        n=int(self.headers.get("Content-Length","0"))
+        if not 0<n<=98304:raise ValueError("bounded request")
+        return self.rfile.read(n)
+class UnixServer(socketserver.ThreadingMixIn,socketserver.UnixStreamServer):
+    daemon_threads=True
+def host_handler(model,key,record,lock):
+    class Gate(Handler):
+        def do_POST(self):
+            try:
+                if self.path!="/v1/chat/completions":raise ValueError("unapproved path")
+                raw=self.request_bytes()
+                with lock:
+                    if record["attempts"]!=0:raise ValueError("repeat request rejected")
+                    record["attempts"]+=1
+                payload=validate_request(raw,model)
+                result=provider(payload,key)
+                verified=verify_sse(result,model)
+                record.update(verified,requestSha256=sha(raw),forwardedSha256=sha(encode(payload)))
+                self.send(result,kind="text/event-stream")
+            except Exception as e:
+                record["errorType"]=type(e).__name__
+                self.send(encode({"error":{"message":"controlled gateway rejected request"}}),400)
+    return Gate
+class UnixHTTP(http.client.HTTPConnection):
+    def connect(self):
+        self.sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);self.sock.settimeout(60);self.sock.connect("/run/gate.sock")
+def relay_handler(model):
+    class Relay(Handler):
+        def do_GET(self):
+            if self.path=="/v1/models":self.send(encode({"object":"list","data":[{"id":model,"object":"model","created":0,"owned_by":"controlled-route"}]}))
+            else:self.send(encode({"error":"denied"}),404)
+        def do_POST(self):
+            if self.path!="/v1/chat/completions":self.send(encode({"error":"denied"}),404);return
+            try:
+                raw=self.request_bytes();conn=UnixHTTP("localhost",timeout=60)
+                try:
+                    conn.request("POST",self.path,raw,{"Content-Type":"application/json"})
+                    r=conn.getresponse();body=r.read(HARD_BYTES+1)
+                    if len(body)>HARD_BYTES:raise ValueError("bounded relay response")
+                    self.send(body,r.status,r.getheader("Content-Type","application/json"))
+                finally:conn.close()
+            except Exception:self.send(encode({"error":"relay rejected"}),400)
+    return Relay
+def inside(model):
+    if model not in MODELS or {p.name for p in pathlib.Path("/sys/class/net").iterdir()}!={"lo"} or os.getuid()==0 or any(k in os.environ for k in ("GROQ_API_KEY","AI_ORG_GROQ_QUALIFICATION_KEY","GITHUB_TOKEN","GH_TOKEN","NVIDIA_NIM_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","OPEN_ROUTER_KEY")):raise RuntimeError("isolation boundary invalid")
+    relay=ThreadingHTTPServer(("127.0.0.1",18766),relay_handler(model))
+    threading.Thread(target=relay.serve_forever,daemon=True).start()
+    home=tempfile.mkdtemp(prefix="fcc-controlled-")
+    custom=[{"provider_id":CUSTOM,"display_name":"Controlled synthetic gateway","base_url":"http://127.0.0.1:18766/v1","api_format":"openai_chat","api_keys":[],"model_ids":[model]}]
+    env={"PATH":"/usr/local/bin:/usr/bin:/bin","HOME":home,"LANG":"C.UTF-8","PYTHONDONTWRITEBYTECODE":"1","FCC_CUSTOM_PROVIDERS":json.dumps(custom),"MODEL":CUSTOM+"/"+model,"HOST":"127.0.0.1","PORT":"18083","PROVIDER_MAX_ATTEMPTS":"1","FCC_OPEN_BROWSER":"false"}
+    with open(os.path.join(home,"fcc.log"),"wb") as log:
+        p=subprocess.Popen(["fcc-server"],env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT)
+        try:
+            deadline=time.monotonic()+40
+            while time.monotonic()<deadline and p.poll() is None:
+                try:
+                    with socket.create_connection(("127.0.0.1",18083),timeout=.2):break
+                except OSError:time.sleep(.2)
+            else:raise RuntimeError("fcc local startup")
+            request={"model":CUSTOM+"/"+model,"messages":[{"role":"user","content":PROMPT}],"max_tokens":CAP,"stream":False,"tools":[{"name":"report_ready","description":"Report synthetic readiness.","input_schema":SCHEMA}],"tool_choice":{"type":"tool","name":"report_ready"}}
+            conn=http.client.HTTPConnection("127.0.0.1",18083,timeout=70)
+            conn.request("POST","/v1/messages",encode(request),{"Content-Type":"application/json"})
+            res=conn.getresponse();raw=res.read(HARD_BYTES+1);conn.close()
+            result=exact_json(raw)
+            tools=[c for c in result.get("content",[]) if c.get("type")=="tool_use"]
+            if res.status!=200 or result.get("stop_reason")!="tool_use" or len(tools)!=1 or tools[0].get("name")!="report_ready" or tools[0].get("input")!=ARGS:raise RuntimeError("adapter tool result mismatch")
+            print("FCC_CONTROLLED_CONTAINER "+json.dumps({"model":model,"toolVerified":True,"adapterResponseSha256":sha(raw),"noNetwork":True,"noCredential":True}),flush=True)
+        finally:
+            p.terminate()
+            try:p.wait(timeout=5)
+            except subprocess.TimeoutExpired:p.kill();p.wait(timeout=5)
+            relay.shutdown()
+def negative_controls():
+    model=MODELS[0]
+    good={"model":model,"messages":[{"role":"user","content":PROMPT}],"stream":True,"max_tokens":512,"tools":[TOOL]}
+    validate_request(encode(good),model)
+    verify_sse(make_sse(model),model)
+    defects=[
+        lambda:validate_request(encode({**good,"model":MODELS[1]}),model),
+        lambda:validate_request(encode({**good,"messages":[{"role":"user","content":"not approved"}]}),model),
+        lambda:validate_request(encode({**good,"tools":[TOOL,TOOL]}),model),
+        lambda:validate_request(encode({**good,"max_tokens":8193}),model),
+        lambda:verify_sse(make_sse(MODELS[1]),model),
+        lambda:verify_sse(make_sse(model).replace(b"report_ready",b"bad_tool"),model),
+        lambda:verify_sse(make_sse(model).replace(b"SYNTHETIC_OK",b"BAD"),model),
+        lambda:verify_sse(make_sse(model).replace(b"data: [DONE]",b""),model),
+    ]
+    for check in defects:
+        try:check()
+        except ValueError:continue
+        raise AssertionError("negative control not rejected")
+    return len(defects)
+def host(image,mode):
+    if not image.startswith("sha256:") or len(image)!=71 or any(c not in "0123456789abcdef" for c in image[7:]):raise ValueError("exact image ID required")
+    if mode not in ("offline","actual"):raise ValueError("unknown mode")
+    key=None if mode=="offline" else os.environ.get("AI_ORG_GROQ_QUALIFICATION_KEY")
+    if mode=="actual" and (not key or os.environ.get("GITHUB_REPOSITORY")!="appsworld2027/parent-plus-ai-org" or os.environ.get("GITHUB_EVENT_NAME")!="workflow_dispatch" or os.environ.get("GITHUB_REF")!="refs/heads/main" or os.environ.get("GITHUB_ACTOR")!=os.environ.get("GITHUB_REPOSITORY_OWNER") or os.environ.get("GITHUB_TRIGGERING_ACTOR")!=os.environ.get("GITHUB_REPOSITORY_OWNER")):raise ValueError("owner-admitted exact manual workflow and dedicated free key required")
+    source=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+    if mode=="actual" and source!=os.environ.get("GITHUB_SHA"):raise ValueError("exact source mismatch")
+    # The live workflow validates owner admission before the secret-bearing step. No credentials in the container.
+    negatives=negative_controls()
+    results=[]
+    for model in MODELS:
+        with tempfile.TemporaryDirectory(prefix="fcc-gate-") as d:
+            sock=os.path.join(d,"gate.sock")
+            record={"attempts":0};lock=threading.Lock()
+            with UnixServer(sock,host_handler(model,key,record,lock)) as server:
+                os.chmod(sock,0o666)
+                thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+                try:
+                    cmd=["docker","run","--rm","--pull=never","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","128","--memory","512m","--cpus","1","--tmpfs","/tmp:rw,nosuid,noexec,size=128m,mode=1777","--user","65534:65534","--mount","type=bind,source="+sock+",target=/run/gate.sock,readonly","--entrypoint","python",image,"/probe/controlled.py","inside",model]
+                    result=subprocess.run(cmd,env={"PATH":"/usr/bin:/bin:/usr/local/bin","HOME":"/nonexistent"},capture_output=True,text=True,timeout=130,check=False)
+                    lines=[x for x in result.stdout.splitlines() if x.startswith("FCC_CONTROLLED_CONTAINER ")]
+                    if result.returncode or len(lines)!=1 or record.get("attempts")!=1 or record.get("toolVerified") is not True:
+                        print("FCC_CONTROLLED_HOLD "+json.dumps({"mode":mode,"model":model,"gateway":record,"containerExit":result.returncode}),flush=True)
+                        raise RuntimeError("controlled adapter probe failed")
+                    observed=exact_json(lines[0].split(" ",1)[1])
+                    if observed.get("model")!=model or observed.get("toolVerified") is not True or observed.get("noNetwork") is not True or observed.get("noCredential") is not True:raise RuntimeError("adapter evidence mismatch")
+                    results.append({"id":"groq/"+model,"adapterRequestedModel":CUSTOM+"/"+model,"observedIdentity":record["observedIdentity"],"providerResponseSha256":record["responseSha256"],"providerRequestSha256":record["forwardedSha256"],"adapterResponseSha256":observed["adapterResponseSha256"],"usage":record["usage"],"actualProviderIdentity":mode=="actual","toolVerified":True,"isolationVerified":True})
+                finally:server.shutdown();thread.join(timeout=5)
+    report={"schema":"controlled-fcc-diagnostic/v1","mode":mode,"adapter":"free-claude-code@6.19.56","image":image,"sourceSha":source,"results":results,"negativeControls":negatives,"actualProviderCalls":len(results) if mode=="actual" else 0,"roleAdmission":False,"runtimeAdmission":False}
+    print("FCC_CONTROLLED_PROOF "+json.dumps(report,sort_keys=True),flush=True)
+    if os.environ.get("FCC_PROOF_REPORT"):
+        pathlib.Path(os.environ["FCC_PROOF_REPORT"]).write_text(json.dumps(report,sort_keys=True)+"\n")
+if __name__=="__main__":
+    if sys.argv[1]=="inside":inside(sys.argv[2])
+    elif sys.argv[1]=="host":host(sys.argv[2],sys.argv[3])
+    else:raise ValueError("unknown command")

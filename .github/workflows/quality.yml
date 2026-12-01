@@ -17,6 +17,7 @@ on:
       - '.github/workflows/agent-resume.yml'
       - '.github/workflows/free-agent-smoke.yml'
       - '.github/workflows/fcc-smoke.yml'
+      - 'trial/frontier-fcc-offline/**'
       - '.github/workflows/model-trial.yml'
       - '.github/workflows/nim-probe.yml'
       - '.github/workflows/safe-trial.yml'
@@ -156,7 +157,7 @@ jobs:
   offline-adapter-probe:
     # Explicit diagnostic PR only; routine regression runs remain deterministic.
     needs: quality
-    if: (github.event_name == 'pull_request' && startsWith(github.head_ref, 'feat/frontier-fcc-offline-')) || (github.event_name == 'workflow_dispatch' && inputs.offline_fcc_probe == true)
+    if: (github.event_name == 'pull_request' && startsWith(github.head_ref, 'feat/frontier-fcc-offline-')) || (github.event_name == 'workflow_dispatch' && inputs.offline_fcc_probe == true) || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -174,6 +175,12 @@ jobs:
         run: |
           set -euo pipefail
           timeout 100 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 1g --cpus 2 --tmpfs /tmp:rw,nosuid,noexec,size=256m,mode=1777 frontier-fcc-offline:probe
+
+      - name: Prove controlled FCC route with one fixed tool call per model against synthetic provider
+        run: |
+          set -euo pipefail
+          IMAGE="$(docker image inspect --format '{{.Id}}' frontier-fcc-offline:probe)"
+          python3 trial/frontier-fcc-offline/controlled.py host "$IMAGE" offline
 
   receipt-regression:
     needs: quality
