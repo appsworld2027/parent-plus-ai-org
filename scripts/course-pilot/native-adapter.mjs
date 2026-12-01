@@ -80,7 +80,7 @@ export async function runDirectSession({model,prompt,policy,transport,execute,al
    emit(onEvent,{type:'token_budget_exhausted_before_request',...details});throw error;
   }
   const body={model,temperature:0,max_completion_tokens:completionLimit,messages,tools:defs,tool_choice:round===0&&requireRead?'required':'auto',...(model==='openai/gpt-oss-120b'?{reasoning_effort:'medium'}:{})};
-  const start=Date.now();emit(onEvent,{type:'model_request_started',model,round,requestNumber:round+1,completionLimit,tokenBudget});
+  const start=Date.now();emit(onEvent,{type:'model_request_started',model,round,sessionRequestNumber:round+1,completionLimit,tokenBudget});
   let r;try{r=await transport(body);}catch(error){emit(onEvent,{type:'model_request_failed',model,round,durationMs:Date.now()-start,httpStatus:Number.isInteger(error?.status)?error.status:null});throw error;}
   const j=r.body,c=j?.choices?.[0],m=c?.message;
   if(j?.model!==model||!m||!Number.isSafeInteger(j.usage?.total_tokens)||j.usage.total_tokens<1)throw Error('Missing exact provider model identity or usage');
