@@ -55,7 +55,8 @@
     "maxRoundsPerRole": 8,
     "maxRepairRounds": 1,
     "deployment": false,
-    "release": false
+    "release": false,
+    "paidFallback": false
   },
   "readPaths": [
     "AGENTS.md",
