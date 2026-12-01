@@ -129,7 +129,7 @@ export async function runDirectSession({model,prompt,policy,transport,execute,al
     if(!contentValid||!pathMatches||!hashMatches)throw sessionFault('BOUNDED_READ_RECEIPT_INVALID','Read content/hash mismatch',{...argumentMeta,contentValid,pathMatches,hashMatches});reads.set(a.path,result.result.sha256);
    }
    if(result.ok&&rawName==='Replace'){
-    const pathMatches=result.result?.path===a.path,beforeHashMatches=result.result?.beforeSha256===a.sha256,afterHashValid:/^[a-f0-9]{64}$/.test(result.result?.afterSha256||''),afterHashChanged=result.result?.afterSha256!==a.sha256;
+    const pathMatches=result.result?.path===a.path,beforeHashMatches=result.result?.beforeSha256===a.sha256,afterHashValid=/^[a-f0-9]{64}$/.test(result.result?.afterSha256||''),afterHashChanged=result.result?.afterSha256!==a.sha256;
     if(!pathMatches||!beforeHashMatches||!afterHashValid||!afterHashChanged)throw sessionFault('BOUNDED_REPLACE_RECEIPT_INVALID','Replacement receipt mismatch',{...argumentMeta,pathMatches,beforeHashMatches,afterHashValid,afterHashChanged});reads.delete(a.path);
    }
    if(result.ok&&rawName==='Create'&&(result.result?.path!==a.path||result.result?.sha256!==sha(a.content)))throw sessionFault('BOUNDED_CREATE_RECEIPT_INVALID','Creation receipt mismatch',{...argumentMeta,pathMatches:result.result?.path===a.path,contentHashMatches:result.result?.sha256===sha(a.content)});
