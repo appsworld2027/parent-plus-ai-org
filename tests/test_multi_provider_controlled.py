@@ -119,7 +119,7 @@ class MultiProviderControlledTests(unittest.TestCase):
             if not line.startswith(b"data: "):
                 continue
             data = line[6:].strip()
-            if data == b"[DONE]":
+            if data.lstrip().startswith(b"[DONE]"):
                 continue
             chunks.append(controlled.exact_json(data.decode("utf-8")))
         chunks.insert(3, chunks[2])
@@ -137,7 +137,7 @@ class MultiProviderControlledTests(unittest.TestCase):
             }],
         }
         extra_tool_after_finish = b"".join(
-            b"data: " + controlled.encode(chunk) + b"\\n\\n" for chunk in chunks
+            b"data: " + controlled.encode(chunk) + b"\n\n" for chunk in chunks
         ) + b"data: [DONE]\\n\\n"
         with self.assertRaises(ValueError):
             controlled.verify_sse(extra_tool_after_finish, model)
