@@ -78,6 +78,11 @@ test('focused discovery diagnostic reuses exact-source baseline and does not pro
  assert.ok(runner.includes('maxRounds:6,completionLimit:1400,tokenBudget:18000'));
  assert.ok(runner.includes('finally{rmSync(contextFile,{force:true});}'));
  assert.ok(runner.includes('maxToolCallsPerRound:1'));
+ assert.ok(runner.includes('maxLines:12'));
+ assert.ok(runner.includes('maxLines:26'));
+ assert.ok(runner.includes('maxLines:25'));
+ assert.ok(runner.includes('DISCOVERY_CONTEXT_TOO_LARGE'));
+ assert.ok(runner.includes('contextBytes,maxContextBytes:26000'));
 });
 
 test("discovery diagnostic qualifies only its required builder and classifies provider capacity pauses",()=>{
