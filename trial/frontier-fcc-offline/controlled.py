@@ -89,6 +89,7 @@ def verify_sse(raw,model):
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):return None
 def zero_price(value):
+    if isinstance(value,bool):return False
     try:return float(value)==0
     except (TypeError,ValueError):return False
 def verify_zero_price_catalog(catalog,model):
