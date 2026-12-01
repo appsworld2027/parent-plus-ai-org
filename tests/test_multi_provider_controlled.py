@@ -106,6 +106,37 @@ class MultiProviderControlledTests(unittest.TestCase):
         self.assertEqual(diagnostic["usage"]["total_tokens"], 16)
         self.assertNotIn("raw", diagnostic)
         self.assertNotIn("arguments", diagnostic)
+        self.assertEqual(diagnostic["choiceCounts"], [1, 1, 1, 0])
+        self.assertEqual(diagnostic["choiceIndices"], [0, 0, 0])
+        self.assertEqual(diagnostic["usageOnlyChunks"], 1)
+
+    def test_sse_accepts_only_a_duplicate_empty_terminal_tool_marker(self):
+        model = controlled.ROUTES["kilo"][0]
+        original = controlled.make_sse(model)
+        chunks = [
+            controlled.exact_json(line[6:].decode("utf-8"))
+            for line in original.splitlines()
+            if line.startswith(b"data: ") and line != b"data: [DONE]"
+        ]
+        chunks.insert(3, chunks[2])
+        duplicate_terminal = b"".join(
+            b"data: " + controlled.encode(chunk) + b"\\n\\n" for chunk in chunks
+        ) + b"data: [DONE]\\n\\n"
+        self.assertTrue(controlled.verify_sse(duplicate_terminal, model)["toolVerified"])
+
+        chunks[3] = {
+            **chunks[3],
+            "choices": [{
+                "index": 0,
+                "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "{}"}}]},
+                "finish_reason": "tool_calls",
+            }],
+        }
+        extra_tool_after_finish = b"".join(
+            b"data: " + controlled.encode(chunk) + b"\\n\\n" for chunk in chunks
+        ) + b"data: [DONE]\\n\\n"
+        with self.assertRaises(ValueError):
+            controlled.verify_sse(extra_tool_after_finish, model)
 
     def test_safe_error_code_maps_known_provider_failures(self):
         self.assertEqual(controlled.safe_error_code(ValueError("incomplete fixed tool evidence")), "tool_evidence_incomplete")
