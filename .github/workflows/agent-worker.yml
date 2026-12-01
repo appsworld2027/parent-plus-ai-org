@@ -543,7 +543,7 @@ jobs:
               OUTPUT_TOKEN_CAP="$STRATEGY_REVIEW_OUTPUT_CAP"
               if [ -n "$QUALIFICATION_FIXTURE" ]; then
                 PROMPT="$PROMPT
-                Qualification: respond only with the required QUALIFICATION_JSON line from the embedded task; no extra explanation or tools."
+                Qualification: respond ONLY with the single required QUALIFICATION_JSON: {...} line from the embedded task; no extra explanation, markdown, or tools."
               else
                 PROMPT="$PROMPT
                 Format the review as a verdict line, at least three concise concrete defects, and one role/model/no-write evidence line. At most 120 words. No preamble or redundant discussion."
@@ -643,7 +643,7 @@ jobs:
           MARKER="[$AGENT_NAME — $AGENT_ROLE]"
           RECEIPT="Run: $RUN_URL (attempt $GITHUB_RUN_ATTEMPT)"
           has_report() {
-            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -e --arg marker "$MARKER" --arg receipt "$RECEIPT" --argjson started "$STARTED_EPOCH" 'def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601; any(.[]; .user.login == "github-actions[bot]" and (.body | startswith($marker) and contains($receipt)) and ((.created_at | epoch) >= $started))' >/dev/null
+            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' | jq -e --arg marker "$MARKER" --arg receipt "$RECEIPT" --argjson started "$STARTED_EPOCH" 'def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601; any(.[]; .user.login == "github-actions[bot]" and (.body | startswith($marker) and contains($receipt)) and ((.created_at | epoch) >= $started))' >/dev/null
           }
           if ! has_report; then
             REPORT=$(node .ai-org-handbook/scripts/extract-readonly-report.mjs /tmp/agent-logs/agent.jsonl) || { echo "::error::Read-only report extraction failed."; exit 1; }
