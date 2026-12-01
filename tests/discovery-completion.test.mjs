@@ -107,7 +107,7 @@ test("worker verifies and publishes discovery output before recording completion
   const worker=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
   const before=worker.indexOf("discovery-comments-before.json");
   const branchBaseline=worker.indexOf("discovery-contract-before.json");
-  const invoke=worker.indexOf("claude --bare -p");
+  const invoke=worker.indexOf('exec claude "$@"\' _ --bare -p');
   const verify=worker.indexOf("- name: Verify and publish discovery output");
   const complete=worker.indexOf("- name: Record completed attempt");
   assert.ok(before>0 && before<invoke && branchBaseline>0 && branchBaseline<invoke && invoke<verify && verify<complete);

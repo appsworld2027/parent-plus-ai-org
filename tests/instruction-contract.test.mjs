@@ -44,8 +44,9 @@ test("the scheduled GitHub path loads the canonical handbook with compact task-s
   assert.ok(worker.includes("description: Branch/tag of the AI Org handbook to use"));
   assert.ok(worker.includes("default: main"));
   assert.ok(worker.includes("path: .ai-org-handbook"));
-  assert.ok(worker.includes("--system-prompt-file .ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md"));
-  assert.ok(worker.includes("claude --bare -p"));
+  assert.ok(worker.includes(".ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md /home/ai-org-readonly/system.md"));
+  assert.ok(worker.includes("--system-prompt-file /home/ai-org-readonly/system.md"));
+  assert.ok(worker.includes('exec claude "$@"\' _ --bare -p'));
   assert.ok(worker.includes("Publish and verify read-only completion report"));
   assert.ok(worker.includes("The workflow publishes it as the issue comment"));
   assert.ok(worker.includes("## Compact onboarding pack"));
@@ -79,8 +80,8 @@ test("reusable agent workflows enforce receipt-gated free-only unattended execut
   const prepareStart = worker.indexOf("      - name: Prepare the product workspace", routeStart);
   assert.ok(routeStart >= 0 && prepareStart > routeStart);
   const route = worker.slice(routeStart, prepareStart);
-  assert.ok(route.includes("ENGINE_FREE: ${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' }}"));
-  assert.ok(route.includes("ENGINE_GROQ: ${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' }}"));
+  assert.ok(route.includes("ENGINE_FREE: ${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' && steps.execution_boundary.outputs.admitted == 'true' }}"));
+  assert.ok(route.includes("ENGINE_GROQ: ${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' && steps.execution_boundary.outputs.admitted == 'true' }}"));
   assert.ok(route.includes("ENGINE_NVIDIA: false"));
   assert.doesNotMatch(route, /ENGINE_(?:CLAUDE|CODEX)|CLAUDE_CODE_OAUTH_TOKEN|CODEX_AUTH_JSON/);
   assert.ok(worker.includes('GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}'));
