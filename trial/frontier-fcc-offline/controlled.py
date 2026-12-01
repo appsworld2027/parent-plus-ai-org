@@ -58,6 +58,19 @@ def make_sse(model):
         {**common,"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]},
         {**common,"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":4,"total_tokens":16}}]
     return b"".join(b"data: "+encode(x)+b"\n\n" for x in chunks)+b"data: [DONE]\n\n"
+def duplicate_terminal_delta_ok(delta,ids,names):
+    if not isinstance(delta,dict) or set(delta)-{"role","tool_calls"}:return False
+    if "role" in delta and delta["role"] not in (None,"assistant"):return False
+    calls=delta.get("tool_calls",[])
+    if not isinstance(calls,list):return False
+    for call in calls:
+        if not isinstance(call,dict) or call.get("index",0)!=0:return False
+        if call.get("id") is not None and call.get("id") not in ids:return False
+        fn=call.get("function",{})
+        if not isinstance(fn,dict):return False
+        if fn.get("name") is not None and fn.get("name") not in names:return False
+        if fn.get("arguments") not in (None,""):return False
+    return True
 def verify_sse(raw,model):
     if not isinstance(raw,bytes) or not 0<len(raw)<=HARD_BYTES:raise ValueError("invalid bounded response")
     names=[];args=[];ids=set();usage=None;finished=False;done=False
@@ -83,7 +96,7 @@ def verify_sse(raw,model):
             if c.get("index")!=0:raise ValueError("unexpected choice")
             delta=c.get("delta",{})
             if finished:
-                if c.get("finish_reason")=="tool_calls" and not delta:continue
+                if c.get("finish_reason")=="tool_calls" and duplicate_terminal_delta_ok(delta,ids,names):continue
                 raise ValueError("unexpected choice")
             if c.get("finish_reason") is not None:
                 if c["finish_reason"]!="tool_calls":raise ValueError("unexpected completion finish")
@@ -100,7 +113,7 @@ def verify_sse(raw,model):
 def inspect_sse(raw,model):
     summary={"responseBytes":len(raw) if isinstance(raw,bytes) else 0,"dataChunkCount":0,"parseErrorCount":0,
         "done":False,"observedModels":[],"choiceCounts":[],"choiceIndices":[],"usageOnlyChunks":0,
-        "finishReasons":[],"toolNames":[],"toolCallIds":0,"argumentBytes":0,"usage":None}
+        "finishReasons":[],"toolNames":[],"toolCallIds":0,"argumentBytes":0,"deltaKeys":[],"usage":None}
     if not isinstance(raw,bytes):return summary
     ids=set()
     try:lines=raw.decode("utf-8").splitlines()
@@ -127,6 +140,7 @@ def inspect_sse(raw,model):
             if isinstance(choice.get("index"),int):summary["choiceIndices"].append(choice["index"])
             if isinstance(choice.get("finish_reason"),str):summary["finishReasons"].append(choice["finish_reason"])
             message=choice.get("delta",{})
+            if isinstance(message,dict):summary["deltaKeys"].append(sorted(message.keys()))
             for call in message.get("tool_calls",[]) if isinstance(message,dict) and isinstance(message.get("tool_calls"),list) else []:
                 if isinstance(call.get("id"),str):ids.add(call["id"])
                 fn=call.get("function",{})
@@ -220,10 +234,14 @@ def host_handler(model,key,provider_name,actual,record,lock):
                     record["attempts"]+=1
                 payload=validate_request(raw,model,provider_name)
                 result,billing=provider(payload,key,provider_name,actual)
+                record["catalogPricing"]=billing
+                record["billingEvidence"]="exact-free-model-catalog-zero" if provider_name=="kilo" else "provider-endpoint-entitlement-requires-owner-verification"
+                record["providerResponseSha256"]=sha(result)
+                record["streamDiagnostic"]=inspect_sse(result,model)
+                observed=record["streamDiagnostic"].get("observedModels",[])
+                if observed and all(value==model for value in observed):record["observedIdentity"]=model
                 verified=verify_sse(result,model)
-                record.update(verified,requestSha256=sha(raw),forwardedSha256=sha(encode(payload)),
-                    provider=provider_name,catalogPricing=billing,
-                    billingEvidence="exact-free-model-catalog-zero" if provider_name=="kilo" else "provider-endpoint-entitlement-requires-owner-verification")
+                record.update(verified,requestSha256=sha(raw),forwardedSha256=sha(encode(payload)),provider=provider_name)
                 self.send(result,kind="text/event-stream")
             except Exception as e:
                 record["errorType"]=type(e).__name__
@@ -303,9 +321,16 @@ def negative_controls(provider_name="groq"):
         except ValueError:continue
         raise AssertionError("negative control not rejected")
     return len(defects)
-def host(image,mode,provider_name="groq"):
+def selected_models(provider_name,requested_model=None):
+    models=ROUTES.get(provider_name)
+    if not models:raise ValueError("unknown provider")
+    if requested_model is None:return models
+    if requested_model not in models:raise ValueError("requested model is not in the exact provider allowlist")
+    return (requested_model,)
+def host(image,mode,provider_name="groq",requested_model=None):
     if not image.startswith("sha256:") or len(image)!=71 or any(c not in "0123456789abcdef" for c in image[7:]):raise ValueError("exact image ID required")
     if mode not in ("offline","actual") or provider_name not in ROUTES:raise ValueError("unknown mode/provider")
+    models=selected_models(provider_name,requested_model)
     key_env=KEY_ENVS[provider_name]
     key=None if mode=="offline" or key_env is None else os.environ.get(key_env)
     if mode=="actual" and key_env and not key:raise ValueError("dedicated provider key missing")
@@ -315,7 +340,6 @@ def host(image,mode,provider_name="groq"):
     # The live workflow validates owner/main and the host owns any provider credential. The container receives none.
     negatives=negative_controls(provider_name)
     results=[]
-    models=ROUTES[provider_name]
     for model in models:
         record={"attempts":0}
         try:
@@ -366,5 +390,5 @@ def host(image,mode,provider_name="groq"):
     if not all_passed:raise RuntimeError("one or more controlled adapter probes failed")
 if __name__=="__main__":
     if sys.argv[1]=="inside":inside(sys.argv[2],sys.argv[3] if len(sys.argv)>3 else "groq")
-    elif sys.argv[1]=="host":host(sys.argv[2],sys.argv[3],sys.argv[4] if len(sys.argv)>4 else "groq")
+    elif sys.argv[1]=="host":host(sys.argv[2],sys.argv[3],sys.argv[4] if len(sys.argv)>4 else "groq",sys.argv[5] if len(sys.argv)>5 else None)
     else:raise ValueError("unknown command")
