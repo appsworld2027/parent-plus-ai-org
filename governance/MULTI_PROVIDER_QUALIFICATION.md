@@ -10,7 +10,7 @@ The founder requirement is a genuinely multi-provider organization: Groq must no
 |---|---|---|---|
 | Groq | GPT-OSS 120B builder; Qwen 3.8 27B reviewer | Free tier only; no Developer upgrade, paid usage, credits or paid fallback | Pinned Free Claude Code adapter |
 | NVIDIA NIM | `nvidia/nemotron-3.5-lightning-30b-a3b` | NVIDIA Developer free endpoint; supervised synthetic evaluation only; trial terms and account entitlement must be checked | Pinned Free Claude Code/custom-provider adapter |
-| Kilo Gateway | `google/gemma-4-31b-it:free`; `baidu/ernie-5.5-flash-preview:free` | Exact `:free` IDs only; anonymous free access is documented; no `kilo-auto/free` or paid models | Pinned Free Claude Code/custom-provider adapter |
+| Kilo Gateway | `nvidia/nemotron-3.5-super-vl:free`; `baidu/ernie-5.5-flash-preview:free` | Exact `:free` IDs only; anonymous free access is documented; no `kilo-auto/free` or paid models | Pinned Free Claude Code/custom-provider adapter |
 | OpenRouter | `google/gemma-4-31b-it:free`; `baidu/ernie-5.5-flash-preview:free` | Exact `:free` IDs only; verify both input/output catalog prices are zero; do not buy credits to increase quota | Pinned Free Claude Code/custom-provider adapter |
 | OpenCode | `opencode/deepseek-v4.1-flash-free`; `opencode/nemotron-3.5-lightning-free`; `opencode/mimo-v2.6-flash-free` | Free models are available only through the OpenCode client; generic inference API calls return HTTP 403. Verify cost is zero and billing source is `free` for every run | Pinned OpenCode CLI, not a generic API proxy |
 | Local Ollama | Exact local models to be selected after hardware check | No hosted inference bill, but hardware, memory and runtime costs still apply | Native Ollama client |
@@ -68,3 +68,19 @@ Never put credentials in issues, pull requests, artifacts or chat. Store them on
 ## Groq account confirmation required before its existing smoke can run
 
 The repository currently has the secret names `AI_ORG_GROQ_QUALIFICATION_KEY` and `GROQ_API_KEY`; their values are not readable and must never be exposed. The owner-created `AI_ORG_SMOKE_ADMISSION` variable is provisional. The admission validator now requires explicit owner assertions `accountTier: "Free"`, `freeTierConfirmed: true`, `paidUpgrade: false` and `autoRecharge: false`. Until those fields are present and correct, the Groq smoke fails closed before any inference. The Groq console's Developer tier is pay-as-you-go; do not upgrade or add payment details for this pilot.
+
+
+## Native smoke evidence (1 Dec 2026)
+
+| Provider/model | Result | What it proves | What it does not prove |
+|---|---|---|---|
+| Kilo / `baidu/ernie-5.5-flash-preview:free` | PASS | Exact model identity; zero input/output price in the live Kilo catalogue; one required tool call; 195 tokens | FCC/OpenCode adapter, role quality or unattended admission |
+| NVIDIA direct / `nvidia/nemotron-3.5-lightning-30b-a3b` | PASS | Exact model identity; one required tool call; 388 tokens on the official free developer endpoint | Account entitlement/billing status, data terms acceptance, FCC adapter or role quality |
+| OpenRouter / `google/gemma-4-31b-it:free`; `baidu/ernie-5.5-flash-preview:free` | BLOCKED | Both exact candidates passed live zero-price catalogue checks | Both inference requests returned HTTP 429; no tool-call evidence. No retry or credit purchase was attempted |
+| Kilo / `nvidia/nemotron-3.5-super-vl:free` | CANDIDATE | Official Kilo model page reports $0 input/output, function calling and tool choice | Not yet passed this repository's live native smoke; keep disabled in FCC adapter until it does |
+
+Evidence sources:
+- Kilo live catalogue/API: https://kilo.ai/docs/gateway/models-and-providers
+- Kilo anonymous free access and rate limits: https://kilo.ai/docs/gateway/authentication
+- Kilo Nemotron 3.5 Super VL model ID and tool support: https://kilo.ai/models/nvidia-nemotron-3-5-super-vl-free
+- Kilo free model data-handling warnings for NVIDIA trial endpoints: https://kilo.ai/docs/getting-started/using-kilo-for-free
