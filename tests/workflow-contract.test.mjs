@@ -163,6 +163,8 @@ test("read-only completion normalizes the role prefix and verifies the exact run
   assert.ok(worker.includes('startswith($marker) and contains($receipt)'));
   assert.ok(worker.includes('REPORT=$(printf'));
   assert.ok(worker.includes('"$MARKER" "$REPORT" "$RECEIPT"'));
+  assert.ok(worker.includes('issues/comments/$COMMENT_ID'));
+  assert.ok(worker.includes('for attempt in 1 2 3 4 5'));
 });
 
 test("free smoke can exercise only synthetic discovery and reviewer seats", () => {
