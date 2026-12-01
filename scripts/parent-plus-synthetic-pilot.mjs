@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,7 +108,7 @@ function updateScenarios(reportPath){
  for(const id of ['parent-messages-SC-026','parent-messages-SC-027','parent-messages-SC-028','parent-messages-SC-029','parent-messages-SC-030']){
   const test=assertions.find(x=>(x.fullName||x.title||'').includes(id));if(!test||test.status!=='passed')fail('Scenario lacks passing automated test: '+id);
   const i=lines.findIndex((line,n)=>n>0&&parseCsvLine(line)[idCol]===id);if(i<0)fail('Missing scenario row '+id);
-  const f=parseCsvLine(lines[i]);f[actualCol]='Automated test passed: '+(test.fullName||test.title);f[evidenceCol]='tests/component/ParentMessageInbox.test.tsx; PILOT_TEST_REPORT.md';f[statusCol]='PASS';f[envCol]='local-synthetic';f[shaCol]='';f[dateCol]='2026-12-01';lines[i]=f.map(csvCell).join(',');
+  const f=parseCsvLine(lines[i]);f[actualCol]='Automated test passed: '+(test.fullName||test.title);f[evidenceCol]='tests/component/ParentMessageInbox.test.tsx; PILOT_TEST_REPORT.md';f[statusCol]='PASS';f[envCol]='local-synthetic';f[shaCol]='wip';f[dateCol]='2026-12-01';lines[i]=f.map(csvCell).join(',');
  }
  writeFileSync(path,lines.join('\n')+'\n');
 }
@@ -188,6 +188,7 @@ async function main(){
  if(!docs.ok)fail('Feature documentation or prototype checks failed');assertDiff();assertShape();
  const summary=['BASELINE:\n'+baseline.results.map(x=>x.label+': '+(x.ok?'PASS':'FAIL')+'\n'+x.excerpt).join('\n\n'),'EXPECTED RED:\n'+red.output.slice(-2000),'FOCUSED:\n'+focused.excerpt,'POST BUILD:\n'+post.results.map(x=>x.label+': '+(x.ok?'PASS':'FAIL')+'\n'+x.excerpt).join('\n\n'),'DOCS:\n'+docs.results.map(x=>x.label+': '+(x.ok?'PASS':'FAIL')+'\n'+x.excerpt).join('\n\n'),'REPAIR_USED: '+String(repairUsed)].join('\n\n');
  artifact('PILOT_TEST_REPORT.md',summary);
+ if(existsSync(join(WORKSPACE,'reports/test-report.md')))copyFileSync(join(WORKSPACE,'reports/test-report.md'),join(ARTIFACTS,'PARENT_PLUS_FULL_TEST_REPORT.md'));
  const reviewResult=await reviews(summary);
 
  const changed=assertDiff();execFileSync('git',['add','-f','--',...changed],{cwd:WORKSPACE,env:safeEnv(),encoding:'utf8',timeout:30000});

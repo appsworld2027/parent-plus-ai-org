@@ -88,8 +88,7 @@
     "docs/product/coach-plus/DECISIONS_LOG.md"
   ],
   "generatedPaths": [
-    "testing/workbooks/parent-messages.xlsx",
-    "reports/test-report.md"
+    "testing/workbooks/parent-messages.xlsx"
   ],
   "reviewPaths": [
     "src/parent/ParentApp.tsx",
