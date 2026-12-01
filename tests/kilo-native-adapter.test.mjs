@@ -190,3 +190,61 @@ test('invalid tool rounds report only bounded shape metadata, never model conten
  assert.equal(tooMany.error.details.toolCallCountValid,false);
  for(const item of [missing,tooMany])assert.doesNotMatch(JSON.stringify(item.events),/PRIVATE_MODEL_CONTENT_SENTINEL/);
 });
+
+test('sessions disable parallel tool calls and use exact controller-preloaded receipts for Replace',async()=>{
+ const replies=[
+  {model,choices:[{finish_reason:'tool_calls',message:{tool_calls:[{id:'read-context',type:'function',function:{name:'Read',arguments:JSON.stringify({path:'context.md'})}}]}}],usage:{total_tokens:20}},
+  {model,choices:[{finish_reason:'tool_calls',message:{tool_calls:[{id:'replace-doc',type:'function',function:{name:'Replace',arguments:JSON.stringify({path:'doc.md',sha256:sha('before'),old:'before',replacement:'after'})}}]}}],usage:{total_tokens:30}},
+  {model,choices:[{finish_reason:'stop',message:{content:'DOCS_UPDATED'}}],usage:{total_tokens:15}}
+ ];
+ let index=0;const calls=[];
+ const result=await runDirectSession({
+  model,prompt:'Read context and update doc using the controller supplied exact SHA.',
+  policy:{root:'/task',read:['context.md'],write:['doc.md']},
+  initialReadHashes:{'doc.md':sha('before')},
+  execute:async(_policy,request)=>{
+   calls.push(request.tool);
+   if(request.tool==='Read')return{ok:true,result:{path:'context.md',content:'current context',sha256:sha('current context')}};
+   if(request.tool==='Replace')return{ok:true,result:{path:'doc.md',beforeSha256:sha('before'),afterSha256:sha('after')}};
+   return{ok:false,error:'unexpected'};
+  },
+  transport:async request=>{
+   assert.equal(request.parallel_tool_calls,false);
+   if(index===0)assert.deepEqual(request.tools.map(tool=>tool.function.name),['Read','Replace']);
+   return{body:replies[index++]};
+  },
+  allowWrite:true,maxRounds:4,completionLimit:300,tokenBudget:1000
+ });
+ assert.equal(result.final,'DOCS_UPDATED');
+ assert.equal(result.readCount,1);
+ assert.equal(result.preloadedReadCount,1);
+ assert.equal(result.writeCount,1);
+ assert.deepEqual(calls,['Read','Replace']);
+});
+
+test('controller-preloaded receipts cannot authorize paths outside the write allowlist',async()=>{
+ await assert.rejects(()=>runDirectSession({
+  model,prompt:'Invalid preloaded receipt',
+  policy:{root:'/task',read:['context.md'],write:['doc.md']},
+  initialReadHashes:{'other.md':sha('before')},
+  execute:async()=>({ok:true}),transport:async()=>({body:{model,choices:[{finish_reason:'stop',message:{content:'no'}}],usage:{total_tokens:1}}})
+ }),/Invalid controller-preloaded read receipts/);
+});
+
+test('single-call stages reject parallel batches above their explicit limit',async()=>{
+ const events=[];
+ const error=await runDirectSession({
+  model,prompt:'One tool call per round',policy:{root:'/task',read:['context.md'],write:[]},
+  execute:async()=>({ok:true,result:{path:'context.md',content:'ctx',sha256:sha('ctx')}}),
+  transport:async()=>({body:{model,choices:[{finish_reason:'tool_calls',message:{tool_calls:[
+   {id:'one',type:'function',function:{name:'Read',arguments:JSON.stringify({path:'context.md'})}},
+   {id:'two',type:'function',function:{name:'Read',arguments:JSON.stringify({path:'context.md'})}}
+  ]}}],usage:{total_tokens:20}}}),
+  onEvent:event=>events.push(event),maxRounds:4,completionLimit:300,tokenBudget:1000,maxToolCallsPerRound:1
+ }).then(()=>null).catch(value=>value);
+ assert.equal(error.code,'TOOL_ROUND_INVALID');
+ assert.equal(error.details.toolCallCount,2);
+ assert.equal(error.details.maxToolCallsPerRound,1);
+ assert.equal(error.details.toolCallCountValid,false);
+ assert.equal(events.some(event=>event.type==='tool_call_received'),false);
+});
