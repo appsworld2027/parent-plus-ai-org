@@ -8,7 +8,7 @@ const CATALOG=JSON.parse(readFileSync(new URL('../../governance/AUTONOMY_POLICY.
 const EXACT_MODELS=new Set([...CATALOG.builderFallbackChain,...CATALOG.reviewerFallbackChain]);
 // Only the actual pinned FCC adapter is currently approved for a runtime receipt.
 // Other adapter implementations remain candidates until pinned and independently qualified.
-const ADAPTER_PINS=Object.freeze({groq:'free-claude-code@6.19.56',nvidia:'free-claude-code@6.19.56',openrouter:'free-claude-code@6.19.56',kilo:'free-claude-code@6.19.56'});
+const ADAPTER_PINS=Object.freeze({groq:'free-claude-code@6.19.56',nvidia:'free-claude-code@6.19.56',openrouter:'free-claude-code@6.19.56',kilo:'free-claude-code@6.19.56',opencode:'opencode-cli@2.4.3'});
 const SHA=/^[a-f0-9]{64}$/;
 const SAFE_REF=/^https:\/\/(?:github\.com\/appsworld2027\/parent-plus-ai-org\/actions\/runs\/\d+(?:\/artifacts\/\d+)?|github\.com\/appsworld2027\/parent-plus-ai-org\/issues\/\d+(?:#issuecomment-\d+)?|console\.groq\.com\/[A-Za-z0-9/_-]+|build\.nvidia\.com\/[A-Za-z0-9/_-]+|openrouter\.ai\/[A-Za-z0-9/_-]+|kilocode\.ai\/[A-Za-z0-9/_-]+|opencode\.ai\/[A-Za-z0-9/_-]+)$/;
 function requireEvidence(x, label) { if (typeof x!=='string' || !SAFE_REF.test(x)) throw new Error('Missing or invalid '+label+' evidence reference'); }
