@@ -136,7 +136,9 @@ test("manual smoke workflow is owner-only, main-only, read-only and credential-i
   const kilo = workflow.jobs.kilo.steps.find(step => step.name === "Run anonymous exact :free Kilo tool-call probes");
   const nvidia = workflow.jobs.nvidia.steps.find(step => step.name === "Run synthetic NVIDIA Nemotron tool-call probe");
   const openrouter = workflow.jobs.openrouter.steps.find(step => step.name === "Run exact zero-price OpenRouter tool-call probes");
-  assert.equal(kilo.env, undefined);
+  assert.equal(kilo.env.NVIDIA_API_KEY, undefined);
+  assert.equal(kilo.env.OPENROUTER_API_KEY, undefined);
+  assert.equal(kilo.env.PROVIDER, "kilo");
   assert.equal(nvidia.env.NVIDIA_API_KEY, "${{ secrets.NVIDIA_API_KEY }}");
   assert.equal(openrouter.env.OPENROUTER_API_KEY, "${{ secrets.OPENROUTER_API_KEY }}");
 });
