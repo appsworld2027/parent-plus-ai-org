@@ -71,6 +71,7 @@ class MultiProviderControlledTests(unittest.TestCase):
         forwarded = controlled.validate_request(controlled.encode(request), model, "kilo")
         self.assertEqual(forwarded["model"], model)
         self.assertEqual(forwarded["max_tokens"], controlled.CAP)
+        self.assertEqual(forwarded["n"], 1)
         self.assertNotIn("max_completion_tokens", forwarded)
         self.assertEqual(forwarded["tool_choice"], "required")
         self.assertEqual(forwarded["messages"], [{"role": "user", "content": controlled.PROMPT}])
