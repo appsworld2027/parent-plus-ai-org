@@ -139,6 +139,6 @@ test("manual smoke workflow is owner-only, main-only, read-only and credential-i
   assert.equal(kilo.env.NVIDIA_API_KEY, undefined);
   assert.equal(kilo.env.OPENROUTER_API_KEY, undefined);
   assert.equal(kilo.env.PROVIDER, "kilo");
-  assert.equal(nvidia.env.NVIDIA_API_KEY, "${{ secrets.NVIDIA_API_KEY }}");
-  assert.equal(openrouter.env.OPENROUTER_API_KEY, "${{ secrets.OPENROUTER_API_KEY }}");
+  assert.equal(nvidia.env.NVIDIA_API_KEY, "${{ secrets.NVIDIA_NIM_API_KEY }}");
+  assert.equal(openrouter.env.OPENROUTER_API_KEY, "${{ secrets.OPEN_ROUTER_KEY }}");
 });
