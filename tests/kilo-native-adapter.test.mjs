@@ -129,3 +129,37 @@ test('Kilo and Groq model allowlists remain separate',()=>{
  assert.ok(KILO_DIRECT_MODELS.includes('baidu/ernie-5.5-flash-preview:free'));
  assert.ok(!GROQ_DIRECT_MODELS.includes(model));
 });
+
+
+test('tool-call failures expose safe structured diagnostics without argument or file contents',async()=>{
+ const modelId=model;
+ const makeCall=(name,args,id='call-1')=>({type:'function',id,function:{name,arguments:args}});
+ const run=async(call,execute=async()=>({ok:true,result:{path:'safe.txt',content:'PRIVATE_FILE_CONTENT',sha256:sha('PRIVATE_FILE_CONTENT')}}))=>{
+  const events=[];
+  const error=await runDirectSession({
+   model:modelId,prompt:'Synthetic diagnostic only',
+   policy:{root:'/task',read:['safe.txt'],write:[]},execute,
+   transport:async()=>({body:{model:modelId,choices:[{finish_reason:'tool_calls',message:{tool_calls:[call]}}],usage:{total_tokens:50}}}),
+   onEvent:event=>events.push(event),maxRounds:2,completionLimit:200,tokenBudget:400
+  }).then(()=>null).catch(value=>value);
+  return{error,events};
+ };
+ const denied=await run(makeCall('Shell',JSON.stringify({command:'PRIVATE_ARGUMENT_SENTINEL'})));
+ assert.equal(denied.error.code,'TOOL_CALL_UNAPPROVED');
+ assert.equal(denied.error.details.toolName,'unrecognized');
+ assert.equal(denied.error.details.toolAllowed,false);
+ const invalid=await run(makeCall('Read','PRIVATE_INVALID_JSON_SENTINEL {'));
+ assert.equal(invalid.error.code,'TOOL_ARGUMENTS_INVALID_JSON');
+ assert.equal(invalid.error.details.argumentsType,'string');
+ const pathDenied=await run(makeCall('Read',JSON.stringify({path:'../private.txt'})));
+ assert.equal(pathDenied.error.code,'TOOL_ARGUMENTS_REJECTED');
+ assert.equal(pathDenied.error.details.pathAllowed,false);
+ const executorFailed=await run(makeCall('Read',JSON.stringify({path:'safe.txt'})),async()=>{throw Error('PRIVATE_EXECUTOR_ERROR_SENTINEL');});
+ assert.equal(executorFailed.error.code,'BOUNDED_TOOL_EXECUTION_FAILED');
+ assert.equal(executorFailed.error.details.causeType,'Error');
+ for(const item of [denied,invalid,pathDenied,executorFailed]){
+  const journal=JSON.stringify(item.events);
+  assert.doesNotMatch(journal,/PRIVATE_ARGUMENT_SENTINEL|PRIVATE_INVALID_JSON_SENTINEL|PRIVATE_EXECUTOR_ERROR_SENTINEL|PRIVATE_FILE_CONTENT/);
+ }
+ assert.equal(pathDenied.events.find(x=>x.type==='tool_call_rejected')?.pathAllowed,false);
+});
