@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { parseDocument } from "yaml";
 import {
   PROVIDERS,
   selectCatalogModels,
@@ -44,7 +46,8 @@ test("provider registry uses exact pinned endpoints and no dynamic free routers"
   assert.equal(PROVIDERS.nvidia.baseURL, "https://integrate.api.nvidia.com/v1");
   assert.ok(PROVIDERS.kilo.models.every(id => id.endsWith(":free")));
   assert.ok(PROVIDERS.openrouter.models.every(id => id.endsWith(":free")));
-  assert.ok(!PROVIDERS.kilo.models.some(id => /auto|free$/i.test(id)));
+  assert.ok(!PROVIDERS.kilo.models.some(id => /auto/i.test(id)));
+  assert.ok(PROVIDERS.kilo.models.every(id => id.endsWith(":free")));
   assert.ok(!PROVIDERS.openrouter.models.includes("openrouter/free"));
   assert.equal(PROVIDERS.kilo.authEnv, "");
   assert.equal(PROVIDERS.nvidia.authEnv, "NVIDIA_API_KEY");
@@ -117,4 +120,23 @@ test("NVIDIA uses only the pinned Nemotron 3.5 Lightning free endpoint and exact
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://integrate.api.nvidia.com/v1/chat/completions");
   assert.equal(calls[0].init.headers.Authorization, "Bearer test-only-not-a-real-key");
+});
+
+test("manual smoke workflow is owner-only, main-only, read-only and credential-isolated by provider", () => {
+  const raw = readFileSync(new URL("../.github/workflows/multi-provider-smoke.yml", import.meta.url), "utf8");
+  const workflow = parseDocument(raw).toJS();
+  assert.deepEqual(workflow.permissions, { contents: "read" });
+  assert.deepEqual(workflow.on.workflow_dispatch.inputs.provider.options, ["kilo", "nvidia", "openrouter"]);
+  assert.equal(workflow.on.schedule, undefined);
+  assert.match(raw, /github\.repository == 'appsworld2027\/parent-plus-ai-org'/);
+  assert.match(raw, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(raw, /github\.actor == github\.repository_owner/);
+  assert.match(raw, /github\.triggering_actor == github\.repository_owner/);
+  assert.doesNotMatch(raw, /GROQ_API_KEY|ANTHROPIC_API_KEY|OPENAI_API_KEY/);
+  const kilo = workflow.jobs.kilo.steps.find(step => step.name === "Run anonymous exact :free Kilo tool-call probes");
+  const nvidia = workflow.jobs.nvidia.steps.find(step => step.name === "Run synthetic NVIDIA Nemotron tool-call probe");
+  const openrouter = workflow.jobs.openrouter.steps.find(step => step.name === "Run exact zero-price OpenRouter tool-call probes");
+  assert.equal(kilo.env, undefined);
+  assert.equal(nvidia.env.NVIDIA_API_KEY, "${{ secrets.NVIDIA_API_KEY }}");
+  assert.equal(openrouter.env.OPENROUTER_API_KEY, "${{ secrets.OPENROUTER_API_KEY }}");
 });
