@@ -4,9 +4,9 @@ Founder directive — 30 November 2026. Mandatory for every AppsWorld repository
 
 ## AI tool branch names and limits
 
-Use the case-sensitive prefix `chatgpt` for ChatGPT, `Gemini` for Gemini, and `Claude` for Claude. Follow the prefix with a hyphen and purpose when needed, such as `chatgpt-governance`. Reuse the existing branch when its scope matches. Count legacy branches by actual tool ownership, including older lowercase prefixes.
+Use the case-sensitive prefix `chatgpt` for ChatGPT, `Gemini` for Gemini, and `Claude` for Claude. Every AI work branch must follow the prefix with a hyphen and a short, descriptive purpose, such as `chatgpt-branch-consolidation`, `Gemini-pilot-review`, or `Claude-workflow-fix`. Reuse an existing branch when its scope matches and avoid parallel branches for the same work. Count every remote branch belonging to the tool, including legacy names and merged branches whose refs still exist.
 
-Each tool may have at most three active remote branches in each repository. Before creating a branch, refresh the remote inventory and check the tool's count. At three, reuse or consolidate a branch before creating another. Above three, pause new work for that tool and first merge its outstanding branches into their recorded receiving branch, verify the merged changes, and reconcile the inventory to three or fewer before resuming. Retire verified merged branches under the branch preservation policy. Record the count and evidence in the integration register.
+Each tool may have at most three remote branches in each repository. Before creating a branch, refresh the remote inventory and check the tool's count. At three, reuse or consolidate a branch before creating another. Above three, pause all other branch work for that tool and first merge its outstanding branches into their recorded receiving branch, verify the merged changes, and reconcile the inventory to three or fewer before resuming. Retire verified merged branches under the branch preservation policy. Record the count and evidence in the integration register.
 
 ## 1. Core principle
 
