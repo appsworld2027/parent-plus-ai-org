@@ -30,7 +30,7 @@ const sha=value=>createHash('sha256').update(value).digest('hex');
 function artifact(name,value){mkdirSync(ARTIFACTS,{recursive:true});writeFileSync(join(ARTIFACTS,name),value);}
 function jsonArtifact(name,value){artifact(name,JSON.stringify(value,null,2)+'\n');}
 function safeEnv(){
- const env={PATH:process.env.PATH||'/usr/bin:/bin',HOME:process.env.HOME||TEMP,CI:'true',NODE_ENV:'test',EXPO_NO_TELEMETRY:'1',EXPO_NO_DOTENV:'1',EXPO_PUBLIC_APP_ENV:'test',EXPO_PUBLIC_ENABLE_PARENT_ATTENDANCE:'true',EXPO_PUBLIC_SUPABASE_URL:'https://example.supabase.co',EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_example_public_test_key',TZ:'UTC',LANG:'C.UTF-8'};
+ const env={PATH:process.env.PATH||'/usr/bin:/bin',HOME:process.env.HOME||TEMP,CI:'true',GITHUB_SHA:process.env.PARENT_PLUS_BASE_SHA||'',NODE_ENV:'test',EXPO_NO_TELEMETRY:'1',EXPO_NO_DOTENV:'1',EXPO_PUBLIC_APP_ENV:'test',EXPO_PUBLIC_ENABLE_PARENT_ATTENDANCE:'true',EXPO_PUBLIC_SUPABASE_URL:'https://example.supabase.co',EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_example_public_test_key',TZ:'UTC',LANG:'C.UTF-8'};
  if(process.env.PLAYWRIGHT_BROWSERS_PATH)env.PLAYWRIGHT_BROWSERS_PATH=process.env.PLAYWRIGHT_BROWSERS_PATH;
  return env;
 }
@@ -128,9 +128,13 @@ function assertDiff(){
  const check=execFileSync('git',['diff','--check'],{cwd:WORKSPACE,env:safeEnv(),encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();if(check)fail('git diff --check failed: '+check);
  return changed;
 }
-function fullSuite(prefix){return runCommands(prefix,[
- ['check','npm',['run','check']],['e2e','npm',['run','test:e2e']],['baseline','npm',['run','check:baseline']],['prototype','npm',['run','check:prototype']],
- ['features','npm',['run','check:features']],['links','npm',['run','check:links']],['report','npm',['run','test:report']],['export-web','npm',['run','export:web']],['export-android','npm',['run','export:android']]
+function postTestSuite(prefix){return runCommands(prefix,[
+ ['report','npm',['run','test:report']],['e2e','npm',['run','test:e2e']],
+ ['export-web','npm',['run','export:web']],['export-android','npm',['run','export:android']]
+]);}
+function docsSuite(prefix){return runCommands(prefix,[
+ ['baseline','npm',['run','check:baseline']],['prototype','npm',['run','check:prototype']],
+ ['features','npm',['run','check:features']],['links','npm',['run','check:links']]
 ]);}
 async function repair(failures){return session({role:'dev-coder',stage:'ai:fix',read:CONFIG.readPaths,write:CODE_WRITE,maxRounds:5,completionLimit:1600,tokenBudget:12000,task:'One bounded repair only. Fix only feature defects demonstrated by these failures in src/parent/ParentApp.tsx and src/messages/ParentMessageInbox.tsx. Do not edit or weaken tests, docs, dependencies, database, workflows or any other path. If environmental or unrelated, do not speculate; report blocked.\n\n'+failures.slice(-8500)});}
 async function reviews(summary){
@@ -138,7 +142,7 @@ async function reviews(summary){
  artifact('QUINN_QA.md',qa);if(!/QA_RESULT:\s*PASS\b/.test(qa))fail('Quinn QA blocked: '+qa.slice(0,2500));
  const rex=await session({role:'rex-reviewer',stage:'ai:review',read:CONFIG.reviewPaths,write:[],maxRounds:5,completionLimit:1600,tokenBudget:12000,task:'Independently review exact feature patch for privacy, authorization, server-side per-side filtering, child/academy mapping, lifecycle, loading/error/empty, accessibility, React Native compatibility, test quality and scope. Confirm no DB/schema/migration, dependency, credential, receipt, push, workflow or deployment changes. Output VERDICT: APPROVE or CHANGES first with evidence.\n\n'+summary.slice(-7000)});
  artifact('REX_INDEPENDENT_REVIEW.md',rex);if(!/VERDICT:\s*APPROVE\b/.test(rex))fail('Rex review blocked: '+rex.slice(0,2500));
- const cpto=await session({role:'arjun-cpto',stage:'ai:review',read:CONFIG.reviewPaths,write:[],maxRounds:4,completionLimit:1200,tokenBudget:8500,task:'As AI CPTO verify exact source SHA, live Kilo zero-price smoke, actual isolated adapter receipt, test-first red/green, all baseline/post tests and exports, no more than one repair, Quinn QA PASS and Rex APPROVE. Do not claim merge, deployment, preview or founder testing readiness. Output CPTO_DECISION: READY_FOR_CONTROLLER_APPLY or BLOCKED.\n\n'+summary.slice(-5000)+'\nQA:\n'+qa.slice(0,1800)+'\nREX:\n'+rex.slice(0,1800)});
+ const cpto=await session({role:'arjun-cpto',stage:'ai:tests-signoff',read:CONFIG.reviewPaths,write:[],maxRounds:4,completionLimit:1200,tokenBudget:8500,task:'As AI CPTO verify exact source SHA, live Kilo zero-price smoke, actual isolated adapter receipt, test-first red/green, all baseline/post tests and exports, no more than one repair, Quinn QA PASS and Rex APPROVE. Do not claim merge, deployment, preview or founder testing readiness. Output CPTO_DECISION: READY_FOR_CONTROLLER_APPLY or BLOCKED.\n\n'+summary.slice(-5000)+'\nQA:\n'+qa.slice(0,1800)+'\nREX:\n'+rex.slice(0,1800)});
  artifact('ARJUN_CPTO_SIGNOFF.md',cpto);if(!/CPTO_DECISION:\s*READY_FOR_CONTROLLER_APPLY\b/.test(cpto))fail('Arjun CPTO blocked: '+cpto.slice(0,2500));
  return{qa,rex,cpto};
 }
@@ -146,7 +150,7 @@ async function main(){
  mkdirSync(ARTIFACTS,{recursive:true});assertInvocation();
  const sourceSha=git(['rev-parse','HEAD']);jsonArtifact('PILOT_SOURCE.json',{repository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,baseSha:sourceSha});
  const baseline=runCommands('baseline',[
-  ['check','npm',['run','check']],['e2e','npm',['run','test:e2e']],['baseline-gate','npm',['run','check:baseline']],
+  ['report','npm',['run','test:report']],['e2e','npm',['run','test:e2e']],['baseline-gate','npm',['run','check:baseline']],
   ['prototype-gate','npm',['run','check:prototype']],['feature-docs','npm',['run','check:features']],['doc-links','npm',['run','check:links']]
  ]);
  jsonArtifact('PILOT_BASELINE_TESTS.json',baseline.results.map(({label,ok,outputSha256,excerpt})=>({label,ok,outputSha256,excerpt})));
@@ -177,16 +181,29 @@ async function main(){
  const build=await session({role:'dev-coder',stage:'ai:build',read:CONFIG.readPaths,write:CODE_WRITE,maxRounds:8,completionLimit:2200,tokenBudget:23000,task:'Implement the locked parent-side inbox feature. Change only src/parent/ParentApp.tsx and create src/messages/ParentMessageInbox.tsx. Preserve loadInbox(client,parent) and MessageThread. Parent Home must never mount all MessageThreads; show total unread and one row per active family CoachLink with correct child and academy names; include zero-unread rows so parents can still open conversations; ended threads expose no body and cannot open; explicit Open mounts only that thread; close unmounts and refreshes inbox. Handle loading/error/retry/empty without false zero. Use Parent Plus design tokens, typography and accessible labels. No DB/schema/migration/direct table/dependency/receipt/push/email/SMS/workflow changes. Test file is locked; do not edit it.'});
  artifact('DEV_IMPLEMENTATION_SUMMARY.md',build);assertDiff();assertShape();
 
- let focused=command('focused-component-tests','npx',['vitest','run','tests/component/ParentMessageInbox.test.tsx','--reporter=json','--outputFile',join(ARTIFACTS,'parent-inbox-vitest.json')]);
- if(!focused.ok){repairUsed=true;await repair(focused.output);assertDiff();assertShape();focused=command('focused-after-repair','npx',['vitest','run','tests/component/ParentMessageInbox.test.tsx','--reporter=json','--outputFile',join(ARTIFACTS,'parent-inbox-vitest.json')]);if(!focused.ok)fail('Focused tests remain red after one repair');}
- let post=fullSuite('post-build');
- if(!post.ok&&!repairUsed){repairUsed=true;await repair(post.results.filter(x=>!x.ok).map(x=>x.label+'\n'+x.excerpt).join('\n\n'));assertDiff();assertShape();focused=command('focused-after-repair','npx',['vitest','run','tests/component/ParentMessageInbox.test.tsx','--reporter=json','--outputFile',join(ARTIFACTS,'parent-inbox-vitest.json')]);if(!focused.ok)fail('Focused tests remain red after one repair');post=fullSuite('post-repair');}
- if(!post.ok)fail('Full post-build suite remains red after one bounded repair');
- updateScenarios(join(ARTIFACTS,'parent-inbox-vitest.json'));
- const workbook=command('scenario-workbook','python3',['scripts/scenario-workbook.py','parent-messages'],120000);if(!workbook.ok)fail('Scenario workbook generation failed');
- const docs=runCommands('docs',[['features','npm',['run','check:features']],['links','npm',['run','check:links']],['baseline','npm',['run','check:baseline']],['prototype','npm',['run','check:prototype']]]);
- if(!docs.ok)fail('Feature documentation or prototype checks failed');assertDiff();assertShape();
- const summary=['BASELINE:\n'+baseline.results.map(x=>x.label+': '+(x.ok?'PASS':'FAIL')+'\n'+x.excerpt).join('\n\n'),'EXPECTED RED:\n'+red.output.slice(-2000),'FOCUSED:\n'+focused.excerpt,'POST BUILD:\n'+post.results.map(x=>x.label+': '+(x.ok?'PASS':'FAIL')+'\n'+x.excerpt).join('\n\n'),'DOCS:\n'+docs.results.map(x=>x.label+': '+(x.ok?'PASS':'FAIL')+'\n'+x.excerpt).join('\n\n'),'REPAIR_USED: '+String(repairUsed)].join('\n\n');
+ let post=postTestSuite('post-build');
+ if(!post.ok){
+  const failing=post.results.filter(x=>!x.ok);
+  const repairable=failing.length>0&&failing.every(x=>['post-build-report','post-build-e2e','post-build-export-web','post-build-export-android'].includes(x.label));
+  if(!repairable)fail('A non-code quality gate failed; no speculative repair will be attempted: '+failing.map(x=>x.label).join(', '));
+  repairUsed=true;await repair(failing.map(x=>x.label+'\\n'+x.excerpt).join('\\n\\n'));assertDiff();assertShape();
+  post=postTestSuite('post-repair');
+  if(!post.ok)fail('Post-build tests/exports remain red after the single bounded repair');
+ }
+ updateScenarios(join(WORKSPACE,'reports/component.json'));
+ const workbook=command('scenario-workbook','python3',['scripts/scenario-workbook.py','parent-messages'],120000);
+ if(!workbook.ok)fail('Scenario workbook generation failed');
+ const docs=docsSuite('docs');
+ if(!docs.ok)fail('Feature documentation or prototype checks failed');
+ assertDiff();assertShape();
+ const summary=[
+  'BASELINE:\\n'+baseline.results.map(x=>x.label+': '+(x.ok?'PASS':'FAIL')+'\\n'+x.excerpt).join('\\n\\n'),
+  'EXPECTED RED:\\n'+red.output.slice(-2000),
+  'POST TESTS AND EXPORTS:\\n'+post.results.map(x=>x.label+': '+(x.ok?'PASS':'FAIL')+'\\n'+x.excerpt).join('\\n\\n'),
+  'SCENARIO WORKBOOK: '+(workbook.ok?'PASS':'FAIL'),
+  'DOCS:\\n'+docs.results.map(x=>x.label+': '+(x.ok?'PASS':'FAIL')+'\\n'+x.excerpt).join('\\n\\n'),
+  'REPAIR_USED: '+String(repairUsed)
+ ].join('\\n\\n');
  artifact('PILOT_TEST_REPORT.md',summary);
  const fullReport=join(WORKSPACE,'reports/test-report.md');if(existsSync(fullReport)){copyFileSync(fullReport,join(ARTIFACTS,'PARENT_PLUS_FULL_TEST_REPORT.md'));rmSync(fullReport,{force:true});}
  const reviewResult=await reviews(summary);
