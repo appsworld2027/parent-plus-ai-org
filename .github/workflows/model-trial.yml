@@ -14,8 +14,19 @@ on:
 permissions:
   contents: read
 jobs:
+  legacy-admission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    permissions: {}
+    steps:
+      - name: Legacy inference route held
+        run: |
+          echo "::error::Legacy live inference is held. Use the canonical owner-admitted FCC diagnostic or exact-main no-tool qualification after verified zero-charge eligibility."
+          exit 1
+
   autonomy:
-    if: ${{ !inputs.review_only }}
+    needs: legacy-admission
+    if: needs.legacy-admission.result == 'success' && !inputs.review_only
     runs-on: ubuntu-latest
     timeout-minutes: 17
     steps:
@@ -87,7 +98,8 @@ jobs:
           name: autonomy-pilot-evidence
           path: ${{ runner.temp }}/evidence/
   review_retained_candidate:
-    if: inputs.review_only
+    needs: legacy-admission
+    if: needs.legacy-admission.result == 'success' && inputs.review_only
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

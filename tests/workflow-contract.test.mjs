@@ -415,3 +415,30 @@ test("execute the real worker boundary shell without any provider call; standard
   const onboarding=doc.jobs.agent.steps.find(s=>s.name==="Onboarding pack");
   assert.match(onboarding.run,/if \[ "\$TOOL_MODE" = "readonly" \]; then SLUG=""; fi/);
 });
+
+test("unsafe historical manual inference routes fail at no-secret admission before any secret-bearing job",()=>{
+  for(const path of ["model-trial.yml","nim-probe.yml","safe-trial.yml"]){
+    const doc=parseDocument(read("../.github/workflows/"+path)).toJS();
+    const hold=doc.jobs["legacy-admission"];
+    assert.deepEqual(hold.permissions,{});
+    assert.equal(hold.steps.length,1);
+    assert.match(hold.steps[0].run,/exit 1/);
+    assert.doesNotMatch(JSON.stringify(hold),/secrets\.|checkout|provider credential/i);
+    const roots=Object.entries(doc.jobs).filter(([name,job])=>name!=="legacy-admission"&&!job.needs);
+    assert.deepEqual(roots,[],path+" every legacy job requires a predecessor");
+    // Prove all secret-bearing job graphs depend on the hard admission failure.
+    function depends(name,visited=new Set()){
+      if(name==="legacy-admission")return true;
+      if(visited.has(name))return false;
+      const deps=doc.jobs[name]?.needs;
+      return (Array.isArray(deps)?deps:deps?[deps]:[]).some(dep=>depends(dep,new Set([...visited,name])));
+    }
+    for(const [name,job] of Object.entries(doc.jobs))if(JSON.stringify(job).includes("secrets."))assert.ok(depends(name),path+" "+name);
+  }
+  const smoke=parseDocument(read("../.github/workflows/free-agent-smoke.yml")).toJS();
+  assert.match(smoke.jobs.smoke.if,/github\.ref == 'refs\/heads\/main'/);
+  assert.match(smoke.jobs.smoke.if,/inputs\.handbook_ref == github\.sha/);
+  assert.equal(smoke.jobs.smoke.with.handbook_ref,"${{ github.sha }}");
+  const resume=parseDocument(read("../.github/workflows/agent-resume.yml")).toJS();
+  assert.equal(resume.jobs.resume.if,"${{ false }}");
+});

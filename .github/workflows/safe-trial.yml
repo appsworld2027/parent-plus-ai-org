@@ -24,8 +24,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  legacy-admission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    permissions: {}
+    steps:
+      - name: Legacy inference route held
+        run: |
+          echo "::error::Legacy live inference is held. Use the canonical owner-admitted FCC diagnostic or exact-main no-tool qualification after verified zero-charge eligibility."
+          exit 1
+
   baseline:
+    needs: legacy-admission
     if: >-
+      needs.legacy-admission.result == 'success' &&
       inputs.confirm == 'EVALUATION ONLY' && github.ref == 'refs/heads/main' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest

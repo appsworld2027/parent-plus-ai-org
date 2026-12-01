@@ -14,7 +14,19 @@ permissions:
   contents: read
 
 jobs:
+  legacy-admission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    permissions: {}
+    steps:
+      - name: Legacy inference route held
+        run: |
+          echo "::error::Legacy live inference is held. Use the canonical owner-admitted FCC diagnostic or exact-main no-tool qualification after verified zero-charge eligibility."
+          exit 1
+
   probe:
+    needs: legacy-admission
+    if: needs.legacy-admission.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
