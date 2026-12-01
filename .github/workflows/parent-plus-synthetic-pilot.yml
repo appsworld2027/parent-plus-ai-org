@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       product_base_sha:
-        description: Exact Parent Plus SHA (diagnostic uses approved baseline; full mode requires current MM/development tip)
+        description: Exact Parent Plus SHA (diagnostic uses approved baseline; full mode requires current pilot branch tip)
         type: string
         required: true
         default: 836e32660ba33c8431d5227cc39436a12dc67005
@@ -45,18 +45,20 @@ jobs:
           set -euo pipefail
           [[ "$PRODUCT_BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
           [[ "$PILOT_MODE" == "full" || "$PILOT_MODE" == "discovery-diagnostic" ]]
-          git clone --no-tags --branch MM/development https://github.com/appsworld2027/Parent-plus-.git "$RUNNER_TEMP/parent-plus"
+          PILOT_REF="pilot/parent-inbox-unread-20261201"
+          git clone --no-tags --branch "$PILOT_REF" https://github.com/appsworld2027/Parent-plus-.git "$RUNNER_TEMP/parent-plus"
           test "$(git -C "$RUNNER_TEMP/parent-plus" remote get-url origin | tr '[:upper:]' '[:lower:]')" = "https://github.com/appsworld2027/parent-plus-.git"
+          git -C "$RUNNER_TEMP/parent-plus" fetch --no-tags origin "refs/heads/$PILOT_REF:refs/remotes/origin/$PILOT_REF"
+          test "$(git -C "$RUNNER_TEMP/parent-plus" rev-parse "refs/remotes/origin/$PILOT_REF")" = "$PRODUCT_BASE_SHA"
           if [[ "$PILOT_MODE" == "discovery-diagnostic" ]]; then
             test "$PRODUCT_BASE_SHA" = "836e32660ba33c8431d5227cc39436a12dc67005"
             git -C "$RUNNER_TEMP/parent-plus" fetch --no-tags origin "$PRODUCT_BASE_SHA"
+            git -C "$RUNNER_TEMP/parent-plus" fetch --no-tags origin "refs/heads/MM/development:refs/remotes/origin/MM/development"
             git -C "$RUNNER_TEMP/parent-plus" merge-base --is-ancestor "$PRODUCT_BASE_SHA" origin/MM/development
-            git -C "$RUNNER_TEMP/parent-plus" fetch --no-tags origin "refs/heads/pilot/parent-inbox-unread-20261201:refs/remotes/origin/pilot/parent-inbox-unread-20261201"
-            test "$(git -C "$RUNNER_TEMP/parent-plus" rev-parse "refs/remotes/origin/pilot/parent-inbox-unread-20261201")" = "$PRODUCT_BASE_SHA"
-            git -C "$RUNNER_TEMP/parent-plus" checkout --detach "$PRODUCT_BASE_SHA"
           else
             test "$(git -C "$RUNNER_TEMP/parent-plus" rev-parse HEAD)" = "$PRODUCT_BASE_SHA"
           fi
+          git -C "$RUNNER_TEMP/parent-plus" checkout --detach "$PRODUCT_BASE_SHA"
           test "$(git -C "$RUNNER_TEMP/parent-plus" rev-parse HEAD)" = "$PRODUCT_BASE_SHA"
           test -z "$(git -C "$RUNNER_TEMP/parent-plus" status --porcelain)"
           chmod -R a+rwX "$RUNNER_TEMP/parent-plus"
