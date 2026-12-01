@@ -11,7 +11,7 @@ const body={model,messages:[],tools:[],tool_choice:'required',max_completion_tok
 
 test('Kilo checks live catalogue before every inference and sends no authorization header',async()=>{
  const calls=[];
- const transport=createNativeKiloTransport({fetchImpl:async(url,options)=>{
+ const transport=createNativeKiloTransport({qualifiedModels:[model],fetchImpl:async(url,options)=>{
   calls.push({url,options});
   if(url.endsWith('/models'))return response(catalog());
   return response({model,choices:[{message:{role:'assistant',content:'ok'},finish_reason:'stop'}],usage:{prompt_tokens:12,completion_tokens:8,total_tokens:20}});
@@ -32,10 +32,17 @@ test('Kilo checks live catalogue before every inference and sends no authorizati
  assert.equal(result.rate.catalogCheckedAt,'2026-12-01T00:00:00.000Z');
 });
 
+test('Kilo requires its own native tool-call qualification even when catalogue lists tool support',async()=>{
+ let calls=0;
+ const unqualified=createNativeKiloTransport({fetchImpl:async url=>{calls++;return url.endsWith('/models')?response(catalog()):response({model,choices:[{message:{content:'must not run'},finish_reason:'stop'}],usage:{total_tokens:2}})}});
+ await assert.rejects(()=>unqualified(body),/prior native tool qualification/);
+ assert.equal(calls,1);
+});
+
 test('Kilo refuses missing, paid or tool-ineligible catalogue entries before inference',async()=>{
  for(const entry of [{data:[]},catalog('0.000001','0'),catalog('0','0',['tools'])]){
   let calls=0;
-  const transport=createNativeKiloTransport({fetchImpl:async()=>{calls++;return response(entry)}});
+  const transport=createNativeKiloTransport({qualifiedModels:[model],fetchImpl:async()=>{calls++;return response(entry)}});
   await assert.rejects(()=>transport(body));
   assert.equal(calls,1);
  }
@@ -43,7 +50,7 @@ test('Kilo refuses missing, paid or tool-ineligible catalogue entries before inf
 
 test('Kilo stops on HTTP 429 without retry or model fallback',async()=>{
  let calls=0;
- const transport=createNativeKiloTransport({fetchImpl:async url=>{
+ const transport=createNativeKiloTransport({qualifiedModels:[model],fetchImpl:async url=>{
   calls++;
   if(url.endsWith('/models'))return response(catalog());
   return response({error:'rate limited'},429);
