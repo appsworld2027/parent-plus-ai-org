@@ -102,16 +102,22 @@ export function verifyToolResponse(status, raw, model) {
   return true;
 }
 
-async function request(fetchImpl, url, init, timeoutMs = 60000) {
+async function request(fetchImpl, url, init, timeoutMs = 60000, maxBytes = 262144) {
   const response = await fetchImpl(url, { ...init, redirect: "error", signal: AbortSignal.timeout(timeoutMs) });
+  const declaredLength = Number(response.headers?.get?.("content-length") || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    throw new Error("Provider response exceeded the configured " + maxBytes + " byte cap");
+  }
   const raw = await response.text();
-  if (raw.length > 262144) throw new Error("Provider response exceeded the 256 KiB cap");
+  if (Buffer.byteLength(raw, "utf8") > maxBytes) {
+    throw new Error("Provider response exceeded the configured " + maxBytes + " byte cap");
+  }
   return { status: response.status, raw };
 }
 
 async function catalogFor(provider, config, headers, fetchImpl) {
   if (!config.catalogPriceRequired) return null;
-  const { status, raw } = await request(fetchImpl, config.baseURL + "/models", { method: "GET", headers }, 30000);
+  const { status, raw } = await request(fetchImpl, config.baseURL + "/models", { method: "GET", headers }, 30000, 10 * 1024 * 1024);
   if (status !== 200) throw new Error(provider + " model catalog returned HTTP " + status);
   let catalog;
   try { catalog = JSON.parse(raw); } catch { throw new Error(provider + " model catalog returned invalid JSON"); }
@@ -228,6 +234,21 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       "; native tool calls only; adapter and role qualification remain false.");
     if (!report.allPassed) process.exitCode = 1;
   } catch (error) {
+    if (reportPath) {
+      const failure = {
+        schema: "ai-org-free-provider-native-smoke/v1",
+        provider: ["kilo", "nvidia", "openrouter"].includes(provider) ? provider : null,
+        syntheticOnly: true,
+        privateOrCustomerData: false,
+        paidFallback: false,
+        allPassed: false,
+        diagnosticError: String(error?.message || "Provider smoke failed").slice(0, 500),
+        adapterQualification: false,
+        workerAdmission: false,
+        roleAdmission: false,
+      };
+      try { writeFileSync(reportPath, JSON.stringify(failure, null, 2) + "\\n", { mode: 0o600 }); } catch {}
+    }
     console.error("::error::" + String(error?.message || "Provider smoke failed"));
     process.exitCode = 1;
   }
