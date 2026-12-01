@@ -96,6 +96,14 @@ test("discovery diagnostic qualifies only its required builder and classifies pr
  assert.ok(runner.includes("reviewer?{model:reviewerFull"));
 });
 
+test('preloaded discovery context is readable by the isolated worker before inference',()=>{
+ assert.ok(runner.includes("writeFileSync(contextFile,context,{flag:'wx',mode:0o644})"));
+ assert.ok(runner.includes("chmodSync(contextFile,0o644)"));
+ assert.ok(runner.includes("workerFor()({root:'/task',read:[contextPath],write:[]},{tool:'Read',path:contextPath})"));
+ assert.ok(runner.includes("discovery_context_worker_read_verified"));
+ assert.ok(runner.includes("workerReadProbe.result?.sha256!==sha(context)"));
+});
+ 
 test('discovery diagnostic accepts only the exact previously baseline-qualified Parent Plus SHA',()=>{
  assert.equal(assertPilotBaseline({mode:'discovery-diagnostic',sourceSha:policy.product.diagnosticBaselineSha,diagnosticBaselineSha:policy.product.diagnosticBaselineSha}),true);
  assert.throws(()=>assertPilotBaseline({mode:'discovery-diagnostic',sourceSha:'a'.repeat(40),diagnosticBaselineSha:policy.product.diagnosticBaselineSha}),/exact previously baseline-qualified source SHA/);
