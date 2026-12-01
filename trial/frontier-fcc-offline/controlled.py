@@ -109,7 +109,7 @@ def verify_kilo_catalog(model):
     if len(raw)>CATALOG_BYTES:raise ValueError("Kilo model catalogue exceeded cap")
     return verify_zero_price_catalog(exact_json(raw.decode("utf-8")),model)
 def provider(payload,key,provider_name="groq",actual=False):
-    if not actual:return make_sse(payload["model"])
+    if not actual:return make_sse(payload["model"]),None
     if provider_name not in ENDPOINTS:raise ValueError("provider not approved")
     billing=None
     if provider_name=="kilo":billing=verify_kilo_catalog(payload["model"])
@@ -122,7 +122,7 @@ def provider(payload,key,provider_name="groq",actual=False):
         if r.status!=200:raise ValueError("provider HTTP error")
         raw=r.read(HARD_BYTES+1)
     if len(raw)>HARD_BYTES:raise ValueError("provider response exceeded cap")
-    return raw
+    return raw,billing
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def send(self,body,status=200,kind="application/json"):
@@ -143,10 +143,11 @@ def host_handler(model,key,provider_name,actual,record,lock):
                     if record["attempts"]!=0:raise ValueError("repeat request rejected")
                     record["attempts"]+=1
                 payload=validate_request(raw,model,provider_name)
-                result=provider(payload,key,provider_name,actual)
+                result,billing=provider(payload,key,provider_name,actual)
                 verified=verify_sse(result,model)
                 record.update(verified,requestSha256=sha(raw),forwardedSha256=sha(encode(payload)),
-                    provider=provider_name,billingEvidence="exact-free-model-catalog-zero" if provider_name=="kilo" else "provider-endpoint-entitlement-requires-owner-verification")
+                    provider=provider_name,catalogPricing=billing,
+                    billingEvidence="exact-free-model-catalog-zero" if provider_name=="kilo" else "provider-endpoint-entitlement-requires-owner-verification")
                 self.send(result,kind="text/event-stream")
             except Exception as e:
                 record["errorType"]=type(e).__name__
@@ -211,9 +212,9 @@ def negative_controls(provider_name="groq"):
     defects=[
         lambda:validate_request(encode({**good,"model":wrong_model}),model,provider_name),
         lambda:validate_request(encode({**good,"messages":[{"role":"user","content":"not approved"}]}),model,provider_name),
-        lambda:validate_request(encode({**good,"tools":[TOOL,TOOL]}),model),
-        lambda:validate_request(encode({**good,"max_tokens":8193}),model),
-        lambda:verify_sse(make_sse(MODELS[1]),model),
+        lambda:validate_request(encode({**good,"tools":[TOOL,TOOL]}),model,provider_name),
+        lambda:validate_request(encode({**good,"max_tokens":8193}),model,provider_name),
+        lambda:verify_sse(make_sse("not-approved/model"),model),
         lambda:verify_sse(make_sse(model).replace(b"report_ready",b"bad_tool"),model),
         lambda:verify_sse(make_sse(model).replace(b"SYNTHETIC_OK",b"BAD"),model),
         lambda:verify_sse(make_sse(model).replace(b"data: [DONE]",b""),model),
@@ -244,14 +245,14 @@ def host(image,mode,provider_name="groq"):
                 thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
                 try:
                     cmd=["docker","run","--rm","--pull=never","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","128","--memory","512m","--cpus","1","--tmpfs","/tmp:rw,nosuid,noexec,size=128m,mode=1777","--user","65534:65534","--mount","type=bind,source="+sock+",target=/run/gate.sock,readonly","--entrypoint","python",image,"/probe/controlled.py","inside",model]
-                    result=subprocess.run(cmd[:-1]+[provider_name],env={"PATH":"/usr/bin:/bin:/usr/local/bin","HOME":"/nonexistent"},capture_output=True,text=True,timeout=130,check=False)
+                    result=subprocess.run(cmd+[provider_name],env={"PATH":"/usr/bin:/bin:/usr/local/bin","HOME":"/nonexistent"},capture_output=True,text=True,timeout=130,check=False)
                     lines=[x for x in result.stdout.splitlines() if x.startswith("FCC_CONTROLLED_CONTAINER ")]
                     if result.returncode or len(lines)!=1 or record.get("attempts")!=1 or record.get("toolVerified") is not True:
                         print("FCC_CONTROLLED_HOLD "+json.dumps({"mode":mode,"model":model,"gateway":record,"containerExit":result.returncode}),flush=True)
                         raise RuntimeError("controlled adapter probe failed")
                     observed=exact_json(lines[0].split(" ",1)[1])
                     if observed.get("model")!=model or observed.get("toolVerified") is not True or observed.get("noNetwork") is not True or observed.get("noCredential") is not True:raise RuntimeError("adapter evidence mismatch")
-                    results.append({"id":provider_name+"/"+model,"adapterRequestedModel":CUSTOM+"/"+model,"observedIdentity":record["observedIdentity"],"providerResponseSha256":record["responseSha256"],"providerRequestSha256":record["forwardedSha256"],"adapterResponseSha256":observed["adapterResponseSha256"],"usage":record["usage"],"billingEvidence":record.get("billingEvidence"),"actualProviderIdentity":mode=="actual","toolVerified":True,"isolationVerified":True})
+                    results.append({"id":provider_name+"/"+model,"adapterRequestedModel":CUSTOM+"/"+model,"observedIdentity":record["observedIdentity"],"providerResponseSha256":record["responseSha256"],"providerRequestSha256":record["forwardedSha256"],"adapterResponseSha256":observed["adapterResponseSha256"],"usage":record["usage"],"catalogPricing":record.get("catalogPricing"),"billingEvidence":record.get("billingEvidence"),"actualProviderIdentity":mode=="actual","toolVerified":True,"isolationVerified":True})
                 finally:server.shutdown();thread.join(timeout=5)
     report={"schema":"controlled-fcc-diagnostic/v2","provider":provider_name,"mode":mode,"adapter":"free-claude-code@6.19.56","image":image,"sourceSha":source,"results":results,"negativeControls":negatives,"actualProviderCalls":len(results) if mode=="actual" else 0,"roleAdmission":False,"runtimeAdmission":False}
     print("FCC_CONTROLLED_PROOF "+json.dumps(report,sort_keys=True),flush=True)
