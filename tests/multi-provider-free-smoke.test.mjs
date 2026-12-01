@@ -191,3 +191,42 @@ test("Kilo FCC adapter workflow is owner-only, main-only, synthetic-only and use
   assert.match(raw, /host "\$CONTROLLED_FCC_IMAGE" actual kilo/);
   assert.doesNotMatch(raw, /secrets\.|GROQ_API_KEY|NVIDIA_NIM_API_KEY|OPEN_ROUTER_KEY|OPENROUTER_API_KEY/);
 });
+
+
+test("Kilo smoke can qualify one exact builder model without invoking a rate-limited reviewer model", async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, init });
+    if (url.endsWith("/models")) return new Response(JSON.stringify(catalog), { status: 200 });
+    const payload = JSON.parse(init.body);
+    return new Response(toolResponse(payload.model), { status: 200 });
+  };
+  const builder = "nvidia/nemotron-3.5-super-vl:free";
+  const report = await runProviderSmoke({ provider: "kilo", modelIds: [builder], fetchImpl });
+  assert.equal(report.allPassed, true);
+  assert.deepEqual(report.results.map(x => x.requestedModel), [builder]);
+  const modelCalls = calls.filter(call => call.url.endsWith("/chat/completions"));
+  assert.equal(modelCalls.length, 1);
+  assert.equal(JSON.parse(modelCalls[0].init.body).model, builder);
+});
+
+test("Kilo 429 responses preserve only numeric Retry-After capacity metadata", async () => {
+  const fetchImpl = async (url, init) => {
+    if (url.endsWith("/models")) return new Response(JSON.stringify(catalog), { status: 200 });
+    return new Response(JSON.stringify({ error: "rate limited" }), {
+      status: 429,
+      headers: { "retry-after": "23" },
+    });
+  };
+  const report = await runProviderSmoke({
+    provider: "kilo",
+    modelIds: ["baidu/ernie-5.5-flash-preview:free"],
+    fetchImpl,
+  });
+  assert.equal(report.allPassed, false);
+  assert.equal(report.results.length, 1);
+  assert.equal(report.results[0].httpStatus, 429);
+  assert.equal(report.results[0].retryAfterSeconds, 23);
+  assert.equal(report.results[0].diagnostic.reason, "http_status");
+  assert.equal(Object.hasOwn(report.results[0], "raw"), false);
+});

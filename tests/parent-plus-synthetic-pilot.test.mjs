@@ -73,3 +73,11 @@ test('focused discovery diagnostic reuses exact-source baseline and does not pro
  assert.ok(runner.includes('patchProduced:false'));
  assert.ok(runner.includes('runDiscovery()'));
 });
+
+test("discovery diagnostic qualifies only its required builder and classifies provider capacity pauses",()=>{
+ assert.ok(runner.includes("builderOnly:diagnosticMode"));
+ assert.ok(runner.includes("scope:builderOnly?'builder-only':'builder-and-reviewer'"));
+ assert.ok(runner.includes("PROVIDER_RATE_LIMITED"));
+ assert.ok(runner.includes("retryAfterSeconds"));
+ assert.ok(runner.includes("reviewer?{model:reviewerFull"));
+});
