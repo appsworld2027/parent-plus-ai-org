@@ -6,6 +6,7 @@ import {
   PROVIDERS,
   selectCatalogModels,
   verifyToolResponse,
+  inspectToolResponse,
   runProviderSmoke,
 } from "../scripts/free-provider-smoke.mjs";
 
@@ -158,4 +159,20 @@ test("large provider catalogues are accepted within the 10 MiB cap and still fil
   const report = await runProviderSmoke({ provider: "kilo", fetchImpl });
   assert.equal(report.allPassed, true);
   assert.equal(report.results.length, 2);
+});
+
+test("tool-call diagnostics expose only safe structural failure details", () => {
+  const model = "google/gemma-4-31b-it:free";
+  const noCall = JSON.stringify({
+    model,
+    choices: [{ finish_reason: "stop", message: { role: "assistant", content: "synthetic text only" } }],
+    usage: { prompt_tokens: 2, completion_tokens: 2, total_tokens: 4 },
+  });
+  const result = inspectToolResponse(200, noCall, model);
+  assert.equal(result.passed, false);
+  assert.equal(result.reason, "required_tool_call_not_emitted");
+  assert.equal(result.finishReason, "stop");
+  assert.equal(result.toolCallCount, 0);
+  assert.equal(Object.hasOwn(result, "raw"), false);
+  assert.equal(Object.hasOwn(result, "content"), false);
 });
