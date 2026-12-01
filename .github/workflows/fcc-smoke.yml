@@ -52,7 +52,7 @@ jobs:
           node-version: 22
       - name: Run native Groq tool-call and identity qualification
         env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.AI_ORG_GROQ_QUALIFICATION_KEY }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -142,9 +142,39 @@ jobs:
           retention-days: 14
 
 
-  adapter:
+  controlled-adapter:
     needs: admission
-    if: needs.admission.result == 'success' && (inputs.mode == 'groq-adapter' || inputs.mode == 'nvidia-adapter')
+    if: needs.admission.result == 'success' && inputs.mode == 'groq-adapter'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build and calibrate exact pinned adapter before provider credentials
+        run: |
+          set -euo pipefail
+          docker build --pull -t controlled-fcc:probe trial/frontier-fcc-offline
+          IMAGE="$(docker image inspect --format '{{.Id}}' controlled-fcc:probe)"
+          python3 trial/frontier-fcc-offline/controlled.py host "$IMAGE" offline
+          echo "CONTROLLED_FCC_IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - name: Observe actual exact upstream identity and tool response through credential-isolated controller
+        env:
+          AI_ORG_GROQ_QUALIFICATION_KEY: ${{ secrets.AI_ORG_GROQ_QUALIFICATION_KEY }}
+          FCC_PROOF_REPORT: /tmp/controlled-fcc-proof.json
+        run: python3 trial/frontier-fcc-offline/controlled.py host "$CONTROLLED_FCC_IMAGE" actual
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: controlled-fcc-qualification
+          path: /tmp/controlled-fcc-proof.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  adapter:
+    # Historical NVIDIA-only diagnostic; never use the unbound old Groq key.
+    needs: admission
+    if: needs.admission.result == 'success' && inputs.mode == 'nvidia-adapter'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -173,7 +203,7 @@ jobs:
           claude --version
       - name: Start local FCC only for the admitted provider
         env:
-          GROQ_API_KEY: ${{ inputs.mode == 'groq-adapter' && secrets.GROQ_API_KEY || '' }}
+          GROQ_API_KEY: ""
           NVIDIA_NIM_API_KEY: ${{ inputs.mode == 'nvidia-adapter' && secrets.NVIDIA_NIM_API_KEY || '' }}
         run: |
           set -euo pipefail

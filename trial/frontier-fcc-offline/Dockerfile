@@ -7,5 +7,6 @@ RUN python -m pip download --no-deps --only-binary=:all: --dest /tmp free-claude
  && rm /tmp/free_claude_code-6.19.56-py3-none-any.whl
 WORKDIR /probe
 COPY probe.py /probe/probe.py
+COPY controlled.py /probe/controlled.py
 USER 65534:65534
 ENTRYPOINT ["python","/probe/probe.py"]
