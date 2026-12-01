@@ -248,3 +248,24 @@ test('single-call stages reject parallel batches above their explicit limit',asy
  assert.equal(error.details.toolCallCountValid,false);
  assert.equal(events.some(event=>event.type==='tool_call_received'),false);
 });
+
+test('native adapter system prompt states exact tool-call and round-budget limits',async()=>{
+ const seenPrompts=[];
+ const runWith=async(maxToolCallsPerRound,maxRounds)=>{
+  await runDirectSession({
+   model,prompt:'Check system prompt limits.',policy:{root:'/task',read:['safe.txt'],write:[]},
+   execute:async()=>({ok:true,result:{path:'safe.txt',content:'ok',sha256:sha('ok')}}),
+   transport:async body=>{
+    seenPrompts.push({maxToolCallsPerRound,maxRounds,sys:body.messages[0].content});
+    return{body:{model,choices:[{finish_reason:'stop',message:{content:'DONE'}}],usage:{total_tokens:10}}};
+   },
+   requireRead:false,maxRounds,completionLimit:200,tokenBudget:1000,maxToolCallsPerRound
+  });
+ };
+ await runWith(1,8);
+ await runWith(4,6);
+ assert.match(seenPrompts[0].sys,/at most ONE tool call per response/);
+ assert.match(seenPrompts[0].sys,/at most 8 rounds total; reserve the final round/);
+ assert.match(seenPrompts[1].sys,/at most 4 tool calls per response/);
+ assert.match(seenPrompts[1].sys,/at most 6 rounds total; reserve the final round/);
+});
