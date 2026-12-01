@@ -94,6 +94,23 @@ class MultiProviderControlledTests(unittest.TestCase):
         self.assertTrue(controlled.zero_price(0))
         self.assertFalse(controlled.zero_price("0.000001"))
 
+    def test_sse_diagnostics_are_structural_and_never_include_raw_arguments(self):
+        model = controlled.ROUTES["kilo"][0]
+        raw = controlled.make_sse(model)
+        diagnostic = controlled.inspect_sse(raw, model)
+        self.assertTrue(diagnostic["done"])
+        self.assertEqual(diagnostic["observedModels"], [model, model, model, model])
+        self.assertEqual(diagnostic["finishReasons"], ["tool_calls"])
+        self.assertEqual(diagnostic["toolNames"], ["report_ready"])
+        self.assertEqual(diagnostic["toolCallIds"], 1)
+        self.assertEqual(diagnostic["usage"]["total_tokens"], 16)
+        self.assertNotIn("raw", diagnostic)
+        self.assertNotIn("arguments", diagnostic)
+
+    def test_safe_error_code_maps_known_provider_failures(self):
+        self.assertEqual(controlled.safe_error_code(ValueError("incomplete fixed tool evidence")), "tool_evidence_incomplete")
+        self.assertEqual(controlled.safe_error_code(ValueError("provider model input/output price is not zero")), "nonzero_price")
+
     def test_provider_sets_explicit_non_urllib_user_agent(self):
         seen_headers = []
         model = controlled.ROUTES["groq"][0]
