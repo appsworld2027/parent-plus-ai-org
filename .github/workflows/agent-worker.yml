@@ -499,23 +499,29 @@ jobs:
           PROMPT="$(printf '%s\\n\\n## Compact onboarding pack\\n' "$PROMPT"; cat .ai-org-runtime/onboarding.md)"
           if [ "$TOOL_MODE" = "readonly" ]; then
             [ "$(wc -c < /tmp/body.md)" -le 12000 ] || { echo "::error::Read-only issue body exceeds bounded prompt size."; exit 1; }
-            PROMPT="$(printf '%s\n\n## Authoritative current task: issue #%s\n' "$PROMPT" "$NUMBER"; cat /tmp/body.md; printf '\n\nUse this exact task body as the source of truth. Do not substitute another issue, and report only findings about this task. If reviewing, start with a separate Verdict: APPROVE or Verdict: REJECT line, then give concise evidence. Return only an assistant report; do not use tools to publish it.\n')"
+            if [ -n "$QUALIFICATION_FIXTURE" ]; then
+              PROMPT="$(printf '%s\n\n## Authoritative current task: issue #%s\n' "$PROMPT" "$NUMBER"; cat /tmp/body.md)"
+            else
+              PROMPT="$(printf '%s\n\n## Authoritative current task: issue #%s\n' "$PROMPT" "$NUMBER"; cat /tmp/body.md; printf '\n\nUse this exact task body as the source of truth. Do not substitute another issue, and report only findings about this task. If reviewing, start with a separate Verdict: APPROVE or Verdict: REJECT line, then give concise evidence. Return only an assistant report; do not use tools to publish it.\n')"
+            fi
           fi
-          PROMPT="$PROMPT
-          7. Engine facts: you are running on model $FREE_MODEL, served by the $PROVIDER free endpoint through the Free Claude Code compatibility adapter. This is not Claude inference or a paid model. Whenever you name the model or engine that did the work (comments, commits, PRs), state the exact provider and model.
-          8. Normal work: use --body-file for comments and PR bodies. Read-only mode: never write or post comments. Return the final assistant report directly; the workflow publishes it. Keep the report concise.
-          9. Feature slug: $FEATURE_SLUG. Never use literal _none_. If no feature slug is assigned, do not create a handoff.
-          10. Do not change issue stage labels or issue state; the workflow owns stage transitions.
-          11. Evidence rule: every claim that checks passed must link a CI run or quote the command and its result line."
-          if [ -f .ai-org/manifest.json ] && jq -e '.governance.autoMerge == false' .ai-org/manifest.json >/dev/null; then
+          if [ -z "$QUALIFICATION_FIXTURE" ]; then
             PROMPT="$PROMPT
-          12. This repository forbids agents from merging. Never run gh pr merge or enable auto-merge here; open the PR and stop."
-          fi
-          [ -d node_modules ] && PROMPT="$PROMPT
-          13. Dependencies (node_modules) and the Playwright Chromium browser are already installed. Do not reinstall them and do not read dependency source code."
-          if [ "$TOOL_MODE" = "readonly" ]; then
-            PROMPT="$PROMPT
-          8. Reporting: provide a concise final report in your assistant response. The workflow publishes it as the issue comment; do not attempt GitHub writes or shell commands."
+            7. Engine facts: you are running on model $FREE_MODEL, served by the $PROVIDER free endpoint through the Free Claude Code compatibility adapter. This is not Claude inference or a paid model. Whenever you name the model or engine that did the work (comments, commits, PRs), state the exact provider and model.
+            8. Normal work: use --body-file for comments and PR bodies. Read-only mode: never write or post comments. Return the final assistant report directly; the workflow publishes it. Keep the report concise.
+            9. Feature slug: $FEATURE_SLUG. Never use literal _none_. If no feature slug is assigned, do not create a handoff.
+            10. Do not change issue stage labels or issue state; the workflow owns stage transitions.
+            11. Evidence rule: every claim that checks passed must link a CI run or quote the command and its result line."
+            if [ -f .ai-org/manifest.json ] && jq -e '.governance.autoMerge == false' .ai-org/manifest.json >/dev/null; then
+              PROMPT="$PROMPT
+            12. This repository forbids agents from merging. Never run gh pr merge or enable auto-merge here; open the PR and stop."
+            fi
+            [ -d node_modules ] && PROMPT="$PROMPT
+            13. Dependencies (node_modules) and the Playwright Chromium browser are already installed. Do not reinstall them and do not read dependency source code."
+            if [ "$TOOL_MODE" = "readonly" ]; then
+              PROMPT="$PROMPT
+            8. Reporting: provide a concise final report in your assistant response. The workflow publishes it as the issue comment; do not attempt GitHub writes or shell commands."
+            fi
           fi
           case "$TOOL_MODE" in
             readonly)
@@ -536,15 +542,17 @@ jobs:
           if [ "$TOOL_MODE" = "readonly" ] && { [[ "$STAGE_OVERRIDE" =~ ^ai:(discovery|review)$ ]] || [ -n "$QUALIFICATION_FIXTURE" ]; }; then
             # The authoritative synthetic issue body is already embedded.
             TOOLS=""; ALLOWED_TOOLS=""
-            PROMPT="$PROMPT
-            Return a concise report from the embedded issue only. Do not request tools."
             if [ "$STAGE_OVERRIDE" = "ai:review" ] || [ -n "$QUALIFICATION_FIXTURE" ]; then
               # Measured 512 output-token exhaustion; remain below the observed 1000-token allowance.
               OUTPUT_TOKEN_CAP="$STRATEGY_REVIEW_OUTPUT_CAP"
-              if [ -n "$QUALIFICATION_FIXTURE" ]; then
-                PROMPT="$PROMPT
-                Qualification: respond only with the required QUALIFICATION_JSON line from the embedded task; no extra explanation or tools."
-              else
+            fi
+            if [ -n "$QUALIFICATION_FIXTURE" ]; then
+              PROMPT="$PROMPT
+              Qualification override (supersedes all earlier formatting, verdict, and reporting instructions): output ONLY a single line starting with QUALIFICATION_JSON: followed by a valid JSON object containing only the exact requested keys and JSON types from the embedded task. Output no prose, no explanation, no Verdict line, no markdown fences, no extra keys, and no tool calls."
+            else
+              PROMPT="$PROMPT
+              Return a concise report from the embedded issue only. Do not request tools."
+              if [ "$STAGE_OVERRIDE" = "ai:review" ]; then
                 PROMPT="$PROMPT
                 Format the review as a verdict line, at least three concise concrete defects, and one role/model/no-write evidence line. At most 120 words. No preamble or redundant discussion."
               fi
@@ -639,15 +647,16 @@ jobs:
           set -euo pipefail
           STARTED_AT=$(cat /tmp/agent-logs/started-at)
           STARTED_EPOCH=$(date -d "$STARTED_AT" +%s)
+          MIN_COMMENT_EPOCH=$((STARTED_EPOCH - 10))
           RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           MARKER="[$AGENT_NAME — $AGENT_ROLE]"
           RECEIPT="Run: $RUN_URL (attempt $GITHUB_RUN_ATTEMPT)"
           COMMENT_ID=""
           has_report() {
             if [ -n "$COMMENT_ID" ]; then
-              gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" 2>/dev/null | jq -e --arg marker "$MARKER" --arg receipt "$RECEIPT" --argjson started "$STARTED_EPOCH" 'def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601; .user.login == "github-actions[bot]" and (.body | startswith($marker) and contains($receipt)) and ((.created_at | epoch) >= $started)' >/dev/null && return 0
+              gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" 2>/dev/null | jq -e --arg marker "$MARKER" --arg receipt "$RECEIPT" --argjson started "$MIN_COMMENT_EPOCH" 'def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601; .user.login == "github-actions[bot]" and (.body | startswith($marker) and contains($receipt)) and ((.created_at | epoch) >= $started)' >/dev/null && return 0
             fi
-            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' | jq -e --arg marker "$MARKER" --arg receipt "$RECEIPT" --argjson started "$STARTED_EPOCH" 'def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601; any(.[]; .user.login == "github-actions[bot]" and (.body | startswith($marker) and contains($receipt)) and ((.created_at | epoch) >= $started))' >/dev/null
+            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' | jq -e --arg marker "$MARKER" --arg receipt "$RECEIPT" --argjson started "$MIN_COMMENT_EPOCH" 'def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601; any(.[]; .user.login == "github-actions[bot]" and (.body | startswith($marker) and contains($receipt)) and ((.created_at | epoch) >= $started))' >/dev/null
           }
           if ! has_report; then
             REPORT=$(node .ai-org-handbook/scripts/extract-readonly-report.mjs /tmp/agent-logs/agent.jsonl) || { echo "::error::Read-only report extraction failed."; exit 1; }
@@ -661,7 +670,17 @@ jobs:
             if has_report; then verified=true; break; fi
             sleep 2
           done
-          [ "$verified" = true ] || { echo "::error::Workflow could not verify its read-only report comment."; exit 1; }
+          if [ "$verified" != true ]; then
+            echo "Read-only report verification diagnostics: issue=#$NUMBER started_at=$STARTED_AT started_epoch=$STARTED_EPOCH min_epoch=$MIN_COMMENT_EPOCH comment_id=${COMMENT_ID:-none} marker='$MARKER' receipt='$RECEIPT'"
+            if [ -n "$COMMENT_ID" ]; then
+              COMMENT_META=$(gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" 2>/dev/null | jq -c --arg marker "$MARKER" --arg receipt "$RECEIPT" '{id, user: .user.login, created_at, has_marker: ((.body // "") | startswith($marker)), has_receipt: ((.body // "") | contains($receipt))}' 2>/dev/null || echo '{"error":"comment_lookup_failed"}')
+              echo "Direct comment lookup: $COMMENT_META"
+            fi
+            LIST_META=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" 2>/dev/null | jq -s 'add // []' | jq -c --arg marker "$MARKER" --arg receipt "$RECEIPT" '{total: length, receipt_matches: [.[] | select((.body // "") | contains($receipt)) | {id, user: .user.login, created_at, has_marker: ((.body // "") | startswith($marker))}]}' 2>/dev/null || echo '{"error":"comments_list_failed"}')
+            echo "Paginated comments summary: $LIST_META"
+            echo "::error::Workflow could not verify its read-only report comment."
+            exit 1
+          fi
           if [ "${{ inputs.stage_override }}" = "ai:review" ]; then
             REVIEW=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' | jq -er --arg marker "$MARKER" --arg receipt "$RECEIPT" '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker) and contains($receipt)))][-1].body')
             # Synthetic fixture: a correct rejection must address the actual registration rule.
