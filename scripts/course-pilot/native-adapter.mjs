@@ -66,9 +66,9 @@ export function createNativeKiloTransport({fetchImpl=fetch,now=()=>new Date().to
 }
 export const nativeKiloTransport=createNativeKiloTransport();
 
-export async function runDirectSession({model,prompt,policy,transport,execute,allowWrite=false,maxRounds=5,completionLimit=1800,tokenBudget=18000,requireRead=true,initialReadHashes={},onEvent=()=>{}}){
+export async function runDirectSession({model,prompt,policy,transport,execute,allowWrite=false,maxRounds=5,completionLimit=1800,tokenBudget=18000,requireRead=true,initialReadHashes={},maxToolCallsPerRound=4,onEvent=()=>{}}){
  if(!DIRECT_MODELS.includes(model)||typeof prompt!=='string'||Buffer.byteLength(prompt)>32*1024||!obj(policy)||!Array.isArray(policy.read)||!Array.isArray(policy.write)||!policy.read.length||typeof execute!=='function'||typeof transport!=='function'||typeof onEvent!=='function')throw Error('Invalid trusted session configuration');
- if(!Number.isInteger(maxRounds)||maxRounds<2||maxRounds>8||!Number.isInteger(completionLimit)||completionLimit<200||completionLimit>5000||!Number.isInteger(tokenBudget)||tokenBudget<completionLimit||tokenBudget>30000)throw Error('Invalid trusted limits');
+ if(!Number.isInteger(maxRounds)||maxRounds<2||maxRounds>8||!Number.isInteger(completionLimit)||completionLimit<200||completionLimit>5000||!Number.isInteger(tokenBudget)||tokenBudget<completionLimit||tokenBudget>30000||!Number.isInteger(maxToolCallsPerRound)||maxToolCallsPerRound<1||maxToolCallsPerRound>4)throw Error('Invalid trusted limits');
  const writes=allowWrite===true?policy.write:[], effective={root:policy.root,read:[...policy.read],write:[...writes]};
  if(!obj(initialReadHashes)||Object.entries(initialReadHashes).some(([path,hash])=>!writes.includes(path)||typeof hash!=='string'||!(/^[a-f0-9]{64}$/).test(hash)))throw Error('Invalid controller-preloaded read receipts');
  const preloaded=new Map(Object.entries(initialReadHashes));
@@ -76,7 +76,7 @@ export async function runDirectSession({model,prompt,policy,transport,execute,al
  if(writes.length){
   const replaceable=writes.filter(x=>effective.read.includes(x)||preloaded.has(x));
   if(replaceable.length)defs.push(definition('Replace',replaceable));
-  const creatable=writes.filter(x=>!effective.read.includes(x)&&!preloaded.has(x));
+  const creatable=writes.filter(x=>!preloaded.has(x));
   if(creatable.length)defs.push(definition('Create',creatable));
  }
  const byName=new Map(defs.map(x=>[x.function.name,x.function.parameters])),seen=new Set(),events=[],toolEvents=[],reads=new Map(preloaded);
@@ -110,7 +110,7 @@ export async function runDirectSession({model,prompt,policy,transport,execute,al
    emit(onEvent,{type:'session_completed',model,rounds:events.length,totalTokens:total,readCount:result.readCount,writeCount:result.writeCount});return result;
   }
   const calls=Array.isArray(m.tool_calls)?m.tool_calls:[];
-  if(c.finish_reason!=='tool_calls'||!Array.isArray(m.tool_calls)||calls.length<1||calls.length>4||round===maxRounds-1)throw sessionFault('TOOL_ROUND_INVALID','Invalid or incomplete tool round',{round,model,finishReason:c.finish_reason,toolCallsArray:Array.isArray(m.tool_calls),toolCallsFieldType:Array.isArray(m.tool_calls)?'array':typeof m.tool_calls,toolCallCount:calls.length,toolCallCountValid:calls.length>=1&&calls.length<=4,roundLimitReached:round===maxRounds-1,contentPresent:typeof m.content==='string'&&m.content.length>0,contentBytes:typeof m.content==='string'?Buffer.byteLength(m.content):0});
+  if(c.finish_reason!=='tool_calls'||!Array.isArray(m.tool_calls)||calls.length<1||calls.length>maxToolCallsPerRound||round===maxRounds-1)throw sessionFault('TOOL_ROUND_INVALID','Invalid or incomplete tool round',{round,model,finishReason:c.finish_reason,toolCallsArray:Array.isArray(m.tool_calls),toolCallsFieldType:Array.isArray(m.tool_calls)?'array':typeof m.tool_calls,toolCallCount:calls.length,toolCallCountValid:calls.length>=1&&calls.length<=maxToolCallsPerRound,maxToolCallsPerRound,roundLimitReached:round===maxRounds-1,contentPresent:typeof m.content==='string'&&m.content.length>0,contentBytes:typeof m.content==='string'?Buffer.byteLength(m.content):0});
   messages.push({role:'assistant',content:m.content||null,tool_calls:m.tool_calls});
   for(const call of m.tool_calls){
    const rawName=call?.function?.name,p=byName.get(rawName),rawArgs=call?.function?.arguments;
