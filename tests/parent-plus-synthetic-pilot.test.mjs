@@ -136,3 +136,27 @@ test('discovery uses four single-document preloaded sessions and validates exact
  assert.ok(runner.includes("artifact('MAYA_DISCOVERY_'+spec.slug.toUpperCase()+'.md',output)"));
  assert.ok(runner.includes("artifact('MAYA_DISCOVERY_'+spec.slug.toUpperCase()+'_UPDATED.txt',updated)"));
 });
+
+test('isolated worker preserves controller-preloaded read receipts for Replace without granting Read',async()=>{
+ const {workerPolicy}=await import('../scripts/isolated-worker.mjs');
+ const {executeBoundedTool}=await import('../scripts/course-pilot/bounded-tool.mjs');
+ const {mkdtempSync,writeFileSync,readFileSync,rmSync,realpathSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {createHash}=await import('node:crypto');
+ const workspace=realpathSync(mkdtempSync(join(tmpdir(),'preloaded-read-policy-')));
+ const sha=value=>createHash('sha256').update(value).digest('hex');
+ try{
+  const path='answer.txt',before='before\\n';
+  writeFileSync(join(workspace,path),before,{mode:0o600});
+  const mapped=workerPolicy({read:[],write:[path],preloadedRead:[path]});
+  assert.deepEqual(mapped,{root:'/task',read:[],write:[path],preloadedRead:[path]});
+  const policy={...mapped,root:workspace};
+  assert.throws(()=>executeBoundedTool(policy,{tool:'Read',path}),/allowlist/);
+  const result=executeBoundedTool(policy,{tool:'Replace',path,sha256:sha(before),old:'before',replacement:'after'});
+  assert.equal(result.afterSha256,sha('after\\n'));
+  assert.equal(readFileSync(join(workspace,path),'utf8'),'after\\n');
+  const isolated=readFileSync(new URL('../scripts/isolated-worker.mjs',import.meta.url),'utf8');
+  assert.match(isolated,/policy:workerPolicy\\(policy\\)/);
+ }finally{rmSync(workspace,{recursive:true,force:true});}
+});
