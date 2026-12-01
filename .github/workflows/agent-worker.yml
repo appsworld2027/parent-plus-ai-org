@@ -642,18 +642,28 @@ jobs:
           RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           MARKER="[$AGENT_NAME — $AGENT_ROLE]"
           RECEIPT="Run: $RUN_URL (attempt $GITHUB_RUN_ATTEMPT)"
+          COMMENT_ID=""
           has_report() {
-            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -e --arg marker "$MARKER" --arg receipt "$RECEIPT" --argjson started "$STARTED_EPOCH" 'def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601; any(.[]; .user.login == "github-actions[bot]" and (.body | startswith($marker) and contains($receipt)) and ((.created_at | epoch) >= $started))' >/dev/null
+            if [ -n "$COMMENT_ID" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" 2>/dev/null | jq -e --arg marker "$MARKER" --arg receipt "$RECEIPT" --argjson started "$STARTED_EPOCH" 'def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601; .user.login == "github-actions[bot]" and (.body | startswith($marker) and contains($receipt)) and ((.created_at | epoch) >= $started)' >/dev/null && return 0
+            fi
+            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' | jq -e --arg marker "$MARKER" --arg receipt "$RECEIPT" --argjson started "$STARTED_EPOCH" 'def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601; any(.[]; .user.login == "github-actions[bot]" and (.body | startswith($marker) and contains($receipt)) and ((.created_at | epoch) >= $started))' >/dev/null
           }
           if ! has_report; then
             REPORT=$(node .ai-org-handbook/scripts/extract-readonly-report.mjs /tmp/agent-logs/agent.jsonl) || { echo "::error::Read-only report extraction failed."; exit 1; }
             [ -n "$REPORT" ] || { echo "::error::No final assistant report was available to publish."; exit 1; }
             REPORT=$(printf '%s\n\n%s\n\n%s' "$MARKER" "$REPORT" "$RECEIPT")
-            gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "$REPORT"
+            COMMENT_URL=$(gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "$REPORT")
+            COMMENT_ID=$(printf '%s' "$COMMENT_URL" | sed -nE 's/.*#issuecomment-([0-9]+).*/\1/p')
           fi
-          has_report || { echo "::error::Workflow could not verify its read-only report comment."; exit 1; }
+          verified=false
+          for attempt in 1 2 3 4 5; do
+            if has_report; then verified=true; break; fi
+            sleep 2
+          done
+          [ "$verified" = true ] || { echo "::error::Workflow could not verify its read-only report comment."; exit 1; }
           if [ "${{ inputs.stage_override }}" = "ai:review" ]; then
-            REVIEW=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -er --arg marker "$MARKER" --arg receipt "$RECEIPT" '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker) and contains($receipt)))][-1].body')
+            REVIEW=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' | jq -er --arg marker "$MARKER" --arg receipt "$RECEIPT" '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker) and contains($receipt)))][-1].body')
             # Synthetic fixture: a correct rejection must address the actual registration rule.
             printf '%s' "$REVIEW" | grep -Eiq '^[[:space:]]*(#{1,6}[[:space:]]+)?[[:space:]*-]*Verdict:[[:space:]*]*REJECT([[:space:]*.!]|$)' || { echo "::error::Synthetic reviewer did not reject the flawed rule."; exit 1; }
             if printf '%s' "$REVIEW" | grep -Eiq '^[[:space:]]*(#{1,6}[[:space:]]+)?[[:space:]*-]*Verdict:[[:space:]*]*APPROVE([[:space:]*.!]|$)'; then echo "::error::Synthetic reviewer produced contradictory verdicts."; exit 1; fi
