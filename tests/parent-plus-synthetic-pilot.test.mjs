@@ -31,6 +31,13 @@ test('pilot policy and workflow are synthetic-only, owner-triggered and write-is
  assert.equal(policy.product.baseShaDefault,'836e32660ba33c8431d5227cc39436a12dc67005');
  assert.equal(policy.product.diagnosticBaselineSha,'836e32660ba33c8431d5227cc39436a12dc67005');
  assert.equal(policy.product.pilotRef,'pilot/parent-inbox-unread-20261201');
+ assert.match(workflow,/PILOT_REF="pilot\/parent-inbox-unread-20261201"/);
+ assert.match(workflow,/git clone --no-tags --branch "\$PILOT_REF"/);
+ assert.match(workflow,/refs\/heads\/MM\/development:refs\/remotes\/origin\/MM\/development/);
+ assert.match(workflow,/merge-base --is-ancestor/);
+ assert.match(workflow,/full mode requires current pilot branch tip/);
+ assert.doesNotMatch(workflow,/git merge\b|git push\b/);
+ assert.ok(runner.includes('sourceRef:CONFIG.product.pilotRef'));
  assert.match(workflow,new RegExp('default: '+policy.product.baseShaDefault));
  assert.equal(policy.provider.routeMode,'multi-provider-router-single-qualified-provider');
  assert.match(workflow,/uses:\s+actions\/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02/);
@@ -88,9 +95,13 @@ test('focused discovery diagnostic reuses exact-source baseline and does not pro
  assert.ok(runner.includes('contextBytes,maxContextBytes:12000'));
 });
 
-test("discovery diagnostic qualifies only its required builder and classifies provider capacity pauses",()=>{
- assert.ok(runner.includes("builderOnly:diagnosticMode"));
+test("discovery diagnostic qualifies builder and structured-CSV reviewer with real tool-write receipts",()=>{
+ assert.ok(runner.includes("await qualifyProvider(sourceSha,{builderOnly:false});await qualifyAdapter({builderOnly:false})"));
  assert.ok(runner.includes("scope:builderOnly?'builder-only':'builder-and-reviewer'"));
+ assert.ok(runner.includes("toolQualifiedModels.add(builderFull)"));
+ assert.ok(runner.includes("toolQualifiedModels.add(reviewerFull)"));
+ assert.ok(runner.includes("stage:'adapter-reviewer-tool-write-probe'"));
+ assert.ok(runner.includes("useReviewer:spec.slug==='scenarios'"));
  assert.ok(runner.includes("PROVIDER_RATE_LIMITED"));
  assert.ok(runner.includes("retryAfterSeconds"));
  assert.ok(runner.includes("reviewer?{model:reviewerFull"));
