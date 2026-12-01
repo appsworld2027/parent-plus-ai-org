@@ -34,7 +34,7 @@ export function isolatedBoundedExecutor({node,helper}){
   throw Error('Unexpected isolated tool status');
  };
 }
-export function createNativeKiloTransport({fetchImpl=fetch,now=()=>new Date().toISOString()}={}){
+export function createNativeKiloTransport({fetchImpl=fetch,now=()=>new Date().toISOString(),qualifiedModels=[]}={}){
  const base='https://ai-gateway.kilo.ai/api/v1';
  return async function nativeKiloTransport(body){
   if(!KILO_DIRECT_MODELS.includes(body.model)||!body.model.endsWith(':free'))throw Error('Model is not in the exact Kilo free-model allowlist');
@@ -45,8 +45,10 @@ export function createNativeKiloTransport({fetchImpl=fetch,now=()=>new Date().to
   const catalogRaw=await catalogResponse.text();
   if(Buffer.byteLength(catalogRaw,'utf8')>2*1024*1024)throw Error('Kilo catalogue exceeds the bounded response size');
   let catalog;try{catalog=JSON.parse(catalogRaw)}catch{throw Error('Kilo catalogue returned invalid JSON')}
-  const admitted=selectCatalogModels('kilo',catalog).find(entry=>entry.id===body.model&&entry.toolsListed===true);
-  if(!admitted||Number(admitted.pricing.prompt)!==0||Number(admitted.pricing.completion)!==0)throw Error('Exact Kilo model is not currently listed as zero-price and tool-capable');
+  if(!Array.isArray(qualifiedModels)||qualifiedModels.some(id=>!KILO_DIRECT_MODELS.includes(id)))throw Error('Invalid prior Kilo tool qualification receipt');
+  const admitted=selectCatalogModels('kilo',catalog).find(entry=>entry.id===body.model);
+  const toolCapability=admitted?.toolsListed===true||(admitted?.toolsListed==null&&qualifiedModels.includes(body.model));
+  if(!admitted||!toolCapability||Number(admitted.pricing.prompt)!==0||Number(admitted.pricing.completion)!==0)throw Error('Exact Kilo model is not listed as zero-price and tool-capable or prior native tool qualification is missing');
   const outbound={...body,max_tokens:body.max_completion_tokens};delete outbound.max_completion_tokens;
   const response=await fetchImpl(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(outbound),redirect:'error',signal:AbortSignal.timeout(90000)});
   if(!response.ok)throw Error('Kilo inference HTTP '+response.status+'; no retry or fallback');

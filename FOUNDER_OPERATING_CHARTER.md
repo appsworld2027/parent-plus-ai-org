@@ -34,3 +34,8 @@ At onboarding, meaningful milestones, repeated failures, environment or model ch
 ## Mandatory Git branch integration — founder directive, 30 November 2026
 
 [BRANCH_MANAGEMENT.md](BRANCH_MANAGEMENT.md) is a binding organization-wide governance standard for every repository, task, tool and contributor. A task is not complete until all task branches are reconciled, their intended changes integrated into their designated parent and post-merge verification recorded. No release gate, protected branch requirement, or explicit founder branch-deletion approval is waived.
+
+
+## Founder-approved Parent Plus synthetic pilot exception — 1 December 2026
+
+The founder has explicitly authorized one manual, owner-only E2E pilot of the parent-side unread inbox in the public appsworld2027/Parent-plus- repository at one exact MM/development SHA. This is the only exception to the general repository boundary. The run uses public source and synthetic fixtures only. No production/customer/child data, production credentials, hosted database, migrations, deployment or release. The model worker cannot write to the product repository or GitHub. The ChatGPT GitHub controller alone may inspect and apply the reviewed patch through a separate feature branch and PR. Unattended agents still require the normal provider eligibility receipt. The manual pilot must produce a per-run Kilo zero-price catalogue, native tool-call and isolated adapter receipt; no auth, retries or paid fallback.

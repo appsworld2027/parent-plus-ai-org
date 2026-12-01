@@ -38,6 +38,16 @@ on:
       - 'scripts/course-pilot/bounded-tool.mjs'
       - 'scripts/course-pilot/native-adapter.mjs'
       - 'governance/ISOLATED_WORKER_PROTOCOL.md'
+      - 'AGENTS.md'
+      - 'FOUNDER_OPERATING_CHARTER.md'
+      - 'package.json'
+      - 'governance/AUTONOMY_POLICY.json'
+      - 'governance/decisions/LOG.md'
+      - 'governance/PARENT_PLUS_SYNTHETIC_PILOT.json'
+      - '.github/workflows/parent-plus-synthetic-pilot.yml'
+      - 'scripts/parent-plus-synthetic-pilot.mjs'
+      - 'tests/parent-plus-synthetic-pilot.test.mjs'
+      - 'tests/kilo-native-adapter.test.mjs'
   workflow_dispatch:
     inputs:
       live_recovery:

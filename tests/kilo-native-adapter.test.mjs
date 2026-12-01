@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createNativeKiloTransport,KILO_DIRECT_MODELS,runDirectSession} from '../scripts/course-pilot/native-adapter.mjs';
+import {createNativeKiloTransport,KILO_DIRECT_MODELS,GROQ_DIRECT_MODELS,runDirectSession} from '../scripts/course-pilot/native-adapter.mjs';
 
 const model='nvidia/nemotron-3.5-super-vl:free';
 const sha=value=>createHash('sha256').update(value).digest('hex');
@@ -87,4 +87,19 @@ test('Kilo model executes real bounded Read and Replace tool loop in the native 
 test('Kilo rejects model aliases and Groq transport model allowlist remains separate',async()=>{
  const transport=createNativeKiloTransport({fetchImpl:async()=>response(catalog())});
  await assert.rejects(()=>transport({...body,model:'kilo-auto/free'}),/allowlist/);
+});
+
+
+test('Kilo permits omitted tool metadata only after exact model passed native tool qualification',async()=>{
+ const noToolMetadata={data:[{id:model,pricing:{prompt:'0',completion:'0'}}]};
+ const unqualified=createNativeKiloTransport({fetchImpl:async(url)=>url.endsWith('/models')?response(noToolMetadata):response({model,choices:[{message:{content:'ok'},finish_reason:'stop'}],usage:{total_tokens:2}})});
+ await assert.rejects(()=>unqualified(body),/prior native tool qualification/);
+ const qualified=createNativeKiloTransport({qualifiedModels:[model],fetchImpl:async(url)=>url.endsWith('/models')?response(noToolMetadata):response({model,choices:[{message:{content:'ok'},finish_reason:'stop'}],usage:{total_tokens:2}})});
+ const result=await qualified(body);
+ assert.equal(result.body.model,model);
+});
+
+test('Kilo and Groq model allowlists remain separate',()=>{
+ assert.ok(KILO_DIRECT_MODELS.includes('baidu/ernie-5.5-flash-preview:free'));
+ assert.ok(!GROQ_DIRECT_MODELS.includes(model));
 });

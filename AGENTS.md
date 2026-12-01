@@ -200,3 +200,8 @@ log `paused: usage limit` to `orchestration/task-events.jsonl` and resume next w
 ## 9. Legacy (v1)
 Older files (`AUTONOMY.md`, `AUTOMATION.md`, `CODEX_RESPONSE_STANDARD.md`, `.ai/cezar/`, `scripts/create-*.mjs`,
 template-based workflows) are kept for reference. Where they conflict with this file, this file wins.
+
+
+## Founder-approved Parent Plus synthetic pilot exception — 1 December 2026
+
+The founder has explicitly authorized one manual, owner-only synthetic E2E pilot for the parent-side unread inbox in the public appsworld2027/Parent-plus- repository, at one exact MM/development SHA. This narrow exception supersedes the general Parent Plus access restriction only for that feature and run. Use public source and synthetic fixtures only. No production systems, customer/child data, production credentials, hosted database, migrations, deployment or release. The AI Org model worker has no GitHub token, product-repository write authority, shell or network; it emits a patch artifact only. The ChatGPT GitHub controller alone may apply the reviewed artifact through a separate feature branch and PR. General Parent Plus execution and all background/public callers remain disabled. The manual pilot uses the existing multi-provider free router, Kilo :free model catalogue, native tool-call smoke and isolated adapter receipt; no paid fallback or retries.
