@@ -72,6 +72,11 @@ test('focused discovery diagnostic reuses exact-source baseline and does not pro
  assert.ok(runner.includes('PILOT_DISCOVERY_DIAGNOSTIC.json'));
  assert.ok(runner.includes('patchProduced:false'));
  assert.ok(runner.includes('runDiscovery()'));
+ assert.ok(runner.includes('initialReadHashes'));
+ assert.ok(runner.includes('.ai-pilot-parent-message-discovery-context.md'));
+ assert.ok(runner.includes('preloadedReadCount'));
+ assert.ok(runner.includes('maxRounds:6,completionLimit:1400,tokenBudget:18000'));
+ assert.ok(runner.includes('finally{rmSync(contextFile,{force:true});}'));
 });
 
 test("discovery diagnostic qualifies only its required builder and classifies provider capacity pauses",()=>{
