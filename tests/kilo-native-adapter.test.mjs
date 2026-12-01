@@ -67,7 +67,7 @@ test('Kilo model executes real bounded Read and Replace tool loop in the native 
   {model,choices:[{message:{content:'PILOT_TOOL_OK'},finish_reason:'stop'}],usage:{total_tokens:10}}
  ];
  let index=0;
- const calls=[];
+ const calls=[],events=[];
  const result=await runDirectSession({
   model,prompt:'Read probe.txt. Replace before with after using the exact prior read hash. Finish with PILOT_TOOL_OK.',
   policy:{root:'/task',read:['probe.txt'],write:['probe.txt']},
@@ -82,6 +82,7 @@ test('Kilo model executes real bounded Read and Replace tool loop in the native 
    assert.equal(request.temperature,0);
    return {body:replies[index++],rate:{provider:'kilo',pricing:{prompt:'0',completion:'0'}}};
   },
+  onEvent:event=>events.push(event),
   allowWrite:true,maxRounds:4,completionLimit:500,tokenBudget:1000
  });
  assert.deepEqual(calls,['Read','Replace']);
@@ -89,6 +90,24 @@ test('Kilo model executes real bounded Read and Replace tool loop in the native 
  assert.equal(result.readCount,1);
  assert.equal(result.writeCount,1);
  assert.equal(result.totalTokens,55);
+ assert.ok(events.some(event=>event.type==='tool_completed'&&event.tool==='Read'&&event.path==='probe.txt'&&event.ok));
+ assert.ok(events.some(event=>event.type==='tool_completed'&&event.tool==='Replace'&&event.path==='probe.txt'&&event.ok));
+ assert.ok(events.some(event=>event.type==='session_completed'&&event.totalTokens===55));
+ assert.doesNotMatch(JSON.stringify(events),/PILOT_TOOL_OK|before|after/);
+});
+
+test('runDirectSession emits sanitized usage evidence before rejecting an observed token-budget overrun',async()=>{
+ const events=[];
+ await assert.rejects(()=>runDirectSession({
+  model,prompt:'PRIVATE_PROMPT_MUST_NOT_BE_LOGGED',policy:{root:'/task',read:['probe.txt'],write:[]},
+  execute:async()=>({ok:true,result:{path:'probe.txt',content:'PRIVATE_FILE_CONTENT',sha256:sha('PRIVATE_FILE_CONTENT')}}),
+  transport:async()=>({body:{model,choices:[{message:{content:'PRIVATE_MODEL_OUTPUT'},finish_reason:'stop'}],usage:{prompt_tokens:2600,completion_tokens:20,total_tokens:2620}}}),
+  onEvent:event=>events.push(event),maxRounds:2,completionLimit:200,tokenBudget:2500
+ }),error=>{assert.equal(error.code,'OBSERVED_TOKEN_BUDGET_EXCEEDED');assert.equal(error.details.requestTokens,2620);assert.equal(error.details.sessionTokens,2620);assert.equal(error.details.tokenBudget,2500);return true;});
+ const completed=events.find(event=>event.type==='model_request_completed');
+ assert.equal(completed.promptTokens,2600);assert.equal(completed.completionTokens,20);assert.equal(completed.sessionTokens,2620);
+ assert.ok(events.some(event=>event.type==='token_budget_exceeded'&&event.sessionTokens===2620));
+ assert.doesNotMatch(JSON.stringify(events),/PRIVATE_PROMPT_MUST_NOT_BE_LOGGED|PRIVATE_FILE_CONTENT|PRIVATE_MODEL_OUTPUT/);
 });
 
 test('Kilo rejects model aliases and Groq transport model allowlist remains separate',async()=>{
