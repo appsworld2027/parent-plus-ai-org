@@ -280,6 +280,7 @@ async function runDiscovery(){
    const updated=readFileSync(join(WORKSPACE,spec.path),'utf8'),afterSha=sha(updated);
    if(afterSha===spec.snapshot.sha256)fail('Maya did not change the approved '+spec.slug+' document');
    event('discovery_document_completed',{document:spec.slug,path:spec.path,beforeSha256:spec.snapshot.sha256,afterSha256:afterSha});
+   artifact('MAYA_DISCOVERY_'+spec.slug.toUpperCase()+'.md',output);
    outputs.push('## '+spec.slug+'\n'+output);
   }finally{rmSync(contextFile,{force:true});}
  }
