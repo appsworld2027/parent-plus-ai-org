@@ -24,7 +24,7 @@ const TEST_WRITE=['tests/component/ParentMessageInbox.test.tsx'];
 const CODE_WRITE=['src/parent/ParentApp.tsx','src/messages/ParentMessageInbox.tsx'];
 const agentRuns=[],stageReceipts=[];
 let eligibleModels=[],builderFull='',reviewerFull='',kiloTransport=null,providerSmoke=null,adapterReceipt=null;
-let modelRequests=0,repairUsed=false,activeContext=null;
+let modelRequests=0,nativeSmokeRequests=0,repairUsed=false,activeContext=null;
 
 const fail=message=>{throw new Error(message)};
 const sha=value=>createHash('sha256').update(value).digest('hex');
@@ -33,7 +33,7 @@ function jsonArtifact(name,value){artifact(name,JSON.stringify(value,null,2)+'\n
 function event(type,details={}){const row={timestamp:new Date().toISOString(),type,...details},line=JSON.stringify(row);writeFileSync(JOURNAL,line+'\n',{flag:'a',mode:0o600});console.log('PILOT_EVENT '+line);}
 function safeFailure(error){
  const source=error?.details&&typeof error.details==='object'?error.details:{},details={};
- for(const key of ['round','requestNumber','completionLimit','tokenBudget','requestTokens','sessionTokens','promptTokens','completionTokens','durationMs','httpStatus'])if(Number.isSafeInteger(source[key]))details[key]=source[key];
+ for(const key of ['round','sessionRequestNumber','globalRequestNumber','completionLimit','tokenBudget','requestTokens','sessionTokens','promptTokens','completionTokens','durationMs','httpStatus'])if(Number.isSafeInteger(source[key]))details[key]=source[key];
  if(typeof source.model==='string')details.model=source.model;
  if(typeof source.finishReason==='string')details.finishReason=source.finishReason;
  return{code:typeof error?.code==='string'?error.code:'UNCLASSIFIED',message:String(error?.message||'Unknown pilot failure').slice(0,240),...(Object.keys(details).length?{details}:{})};
@@ -73,10 +73,10 @@ function routeFor(stage){
 function workerFor(workspace=WORKSPACE){return boundedWorker({image:IMAGE,workspace,helper:HELPER});}
 async function transport(body){
  modelRequests++;if(modelRequests>CONFIG.execution.maxModelRequests)fail('Model request budget exhausted; no retry or fallback');
- const context=activeContext||{},requestNumber=modelRequests,started=Date.now();
- const heartbeat=setInterval(()=>event('model_request_heartbeat',{...context,model:body.model,requestNumber,elapsedMs:Date.now()-started}),30000);
+ const context=activeContext||{},globalRequestNumber=modelRequests,started=Date.now();
+ const heartbeat=setInterval(()=>event('model_request_heartbeat',{...context,model:body.model,globalRequestNumber,elapsedMs:Date.now()-started}),30000);
  try{return await kiloTransport(body);}
- catch(error){event('model_request_transport_failed',{...context,model:body.model,requestNumber,elapsedMs:Date.now()-started,httpStatus:Number.isInteger(error?.status)?error.status:null});throw error;}
+ catch(error){event('model_request_transport_failed',{...context,model:body.model,globalRequestNumber,elapsedMs:Date.now()-started,httpStatus:Number.isInteger(error?.status)?error.status:null});throw error;}
  finally{clearInterval(heartbeat);}
 }
 async function session({role,stage,task,read=CONFIG.readPaths,write=[],maxRounds=5,completionLimit=1400,tokenBudget=10000}){
@@ -107,7 +107,7 @@ async function adapterProbe({role,stage,model,prompt,policy,execute,allowWrite,m
 async function qualifyProvider(sourceSha){
  event('provider_qualification_started',{provider:'kilo',models:['nvidia/nemotron-3.5-super-vl:free','baidu/ernie-5.5-flash-preview:free']});
  providerSmoke=await runProviderSmoke({provider:'kilo',sourceSha,runURL:process.env.GITHUB_SERVER_URL+'/'+process.env.GITHUB_REPOSITORY+'/actions/runs/'+process.env.GITHUB_RUN_ID});
- jsonArtifact('PILOT_PROVIDER_NATIVE_SMOKE.json',providerSmoke);
+ jsonArtifact('PILOT_PROVIDER_NATIVE_SMOKE.json',providerSmoke);nativeSmokeRequests=providerSmoke.results.length;
  event('provider_qualification_completed',{provider:'kilo',allPassed:providerSmoke.allPassed,models:providerSmoke.results.map(x=>({requestedModel:x.requestedModel,observedModel:x.observedModel,passed:x.nativeSmokePassed,zeroPriceVerified:x.zeroPriceVerified,totalTokens:x.usage?.total_tokens??null}))});
  if(!providerSmoke.allPassed||providerSmoke.results.length<2)fail('Kilo native tool-call smoke did not pass for both model families');
  eligibleModels=providerSmoke.results.filter(x=>x.nativeSmokePassed&&x.zeroPriceVerified).map(x=>'kilo/'+x.requestedModel);
@@ -257,13 +257,13 @@ async function main(){
  artifact('parent-plus-pilot.patch',patch);
  const manifest={};for(const path of staged){const src=join(WORKSPACE,path),dst=join(ARTIFACTS,'product-files',path);mkdirSync(dirname(dst),{recursive:true});copyFileSync(src,dst);const bytes=readFileSync(src);manifest[path]={sha256:sha(bytes),bytes:bytes.length};}
  jsonArtifact('PRODUCT_FILE_MANIFEST.json',{baseSha:sourceSha,patchSha256:sha(patch),files:manifest});
- const evidence={schema:'parent-plus-synthetic-e2e-evidence/v1',status:'READY_FOR_CONTROLLER_APPLY',source:{repository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,baseSha:sourceSha},feature:CONFIG.product.feature,provider:{smoke:providerSmoke,adapter:adapterReceipt,builder:builderFull,reviewer:reviewerFull,modelRequests,catalogCheckedBeforeEveryRequest:true,paidFallback:false},agents:agentRuns,superpowersStagePreparation:stageReceipts,baseline:baseline.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),postBuild:post.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),docs:docs.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),repairUsed,independentReview:{quinn:/QA_RESULT:\s*PASS\b/.test(reviewResult.qa),rex:/VERDICT:\s*APPROVE\b/.test(reviewResult.rex),arjun:/CPTO_DECISION:\s*READY_FOR_CONTROLLER_APPLY\b/.test(reviewResult.cpto)},changedFiles:staged,patchSha256:sha(patch),restrictions:{syntheticOnly:true,productionAccess:false,customerOrChildData:false,productionCredentials:false,hostedDatabaseAccess:false,migrations:false,workerNetwork:'none',workerCredentials:false,workerShell:false,workerGithubToken:false,productRepoWriteByWorkflow:false,paidInference:false,paidFallback:false,deployment:false,release:false}};
+ const evidence={schema:'parent-plus-synthetic-e2e-evidence/v1',status:'READY_FOR_CONTROLLER_APPLY',source:{repository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,baseSha:sourceSha},feature:CONFIG.product.feature,provider:{smoke:providerSmoke,adapter:adapterReceipt,builder:builderFull,reviewer:reviewerFull,nativeSmokeRequests,agentModelRequests:modelRequests,totalInferenceRequests:nativeSmokeRequests+modelRequests,catalogCheckedBeforeEveryRequest:true,paidFallback:false},agents:agentRuns,superpowersStagePreparation:stageReceipts,baseline:baseline.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),postBuild:post.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),docs:docs.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),repairUsed,independentReview:{quinn:/QA_RESULT:\s*PASS\b/.test(reviewResult.qa),rex:/VERDICT:\s*APPROVE\b/.test(reviewResult.rex),arjun:/CPTO_DECISION:\s*READY_FOR_CONTROLLER_APPLY\b/.test(reviewResult.cpto)},changedFiles:staged,patchSha256:sha(patch),restrictions:{syntheticOnly:true,productionAccess:false,customerOrChildData:false,productionCredentials:false,hostedDatabaseAccess:false,migrations:false,workerNetwork:'none',workerCredentials:false,workerShell:false,workerGithubToken:false,productRepoWriteByWorkflow:false,paidInference:false,paidFallback:false,deployment:false,release:false}};
  jsonArtifact('PILOT_EVIDENCE.json',evidence);
- artifact('PILOT_SUMMARY.md','# Parent Plus synthetic E2E pilot\n\nStatus: READY_FOR_CONTROLLER_APPLY\n\nFeature: Parent-side unread inbox\n\nSource: '+CONFIG.product.repository+' @ '+sourceSha+' ('+CONFIG.product.baseRef+')\n\nBuilder: '+builderFull+'\n\nIndependent reviewer: '+reviewerFull+'\n\nProvider inference calls: '+modelRequests+'; each request rechecked the Kilo catalogue.\n\nChanged files: '+staged.join(', ')+'\n\nPatch SHA-256: '+sha(patch)+'\n\nQuinn QA: PASS; Rex independent review: APPROVE; Arjun CPTO: READY_FOR_CONTROLLER_APPLY.\n\nThe workflow and worker made no Parent Plus or GitHub writes. The artifact is for the ChatGPT GitHub controller to inspect and apply through a separate feature branch and PR. No production/customer/child data, credentials, hosted database, migrations, paid inference/fallback, deployment or release was used.\n');
+ artifact('PILOT_SUMMARY.md','# Parent Plus synthetic E2E pilot\n\nStatus: READY_FOR_CONTROLLER_APPLY\n\nFeature: Parent-side unread inbox\n\nSource: '+CONFIG.product.repository+' @ '+sourceSha+' ('+CONFIG.product.baseRef+')\n\nBuilder: '+builderFull+'\n\nIndependent reviewer: '+reviewerFull+'\n\nProvider inference calls: '+(nativeSmokeRequests+modelRequests)+' ('+nativeSmokeRequests+' native qualification, '+modelRequests+' adapter/agent); each request rechecked the Kilo catalogue.\n\nChanged files: '+staged.join(', ')+'\n\nPatch SHA-256: '+sha(patch)+'\n\nQuinn QA: PASS; Rex independent review: APPROVE; Arjun CPTO: READY_FOR_CONTROLLER_APPLY.\n\nThe workflow and worker made no Parent Plus or GitHub writes. The artifact is for the ChatGPT GitHub controller to inspect and apply through a separate feature branch and PR. No production/customer/child data, credentials, hosted database, migrations, paid inference/fallback, deployment or release was used.\n');
  event('pilot_ready_for_controller_apply',{sourceSha,changedFiles:staged,patchSha256:sha(patch),modelRequests});console.log('PARENT_PLUS_PILOT_READY_FOR_CONTROLLER_APPLY');
 }
 main().catch(error=>{
  const failure=safeFailure(error),changed=(function(){try{return changedFiles()}catch{return[]}})();
- try{mkdirSync(ARTIFACTS,{recursive:true});event('pilot_failed',{failure,modelRequests,changedFiles:changed});jsonArtifact('PILOT_FAILURE.json',{status:'BLOCKED',...failure,modelRequests,changedFiles:changed});artifact('PILOT_SUMMARY.md','# Parent Plus synthetic E2E pilot\n\nStatus: BLOCKED\n\nFailure code: '+failure.code+'\n\n'+failure.message+'\n\nNo product repository write, deployment or release was performed.\n');}catch{}
+ try{mkdirSync(ARTIFACTS,{recursive:true});event('pilot_failed',{failure,nativeSmokeRequests,agentModelRequests:modelRequests,changedFiles:changed});jsonArtifact('PILOT_FAILURE.json',{status:'BLOCKED',...failure,nativeSmokeRequests,agentModelRequests:modelRequests,changedFiles:changed});artifact('PILOT_SUMMARY.md','# Parent Plus synthetic E2E pilot\n\nStatus: BLOCKED\n\nFailure code: '+failure.code+'\n\n'+failure.message+'\n\nNo product repository write, deployment or release was performed.\n');}catch{}
  console.error(error);process.exitCode=1;
 });
