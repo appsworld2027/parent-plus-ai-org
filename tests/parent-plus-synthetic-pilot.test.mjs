@@ -31,6 +31,13 @@ test('pilot policy and workflow are synthetic-only, owner-triggered and write-is
  assert.equal(policy.product.baseShaDefault,'836e32660ba33c8431d5227cc39436a12dc67005');
  assert.equal(policy.product.diagnosticBaselineSha,'836e32660ba33c8431d5227cc39436a12dc67005');
  assert.equal(policy.product.pilotRef,'pilot/parent-inbox-unread-20261201');
+ assert.match(workflow,/PILOT_REF="pilot\/parent-inbox-unread-20261201"/);
+ assert.match(workflow,/git clone --no-tags --branch "\$PILOT_REF"/);
+ assert.match(workflow,/refs\/heads\/MM\/development:refs\/remotes\/origin\/MM\/development/);
+ assert.match(workflow,/merge-base --is-ancestor/);
+ assert.match(workflow,/full mode requires current pilot branch tip/);
+ assert.doesNotMatch(workflow,/git merge\s|git push\s/);
+ assert.ok(runner.includes('sourceRef:CONFIG.product.pilotRef'));
  assert.match(workflow,new RegExp('default: '+policy.product.baseShaDefault));
  assert.equal(policy.provider.routeMode,'multi-provider-router-single-qualified-provider');
  assert.match(workflow,/uses:\s+actions\/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02/);
