@@ -1,0 +1,128 @@
+name: Multi-provider free-model smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: Exact provider to probe (synthetic data only)
+        required: true
+        default: kilo
+        type: choice
+        options:
+          - kilo
+          - nvidia
+          - openrouter
+
+permissions:
+  contents: read
+
+jobs:
+  kilo:
+    if: >-
+      inputs.provider == 'kilo' &&
+      github.repository == 'appsworld2027/parent-plus-ai-org' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Run anonymous exact :free Kilo tool-call probes
+        env:
+          PROVIDER: kilo
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          GITHUB_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          GITHUB_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/free-provider-smoke.mjs "$PROVIDER" "$RUNNER_TEMP/provider-smoke.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kilo-native-smoke
+          path: ${{ runner.temp }}/provider-smoke.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  nvidia:
+    if: >-
+      inputs.provider == 'nvidia' &&
+      github.repository == 'appsworld2027/parent-plus-ai-org' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Run synthetic NVIDIA Nemotron tool-call probe
+        env:
+          PROVIDER: nvidia
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          GITHUB_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          GITHUB_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/free-provider-smoke.mjs "$PROVIDER" "$RUNNER_TEMP/provider-smoke.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nvidia-nemotron-native-smoke
+          path: ${{ runner.temp }}/provider-smoke.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  openrouter:
+    if: >-
+      inputs.provider == 'openrouter' &&
+      github.repository == 'appsworld2027/parent-plus-ai-org' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Run exact zero-price OpenRouter tool-call probes
+        env:
+          PROVIDER: openrouter
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          GITHUB_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          GITHUB_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/free-provider-smoke.mjs "$PROVIDER" "$RUNNER_TEMP/provider-smoke.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: openrouter-native-smoke
+          path: ${{ runner.temp }}/provider-smoke.json
+          if-no-files-found: warn
+          retention-days: 14
