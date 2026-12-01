@@ -10,6 +10,8 @@ export const DIRECT_MODELS=Object.freeze([...GROQ_DIRECT_MODELS,...KILO_DIRECT_M
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
 const emit=(onEvent,value)=>{if(typeof onEvent==='function')onEvent(value);};
+const sessionFault=(code,message,details={})=>{const error=Error(message);error.code=code;error.details=details;return error;};
+function rejectTool(onEvent,code,message,details){emit(onEvent,{type:'tool_call_rejected',code,...details});throw sessionFault(code,message,details);}
 const fields={
  Read:{path:{type:'string'}},
  Replace:{path:{type:'string'},sha256:{type:'string'},old:{type:'string'},replacement:{type:'string'}},
@@ -83,7 +85,8 @@ export async function runDirectSession({model,prompt,policy,transport,execute,al
   const start=Date.now();emit(onEvent,{type:'model_request_started',model,round,sessionRequestNumber:round+1,completionLimit,tokenBudget});
   let r;try{r=await transport(body);}catch(error){emit(onEvent,{type:'model_request_failed',model,round,durationMs:Date.now()-start,httpStatus:Number.isInteger(error?.status)?error.status:null});throw error;}
   const j=r.body,c=j?.choices?.[0],m=c?.message;
-  if(j?.model!==model||!m||!Number.isSafeInteger(j.usage?.total_tokens)||j.usage.total_tokens<1)throw Error('Missing exact provider model identity or usage');
+  const usageValid=Number.isSafeInteger(j?.usage?.total_tokens)&&j.usage.total_tokens>=1;
+  if(j?.model!==model||!m||!usageValid)throw sessionFault('PROVIDER_RESPONSE_INVALID','Missing exact provider model identity or usage',{round,model,modelIdentityMatched:j?.model===model,messagePresent:!!m,usageValid});
   total+=j.usage.total_tokens;
   const usage={promptTokens:Number.isSafeInteger(j.usage.prompt_tokens)?j.usage.prompt_tokens:null,completionTokens:Number.isSafeInteger(j.usage.completion_tokens)?j.usage.completion_tokens:null,requestTokens:j.usage.total_tokens,sessionTokens:total};
   events.push({round,model:j.model,usage:j.usage,finish:c.finish_reason,ms:Date.now()-start,rate:r.rate??null});
@@ -94,29 +97,44 @@ export async function runDirectSession({model,prompt,policy,transport,execute,al
    emit(onEvent,{type:'token_budget_exceeded',...details});throw error;
   }
   if(c.finish_reason==='stop'){
-   if(m.tool_calls?.length||typeof m.content!=='string'||(requireRead&&!toolEvents.some(t=>t.tool==='Read'&&t.ok)))throw Error('Incomplete required tool execution or final response');
+   if(m.tool_calls?.length||typeof m.content!=='string'||(requireRead&&!toolEvents.some(t=>t.tool==='Read'&&t.ok)))throw sessionFault('SESSION_INCOMPLETE','Incomplete required tool execution or final response',{round,model,finishReason:c.finish_reason,toolCallCount:Array.isArray(m.tool_calls)?m.tool_calls.length:0,finalContentPresent:typeof m.content==='string',requiredReadSatisfied:!requireRead||toolEvents.some(t=>t.tool==='Read'&&t.ok)});
    const result={schema:'course-native-adapter-session/v1',model,events,toolEvents,totalTokens:total,final:m.content,finalSha256:sha(m.content),readCount:toolEvents.filter(t=>t.tool==='Read'&&t.ok).length,writeCount:toolEvents.filter(t=>t.tool!=='Read'&&t.ok).length};
    emit(onEvent,{type:'session_completed',model,rounds:events.length,totalTokens:total,readCount:result.readCount,writeCount:result.writeCount});return result;
   }
-  if(c.finish_reason!=='tool_calls'||!Array.isArray(m.tool_calls)||m.tool_calls.length<1||m.tool_calls.length>4||round===maxRounds-1)throw Error('Invalid or incomplete tool round');
+  const calls=Array.isArray(m.tool_calls)?m.tool_calls:[];
+  if(c.finish_reason!=='tool_calls'||!Array.isArray(m.tool_calls)||calls.length<1||calls.length>4||round===maxRounds-1)throw sessionFault('TOOL_ROUND_INVALID','Invalid or incomplete tool round',{round,model,finishReason:c.finish_reason,toolCallCount:calls.length});
   messages.push({role:'assistant',content:m.content||null,tool_calls:m.tool_calls});
   for(const call of m.tool_calls){
-   const name=call.function?.name,p=byName.get(name);
-   if(call.type!=='function'||typeof call.id!=='string'||call.id.length>128||seen.has(call.id)||!p||typeof call.function.arguments!=='string'||Buffer.byteLength(call.function.arguments)>64*1024)throw Error('Unapproved tool call');
-   seen.add(call.id);const a=JSON.parse(call.function.arguments);
-   if(!obj(a)||Object.keys(a).sort().join()!==p.required.slice().sort().join()||!Object.values(a).every(x=>typeof x==='string')||!p.properties.path.enum.includes(a.path))throw Error('Malformed or denied tool arguments');
-   if(name==='Replace'&&reads.get(a.path)!==a.sha256)throw Error('Replacement without exact prior read');
-   const toolStarted=Date.now(),result=await execute(effective,{tool:name,...a});
-   if(!obj(result)||typeof result.ok!=='boolean'||Buffer.byteLength(JSON.stringify(result))>512*1024)throw Error('Invalid tool response');
-   if(result.ok&&name==='Read'){
-    if(typeof result.result?.content!=='string'||result.result.path!==a.path||sha(result.result.content)!==result.result.sha256)throw Error('Read content/hash mismatch');reads.set(a.path,result.result.sha256);
+   const rawName=call?.function?.name,p=byName.get(rawName),rawArgs=call?.function?.arguments;
+   const toolName=['Read','Replace','Create'].includes(rawName)?rawName:'unrecognized';
+   const callMeta={round,model,toolName,toolAllowed:!!p,callType:call?.type==='function'?'function':'other',hasCallId:typeof call?.id==='string'&&call.id.length>0&&call.id.length<=128,argumentsType:typeof rawArgs,argumentsBytes:typeof rawArgs==='string'?Buffer.byteLength(rawArgs):0};
+   if(call?.type!=='function'||typeof call?.id!=='string'||call.id.length>128||seen.has(call?.id)||!p||typeof rawArgs!=='string'||Buffer.byteLength(rawArgs)>64*1024)rejectTool(onEvent,'TOOL_CALL_UNAPPROVED','Unapproved tool call',callMeta);
+   seen.add(call.id);
+   let a;try{a=JSON.parse(rawArgs);}catch{rejectTool(onEvent,'TOOL_ARGUMENTS_INVALID_JSON','Tool arguments are not valid JSON',callMeta);}
+   const argumentKeys=obj(a)?Object.keys(a):[];
+   const argumentKeysMatch=!!obj(a)&&argumentKeys.sort().join()===p.required.slice().sort().join();
+   const allArgumentValuesStrings=!!obj(a)&&Object.values(a).every(x=>typeof x==='string');
+   const pathAllowed=!!obj(a)&&typeof a.path==='string'&&p.properties.path.enum.includes(a.path);
+   const argumentMeta={...callMeta,argumentKeyCount:argumentKeys.length,requiredKeyCount:p.required.length,argumentKeysMatch,allArgumentValuesStrings,pathAllowed};
+   emit(onEvent,{type:'tool_call_received',...argumentMeta});
+   if(!obj(a)||!argumentKeysMatch||!allArgumentValuesStrings||!pathAllowed)rejectTool(onEvent,'TOOL_ARGUMENTS_REJECTED','Malformed or denied tool arguments',argumentMeta);
+   if(rawName==='Replace'&&reads.get(a.path)!==a.sha256)rejectTool(onEvent,'TOOL_REPLACE_WITHOUT_READ','Replacement without exact prior read',{...argumentMeta,readHashPresent:reads.has(a.path),readHashMatches:reads.get(a.path)===a.sha256});
+   const toolStarted=Date.now();let result;
+   try{result=await execute(effective,{tool:rawName,...a});}
+   catch(error){throw sessionFault('BOUNDED_TOOL_EXECUTION_FAILED','Bounded tool execution failed',{...argumentMeta,causeType:error?.name==='Error'?'Error':typeof error?.name==='string'?'OtherError':'UnknownError'});}
+   let resultBytes=0;try{resultBytes=Buffer.byteLength(JSON.stringify(result));}catch{}
+   if(!obj(result)||typeof result.ok!=='boolean'||resultBytes>512*1024)throw sessionFault('BOUNDED_TOOL_RESPONSE_INVALID','Invalid tool response',{...argumentMeta,resultObject:obj(result),resultOkBoolean:typeof result?.ok==='boolean',resultBytes});
+   if(result.ok&&rawName==='Read'){
+    const contentValid=typeof result.result?.content==='string',pathMatches=result.result?.path===a.path,hashMatches=contentValid&&sha(result.result.content)===result.result.sha256;
+    if(!contentValid||!pathMatches||!hashMatches)throw sessionFault('BOUNDED_READ_RECEIPT_INVALID','Read content/hash mismatch',{...argumentMeta,contentValid,pathMatches,hashMatches});reads.set(a.path,result.result.sha256);
    }
-   if(result.ok&&name==='Replace'){
-    if(result.result?.path!==a.path||result.result.beforeSha256!==a.sha256||!(/^[a-f0-9]{64}$/).test(result.result.afterSha256)||result.result.afterSha256===a.sha256)throw Error('Replacement receipt mismatch');reads.delete(a.path);
+   if(result.ok&&rawName==='Replace'){
+    const pathMatches=result.result?.path===a.path,beforeHashMatches=result.result?.beforeSha256===a.sha256,afterHashValid=/^[a-f0-9]{64}$/.test(result.result?.afterSha256||''),afterHashChanged=result.result?.afterSha256!==a.sha256;
+    if(!pathMatches||!beforeHashMatches||!afterHashValid||!afterHashChanged)throw sessionFault('BOUNDED_REPLACE_RECEIPT_INVALID','Replacement receipt mismatch',{...argumentMeta,pathMatches,beforeHashMatches,afterHashValid,afterHashChanged});reads.delete(a.path);
    }
-   if(result.ok&&name==='Create'&&(result.result?.path!==a.path||result.result.sha256!==sha(a.content)))throw Error('Creation receipt mismatch');
-   toolEvents.push({round,tool:name,path:a.path,ok:result.ok,requestSha256:sha(JSON.stringify(a)),resultSha256:sha(JSON.stringify(result)),...(result.ok?{artifactSha256:result.result.sha256??result.result.afterSha256}:{})});
-   emit(onEvent,{type:'tool_completed',model,round,tool:name,path:a.path,ok:result.ok,durationMs:Date.now()-toolStarted});
+   if(result.ok&&rawName==='Create'&&(result.result?.path!==a.path||result.result?.sha256!==sha(a.content)))throw sessionFault('BOUNDED_CREATE_RECEIPT_INVALID','Creation receipt mismatch',{...argumentMeta,pathMatches:result.result?.path===a.path,contentHashMatches:result.result?.sha256===sha(a.content)});
+   toolEvents.push({round,tool:rawName,path:a.path,ok:result.ok,requestSha256:sha(JSON.stringify(a)),resultSha256:sha(JSON.stringify(result)),...(result.ok?{artifactSha256:result.result.sha256??result.result.afterSha256}:{})});
+   emit(onEvent,{type:'tool_completed',model,round,tool:rawName,path:a.path,ok:result.ok,durationMs:Date.now()-toolStarted});
    messages.push({role:'tool',tool_call_id:call.id,content:JSON.stringify(result)});
   }
  }

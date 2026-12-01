@@ -62,3 +62,14 @@ test('pilot journals bounded stage and model progress without exposing prompts o
  assert.match(runner,/maxRounds:3,completionLimit:400/);
  assert.doesNotMatch(runner,/PILOT_EXECUTION_JOURNAL.*(?:prompt|content)/i);
 });
+
+
+test('focused discovery diagnostic reuses exact-source baseline and does not produce a product patch',()=>{
+ assert.ok(workflow.includes('mode:'));
+ assert.ok(workflow.includes('- discovery-diagnostic'));
+ assert.ok(workflow.includes('PILOT_MODE: ${{ inputs.mode }}'));
+ assert.ok(runner.includes('pilot_baseline_reused'));
+ assert.ok(runner.includes('PILOT_DISCOVERY_DIAGNOSTIC.json'));
+ assert.ok(runner.includes('patchProduced:false'));
+ assert.ok(runner.includes('runDiscovery()'));
+});
