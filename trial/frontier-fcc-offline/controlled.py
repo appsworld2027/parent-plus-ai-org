@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROUTES={
     "groq":("openai/gpt-oss-120b","qwen/qwen3.8-27b"),
-    "kilo":("baidu/ernie-5.5-flash-preview:free",),
+    "kilo":("nvidia/nemotron-3.5-super-vl:free","baidu/ernie-5.5-flash-preview:free"),
 }
 ENDPOINTS={
     "groq":"https://api.groq.com/openai/v1",
