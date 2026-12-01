@@ -22,7 +22,7 @@
   },
   "provider": {
     "router": "scripts/agent-router.mjs",
-    "routeMode": "multi-provider-free-fallback",
+    "routeMode": "multi-provider-router-single-qualified-provider",
     "eligibleProviderForThisPilot": "kilo",
     "builderModel": "kilo/nvidia/nemotron-3.5-super-vl:free",
     "reviewerModel": "kilo/baidu/ernie-5.5-flash-preview:free",

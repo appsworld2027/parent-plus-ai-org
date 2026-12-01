@@ -30,10 +30,10 @@ test('pilot policy and workflow are synthetic-only, owner-triggered and write-is
  assert.equal(policy.product.baseShaDefault,'e222af4e93e41ddc03fa3369dddaff0498bfc3f7');
  assert.match(workflow,new RegExp('default: '+policy.product.baseShaDefault));
  assert.equal(policy.provider.routeMode,'multi-provider-router-single-qualified-provider');
- assert.match(workflow,/uses:\\s+actions\\/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02/);
- assert.doesNotMatch(workflow,/uses:\\s+actions\\/[^\\s]+@v\\d/);
+ assert.match(workflow,/uses:\s+actions\/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02/);
+ assert.doesNotMatch(workflow,/uses:\s+actions\/[^s]+@v\d/);
  assert.match(runner,/PARENT_PLUS_FULL_TEST_REPORT/);
- assert.doesNotMatch(runner,/shaCol\\]\\s*=\\s*['\"]wip['\"]/);
+ assert.doesNotMatch(runner,/shaCol\]\s*=\s*['"]wip['"]/);
  for(const key of ['productionData','customerData','childData','productionCredentials','hostedDatabaseAccess','migrations'])assert.equal(policy.data[key],false);
  for(const key of ['workerCredentials','workerShell','githubTokenToWorker','productRepoWrite','paidFallback','deployment','release'])assert.equal(policy.execution[key],false);
  assert.equal(policy.execution.workerNetwork,'none');assert.equal(policy.provider.catalogCheckedBeforeEveryInference,true);
