@@ -32,6 +32,13 @@ try{
   assert.equal(execute({root:'/task',read:['link.json'],write:[],preloadedRead:[]},{tool:'Read',path:'link.json'}).ok,false);
   unlinkSync(symlink);linkSync(target,symlink);
   assert.equal(execute(policy,{tool:'Read',path:'answer.json'}).ok,false);unlinkSync(symlink);
+  const preloaded={root:'/task',read:[],write:['answer.json'],preloadedRead:['answer.json']};
+  const replace={tool:'Replace',path:'answer.json',sha256:sha(baseline),old:'unverified',replacement:'hold'};
+  assert.equal(execute(preloaded,{tool:'Read',path:'answer.json'}).ok,false);
+  assert.equal(execute({...preloaded,preloadedRead:[]},replace).ok,false);
+  assert.equal(execute(preloaded,replace).ok,true);
+  assert.equal(readFileSync(target,'utf8'),baseline.replace('unverified','hold'));
+  writeFileSync(target,baseline);
   const model='openai/gpt-oss-120b';
   const tool=(id,name,args)=>({id,type:'function',function:{name,arguments:JSON.stringify(args)}});
   let calls=0;
