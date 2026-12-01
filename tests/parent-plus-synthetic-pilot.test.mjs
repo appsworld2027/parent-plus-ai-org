@@ -123,4 +123,7 @@ test('discovery is split into bounded single-document sessions and requires exac
  assert.ok(runner.includes('tokenBudget:8500'));
  assert.ok(runner.includes('maxRounds:3'));
  assert.ok(runner.includes('exactly the four approved documents'));
+ assert.ok(runner.includes('fields.length!==14'));
+ assert.ok(runner.includes("fields[9]!=='NOT RUN'"));
+ assert.ok(runner.includes("fields[13]!=='2026-12-01'"));
 });
