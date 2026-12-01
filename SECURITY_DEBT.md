@@ -31,3 +31,34 @@ partly fixed: Parent Plus `main` now accepts changes only through pull requests 
 | R4 | approve / plan / route workflows have never run | Superseded by the v2 label-driven workers |
 | R5 | Legacy `.codex/agents/{pm,cpto,coding,database,integration,qa}.toml` coexist with v2 agents because `org.py` loads them | Retire `org.py`, then remove the legacy files |
 | R6 | `contract-lock` cannot detect weakened assertions or lowered coverage thresholds | Rex checks this in review; later add an assertion-count / coverage diff check |
+
+
+## 2026-12-01 launch-security revalidation (AI Org and Studio only)
+
+The historical acceptance dates and risk register are retained for continuity;
+they do not override the current Charter's launch gates.
+
+- **Verified:** AI Org and Studio main are protected. The branch summary reports
+  a mandatory "quality" check for AI Org and "test" for Studio. Full
+  administration-only settings and rules cannot be asserted from the connector.
+- **Code remediation:** exact FCC and Claude client pins; owner smoke admission;
+  strict exact native model/tool response; no-tools synthetic worker client
+  runs under a separate unprivileged UID with scrubbed environment; provider key
+  is not passed to dependency installation or uploaded diagnostic artifacts.
+  Keep provider and worker raw logs local to the ephemeral runner.
+- **Unresolved launch blocker:** a standard tool-enabled worker and controller
+  still share a GitHub Actions write identity and workspace. A bot-authored
+  comment alone is not a sufficient authenticated independent reviewer receipt.
+  Separate controller and agent privileges, bind independent evidence to exact
+  workflow/commit and observed execution, and test forged-receipt rejection
+  before standard autonomous product work. No proof of full OS/network isolation
+  for standard tool-enabled agents is claimed.
+- **Owner-side unresolved:** AI Org/Studio are public, owner/provider credential
+  billing and terms are not independently verified, secret rotation/revocation,
+  repository privacy and complete administration permissions have not been
+  inspected or changed. Do not discard release gates or enable paid inference to
+  work around these conditions.
+- **Readiness:** no production or confidential project access is authorized by
+  these deterministic mitigations; provider qualification and protected
+  independent delivery evidence remain mandatory.
+
