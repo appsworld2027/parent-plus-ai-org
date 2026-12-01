@@ -87,7 +87,7 @@ test("builder seats fall back across Groq -> NVIDIA -> OpenCode -> OpenRouter ->
   assert.equal(onlyOpenRouter.fallbackUsed, true);
 
   const onlyKilo = chooseMultiProviderFreeRoute({ eligibleModels: eligible, eligibleProviders: { kilo: true } });
-  assert.equal(onlyKilo.selected, "kilo/google/gemma-4-31b-it:free");
+  assert.equal(onlyKilo.selected, "kilo/nvidia/nemotron-3.5-super-vl:free");
   assert.equal(onlyKilo.provider, "kilo");
   assert.equal(onlyKilo.fallbackUsed, true);
 
