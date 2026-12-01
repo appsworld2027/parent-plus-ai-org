@@ -12,6 +12,7 @@ import {
 
 const catalog = {
   data: [
+    { id: "nvidia/nemotron-3.5-super-vl:free", pricing: { prompt: "0", completion: "0" }, supported_parameters: ["tools", "tool_choice"] },
     { id: "google/gemma-4-31b-it:free", pricing: { prompt: "0", completion: "0" }, supported_parameters: ["tools", "tool_choice"] },
     { id: "baidu/ernie-5.5-flash-preview:free", pricing: { prompt: 0, completion: 0 }, supported_parameters: ["tools", "tool_choice"] },
     { id: "anthropic/claude-opus-4", pricing: { prompt: "0", completion: "0" }, supported_parameters: ["tools", "tool_choice"] },
@@ -58,7 +59,7 @@ test("provider registry uses exact pinned endpoints and no dynamic free routers"
 test("catalog selection admits only exact allowlisted :free models with zero input and output price and tool support", () => {
   const selected = selectCatalogModels("kilo", catalog);
   assert.deepEqual(selected.map(item => item.id), [
-    "google/gemma-4-31b-it:free",
+    "nvidia/nemotron-3.5-super-vl:free",
     "baidu/ernie-5.5-flash-preview:free",
   ]);
   const openrouter = selectCatalogModels("openrouter", catalog);
@@ -147,7 +148,7 @@ test("manual smoke workflow is owner-only, main-only, read-only and credential-i
 test("large provider catalogues are accepted within the 10 MiB cap and still filter exact free models", async () => {
   const largeCatalog = {
     data: [
-      { id: "google/gemma-4-31b-it:free", pricing: { prompt: "0", completion: "0" }, description: "x".repeat(300000) },
+      { id: "nvidia/nemotron-3.5-super-vl:free", pricing: { prompt: "0", completion: "0" }, description: "x".repeat(300000) },
       { id: "baidu/ernie-5.5-flash-preview:free", pricing: { prompt: "0", completion: "0" } },
     ],
   };
