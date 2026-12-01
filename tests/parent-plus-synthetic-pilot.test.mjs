@@ -81,7 +81,7 @@ test('focused discovery diagnostic reuses exact-source baseline and does not pro
  assert.ok(runner.includes('pilot_baseline_reused'));
  assert.ok(runner.includes('PILOT_DISCOVERY_DIAGNOSTIC.json'));
  assert.ok(runner.includes('patchProduced:false'));
- assert.ok(runner.includes('runDiscovery()'));
+ assert.ok(runner.includes('runDiscovery({structuredDiagnostic:diagnosticMode})'));
  assert.ok(runner.includes('initialReadHashes'));
  assert.ok(runner.includes('.ai-pilot-parent-message-discovery-context-'));
  assert.ok(runner.includes('preloadedReadCount'));
@@ -95,8 +95,10 @@ test('focused discovery diagnostic reuses exact-source baseline and does not pro
  assert.ok(runner.includes('contextBytes,maxContextBytes:12000'));
 });
 
-test("discovery diagnostic qualifies only its required builder and classifies provider capacity pauses",()=>{
- assert.ok(runner.includes("builderOnly:diagnosticMode"));
+test("discovery diagnostic qualifies the structured scenario writer and classifies provider capacity pauses",()=>{
+ assert.ok(runner.includes("qualifyAdapter({structuredDiagnostic:diagnosticMode})"));
+ assert.ok(runner.includes("structuredDiagnostic:structuredDiagnostic&&spec.slug==='scenarios'"));
+ assert.ok(runner.includes("adapter-reviewer-tool-write-probe"));
  assert.ok(runner.includes("scope:builderOnly?'builder-only':'builder-and-reviewer'"));
  assert.ok(runner.includes("PROVIDER_RATE_LIMITED"));
  assert.ok(runner.includes("retryAfterSeconds"));
