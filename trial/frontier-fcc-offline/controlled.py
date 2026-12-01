@@ -76,7 +76,9 @@ def verify_sse(raw,model):
             usage={k:u[k] for k in ("prompt_tokens","completion_tokens","total_tokens")}
         choices=chunk.get("choices",[])
         if not isinstance(choices,list):raise ValueError("unexpected choice")
-        if not choices and chunk.get("usage") is not None:continue
+        if not choices:
+            if chunk.get("usage") is not None:continue
+            raise ValueError("unexpected choice")
         for c in choices:
             if c.get("index")!=0:raise ValueError("unexpected choice")
             delta=c.get("delta",{})
