@@ -64,3 +64,7 @@ Each provider/model must independently pass all of the following:
 - OpenCode: a separate Console/CLI credential is required; do not create it if the account flow requires credits, paid subscription or a payment method until the free-only path is independently confirmed.
 
 Never put credentials in issues, pull requests, artifacts or chat. Store them only as repository Actions secrets.
+
+## Groq account confirmation required before its existing smoke can run
+
+The repository currently has the secret names `AI_ORG_GROQ_QUALIFICATION_KEY` and `GROQ_API_KEY`; their values are not readable and must never be exposed. The owner-created `AI_ORG_SMOKE_ADMISSION` variable is provisional. The admission validator now requires explicit owner assertions `accountTier: "Free"`, `freeTierConfirmed: true`, `paidUpgrade: false` and `autoRecharge: false`. Until those fields are present and correct, the Groq smoke fails closed before any inference. The Groq console's Developer tier is pay-as-you-go; do not upgrade or add payment details for this pilot.
