@@ -21,6 +21,7 @@ on:
       - '.github/workflows/nim-probe.yml'
       - '.github/workflows/safe-trial.yml'
       - 'scripts/build-dashboard.mjs'
+      - 'scripts/loop.mjs'
       - '.github/workflows/role-qualification.yml'
       - 'scripts/recovery-validation.mjs'
       - 'scripts/fresh-recovery-smoke.mjs'

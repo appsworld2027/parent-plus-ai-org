@@ -442,3 +442,13 @@ test("unsafe historical manual inference routes fail at no-secret admission befo
   const resume=parseDocument(read("../.github/workflows/agent-resume.yml")).toJS();
   assert.equal(resume.jobs.resume.if,"${{ false }}");
 });
+
+test("canonical delivery controller never falls back to unauthenticated verdicts or deletes a branch on merge",()=>{
+  const loop=read("../scripts/loop.mjs");
+  assert.doesNotMatch(loop,/--delete-branch|policy === undefined \? (all|prComments)/);
+  assert.match(loop,/const eligible = verdictEvidence\(prComments, policy, "rex", pr.headRefOid/);
+  assert.match(loop,/const evidenceFor = \(role\) => verdictEvidence\(prComments, policy, role, pr.headRefOid/);
+  assert.match(loop,/waiting for authorized exact-head release review/);
+  assert.match(loop,/Deployment and post-merge checks are not yet verified/);
+  assert.doesNotMatch(loop,/if \(reviewerIds !== undefined\)/);
+});

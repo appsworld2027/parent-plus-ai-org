@@ -367,8 +367,8 @@ function advanceBuildPR(pr) {
   const prComments = comments(pr.number);
   const all = [...prComments, ...referencedIssues(pr.body).flatMap((n) => { try { return comments(n); } catch { return []; } })];
   const policy = cfg().loop.aiVerdictReviewerIds;
-  const eligible = policy === undefined ? all : verdictEvidence(prComments, policy, "rex", pr.headRefOid, [prAuthorId(pr.number)]);
-  if (failRounds(policy === undefined ? all : eligible) >= cfg().loop.maxFixRounds && !all.some((c) => (c.body || "").includes(MARK.blocked))) {
+  const eligible = verdictEvidence(prComments, policy, "rex", pr.headRefOid, [prAuthorId(pr.number)]);
+  if (failRounds(eligible) >= cfg().loop.maxFixRounds && !all.some((c) => (c.body || "").includes(MARK.blocked))) {
     label(pr.number, ["ai:blocked"]); return comment(pr.number, `<!-- ${MARK.blocked} -->\n**[Kiran — Project Manager]** ${cfg().loop.maxFixRounds}+ fix rounds without approval. Paused for Arjun/founder: reply \`/changes <direction>\` or \`/stop\`.`);
   }
   const verdict = latestVerdict(eligible, "Rex", headDate(pr.headRefOid));
@@ -382,7 +382,7 @@ function advanceBuildPR(pr) {
     if (scope.outside?.length) { label(pr.number, ["ai:fix"]); comment(pr.number, `**[Kiran — Project Manager]** File scope violation: ${scope.outside.slice(0, 20).join(", ")}. Keep changes within the declared delivery scope; do not widen it from this PR.`); return wake(pr.number); }
     return log(`#${pr.number}: scope gate blocked merge: ${scope.reason}`);
   }
-  act(`merge #${pr.number} into ${pr.baseRefName}`, () => gh("pr", "merge", String(pr.number), "--repo", REPO, "--merge", "--match-head-commit", pr.headRefOid, "--delete-branch"));
+  act(`merge #${pr.number} into ${pr.baseRefName}`, () => gh("pr", "merge", String(pr.number), "--repo", REPO, "--merge", "--match-head-commit", pr.headRefOid));
   const contract = openPRs().find((p) => p.headRefName === pr.baseRefName);
   if (contract) { label(contract.number, ["ai:delivery", "ai:release"], ["ai:contract", "ai:founder-test"]); comment(contract.number, `**[Sam — Release]** Reviewed build #${pr.number} merged into this branch. Running release checks; the Demo Pack follows when everything is green.`); }
 }
@@ -436,9 +436,8 @@ function advanceContract(pr) {
     const fixes = prComments.filter((c) => (c.body || "").includes(MARK.qaFix));
     const fixRounds = fixes.length, since = fixes.at(-1)?.created_at || "";
     const policy = cfg().loop.aiVerdictReviewerIds;
-    const excludedIds = policy === undefined ? [] : [prAuthorId(pr.number)];
-    const evidenceFor = (role) => policy === undefined ? prComments :
-      verdictEvidence(prComments, policy, role, pr.headRefOid, excludedIds);
+    const excludedIds = [prAuthorId(pr.number)];
+    const evidenceFor = (role) => verdictEvidence(prComments, policy, role, pr.headRefOid, excludedIds);
     const v = {
       challenger: latestVerdict(evidenceFor("challenger"), "Quinn — QA Specialist, challenger", ""),
       signoff: latestVerdict(evidenceFor("signoff"), "Arjun", since),
@@ -446,7 +445,7 @@ function advanceContract(pr) {
     const step = qaChainStep({ raci, verdicts: v, fixRounds });
     const busy = issue ? labelsOf(api(`issues/${issue}`)).find((l) => ["ai:tests", "ai:tests-review", "ai:tests-signoff", "ai:blocked"].includes(l)) : null;
     if (busy) return log(`#${pr.number}: ${busy} on #${issue}`);
-    const requestMarker = (kind) => `<!-- ${MARK.qaReq} ${kind}${policy === undefined ? "" : ` ${pr.headRefOid}`} -->`;
+    const requestMarker = (kind) => `<!-- ${MARK.qaReq} ${kind} ${pr.headRefOid} -->`;
     const asked = (kind) => prComments.some((c) => (c.body || "").includes(requestMarker(kind)) && (c.created_at || "") > since);
     if ((step === "challenge" && asked("challenge")) || (step === "signoff" && asked("signoff"))) {
       if (issue) label(issue, ["ai:blocked"]);
@@ -559,22 +558,20 @@ function command() {
     if (parsed.cmd === "approve") {
       if (pr.baseRefName !== "main") return log(`#${n}: release PR must target main`);
       const reviewerIds = cfg().loop.independentReviewerIds;
-      if (reviewerIds !== undefined) {
-        const reviews = apiItems(`pulls/${n}/reviews?per_page=100`, ".[]");
-        if (!hasIndependentApproval(reviews, { head: pr.headRefOid, authorLogin: pr.author?.login, reviewerIds })) {
-          return log(`#${n}: waiting for authorized release review on ${pr.headRefOid.slice(0, 7)}`);
-        }
+      const reviews = apiItems(`pulls/${n}/reviews?per_page=100`, ".[]");
+      if (!hasIndependentApproval(reviews, { head: pr.headRefOid, authorLogin: pr.author?.login, reviewerIds })) {
+        return log(`#${n}: waiting for authorized exact-head release review on ${pr.headRefOid.slice(0, 7)}`);
       }
       if (gate(pr.headRefName, pr.headRefOid) !== "success") return comment(n, "**[Sam — Release]** Checks are not green on the latest commit any more, so I did not ship. I'll post a new Demo Pack when they are.");
       if (!lock("main", pr.headRefName, pr.headRefOid, ["ai:delivery"]).ok) return comment(n, "**[Sam — Release]** Delivery lock failed; not shipped.");
       const scope = deliveryScopeGate(pr, slugOfBranch(pr.headRefName));
       if (!scope.ok) return log(`#${n}: scope gate blocked release: ${scope.reason}`);
-      act(`merge #${n} into main (founder @${who} approved)`, () => gh("pr", "merge", String(n), "--repo", REPO, "--merge", "--match-head-commit", pr.headRefOid, "--delete-branch", "--subject", `Merge PR #${n}: ${pr.title.replace(/^Contract:\s*/i, "")} (approved by @${who})`));
+      act(`merge #${n} into main (founder @${who} approved)`, () => gh("pr", "merge", String(n), "--repo", REPO, "--merge", "--match-head-commit", pr.headRefOid, "--subject", `Merge PR #${n}: ${pr.title.replace(/^Contract:\s*/i, "")} (approved by @${who})`));
       label(n, [], ["ai:founder-test", "ai:delivery"]);
       const { checksWorkflow, qaWorkflow } = cfg().loop;
       for (const wf of [checksWorkflow, qaWorkflow]) act(`dispatch ${wf} on main`, () => { try { gh("workflow", "run", wf, "--repo", REPO, "--ref", "main"); } catch { /* optional */ } });
       for (const i of referencedIssues(pr.body)) act(`close #${i}`, () => { try { gh("issue", "close", i, "--repo", REPO, "-c", `Shipped in #${n}.`); } catch { /* not an issue */ } });
-      comment(n, `<!-- ${MARK.shipped} -->\n**[Sam — Release]** Shipped to main (approved by @${who}). Production deploys from main; post-merge checks are running. Starting the next backlog item.`);
+      comment(n, `<!-- ${MARK.shipped} -->\n**[Sam — Release]** Merged into main (approved by @${who}). Deployment and post-merge checks are not yet verified. Starting the next backlog item.`);
       return next();
     }
     if (parsed.cmd === "changes") {

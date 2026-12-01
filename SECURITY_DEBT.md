@@ -87,3 +87,11 @@ preserved for future reviewed consolidation, not runnable live. Canonical
 pins the exact adopted main workflow/handbook; ordinary scheduled recovery is
 held along with the standard worker to avoid redundant dispatches. The separate
 Parent Plus Course evaluation is not executed in this AI Org/Studio scope.
+
+The delivery controller no longer accepts unbound role-name verdict comments when
+reviewer identity policy is missing, nor treats absent independent release review
+configuration as permission to merge. Existing exact-head reviewer controls are
+mandatory. The eventual autonomous AI reviewer must supply an independently
+verifiable receipt; the shared bot identity is not that proof. Automatic merges
+no longer request deletion of source branches, and the release message distinguishes
+merge from verified deployment. No actual product merge or release was invoked.
