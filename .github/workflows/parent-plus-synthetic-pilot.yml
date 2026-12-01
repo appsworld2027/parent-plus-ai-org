@@ -3,15 +3,15 @@ on:
   workflow_dispatch:
     inputs:
       product_base_sha:
-        description: Exact current MM/development commit SHA
+        description: Exact Parent Plus SHA (diagnostic uses approved baseline; full mode requires current MM/development tip)
         type: string
         required: true
-        default: e222af4e93e41ddc03fa3369dddaff0498bfc3f7
+        default: 836e32660ba33c8431d5227cc39436a12dc67005
       mode:
         description: Full feature pilot or focused Maya discovery diagnostic
         type: choice
         required: true
-        default: full
+        default: discovery-diagnostic
         options:
           - full
           - discovery-diagnostic
@@ -37,15 +37,27 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
-      - name: Clone public Parent Plus source at the exact approved development SHA
+      - name: Checkout exact approved Parent Plus source in isolated pilot workspace
         env:
           PRODUCT_BASE_SHA: ${{ inputs.product_base_sha }}
+          PILOT_MODE: ${{ inputs.mode }}
         run: |
           set -euo pipefail
           [[ "$PRODUCT_BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
-          git clone --depth=1 --no-tags --branch MM/development https://github.com/appsworld2027/Parent-plus-.git "$RUNNER_TEMP/parent-plus"
-          test "$(git -C "$RUNNER_TEMP/parent-plus" rev-parse HEAD)" = "$PRODUCT_BASE_SHA"
+          [[ "$PILOT_MODE" == "full" || "$PILOT_MODE" == "discovery-diagnostic" ]]
+          git clone --no-tags --branch MM/development https://github.com/appsworld2027/Parent-plus-.git "$RUNNER_TEMP/parent-plus"
           test "$(git -C "$RUNNER_TEMP/parent-plus" remote get-url origin | tr '[:upper:]' '[:lower:]')" = "https://github.com/appsworld2027/parent-plus-.git"
+          if [[ "$PILOT_MODE" == "discovery-diagnostic" ]]; then
+            test "$PRODUCT_BASE_SHA" = "836e32660ba33c8431d5227cc39436a12dc67005"
+            git -C "$RUNNER_TEMP/parent-plus" fetch --no-tags origin "$PRODUCT_BASE_SHA"
+            git -C "$RUNNER_TEMP/parent-plus" merge-base --is-ancestor "$PRODUCT_BASE_SHA" origin/MM/development
+            git -C "$RUNNER_TEMP/parent-plus" fetch --no-tags origin "refs/heads/pilot/parent-inbox-unread-20261201:refs/remotes/origin/pilot/parent-inbox-unread-20261201"
+            test "$(git -C "$RUNNER_TEMP/parent-plus" rev-parse "refs/remotes/origin/pilot/parent-inbox-unread-20261201")" = "$PRODUCT_BASE_SHA"
+            git -C "$RUNNER_TEMP/parent-plus" checkout --detach "$PRODUCT_BASE_SHA"
+          else
+            test "$(git -C "$RUNNER_TEMP/parent-plus" rev-parse HEAD)" = "$PRODUCT_BASE_SHA"
+          fi
+          test "$(git -C "$RUNNER_TEMP/parent-plus" rev-parse HEAD)" = "$PRODUCT_BASE_SHA"
           test -z "$(git -C "$RUNNER_TEMP/parent-plus" status --porcelain)"
           chmod -R a+rwX "$RUNNER_TEMP/parent-plus"
       - name: Install product dependencies and synthetic browser runtime
