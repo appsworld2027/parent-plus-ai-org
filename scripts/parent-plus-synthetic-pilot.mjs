@@ -200,7 +200,7 @@ function assertDiscoveryDocs(changed){
  for(const id of ['MS-20','MS-21','MS-22','MS-23','MS-24'])if(acceptance.split(id).length!==2)fail('Acceptance must contain exactly one '+id);
  for(const id of ['parent-messages-SC-026','parent-messages-SC-027','parent-messages-SC-028','parent-messages-SC-029','parent-messages-SC-030']){
   const rows=scenarios.split(String.fromCharCode(10)).filter(line=>line.startsWith(id+','));
-  const fields=rows[0]?.replace(/\\r$/,'').split(',')||[];
+  const fields=rows[0]?.replace(/\r$/,'').split(',')||[];
   if(rows.length!==1||fields.length!==14||fields[9]!=='NOT RUN'||!fields[8].startsWith('NOT RUN:')||fields[13]!=='2026-12-01')fail('Scenario '+id+' must exist exactly once with 14 CSV fields, NOT RUN evidence/status and exact date');
  }
  if(!/^\|\s*105\s*\|/m.test(founder))fail('Founder test row 105 missing');
