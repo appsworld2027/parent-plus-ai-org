@@ -102,7 +102,7 @@ export async function runDirectSession({model,prompt,policy,transport,execute,al
    emit(onEvent,{type:'session_completed',model,rounds:events.length,totalTokens:total,readCount:result.readCount,writeCount:result.writeCount});return result;
   }
   const calls=Array.isArray(m.tool_calls)?m.tool_calls:[];
-  if(c.finish_reason!=='tool_calls'||!Array.isArray(m.tool_calls)||calls.length<1||calls.length>4||round===maxRounds-1)throw sessionFault('TOOL_ROUND_INVALID','Invalid or incomplete tool round',{round,model,finishReason:c.finish_reason,toolCallCount:calls.length});
+  if(c.finish_reason!=='tool_calls'||!Array.isArray(m.tool_calls)||calls.length<1||calls.length>4||round===maxRounds-1)throw sessionFault('TOOL_ROUND_INVALID','Invalid or incomplete tool round',{round,model,finishReason:c.finish_reason,toolCallsArray:Array.isArray(m.tool_calls),toolCallsFieldType:Array.isArray(m.tool_calls)?'array':typeof m.tool_calls,toolCallCount:calls.length,toolCallCountValid:calls.length>=1&&calls.length<=4,roundLimitReached:round===maxRounds-1,contentPresent:typeof m.content==='string'&&m.content.length>0,contentBytes:typeof m.content==='string'?Buffer.byteLength(m.content):0});
   messages.push({role:'assistant',content:m.content||null,tool_calls:m.tool_calls});
   for(const call of m.tool_calls){
    const rawName=call?.function?.name,p=byName.get(rawName),rawArgs=call?.function?.arguments;
