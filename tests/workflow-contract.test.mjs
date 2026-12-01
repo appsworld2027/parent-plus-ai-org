@@ -60,7 +60,8 @@ test("the canonical background worker requires provider-enforced zero-charge eli
   assert.ok(worker.includes("No valid AI_ORG_PROVIDER_ELIGIBILITY receipt"));
   assert.ok(worker.includes("api.groq.com"));
   assert.ok(worker.includes('exec claude "$@"\' _ --bare -p'));
-  assert.ok(worker.includes("--system-prompt-file .ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md"));
+  assert.ok(worker.includes(".ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md /home/ai-org-readonly/system.md"));
+  assert.ok(worker.includes("--system-prompt-file /home/ai-org-readonly/system.md"));
   assert.ok(worker.includes("TOOL_MODE: ${{ inputs.tool_mode }}"));
   assert.ok(worker.includes("STAGE_OVERRIDE: ${{ inputs.stage_override }}"));
   assert.ok(worker.includes("--tool-mode \"$TOOL_MODE\""));
@@ -384,4 +385,33 @@ test("launch-critical changes get automatic exact-main quality verification",()=
   assert.ok(d.on.push.paths.includes(".github/workflows/agent-worker.yml"));
   assert.equal(d.jobs.quality.if,undefined);
   assert.equal(d.jobs.quality.steps[0].with.ref,"${{ github.event.pull_request.head.sha || github.sha }}");
+});
+
+test("execute the real worker boundary shell without any provider call; standard and arbitrary external tasks fail closed",()=>{
+  const doc=parseDocument(read("../.github/workflows/agent-worker.yml")).toJS();
+  const step=doc.jobs.agent.steps.find(s=>s.id==="execution_boundary");
+  const root=mkdtempSync(join(tmpdir(),"worker-boundary-"));
+  try{
+    for(const [repo,mode,fixture,override,expected] of [
+      ["appsworld2027/parent-plus-ai-org","standard","","","false"],
+      ["appsworld2027/parent-plus-ai-org","standard","dev-v1","","false"],
+      ["appsworld2027/parent-plus-ai-org","readonly","","","false"],
+      ["appsworld2027/parent-plus-ai-org","readonly","","ai:build","false"],
+      ["appsworld2027/parent-plus-ai-org","readonly","dev-v1","","true"],
+      ["appsworld2027/parent-plus-ai-org","readonly","","ai:discovery","true"],
+      ["appsworld2027/parent-plus-ai-org","readonly","","ai:review","true"],
+      ["appsworld2027/other","readonly","dev-v1","","false"]
+    ]){
+      const out=join(root,Math.random().toString(36).slice(2));
+      const result=spawnSync("bash",["-c",step.run],{encoding:"utf8",env:{PATH:process.env.PATH,GITHUB_REPOSITORY:repo,TOOL_MODE:mode,QUALIFICATION_FIXTURE:fixture,STAGE_OVERRIDE:override,GITHUB_OUTPUT:out}});
+      assert.equal(result.status,0,result.stderr);
+      assert.equal(readFileSync(out,"utf8").trim(),"admitted="+expected);
+    }
+  }finally{rmSync(root,{recursive:true,force:true});}
+  const item=doc.jobs.agent.steps.find(s=>s.id==="item");
+  assert.match(item.run,/A labelled issue is not evidence that its body is synthetic/);
+  assert.match(item.run,/Synthetic reminder inventory:/);
+  assert.match(item.run,/Synthetic review: registration/);
+  const onboarding=doc.jobs.agent.steps.find(s=>s.name==="Onboarding pack");
+  assert.match(onboarding.run,/if \[ "\$TOOL_MODE" = "readonly" \]; then SLUG=""; fi/);
 });

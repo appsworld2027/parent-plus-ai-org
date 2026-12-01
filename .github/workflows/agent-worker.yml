@@ -136,6 +136,17 @@ jobs:
             fi
             STAGE="$STAGE_OVERRIDE"
             LABELS="$STAGE_OVERRIDE"
+            # A labelled issue is not evidence that its body is synthetic.
+            # Use versioned, fixed fixtures so arbitrary issue text cannot
+            # enter the no-tool smoke prompt or provider request.
+            case "$STAGE_OVERRIDE" in
+              ai:discovery)
+                printf '%s\n' 'Synthetic reminder inventory: a fictional user needs to create, edit and dismiss reminders. Return a concise plan with core journey, edge cases, privacy and test evidence requirements. No real data, no tools, no writes.' > /tmp/body.md
+                ;;
+              ai:review)
+                printf '%s\n' 'Synthetic review: registration accepts any email containing @, allows an empty password and creates a second account for a duplicate email. Give a Verdict: REJECT or Verdict: APPROVE and identify the concrete defects. No real data, no tools, no writes.' > /tmp/body.md
+                ;;
+            esac
           fi
           if [ -n "$QUALIFICATION_FIXTURE" ]; then
             if [ "$GITHUB_REPOSITORY" != "appsworld2027/parent-plus-ai-org" ] || [ "$TOOL_MODE" != "readonly" ] || [ -n "$STAGE_OVERRIDE" ] || [ -n "$INPUT_FEATURE_SLUG" ] || [ "$TITLE" != "[ROLE QUALIFICATION] Canonical synthetic benchmark" ] || jq -e 'has("pull_request")' /tmp/item.json >/dev/null; then
@@ -280,7 +291,8 @@ jobs:
           [ -n "$SLUG" ] || SLUG="$FEATURE_SLUG"
           FEATURE=""
           CONTRACT_BEFORE=""
-          if [[ "$SLUG" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] &&
+          if [ "$TOOL_MODE" = "readonly" ]; then SLUG=""; fi
+          if [ "$TOOL_MODE" = "standard" ] && [[ "$SLUG" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] &&
              git fetch -q --no-tags origin "refs/heads/ai/contract-$SLUG" 2>/dev/null; then
             CONTRACT_BEFORE=$(git rev-parse --verify 'FETCH_HEAD^{commit}') || exit 1
             git worktree add -q -f --detach /tmp/feature-wt "$CONTRACT_BEFORE" && FEATURE="/tmp/feature-wt/$docs_folder/$SLUG"
