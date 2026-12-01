@@ -46,7 +46,7 @@ test('pilot policy and workflow are synthetic-only, owner-triggered and write-is
 });
 
 test('pilot journals bounded stage and model progress without exposing prompts or file contents',()=>{
- assert.match(runner,/PILOT_EXECUTION_JOURNAL\\.jsonl/);
+ assert.ok(runner.includes('PILOT_EXECUTION_JOURNAL.jsonl'));
  assert.match(runner,/model_request_heartbeat/);
  assert.match(runner,/agent_stage_started/);
  assert.match(runner,/agent_stage_completed/);
@@ -57,5 +57,5 @@ test('pilot journals bounded stage and model progress without exposing prompts o
  assert.match(runner,/tokenBudget:3500/);
  assert.match(runner,/maxRounds:4,completionLimit:500/);
  assert.match(runner,/maxRounds:3,completionLimit:400/);
- assert.doesNotMatch(runner,/PILOT_EXECUTION_JOURNAL[^\\n]*prompt|PILOT_EXECUTION_JOURNAL[^\\n]*content/i);
+ assert.doesNotMatch(runner,/PILOT_EXECUTION_JOURNAL.*(?:prompt|content)/i);
 });
