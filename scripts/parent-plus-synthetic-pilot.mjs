@@ -9,6 +9,7 @@ import { createNativeKiloTransport, runDirectSession } from './course-pilot/nati
 import { route } from './agent-router.mjs';
 import { runProviderSmoke } from './free-provider-smoke.mjs';
 import { prepareStageMethod } from './stage-method.mjs';
+import { assertPilotBaseline } from './pilot-baseline.mjs';
 
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const CONFIG=JSON.parse(readFileSync(join(ROOT,'governance/PARENT_PLUS_SYNTHETIC_PILOT.json'),'utf8'));
@@ -65,6 +66,7 @@ function assertInvocation(){
  if(!['full','discovery-diagnostic'].includes(process.env.PILOT_MODE||'full'))fail('Unknown pilot mode');
  if(process.env.GITHUB_REPOSITORY!=='appsworld2027/parent-plus-ai-org'||process.env.GITHUB_REPOSITORY_OWNER!==CONFIG.ownerActor||process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'||process.env.GITHUB_REF!==CONFIG.execution.requiredRef||process.env.GITHUB_ACTOR!==CONFIG.ownerActor||process.env.GITHUB_TRIGGERING_ACTOR!==CONFIG.ownerActor||process.env.PARENT_PLUS_CONFIRM!==CONFIG.execution.requiredConfirmation)fail('Owner-only manual main-branch confirmation failed');
  if(!/^[a-f0-9]{40}$/.test(process.env.PARENT_PLUS_BASE_SHA||''))fail('Exact Parent Plus base SHA required');
+ assertPilotBaseline({mode:process.env.PILOT_MODE||'full',sourceSha:process.env.PARENT_PLUS_BASE_SHA,diagnosticBaselineSha:CONFIG.product.diagnosticBaselineSha});
  if(!/^sha256:[a-f0-9]{64}$/.test(IMAGE)||process.env.AI_ORG_ISOLATION_IMAGE_REF!==CONFIG.execution.workerImage)fail('Observed local worker image ID or reference missing');
  for(const name of ['GITHUB_TOKEN','GH_TOKEN','SUPABASE_SERVICE_ROLE_KEY','GROQ_API_KEY','NVIDIA_API_KEY','NVIDIA_NIM_API_KEY','OPENROUTER_API_KEY','OPENAI_API_KEY','ANTHROPIC_API_KEY','KILO_API_KEY'])if(process.env[name])fail('Forbidden credential present: '+name);
  if(!WORKSPACE.startsWith(TEMP+'/')||!ARTIFACTS.startsWith(TEMP+'/'))fail('Workspace and artifacts must be under RUNNER_TEMP');
@@ -246,7 +248,7 @@ async function runDiscovery(){
 
 async function main(){
  mkdirSync(ARTIFACTS,{recursive:true});assertInvocation();
- const sourceSha=git(['rev-parse','HEAD']);event('pilot_started',{sourceSha,productRepository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,workerImage:IMAGE});jsonArtifact('PILOT_SOURCE.json',{repository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,baseSha:sourceSha});
+ const sourceSha=git(['rev-parse','HEAD']);event('pilot_started',{sourceSha,productRepository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,pilotRef:CONFIG.product.pilotRef,workerImage:IMAGE});jsonArtifact('PILOT_SOURCE.json',{repository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,pilotRef:CONFIG.product.pilotRef,baseSha:sourceSha});
  const mode=process.env.PILOT_MODE||'full';
  if(mode==='full'){
   const baseline=runCommands('baseline',[
@@ -262,7 +264,7 @@ async function main(){
  artifact('MAYA_DISCOVERY_AND_CONTRACT.md',discovery);assertDiff();
  if(mode==='discovery-diagnostic'){
   const changed=changedFiles();
-  jsonArtifact('PILOT_DISCOVERY_DIAGNOSTIC.json',{schema:'parent-plus-discovery-diagnostic/v1',status:'PASS',source:{repository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,baseSha:sourceSha},role:'maya-ai-pm',stage:'ai:discovery',model:builderFull,provider:'kilo',changedFiles:changed,patchProduced:false,productRepositoryWrites:false,paidFallback:false});
+  jsonArtifact('PILOT_DISCOVERY_DIAGNOSTIC.json',{schema:'parent-plus-discovery-diagnostic/v1',status:'PASS',source:{repository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,pilotRef:CONFIG.product.pilotRef,baseSha:sourceSha},role:'maya-ai-pm',stage:'ai:discovery',model:builderFull,provider:'kilo',changedFiles:changed,patchProduced:false,productRepositoryWrites:false,paidFallback:false});
   event('pilot_discovery_diagnostic_completed',{sourceSha,changedFiles:changed,patchProduced:false,productRepositoryWrites:false});
   console.log('PARENT_PLUS_DISCOVERY_DIAGNOSTIC_COMPLETE');return;
  }
@@ -323,7 +325,7 @@ async function main(){
  artifact('parent-plus-pilot.patch',patch);
  const manifest={};for(const path of staged){const src=join(WORKSPACE,path),dst=join(ARTIFACTS,'product-files',path);mkdirSync(dirname(dst),{recursive:true});copyFileSync(src,dst);const bytes=readFileSync(src);manifest[path]={sha256:sha(bytes),bytes:bytes.length};}
  jsonArtifact('PRODUCT_FILE_MANIFEST.json',{baseSha:sourceSha,patchSha256:sha(patch),files:manifest});
- const evidence={schema:'parent-plus-synthetic-e2e-evidence/v1',status:'READY_FOR_CONTROLLER_APPLY',source:{repository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,baseSha:sourceSha},feature:CONFIG.product.feature,provider:{smoke:providerSmoke,adapter:adapterReceipt,builder:builderFull,reviewer:reviewerFull,nativeSmokeRequests,agentModelRequests:modelRequests,totalInferenceRequests:nativeSmokeRequests+modelRequests,catalogCheckedBeforeEveryRequest:true,paidFallback:false},agents:agentRuns,superpowersStagePreparation:stageReceipts,baseline:baseline.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),postBuild:post.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),docs:docs.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),repairUsed,independentReview:{quinn:/QA_RESULT:\s*PASS\b/.test(reviewResult.qa),rex:/VERDICT:\s*APPROVE\b/.test(reviewResult.rex),arjun:/CPTO_DECISION:\s*READY_FOR_CONTROLLER_APPLY\b/.test(reviewResult.cpto)},changedFiles:staged,patchSha256:sha(patch),restrictions:{syntheticOnly:true,productionAccess:false,customerOrChildData:false,productionCredentials:false,hostedDatabaseAccess:false,migrations:false,workerNetwork:'none',workerCredentials:false,workerShell:false,workerGithubToken:false,productRepoWriteByWorkflow:false,paidInference:false,paidFallback:false,deployment:false,release:false}};
+ const evidence={schema:'parent-plus-synthetic-e2e-evidence/v1',status:'READY_FOR_CONTROLLER_APPLY',source:{repository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,pilotRef:CONFIG.product.pilotRef,baseSha:sourceSha},feature:CONFIG.product.feature,provider:{smoke:providerSmoke,adapter:adapterReceipt,builder:builderFull,reviewer:reviewerFull,nativeSmokeRequests,agentModelRequests:modelRequests,totalInferenceRequests:nativeSmokeRequests+modelRequests,catalogCheckedBeforeEveryRequest:true,paidFallback:false},agents:agentRuns,superpowersStagePreparation:stageReceipts,baseline:baseline.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),postBuild:post.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),docs:docs.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),repairUsed,independentReview:{quinn:/QA_RESULT:\s*PASS\b/.test(reviewResult.qa),rex:/VERDICT:\s*APPROVE\b/.test(reviewResult.rex),arjun:/CPTO_DECISION:\s*READY_FOR_CONTROLLER_APPLY\b/.test(reviewResult.cpto)},changedFiles:staged,patchSha256:sha(patch),restrictions:{syntheticOnly:true,productionAccess:false,customerOrChildData:false,productionCredentials:false,hostedDatabaseAccess:false,migrations:false,workerNetwork:'none',workerCredentials:false,workerShell:false,workerGithubToken:false,productRepoWriteByWorkflow:false,paidInference:false,paidFallback:false,deployment:false,release:false}};
  jsonArtifact('PILOT_EVIDENCE.json',evidence);
  artifact('PILOT_SUMMARY.md','# Parent Plus synthetic E2E pilot\n\nStatus: READY_FOR_CONTROLLER_APPLY\n\nFeature: Parent-side unread inbox\n\nSource: '+CONFIG.product.repository+' @ '+sourceSha+' ('+CONFIG.product.baseRef+')\n\nBuilder: '+builderFull+'\n\nIndependent reviewer: '+reviewerFull+'\n\nProvider inference calls: '+(nativeSmokeRequests+modelRequests)+' ('+nativeSmokeRequests+' native qualification, '+modelRequests+' adapter/agent); each request rechecked the Kilo catalogue.\n\nChanged files: '+staged.join(', ')+'\n\nPatch SHA-256: '+sha(patch)+'\n\nQuinn QA: PASS; Rex independent review: APPROVE; Arjun CPTO: READY_FOR_CONTROLLER_APPLY.\n\nThe workflow and worker made no Parent Plus or GitHub writes. The artifact is for the ChatGPT GitHub controller to inspect and apply through a separate feature branch and PR. No production/customer/child data, credentials, hosted database, migrations, paid inference/fallback, deployment or release was used.\n');
  event('pilot_ready_for_controller_apply',{sourceSha,changedFiles:staged,patchSha256:sha(patch),nativeSmokeRequests,agentModelRequests:modelRequests,totalInferenceRequests:nativeSmokeRequests+modelRequests});console.log('PARENT_PLUS_PILOT_READY_FOR_CONTROLLER_APPLY');

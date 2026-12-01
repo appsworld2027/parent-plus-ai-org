@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {route} from '../scripts/agent-router.mjs';
 import {KILO_DIRECT_MODELS,GROQ_DIRECT_MODELS} from '../scripts/course-pilot/native-adapter.mjs';
+import {assertPilotBaseline} from '../scripts/pilot-baseline.mjs';
 
 const root=new URL('../',import.meta.url);
 const policy=JSON.parse(readFileSync(new URL('governance/PARENT_PLUS_SYNTHETIC_PILOT.json',root),'utf8'));
@@ -27,7 +28,9 @@ test('router pauses when no model has a live native tool qualification receipt',
 test('pilot policy and workflow are synthetic-only, owner-triggered and write-isolated',()=>{
  assert.equal(policy.enabled,true);assert.equal(policy.scope,'one-time-manual-owner-only');
  assert.equal(policy.product.repository,'appsworld2027/Parent-plus-');assert.equal(policy.product.baseRef,'MM/development');
- assert.equal(policy.product.baseShaDefault,'e222af4e93e41ddc03fa3369dddaff0498bfc3f7');
+ assert.equal(policy.product.baseShaDefault,'836e32660ba33c8431d5227cc39436a12dc67005');
+ assert.equal(policy.product.diagnosticBaselineSha,'836e32660ba33c8431d5227cc39436a12dc67005');
+ assert.equal(policy.product.pilotRef,'pilot/parent-inbox-unread-20261201');
  assert.match(workflow,new RegExp('default: '+policy.product.baseShaDefault));
  assert.equal(policy.provider.routeMode,'multi-provider-router-single-qualified-provider');
  assert.match(workflow,/uses:\s+actions\/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02/);
@@ -91,4 +94,11 @@ test("discovery diagnostic qualifies only its required builder and classifies pr
  assert.ok(runner.includes("PROVIDER_RATE_LIMITED"));
  assert.ok(runner.includes("retryAfterSeconds"));
  assert.ok(runner.includes("reviewer?{model:reviewerFull"));
+});
+
+test('discovery diagnostic accepts only the exact previously baseline-qualified Parent Plus SHA',()=>{
+ assert.equal(assertPilotBaseline({mode:'discovery-diagnostic',sourceSha:policy.product.diagnosticBaselineSha,diagnosticBaselineSha:policy.product.diagnosticBaselineSha}),true);
+ assert.throws(()=>assertPilotBaseline({mode:'discovery-diagnostic',sourceSha:'a'.repeat(40),diagnosticBaselineSha:policy.product.diagnosticBaselineSha}),/exact previously baseline-qualified source SHA/);
+ assert.equal(assertPilotBaseline({mode:'full',sourceSha:'a'.repeat(40),diagnosticBaselineSha:policy.product.diagnosticBaselineSha}),true);
+ assert.ok(runner.includes('assertPilotBaseline'));
 });
