@@ -78,7 +78,7 @@ test('focused discovery diagnostic reuses exact-source baseline and does not pro
  assert.ok(runner.includes('initialReadHashes'));
  assert.ok(runner.includes('.ai-pilot-parent-message-discovery-context-'));
  assert.ok(runner.includes('preloadedReadCount'));
- assert.ok(runner.includes('maxRounds:3,completionLimit:4000,tokenBudget:18000,maxToolCallsPerRound:1'));
+ assert.ok(runner.includes('maxRounds:3,completionLimit:4500,tokenBudget:22000,maxToolCallsPerRound:1'));
  assert.ok(runner.includes('finally{rmSync(contextFile,{force:true});}'));
  assert.ok(runner.includes('maxToolCallsPerRound:1'));
  assert.ok(runner.includes('maxLines:12'));
@@ -116,8 +116,8 @@ test('discovery uses four single-document preloaded sessions and validates exact
  assert.ok(runner.includes('initialReadHashes:{[spec.path]:spec.snapshot.sha256}'));
  assert.ok(runner.includes('assertDiscoveryDocs(changed)'));
  assert.ok(runner.includes("documentValidation:'PASS'"));
- assert.ok(runner.includes('completionLimit:4000'));
- assert.ok(runner.includes('tokenBudget:16000'));
+ assert.ok(runner.includes('completionLimit:4500'));
+ assert.ok(runner.includes('tokenBudget:22000'));
  assert.ok(runner.includes('maxRounds:3'));
  assert.ok(runner.includes('fields.length!==14'));
  assert.ok(runner.includes("fields[9]!=='NOT RUN'"));
