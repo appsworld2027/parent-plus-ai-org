@@ -33,6 +33,10 @@ on:
       - 'tests/role-qualification.test.mjs'
       - 'tests/session-recovery.test.mjs'
       - 'tests/workflow-contract.test.mjs'
+      - 'scripts/isolated-worker*.mjs'
+      - 'scripts/course-pilot/bounded-tool.mjs'
+      - 'scripts/course-pilot/native-adapter.mjs'
+      - 'governance/ISOLATED_WORKER_PROTOCOL.md'
   workflow_dispatch:
     inputs:
       live_recovery:
@@ -106,6 +110,15 @@ jobs:
           tests/frontier-concept-evaluator.test.mjs
           tests/frontier-planning-evaluator.test.mjs
           tests/frontier-receipts.test.mjs
+
+      - name: Prove isolated synthetic controller, worker and independent judge (no inference)
+        if: github.repository == 'appsworld2027/parent-plus-ai-org' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        run: |
+          set -euo pipefail
+          docker pull node:22-alpine
+          AI_ORG_ISOLATION_IMAGE="$(docker image inspect --format '{{.Id}}' node:22-alpine)"
+          export AI_ORG_ISOLATION_IMAGE
+          node scripts/isolated-worker-proof.mjs
 
   recovery-live:
     # Consolidated replacement for the obsolete branch-specific M0 proof. Never runs automatically.
