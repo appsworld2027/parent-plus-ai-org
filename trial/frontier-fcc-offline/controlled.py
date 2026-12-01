@@ -15,6 +15,7 @@ ENDPOINTS={
 KEY_ENVS={"groq":"AI_ORG_GROQ_QUALIFICATION_KEY","kilo":None}
 MODELS=ROUTES["groq"]
 CATALOG_BYTES=10*1024*1024
+PROBE_USER_AGENT="ai-org-controlled-probe/1.0"
 CUSTOM="custom_0123456789abcdef0123456789abcdef"
 PROMPT="Call report_ready with ready=true and note='SYNTHETIC_OK'. Do not do anything else."
 ARGS={"ready":True,"note":"SYNTHETIC_OK"}
@@ -102,7 +103,7 @@ def verify_zero_price_catalog(catalog,model):
     if isinstance(params,list) and not {"tools","tool_choice"}.issubset(set(params)):raise ValueError("provider catalogue does not advertise required tool calling")
     return {"prompt":str(pricing.get("prompt")),"completion":str(pricing.get("completion"))}
 def verify_kilo_catalog(model):
-    req=urllib.request.Request(ENDPOINTS["kilo"]+"/models",method="GET",headers={"Accept":"application/json"})
+    req=urllib.request.Request(ENDPOINTS["kilo"]+"/models",method="GET",headers={"Accept":"application/json","User-Agent":PROBE_USER_AGENT})
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     with opener.open(req,timeout=30) as r:
         if r.status!=200:raise ValueError("Kilo model catalogue HTTP error")
@@ -114,7 +115,7 @@ def provider(payload,key,provider_name="groq",actual=False):
     if provider_name not in ENDPOINTS:raise ValueError("provider not approved")
     billing=None
     if provider_name=="kilo":billing=verify_kilo_catalog(payload["model"])
-    headers={"Content-Type":"application/json"}
+    headers={"Content-Type":"application/json","Accept":"text/event-stream","User-Agent":PROBE_USER_AGENT}
     if key:headers["Authorization"]="Bearer "+key
     req=urllib.request.Request(ENDPOINTS[provider_name]+"/chat/completions",data=encode(payload),method="POST",headers=headers)
     # Disable environment proxies and redirects; exact TLS endpoint, bounded timeout, no retry.
@@ -152,6 +153,7 @@ def host_handler(model,key,provider_name,actual,record,lock):
                 self.send(result,kind="text/event-stream")
             except Exception as e:
                 record["errorType"]=type(e).__name__
+                if isinstance(e,urllib.error.HTTPError):record["httpStatus"]=e.code
                 self.send(encode({"error":{"message":"controlled gateway rejected request"}}),400)
     return Gate
 class UnixHTTP(http.client.HTTPConnection):
@@ -267,14 +269,14 @@ def host(image,mode,provider_name="groq"):
                         server.shutdown();thread.join(timeout=5)
         except Exception as exc:
             results.append({"id":provider_name+"/"+model,"errorType":type(exc).__name__,
-                "gatewayErrorType":record.get("errorType"),"gatewayAttempts":record.get("attempts"),
+                "gatewayErrorType":record.get("errorType"),"gatewayHttpStatus":record.get("httpStatus"),"gatewayAttempts":record.get("attempts"),
                 "observedIdentity":record.get("observedIdentity"),"providerResponseSha256":record.get("responseSha256"),
                 "catalogPricing":record.get("catalogPricing"),"billingEvidence":record.get("billingEvidence"),
                 "actualProviderIdentity":bool(mode=="actual" and record.get("observedIdentity")==model),
                 "toolVerified":False,"isolationVerified":False})
             print("FCC_CONTROLLED_MODEL_HOLD "+json.dumps({"provider":provider_name,"model":model,
                 "errorType":type(exc).__name__,"gatewayErrorType":record.get("errorType"),
-                "attempts":record.get("attempts")}),flush=True)
+                "httpStatus":record.get("httpStatus"),"attempts":record.get("attempts")}),flush=True)
     all_passed=len(results)==len(models) and all(x.get("toolVerified") is True and x.get("isolationVerified") is True and (mode!="actual" or x.get("actualProviderIdentity") is True) for x in results)
     report={"schema":"controlled-fcc-diagnostic/v2","provider":provider_name,"mode":mode,"adapter":"free-claude-code@6.19.56",
         "image":image,"sourceSha":source,"results":results,"negativeControls":negatives,
