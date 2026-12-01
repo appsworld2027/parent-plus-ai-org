@@ -237,28 +237,50 @@ def host(image,mode,provider_name="groq"):
     # The live workflow validates owner/main and the host owns any provider credential. The container receives none.
     negatives=negative_controls(provider_name)
     results=[]
-    for model in ROUTES[provider_name]:
-        with tempfile.TemporaryDirectory(prefix="fcc-gate-") as d:
-            sock=os.path.join(d,"gate.sock")
-            record={"attempts":0};lock=threading.Lock()
-            with UnixServer(sock,host_handler(model,key,provider_name,mode=="actual",record,lock)) as server:
-                os.chmod(sock,0o666)
-                thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
-                try:
-                    cmd=["docker","run","--rm","--pull=never","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","128","--memory","512m","--cpus","1","--tmpfs","/tmp:rw,nosuid,noexec,size=128m,mode=1777","--user","65534:65534","--mount","type=bind,source="+sock+",target=/run/gate.sock,readonly","--entrypoint","python",image,"/probe/controlled.py","inside",model]
-                    result=subprocess.run(cmd+[provider_name],env={"PATH":"/usr/bin:/bin:/usr/local/bin","HOME":"/nonexistent"},capture_output=True,text=True,timeout=130,check=False)
-                    lines=[x for x in result.stdout.splitlines() if x.startswith("FCC_CONTROLLED_CONTAINER ")]
-                    if result.returncode or len(lines)!=1 or record.get("attempts")!=1 or record.get("toolVerified") is not True:
-                        print("FCC_CONTROLLED_HOLD "+json.dumps({"mode":mode,"model":model,"gateway":record,"containerExit":result.returncode}),flush=True)
-                        raise RuntimeError("controlled adapter probe failed")
-                    observed=exact_json(lines[0].split(" ",1)[1])
-                    if observed.get("model")!=model or observed.get("toolVerified") is not True or observed.get("noNetwork") is not True or observed.get("noCredential") is not True:raise RuntimeError("adapter evidence mismatch")
-                    results.append({"id":provider_name+"/"+model,"adapterRequestedModel":CUSTOM+"/"+model,"observedIdentity":record["observedIdentity"],"providerResponseSha256":record["responseSha256"],"providerRequestSha256":record["forwardedSha256"],"adapterResponseSha256":observed["adapterResponseSha256"],"usage":record["usage"],"catalogPricing":record.get("catalogPricing"),"billingEvidence":record.get("billingEvidence"),"actualProviderIdentity":mode=="actual","toolVerified":True,"isolationVerified":True})
-                finally:server.shutdown();thread.join(timeout=5)
-    report={"schema":"controlled-fcc-diagnostic/v2","provider":provider_name,"mode":mode,"adapter":"free-claude-code@6.19.56","image":image,"sourceSha":source,"results":results,"negativeControls":negatives,"actualProviderCalls":len(results) if mode=="actual" else 0,"roleAdmission":False,"runtimeAdmission":False}
+    models=ROUTES[provider_name]
+    for model in models:
+        record={"attempts":0}
+        try:
+            with tempfile.TemporaryDirectory(prefix="fcc-gate-") as d:
+                sock=os.path.join(d,"gate.sock")
+                lock=threading.Lock()
+                with UnixServer(sock,host_handler(model,key,provider_name,mode=="actual",record,lock)) as server:
+                    os.chmod(sock,0o666)
+                    thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+                    try:
+                        cmd=["docker","run","--rm","--pull=never","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","128","--memory","512m","--cpus","1","--tmpfs","/tmp:rw,nosuid,noexec,size=128m,mode=1777","--user","65534:65534","--mount","type=bind,source="+sock+",target=/run/gate.sock,readonly","--entrypoint","python",image,"/probe/controlled.py","inside",model,provider_name]
+                        result=subprocess.run(cmd,env={"PATH":"/usr/bin:/bin:/usr/local/bin","HOME":"/nonexistent"},capture_output=True,text=True,timeout=130,check=False)
+                        lines=[x for x in result.stdout.splitlines() if x.startswith("FCC_CONTROLLED_CONTAINER ")]
+                        if result.returncode or len(lines)!=1 or record.get("attempts")!=1 or record.get("toolVerified") is not True:
+                            print("FCC_CONTROLLED_HOLD "+json.dumps({"mode":mode,"model":model,"gateway":record,"containerExit":result.returncode}),flush=True)
+                            raise RuntimeError("controlled adapter probe failed")
+                        observed=exact_json(lines[0].split(" ",1)[1])
+                        if observed.get("model")!=model or observed.get("toolVerified") is not True or observed.get("noNetwork") is not True or observed.get("noCredential") is not True:
+                            raise RuntimeError("adapter evidence mismatch")
+                        results.append({"id":provider_name+"/"+model,"adapterRequestedModel":CUSTOM+"/"+model,
+                            "observedIdentity":record["observedIdentity"],"providerResponseSha256":record["responseSha256"],
+                            "providerRequestSha256":record["forwardedSha256"],"adapterResponseSha256":observed["adapterResponseSha256"],
+                            "usage":record["usage"],"catalogPricing":record.get("catalogPricing"),
+                            "billingEvidence":record.get("billingEvidence"),"gatewayAttempts":record.get("attempts"),
+                            "actualProviderIdentity":mode=="actual","toolVerified":True,"isolationVerified":True})
+                    finally:
+                        server.shutdown();thread.join(timeout=5)
+        except Exception as exc:
+            results.append({"id":provider_name+"/"+model,"errorType":type(exc).__name__,
+                "gatewayErrorType":record.get("errorType"),"gatewayAttempts":record.get("attempts"),
+                "actualProviderIdentity":False,"toolVerified":False,"isolationVerified":False})
+            print("FCC_CONTROLLED_MODEL_HOLD "+json.dumps({"provider":provider_name,"model":model,
+                "errorType":type(exc).__name__,"gatewayErrorType":record.get("errorType"),
+                "attempts":record.get("attempts")}),flush=True)
+    all_passed=len(results)==len(models) and all(x.get("toolVerified") is True and x.get("isolationVerified") is True and (mode!="actual" or x.get("actualProviderIdentity") is True) for x in results)
+    report={"schema":"controlled-fcc-diagnostic/v2","provider":provider_name,"mode":mode,"adapter":"free-claude-code@6.19.56",
+        "image":image,"sourceSha":source,"results":results,"negativeControls":negatives,
+        "actualProviderCalls":sum(1 for x in results if x.get("providerResponseSha256")) if mode=="actual" else 0,
+        "allPassed":all_passed,"roleAdmission":False,"runtimeAdmission":False}
     print("FCC_CONTROLLED_PROOF "+json.dumps(report,sort_keys=True),flush=True)
     if os.environ.get("FCC_PROOF_REPORT"):
         pathlib.Path(os.environ["FCC_PROOF_REPORT"]).write_text(json.dumps(report,sort_keys=True)+"\n")
+    if not all_passed:raise RuntimeError("one or more controlled adapter probes failed")
 if __name__=="__main__":
     if sys.argv[1]=="inside":inside(sys.argv[2],sys.argv[3] if len(sys.argv)>3 else "groq")
     elif sys.argv[1]=="host":host(sys.argv[2],sys.argv[3],sys.argv[4] if len(sys.argv)>4 else "groq")
