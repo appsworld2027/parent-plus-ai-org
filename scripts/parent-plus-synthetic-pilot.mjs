@@ -121,7 +121,7 @@ async function qualifyProvider(sourceSha){
 }
 async function qualifyAdapter(){
  event('adapter_qualification_started',{builder:builderFull,reviewer:reviewerFull});
- const bm=builderFull.replace(/^kilo\\//,''),rm=reviewerFull.replace(/^kilo\\//,'');
+ const bm=builderFull.replace(/^kilo\//,''),rm=reviewerFull.replace(/^kilo\//,'');
  const bw=mkdtempSync(join(tmpdir(),'parent-plus-builder-'));chmodSync(bw,0o777);writeFileSync(join(bw,'probe.txt'),'before');chmodSync(join(bw,'probe.txt'),0o666);
  let b;
  try{
