@@ -9,11 +9,13 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const keys=(x,expected)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join()===expected;
 const MAX=256*1024;
 function makePolicy(policy) {
-  if(!keys(policy,'read,root,write')||typeof policy.root!=='string'||!isAbsolute(policy.root)||realpathSync(policy.root)!==policy.root||!lstatSync(policy.root).isDirectory())throw Error('Untrusted workspace root');
+  if(!keys(policy,'preloadedRead,read,root,write')||typeof policy.root!=='string'||!isAbsolute(policy.root)||realpathSync(policy.root)!==policy.root||!lstatSync(policy.root).isDirectory())throw Error('Untrusted workspace root');
   const valid=x=>typeof x==='string'&&x.length<=240&&!x.includes('\\')&&x.split('/').every(c=>c&&c!=='.'&&c!=='..')&&!isAbsolute(x)&&!x.includes('\0');
-  for(const list of [policy.read,policy.write])if(!Array.isArray(list)||list.length>100||list.some(x=>!valid(x))||new Set(list).size!==list.length)throw Error('Invalid explicit task allowlist');
+  for(const list of [policy.read,policy.write,policy.preloadedRead])if(!Array.isArray(list)||list.length>100||list.some(x=>!valid(x))||new Set(list).size!==list.length)throw Error('Invalid explicit task allowlist');
+  if(policy.preloadedRead.some(x=>!policy.write.includes(x)))throw Error('Preloaded read paths must be exact writable task targets');
   function target(p,mode){
-    if(!valid(p)||!(mode==='read'?policy.read:policy.write).includes(p))throw Error('Path denied by exact task allowlist');
+    const allowed=mode==='read'?policy.read:mode==='preloaded'?policy.preloadedRead:policy.write;
+    if(!valid(p)||!allowed.includes(p))throw Error('Path denied by exact task allowlist');
     const full=resolve(policy.root,p);
     if(!full.startsWith(policy.root+sep)||realpathSync(dirname(full))!==dirname(full))throw Error('Path traversal or symlink parent denied');
     return full;
@@ -31,7 +33,7 @@ export function executeBoundedTool(policy,request){
   }
   if(request?.tool==='Replace'&&keys(request,'old,path,replacement,sha256,tool')){
     const full=target(request.path,'write');
-    target(request.path,'read'); // cannot edit unseen/non-readable files
+    target(request.path,policy.preloadedRead.includes(request.path)?'preloaded':'read'); // exact worker Read or controller-preloaded receipt required
     const fd=openSync(full,constants.O_RDWR|constants.O_NOFOLLOW);
     try{
       const prev=readUtf8(fd),beforeSha256=hash(prev),old=text(request.old),replacement=text(request.replacement);
