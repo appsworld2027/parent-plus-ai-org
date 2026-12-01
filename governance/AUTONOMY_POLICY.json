@@ -73,7 +73,7 @@
           "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
           "opencode/deepseek-v4.1-flash-free",
           "openrouter/google/gemma-4-31b-it:free",
-          "kilo/google/gemma-4-31b-it:free",
+          "kilo/nvidia/nemotron-3.5-super-vl:free",
           "groq/openai/gpt-oss-20b"
         ],
         "reviewerFallbackChain": [
@@ -121,6 +121,7 @@
     "Only exact model IDs in the free-provider allowlist may execute. Paid API fallback, subscription sign-in, automatic upgrades and unapproved provider substitution are prohibited.",
     "Unattended development agents use only the approved Groq route through the pinned Free Claude Code adapter, and only after AI_ORG_PROVIDER_ELIGIBILITY validates provider-enforced zero-charge billing, current terms/data permission, exact model identity, native synthetic qualification and independent actual-adapter qualification.",
     "API-key presence, a free-model label or a successful native API probe is not proof of zero-charge inference. Missing, expired, invalid or incomplete eligibility evidence pauses all agent inference before the provider is called.",
-    "NVIDIA NIM remains limited to separately qualified supervised synthetic evaluation and is not an unattended agent-worker route."
+    "NVIDIA NIM remains limited to separately qualified supervised synthetic evaluation and is not an unattended agent-worker route.",
+    "Kilo Nemotron 3.5 Super VL and ERNIE 5.5 are exact free-model candidates only; provider catalogue and actual adapter evidence are required before either is eligible."
   ]
 }
