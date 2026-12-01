@@ -1,9 +1,14 @@
 // Fail closed before any real-product pilot inference. A configured route alone is not eligibility.
 import { createHash } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 const ROUTES = ['groq/openai/gpt-oss-120b','groq/qwen/qwen3.8-27b'];
 const FREE_PROVIDERS = new Set(['groq','nvidia','opencode','openrouter','kilo']);
+const CATALOG=JSON.parse(readFileSync(new URL('../../governance/AUTONOMY_POLICY.json',import.meta.url),'utf8')).execution.providerPolicy.freeFallbackCatalog;
+const EXACT_MODELS=new Set([...CATALOG.builderFallbackChain,...CATALOG.reviewerFallbackChain]);
+// Only the actual pinned FCC adapter is currently approved for a runtime receipt.
+// Other adapter implementations remain candidates until pinned and independently qualified.
+const ADAPTER_PINS=Object.freeze({groq:'free-claude-code@6.19.56',nvidia:'free-claude-code@6.19.56',openrouter:'free-claude-code@6.19.56',kilo:'free-claude-code@6.19.56'});
 const SHA=/^[a-f0-9]{64}$/;
 const SAFE_REF=/^https:\/\/(?:github\.com\/appsworld2027\/parent-plus-ai-org\/actions\/runs\/\d+(?:\/artifacts\/\d+)?|github\.com\/appsworld2027\/parent-plus-ai-org\/issues\/\d+(?:#issuecomment-\d+)?|console\.groq\.com\/[A-Za-z0-9/_-]+|build\.nvidia\.com\/[A-Za-z0-9/_-]+|openrouter\.ai\/[A-Za-z0-9/_-]+|kilocode\.ai\/[A-Za-z0-9/_-]+|opencode\.ai\/[A-Za-z0-9/_-]+)$/;
 function requireEvidence(x, label) { if (typeof x!=='string' || !SAFE_REF.test(x)) throw new Error('Missing or invalid '+label+' evidence reference'); }
@@ -44,16 +49,19 @@ export function checkMultiProviderEligibility(raw, now=Date.now()) {
   const eligibleProviders={groq:false,nvidia:false,opencode:false,openrouter:false,kilo:false};
   const eligibleModels=[];
   const seenProviders=new Set();
+  const seenModels=new Set();
   for(const p of x.providers) {
     if(!p||typeof p!=='object'||!FREE_PROVIDERS.has(p.provider)||seenProviders.has(p.provider)) throw new Error('Duplicate or unapproved provider in eligibility receipt');
     seenProviders.add(p.provider);
-    if(p.billingGuard!=='provider-enforced-no-charge'||p.paidFallback!==false||p.dataClass!=='public-source-and-synthetic-only'||p.privateOrCustomerData!==false||typeof p.adapter!=='string'||!p.adapter.trim()) throw new Error('Provider '+p.provider+' failed billing, fallback or data guard');
+    if(p.billingGuard!=='provider-enforced-no-charge'||p.paidFallback!==false||p.dataClass!=='public-source-and-synthetic-only'||p.privateOrCustomerData!==false||p.adapter!==ADAPTER_PINS[p.provider]||!Object.hasOwn(ADAPTER_PINS,p.provider)) throw new Error('Provider '+p.provider+' failed billing, fallback or data guard');
     validateWindow(p.verifiedAt, p.expiresAt, now);
     requireEvidence(p.billingEvidence, p.provider+' billing guard');
     requireEvidence(p.termsEvidence, p.provider+' data permission/terms');
     if(!Array.isArray(p.routes)||p.routes.length===0) throw new Error('Provider '+p.provider+' requires at least one qualified route');
     for(const r of p.routes) {
       validateRouteEvidence(r, p.provider);
+      if(!EXACT_MODELS.has(r.id)||seenModels.has(r.id)) throw new Error('Unknown or duplicate exact model route: '+r.id);
+      seenModels.add(r.id);
       eligibleModels.push(r.id);
     }
     eligibleProviders[p.provider]=true;
