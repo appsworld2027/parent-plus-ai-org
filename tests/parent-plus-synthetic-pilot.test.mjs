@@ -76,16 +76,16 @@ test('focused discovery diagnostic reuses exact-source baseline and does not pro
  assert.ok(runner.includes('patchProduced:false'));
  assert.ok(runner.includes('runDiscovery()'));
  assert.ok(runner.includes('initialReadHashes'));
- assert.ok(runner.includes('.ai-pilot-parent-message-discovery-context.md'));
+ assert.ok(runner.includes('.ai-pilot-parent-message-discovery-context-'));
  assert.ok(runner.includes('preloadedReadCount'));
- assert.ok(runner.includes('maxRounds:8,completionLimit:1400,tokenBudget:18000'));
+ assert.ok(runner.includes('maxRounds:2,completionLimit:2400,tokenBudget:8000,maxToolCallsPerRound:1'));
  assert.ok(runner.includes('finally{rmSync(contextFile,{force:true});}'));
  assert.ok(runner.includes('maxToolCallsPerRound:1'));
  assert.ok(runner.includes('maxLines:12'));
  assert.ok(runner.includes('maxLines:26'));
  assert.ok(runner.includes('maxLines:25'));
  assert.ok(runner.includes('DISCOVERY_CONTEXT_TOO_LARGE'));
- assert.ok(runner.includes('contextBytes,maxContextBytes:26000'));
+ assert.ok(runner.includes('contextBytes,maxContextBytes:12000'));
 });
 
 test("discovery diagnostic qualifies only its required builder and classifies provider capacity pauses",()=>{
@@ -100,8 +100,8 @@ test('preloaded discovery context is readable by the isolated worker before infe
  assert.ok(runner.includes("writeFileSync(contextFile,context,{flag:'wx',mode:0o644})"));
  assert.ok(runner.includes("chmodSync(contextFile,0o644)"));
  assert.ok(runner.includes("workerFor()({root:'/task',read:[contextPath],write:[]},{tool:'Read',path:contextPath})"));
- assert.ok(runner.includes("discovery_context_worker_read_verified"));
- assert.ok(runner.includes("workerReadProbe.result?.sha256!==sha(context)"));
+ assert.ok(runner.includes("discovery_document_context_worker_read_verified"));
+ assert.ok(runner.includes("probe?.ok!==true||probe.result?.sha256!==sha(context)"));
 });
  
 test('discovery diagnostic accepts only the exact previously baseline-qualified Parent Plus SHA',()=>{
@@ -109,4 +109,19 @@ test('discovery diagnostic accepts only the exact previously baseline-qualified 
  assert.throws(()=>assertPilotBaseline({mode:'discovery-diagnostic',sourceSha:'a'.repeat(40),diagnosticBaselineSha:policy.product.diagnosticBaselineSha}),/exact previously baseline-qualified source SHA/);
  assert.equal(assertPilotBaseline({mode:'full',sourceSha:'a'.repeat(40),diagnosticBaselineSha:policy.product.diagnosticBaselineSha}),true);
  assert.ok(runner.includes('assertPilotBaseline'));
+});
+test('discovery uses four single-document preloaded sessions and validates exact diagnostic output',()=>{
+ assert.ok(runner.includes('for(const spec of specs)'));
+ assert.ok(runner.includes('read:[],write:[spec.path]'));
+ assert.ok(runner.includes('initialReadHashes:{[spec.path]:spec.snapshot.sha256}'));
+ assert.ok(runner.includes('assertDiscoveryDocs(changed)'));
+ assert.ok(runner.includes("documentValidation:'PASS'"));
+ assert.ok(runner.includes('completionLimit:2400'));
+ assert.ok(runner.includes('tokenBudget:8000'));
+ assert.ok(runner.includes('maxRounds:2'));
+ assert.ok(runner.includes('fields.length!==14'));
+ assert.ok(runner.includes("fields[9]!=='NOT RUN'"));
+ assert.ok(runner.includes("fields[13]!=='2026-12-01'"));
+ assert.ok(runner.includes('MAYA_DOC_COMPLETE: '));
+ assert.ok(runner.includes("artifact('MAYA_DISCOVERY_'+spec.slug.toUpperCase()+'.md',output)"));
 });
