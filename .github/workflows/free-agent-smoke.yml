@@ -16,7 +16,7 @@ on:
           - ai:discovery
           - ai:review
       handbook_ref:
-        description: AI Org handbook commit, branch or tag
+        description: Adopted main or the exact dispatched main commit SHA
         required: false
         default: main
         type: string
@@ -28,11 +28,11 @@ permissions:
   statuses: read
 jobs:
   smoke:
-    if: vars.UNATTENDED_AGENTS == 'on' && (github.repository == 'appsworld2027/parent-plus-ai-org' || github.event.repository.private == true)
+    if: vars.UNATTENDED_AGENTS == 'on' && github.repository == 'appsworld2027/parent-plus-ai-org' && github.ref == 'refs/heads/main' && (inputs.handbook_ref == 'main' || inputs.handbook_ref == github.sha)
     uses: ./.github/workflows/agent-worker.yml
     with:
       number: ${{ github.event_name == 'workflow_dispatch' && inputs.issue_number || '93' }}
-      handbook_ref: ${{ github.event_name == 'workflow_dispatch' && inputs.handbook_ref || github.event.pull_request.head.sha }}
+      handbook_ref: ${{ github.sha }}
       dispatch_workflow: ai-agents.yml
       tool_mode: readonly
       stage_override: ${{ inputs.stage }}

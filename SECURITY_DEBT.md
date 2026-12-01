@@ -75,3 +75,23 @@ isolated capability-bound tool execution are implemented and independently
 verified. This is containment, not closure of the isolation debt. Failed-run
 comments no longer publish raw model text; the structured error and run pointer
 are retained. No owner switch, paid fallback or product access is introduced.
+
+### Legacy provider entry points
+
+The workflow inventory found historical `model-trial.yml`, `nim-probe.yml` and
+`safe-trial.yml` could invoke provider routes on manual dispatch without the
+current billing and exact adapter admission. A no-secret admission job now
+holds these historical paths; their original workflow bodies and records are
+preserved for future reviewed consolidation, not runnable live. Canonical
+`fcc-smoke.yml` remains the owner-admitted diagnostic. The no-tool smoke wrapper
+pins the exact adopted main workflow/handbook; ordinary scheduled recovery is
+held along with the standard worker to avoid redundant dispatches. The separate
+Parent Plus Course evaluation is not executed in this AI Org/Studio scope.
+
+The delivery controller no longer accepts unbound role-name verdict comments when
+reviewer identity policy is missing, nor treats absent independent release review
+configuration as permission to merge. Existing exact-head reviewer controls are
+mandatory. The eventual autonomous AI reviewer must supply an independently
+verifiable receipt; the shared bot identity is not that proof. Automatic merges
+no longer request deletion of source branches, and the release message distinguishes
+merge from verified deployment. No actual product merge or release was invoked.

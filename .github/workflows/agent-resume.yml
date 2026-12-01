@@ -15,8 +15,10 @@ on:
 
 jobs:
   resume:
-    # Explicitly enabled per repository; AI Org may run in its own public repo, external callers must be private.
-    if: vars.UNATTENDED_AGENTS == 'on' && (github.repository == 'appsworld2027/parent-plus-ai-org' || github.event.repository.private == true)
+    # The standard tool-enabled worker is held until controller isolation.
+    # Keep the bounded recovery algorithm and regression tests for re-admission;
+    # do not waste quota/runner capacity re-dispatching a known-held standard route.
+    if: false && vars.UNATTENDED_AGENTS == 'on' && (github.repository == 'appsworld2027/parent-plus-ai-org' || github.event.repository.private == true)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:

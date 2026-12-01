@@ -103,7 +103,8 @@ test("safe trial workflow is manual, owner-only, read-only and publishes nothing
   const triggers = flow.slice(flow.indexOf("\non:"), flow.indexOf("\npermissions:"));
   assert.deepEqual(triggers.match(/^ {2}\w+:/gm), ["  workflow_dispatch:"]);
   assert.match(flow, /\npermissions:\n  contents: read\n\n/);
-  assert.equal(flow.match(/permissions:/g).length, 1);
+  assert.equal(flow.match(/permissions:/g).length, 2);
+  assert.match(flow,/legacy-admission:\n    runs-on: ubuntu-latest\n    timeout-minutes: 1\n    permissions: \{\}/);
   for (const guard of ["inputs.confirm == 'EVALUATION ONLY'", "github.ref == 'refs/heads/main'", "github.actor == github.repository_owner", "github.triggering_actor == github.repository_owner"]) assert.ok(flow.includes(guard), guard);
   assert.doesNotMatch(flow, /git push|gh (pr|issue|api|workflow)|github\.token|GH_TOKEN|SUPERVISED_SYNTHETIC_TRIAL|CLAUDE_CODE_OAUTH|CODEX_AUTH|ANTHROPIC_API_KEY/);
   assert.equal(flow.match(/persist-credentials: false/g).length, 1); // one anchored checkout, reused by every job
@@ -170,8 +171,9 @@ test("gate forwards model calls only", () => {
   for (const [m, u] of [["GET", "/admin"], ["GET", "/v1/../admin"], ["POST", "/admin?x=/v1/messages"], ["DELETE", "/v1/messages"]]) assert.equal(allowed(m, u), false, u);
 });
 
-test("hourly resume is enabled only for approved repos; AI Org self-work is the public exception", () => {
+test("hourly standard resume is held until isolation; retained repo restrictions and role coverage are unchanged", () => {
   const resume = read(".github/workflows/agent-resume.yml");
+  assert.ok(resume.includes("if: false && vars.UNATTENDED_AGENTS"));
   assert.ok(resume.includes("github.repository == 'appsworld2027/parent-plus-ai-org'"));
   assert.ok(resume.includes("github.event.repository.private == true"));
   assert.ok(resume.includes("vars.UNATTENDED_AGENTS == 'on'"));
