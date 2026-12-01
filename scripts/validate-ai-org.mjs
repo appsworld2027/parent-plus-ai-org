@@ -71,12 +71,11 @@ if (!worker.includes("AI_ORG_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIG
 }
 const charter = readFileSync(at("FOUNDER_OPERATING_CHARTER.md"), "utf8");
 const handbook = readFileSync(at("AGENTS.md"), "utf8");
-if (!charter.includes("Do not use Codex or ChatGPT Work") ||
+if (!charter.includes("Chat assistants, coding agents and work agents from any AI tool") ||
     !charter.includes("AI_ORG_PROVIDER_ELIGIBILITY") ||
-    !charter.includes("Do not access the separate Parent Plus product repository") ||
-    !handbook.includes("Do not use Codex") ||
-    !handbook.includes("ChatGPT Work")) {
-  fail("Founder execution restrictions are missing from canonical governance documents");
+    !charter.includes("does not expand external repository or production permissions") ||
+    !handbook.includes("Use browser control after suitable direct routes")) {
+  fail("Canonical governance must define tool delegation, browser fallback and free inference");
 }
 const legacyRunner = readFileSync(at("org.py"), "utf8");
 if (/subprocess\.run|codex\s+exec|\.codex\/agents/.test(legacyRunner) ||

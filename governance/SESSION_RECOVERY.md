@@ -6,7 +6,7 @@ Recover the actual project state before substantial execution. Authority comes f
 
 Retrieve `AGENTS.md`, `FOUNDER_OPERATING_CHARTER.md`, `governance/PERSONAL_OPERATING_STANDARD.md`, and `governance/decisions/LOG.md` from `appsworld2027/parent-plus-ai-org` at `main` for the currently adopted baseline. Then inspect the explicitly selected active candidate only for relevant branch-specific differences. Retrieve [the Founder Dashboard standard](FOUNDER_DASHBOARD.md) for substantial reporting. Until a draft is adopted through the applicable gates, treat its policy changes as proposals. Do not infer a change of execution mode or authority from an old branch name.
 
-In Chat-only sessions, use connected GitHub reads and actions where available. Honor the founder's Chrome and Chat-only constraints; never switch to Work or Codex to recover context. A local checkout or CLI is not a prerequisite to recovering current programme state.
+Use the fastest authorized direct tool to recover the current state. Use browser control if suitable direct routes cannot complete the recovery.
 
 For Parent Plus, retrieve current `AGENTS.md` and `ai-workspace/development/SHARED_DEVELOPMENT_WORKFLOW.md` from `appsworld2027/Parent-plus-`, branch `MM/development`, if the work depends on that owner authority. The main-release approval, live database, production data, secrets, and paid-service boundaries remain controlling. Verify the live ref rather than relying on a historical SHA. Do not infer permission to modify Parent Plus from an AI Org checkpoint.
 

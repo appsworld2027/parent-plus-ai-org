@@ -32,7 +32,7 @@ This playbook describes the intended product-delivery lifecycle. The binding con
 
 - GitHub Actions is the canonical unattended orchestration layer. Studio is a read/command interface to canonical state, not a second autonomous engine. Garage holds curated, versioned memory and recovery records.
 - Unattended model inference is free-only and fail-closed. Require a current provider-enforced zero-charge eligibility receipt, approved data terms, exact model identity and qualified adapter before any call. Unknown or expired evidence means pause; never use a paid fallback.
-- No Codex or ChatGPT Work. Cezar is mock/dry-run only. Apply Superpowers stage-specific methods and retain evidence of their use.
+- Choose the most effective authorized tool under the Founder Operating Charter. Use Cezar for repeatable workflows and qualify its free-model route before enabling live execution. Apply Superpowers stage-specific methods and retain evidence of their use.
 - No claim of execution from configuration, labels, planned tasks or a green workflow with skipped jobs. Every result is bound to exact inputs, outputs and commit/artifact hashes.
 - Retries are bounded and idempotent. Reconcile external effects before retrying. Preserve failures and repair evidence; never weaken acceptance criteria to make a run green.
 - Every working branch records its immediate parent, starting SHA, purpose and destination. Merge into that parent, verify it, then reconcile parent-to-parent until the authorized destination is reached. No task is complete with an outstanding unmerged branch.

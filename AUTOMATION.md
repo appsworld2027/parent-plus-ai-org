@@ -4,7 +4,7 @@
 
 - The canonical unattended worker is Groq through the pinned Free Claude Code adapter, only after the `AI_ORG_PROVIDER_ELIGIBILITY` repository variable validates provider-enforced zero-charge billing, current terms/data permission, exact model identity and independent adapter qualification.
 - API-key presence, a free-model label or a successful API probe is not proof of zero-charge billing. Missing, expired, invalid or unknown receipt means the worker pauses before inference.
-- No paid API, subscription inference, paid fallback, Codex or ChatGPT Work. Cezar is mock/dry-run only; Superpowers stage methods are enforced for applicable stages.
+- Use authorized tools across chat, coding and work agents. AI Org inference uses qualified free routes. Use Cezar dry runs to validate workflows and qualify the live free route before enabling it. Superpowers stage methods are enforced for applicable stages.
 - NVIDIA NIM remains a separate supervised synthetic-evaluation candidate; it is not an unattended agent-worker route.
 
 

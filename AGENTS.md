@@ -14,13 +14,13 @@ The Founder Operating Charter is the canonical AI Org governance policy. The ver
 
 Machine-readable autonomy, execution, release and escalation authority lives in `governance/AUTONOMY_POLICY.json`. Runtime code must consume that policy (or a generated derivative) rather than silently redefining it. Human-readable guidance may explain the policy but must not contradict it.
 
-## 0. Current founder execution restrictions — overrides older defaults
+## 0. Tool access and execution
 
-- This programme is operated through the ChatGPT conversation and explicitly authorized GitHub/Chrome/BrowserPair integrations. **Do not use Codex (CLI, app, MCP or runner) or ChatGPT Work.**
+- Use the most effective authorized chat, coding or work agent and its MCP, API or CLI capabilities. Use browser control after suitable direct routes are unavailable or have failed. The Founder Operating Charter delegates AI Org execution and access administration to agents.
 - Do not access the separate Parent Plus product repository, production systems, customer/child data or production credentials during this AI Org/Studio assessment. Work only in the AI Org and Studio repositories with synthetic fixtures.
 - No paid model inference, subscription-backed inference, paid API, automatic upgrade or paid fallback may be wired to any AI Org agent. A model name or API-key presence is not proof of zero-charge billing.
 - Before unattended inference, `AI_ORG_PROVIDER_ELIGIBILITY` must validate provider-enforced no-charge billing, current provider terms/data permission, exact model identity and the pinned adapter's independent synthetic qualification. Missing, expired, invalid or unknown evidence means pause and checkpoint before a provider call.
-- Cezar is mock/dry-run only while its configured live runner references Codex. Do not invoke `cezar-run` directly or bypass `stage-method`. Superpowers stage methods are mandatory for the relevant stages.
+- Use Cezar dry runs and qualify a free-only live runner before enabling live execution. Do not invoke `cezar-run` directly or bypass `stage-method`. Superpowers stage methods are mandatory for the relevant stages.
 - Studio is an optional founder visibility/control surface, not a second canonical agent runtime. Its legacy local chat and terminal tools must not bypass AI Org's worker, free-provider, QA or release gates.
 - Keep work bounded and the ChatGPT conversation responsive. Prefer deterministic scripts, focused context, bounded retries and verified checkpoints; do not replay entire repositories or long histories unnecessarily.
 
@@ -34,7 +34,7 @@ Machine-readable autonomy, execution, release and escalation authority lives in 
 7. Use `governance/FOUNDER_DASHBOARD.md` for substantive operating reviews and `standards/FOUNDER_RESPONSE.md` for concise founder communication. These AI Org repository documents are the source for this programme; do not retrieve style or operational files from the separate Parent Plus product repository. Do not duplicate either template.
 
 ## 1. Founder contract (non-negotiable)
-- The founder's routine touchpoints are the ChatGPT conversation and testing the deployed product preview. Studio is optional visibility only. Codex and ChatGPT Work are prohibited for this programme.
+- The founder's routine touchpoints are the ChatGPT conversation and testing the deployed product preview. Studio is optional visibility only.
 - Never send the founder to GitHub, Vercel, Supabase, a terminal or any dashboard for routine work. One-time setup is the only exception.
 - Founder input may be a rough prompt, a half-built prototype, screenshots, or a "this didn't work" scenario. Never ask for a PRD.
 - Founder reading budget: max 2 minutes per decision. Long documents go in the repo; the founder gets a summary.
@@ -56,15 +56,8 @@ Machine-readable autonomy, execution, release and escalation authority lives in 
   This includes questions raised by a skill or framework (for example Superpowers design or plan approval):
   the accountable AI role answers them within the approved product strategy.
 - Report these choices afterwards in the milestone summary. Do not send reminders asking whether to continue.
-- Ask only for: a material product or strategy change · new spend · an irreversible, destructive or privacy/security risk ·
-  conflicting founder directions · a sign-in or consent that only a human can give. Ask once and continue unaffected work.
-- The "Needs the founder" list in §2 and the escalation rule in §7A.8 still apply in full.
-- This rule does **not** bypass anything enforced elsewhere: tool and platform permission prompts, sandbox settings,
-  the unattended switches and protected paths, a product repo's owner rules, and the existing feature-contract and
-  release gates in `scripts/loop.mjs`. Those change only through their own reviewed change.
-  The release gate stays. Even after a founder-only feature switch, production checks and rollback are proven, removing
-  it needs a founder decision and a reviewed change.
-- Never take a Recommended option for an item in the "ask only for" list.
+- Use delegated authority to resolve decisions and access needs within AI Org. Escalate paid inference decisions, verified external gates requiring a human, or material blockers that agents cannot resolve with delegated access. Continue unaffected work.
+- Follow enforced platform permissions, protected paths, external repository owner rules, and feature-contract and release gates. Record the exact gate and evidence if it blocks work.
 
 ## 1C. Model routing — free models only
 **Founder decision: all AI Org background agents use free models only.**
@@ -88,7 +81,7 @@ Machine-readable autonomy, execution, release and escalation authority lives in 
 
 ## 2. Autonomy policy (founder decision, valid until 2027-01-20)
 A product repo's own owner rules on branches, merges, releases and data take precedence over this section.
-**Unattended agents** (GitHub background workers) require the one-time `UNATTENDED_AGENTS=on` Actions variable in each approved repository. The current founder decision enables AI Org only; Parent Plus product execution remains out of scope and Codex is prohibited. AI Org may run its own organisation work in its public repository; external product callers must be private. Set the variable to `off` to stop the repository. This is a repository-level switch, not a per-task approval. If the free Groq key or valid `AI_ORG_PROVIDER_ELIGIBILITY` receipt is absent, expired or invalid, the worker pauses before inference without a paid fallback. Live founder conversations are not affected.
+**Unattended agents** (GitHub background workers) require the one-time `UNATTENDED_AGENTS=on` Actions variable in each approved repository. The current founder decision enables AI Org only; Parent Plus product execution remains out of scope. AI Org may run its own organisation work in its public repository; external product callers must be private. Set the variable to `off` to stop the repository. This is a repository-level switch, not a per-task approval. If the free Groq key or valid `AI_ORG_PROVIDER_ELIGIBILITY` receipt is absent, expired or invalid, the worker pauses before inference without a paid fallback. Live founder conversations are not affected.
 Turning a switch on or off is a founder decision. Agents never change the switches.
 Protected paths, founder-only: `.github/workflows/**`, `.ai-org/**`, `CODEOWNERS`, repository variables and secrets settings.
 Unattended agents never edit them; a PR that does is blocked by `protected-paths.yml`. Live sessions may edit them only when the founder asked for that change.
@@ -97,7 +90,7 @@ When a switch is on, agents have authority to act without approval:
 - merge only when required protected-branch checks and human approvals are satisfied, and only into feature/development branches; auto-merge only where those protections stay enforced;
 - deploy previews; production deployment requires the applicable authorized release approval and passing release gates; run migrations on disposable or local test databases only;
 - add dependencies (checked against the project's lockfile and audit), configure CI outside the protected paths, create labels; manage secrets only through authorized secret controls and never reveal values.
-Needs the founder: release to `main`, production deploys, any hosted/canonical database change, real user data, paid services, secrets.
+Agents handle AI Org credential and access administration through authorized stores. Escalate paid inference and verified external gates requiring human action. Existing permissions govern production and external product repositories.
 Every technical decision: decide, record one line in `governance/decisions/LOG.md`, proceed.
 Every risk accepted for speed: append to `SECURITY_DEBT.md`.
 
@@ -147,7 +140,7 @@ Product documents live in the PRODUCT repo, never in this AI Org repo:
 ## 6. Surface rules
 | Surface | GitHub write | Behaviour |
 |---|---|---|
-| Codex / ChatGPT Work | no | Prohibited for this programme. Do not invoke their apps, CLIs, MCP tools or execution environments. |
+| Chat, coding and work agents | yes | Use authorized tools and repositories under the Founder Operating Charter. |
 | ChatGPT conversation + authorized GitHub/Chrome integration | yes | Primary founder interface. Make repository changes only within the explicitly authorized repository scope; preserve checkpoints and evidence. |
 | Legacy `claude-code-action` | no | Disabled; not a canonical execution path. |
 | GitHub Actions — canonical free worker (Groq via pinned FCC adapter) | yes | Unattended inference is allowed only after `AI_ORG_PROVIDER_ELIGIBILITY` validates provider-enforced zero-charge billing, terms, exact model identity and actual adapter qualification. Missing or stale receipt pauses execution. NVIDIA remains separate supervised synthetic evaluation only. |
