@@ -275,12 +275,13 @@ async function runDiscovery(){
   if(probe?.ok!==true||probe.result?.sha256!==sha(context)||probe.result?.content!==context)fail('Isolated worker could not read exact '+spec.slug+' discovery context');
   event('discovery_document_context_worker_read_verified',{document:spec.slug,contextBytes,contextSha256:sha(context),fileMode:'0644',workerReadOnly:true,targetPath:spec.path});
   try{
-   const output=await session({role:'maya-ai-pm',stage:'ai:discovery',read:[spec.path],write:[spec.path],initialReadHashes:{[spec.path]:spec.snapshot.sha256},maxRounds:3,completionLimit:2400,tokenBudget:16000,maxToolCallsPerRound:1,task:'The controller has preloaded the exact current SHA256 and relevant source/document excerpt below; this is an authoritative read receipt for '+spec.path+'. Do not call Read unless Replace reports an error. Use exactly one Replace tool call on '+spec.path+' with this exact SHA256 and the exact oldText anchor provided. Do not rewrite the whole document. Do not use Create. Do not edit any other path. After the Replace succeeds, finish in the reserved final round with MAYA_DOC_COMPLETE: '+spec.slug+'.\n\n'+context+'\n\n'+spec.task});
+   const output=await session({role:'maya-ai-pm',stage:'ai:discovery',read:[spec.path],write:[spec.path],initialReadHashes:{[spec.path]:spec.snapshot.sha256},maxRounds:3,completionLimit:4000,tokenBudget:18000,maxToolCallsPerRound:1,task:'The controller has preloaded the exact current SHA256 and relevant source/document excerpt below; this is an authoritative read receipt for '+spec.path+'. Do not call Read unless Replace reports an error. Use exactly one Replace tool call on '+spec.path+' with this exact SHA256 and the exact oldText anchor provided. Do not rewrite the whole document. Do not use Create. Do not edit any other path. After the Replace succeeds, finish in the reserved final round with MAYA_DOC_COMPLETE: '+spec.slug+'.\n\n'+context+'\n\n'+spec.task});
    if(!output.includes('MAYA_DOC_COMPLETE: '+spec.slug))fail('Maya did not confirm the bounded '+spec.slug+' document update');
    const updated=readFileSync(join(WORKSPACE,spec.path),'utf8'),afterSha=sha(updated);
    if(afterSha===spec.snapshot.sha256)fail('Maya did not change the approved '+spec.slug+' document');
    event('discovery_document_completed',{document:spec.slug,path:spec.path,beforeSha256:spec.snapshot.sha256,afterSha256:afterSha});
    artifact('MAYA_DISCOVERY_'+spec.slug.toUpperCase()+'.md',output);
+   artifact('MAYA_DISCOVERY_'+spec.slug.toUpperCase()+'_UPDATED.txt',updated);
    outputs.push('## '+spec.slug+'\n'+output);
   }finally{rmSync(contextFile,{force:true});}
  }
