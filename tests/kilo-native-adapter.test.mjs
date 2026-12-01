@@ -230,3 +230,21 @@ test('controller-preloaded receipts cannot authorize paths outside the write all
   execute:async()=>({ok:true}),transport:async()=>({body:{model,choices:[{finish_reason:'stop',message:{content:'no'}}],usage:{total_tokens:1}}})
  }),/Invalid controller-preloaded read receipts/);
 });
+
+test('single-call stages reject parallel batches above their explicit limit',async()=>{
+ const events=[];
+ const error=await runDirectSession({
+  model,prompt:'One tool call per round',policy:{root:'/task',read:['context.md'],write:[]},
+  execute:async()=>({ok:true,result:{path:'context.md',content:'ctx',sha256:sha('ctx')}}),
+  transport:async()=>({body:{model,choices:[{finish_reason:'tool_calls',message:{tool_calls:[
+   {id:'one',type:'function',function:{name:'Read',arguments:JSON.stringify({path:'context.md'})}},
+   {id:'two',type:'function',function:{name:'Read',arguments:JSON.stringify({path:'context.md'})}}
+  ]}}],usage:{total_tokens:20}}}),
+  onEvent:event=>events.push(event),maxRounds:4,completionLimit:300,tokenBudget:1000,maxToolCallsPerRound:1
+ }).then(()=>null).catch(value=>value);
+ assert.equal(error.code,'TOOL_ROUND_INVALID');
+ assert.equal(error.details.toolCallCount,2);
+ assert.equal(error.details.maxToolCallsPerRound,1);
+ assert.equal(error.details.toolCallCountValid,false);
+ assert.equal(events.some(event=>event.type==='tool_call_received'),false);
+});
