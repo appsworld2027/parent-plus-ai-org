@@ -2,6 +2,15 @@ name: Kilo FCC adapter smoke
 
 on:
   workflow_dispatch:
+    inputs:
+      model:
+        description: "Exact Kilo free model to qualify in this run"
+        required: true
+        type: choice
+        options:
+          - nvidia/nemotron-3.5-super-vl:free
+          - baidu/ernie-5.5-flash-preview:free
+        default: nvidia/nemotron-3.5-super-vl:free
 
 permissions:
   contents: read
@@ -24,10 +33,11 @@ jobs:
           set -euo pipefail
           docker build --pull -t controlled-fcc:kilo trial/frontier-fcc-offline
           IMAGE="$(docker image inspect --format '{{.Id}}' controlled-fcc:kilo)"
-          python3 trial/frontier-fcc-offline/controlled.py host "$IMAGE" offline kilo
+          python3 trial/frontier-fcc-offline/controlled.py host "$IMAGE" offline kilo "${{ inputs.model }}"
           echo "CONTROLLED_FCC_IMAGE=$IMAGE" >> "$GITHUB_ENV"
       - name: Execute the fixed synthetic tool task through Kilo and Free Claude Code
         env:
+          KILO_MODEL: ${{ inputs.model }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF: ${{ github.ref }}
@@ -39,7 +49,7 @@ jobs:
           FCC_PROOF_REPORT: ${{ runner.temp }}/kilo-fcc-proof.json
         run: |
           set -euo pipefail
-          python3 trial/frontier-fcc-offline/controlled.py host "$CONTROLLED_FCC_IMAGE" actual kilo
+          python3 trial/frontier-fcc-offline/controlled.py host "$CONTROLLED_FCC_IMAGE" actual kilo "$KILO_MODEL"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
