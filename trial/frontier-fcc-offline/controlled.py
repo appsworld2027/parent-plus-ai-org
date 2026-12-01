@@ -371,7 +371,7 @@ def host(image,mode,provider_name="groq",requested_model=None):
             results.append({"id":provider_name+"/"+model,"errorType":type(exc).__name__,
                 "gatewayErrorType":record.get("errorType"),"gatewayErrorCode":record.get("errorCode"),
                 "gatewayHttpStatus":record.get("httpStatus"),"gatewayAttempts":record.get("attempts"),
-                "streamDiagnostic":record.get("streamDiagnostic"),"observedIdentity":record.get("observedIdentity"),"providerResponseSha256":record.get("responseSha256"),
+                "streamDiagnostic":record.get("streamDiagnostic"),"observedIdentity":record.get("observedIdentity"),"providerResponseSha256":record.get("providerResponseSha256") or record.get("responseSha256"),
                 "catalogPricing":record.get("catalogPricing"),"billingEvidence":record.get("billingEvidence"),
                 "actualProviderIdentity":bool(mode=="actual" and record.get("observedIdentity")==model),
                 "toolVerified":False,"isolationVerified":False})
