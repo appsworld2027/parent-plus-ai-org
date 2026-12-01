@@ -53,7 +53,7 @@
       "Replace",
       "Create"
     ],
-    "maxModelRequests": 45,
+    "maxModelRequests": 80,
     "maxRoundsPerRole": 8,
     "maxRepairRounds": 1,
     "deployment": false,

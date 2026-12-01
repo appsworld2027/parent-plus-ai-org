@@ -295,3 +295,18 @@ test('preloaded-only sessions permit empty read allowlist and expose Replace wit
  assert.equal(result.writeCount,1);
  assert.equal(result.final,'MAYA_DOC_COMPLETE: acceptance');
 });
+
+test('Kilo direct sessions bound reasoning tokens below completion limit so tool calls are not truncated',async()=>{
+ const seen=[];
+ await runDirectSession({
+  model,prompt:'Check bounded reasoning parameter.',
+  policy:{root:'/task',read:['doc.md'],write:[]},
+  execute:async()=>({ok:true,result:{path:'doc.md',content:'ok',sha256:sha('ok')}}),
+  transport:async body=>{
+   seen.push(body.reasoning);
+   return{body:{model,choices:[{finish_reason:'stop',message:{content:'DONE'}}],usage:{total_tokens:10}}};
+  },
+  requireRead:false,maxRounds:2,completionLimit:4500,tokenBudget:16000,maxToolCallsPerRound:1
+ });
+ assert.deepEqual(seen,[{max_tokens:1000}]);
+});

@@ -119,6 +119,7 @@ test('discovery uses four single-document preloaded sessions and validates exact
  assert.ok(runner.includes('completionLimit:4500'));
  assert.ok(runner.includes('tokenBudget:22000'));
  assert.ok(runner.includes('maxRounds:3'));
+ assert.ok(policy.execution.maxModelRequests>=60);
  assert.ok(runner.includes('fields.length!==14'));
  assert.ok(runner.includes("fields[9]!=='NOT RUN'"));
  assert.ok(runner.includes("fields[13]!=='2026-12-01'"));
