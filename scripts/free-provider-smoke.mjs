@@ -143,11 +143,20 @@ async function request(fetchImpl, url, init, timeoutMs = 60000, maxBytes = 26214
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
     throw new Error("Provider response exceeded the configured " + maxBytes + " byte cap");
   }
+  const retryAfter = response.headers?.get?.("retry-after") || null;
   const raw = await response.text();
   if (Buffer.byteLength(raw, "utf8") > maxBytes) {
     throw new Error("Provider response exceeded the configured " + maxBytes + " byte cap");
   }
-  return { status: response.status, raw };
+  return { status: response.status, raw, retryAfter };
+}
+
+function parseRetryAfterSeconds(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds);
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? Math.max(0, Math.ceil((timestamp - Date.now()) / 1000)) : null;
 }
 
 async function catalogFor(provider, config, headers, fetchImpl) {
@@ -159,7 +168,7 @@ async function catalogFor(provider, config, headers, fetchImpl) {
   return catalog;
 }
 
-export async function runProviderSmoke({ provider, apiKey = "", fetchImpl = fetch, sourceSha = "", runURL = "" }) {
+export async function runProviderSmoke({ provider, apiKey = "", fetchImpl = fetch, sourceSha = "", runURL = "", modelIds }) {
   const config = PROVIDERS[provider];
   if (!config) throw new Error("Unsupported provider; choose kilo, openrouter or nvidia");
   if (config.authEnv && (typeof apiKey !== "string" || !apiKey.trim())) {
@@ -175,9 +184,19 @@ export async function runProviderSmoke({ provider, apiKey = "", fetchImpl = fetc
   }
 
   const catalog = await catalogFor(provider, config, headers, fetchImpl);
-  const candidates = config.catalogPriceRequired
+  let candidates = config.catalogPriceRequired
     ? selectCatalogModels(provider, catalog)
     : config.models.map(id => ({ id, pricing: null, toolsListed: null }));
+  if (modelIds !== undefined) {
+    if (!Array.isArray(modelIds) || modelIds.length === 0 || new Set(modelIds).size !== modelIds.length ||
+        modelIds.some(id => typeof id !== "string" || !config.models.includes(id))) {
+      throw new Error("Requested provider model subset is not an exact unique allowlisted model list");
+    }
+    candidates = candidates.filter(candidate => modelIds.includes(candidate.id));
+    if (candidates.length !== modelIds.length) {
+      throw new Error("Requested model is absent from the current exact allowlisted zero-price catalogue");
+    }
+  }
   if (candidates.length === 0) throw new Error(provider + " has no exact allowlisted :free model with verified zero input/output catalog price and tool support");
 
   const results = [];
@@ -191,7 +210,7 @@ export async function runProviderSmoke({ provider, apiKey = "", fetchImpl = fetc
       max_tokens: 128,
     };
     const body = JSON.stringify(payload);
-    const { status, raw } = await request(fetchImpl, config.baseURL + "/chat/completions", {
+    const { status, raw, retryAfter } = await request(fetchImpl, config.baseURL + "/chat/completions", {
       method: "POST",
       headers,
       body,
@@ -209,6 +228,7 @@ export async function runProviderSmoke({ provider, apiKey = "", fetchImpl = fetc
       requestedModel: candidate.id,
       observedModel: parsed?.model === candidate.id ? parsed.model : null,
       httpStatus: status,
+      retryAfterSeconds: parseRetryAfterSeconds(retryAfter),
       toolArtifactVerified: passed,
       usage,
       catalogPricing: candidate.pricing,
