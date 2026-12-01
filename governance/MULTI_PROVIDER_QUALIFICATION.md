@@ -58,8 +58,8 @@ Each provider/model must independently pass all of the following:
 
 ## Manual GitHub Actions secrets
 
-- `NVIDIA_API_KEY`: NVIDIA Developer Program key for the free API-catalog endpoint.
-- `OPENROUTER_API_KEY`: OpenRouter key for exact `:free` variants; do not add credits.
+- `NVIDIA_NIM_API_KEY`: existing NVIDIA Developer Program key for the free API-catalog endpoint.
+- `OPEN_ROUTER_KEY`: existing OpenRouter key for exact `:free` variants; do not add credits.
 - Kilo: no key is used by the anonymous free-model smoke.
 - OpenCode: a separate Console/CLI credential is required; do not create it if the account flow requires credits, paid subscription or a payment method until the free-only path is independently confirmed.
 
