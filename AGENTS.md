@@ -90,7 +90,7 @@ When a switch is on, agents have authority to act without approval:
 - merge only when required protected-branch checks and human approvals are satisfied, and only into feature/development branches; auto-merge only where those protections stay enforced;
 - deploy previews; production deployment requires the applicable authorized release approval and passing release gates; run migrations on disposable or local test databases only;
 - add dependencies (checked against the project's lockfile and audit), configure CI outside the protected paths, create labels; manage secrets only through authorized secret controls and never reveal values.
-Needs the founder: release to `main`, production deploys, any hosted/canonical database change, real user data, paid services, secrets.
+Agents handle AI Org credential and access administration through authorized stores. Escalate paid inference and verified external gates requiring human action. Existing permissions govern production and external product repositories.
 Every technical decision: decide, record one line in `governance/decisions/LOG.md`, proceed.
 Every risk accepted for speed: append to `SECURITY_DEBT.md`.
 
