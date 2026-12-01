@@ -80,26 +80,61 @@ export function selectCatalogModels(provider, catalog) {
   return results;
 }
 
-export function verifyToolResponse(status, raw, model) {
-  if (status !== 200 || typeof raw !== "string" || raw.length === 0 || raw.length > 262144) return false;
+export function inspectToolResponse(status, raw, model) {
+  const diagnostic = {
+    passed: false,
+    reason: "unknown",
+    httpStatus: Number.isInteger(status) ? status : null,
+    observedModel: null,
+    finishReason: null,
+    toolCallCount: 0,
+    toolName: null,
+    argumentKeys: [],
+    usageVerified: false,
+  };
+  if (status !== 200) { diagnostic.reason = "http_status"; return diagnostic; }
+  if (typeof raw !== "string" || raw.length === 0 || Buffer.byteLength(raw, "utf8") > 262144) {
+    diagnostic.reason = "response_body_invalid_or_over_limit"; return diagnostic;
+  }
   let parsed;
-  try { parsed = JSON.parse(raw); } catch { return false; }
-  if (parsed?.model !== model || !Array.isArray(parsed?.choices) || parsed.choices.length !== 1) return false;
+  try { parsed = JSON.parse(raw); } catch { diagnostic.reason = "invalid_json"; return diagnostic; }
+  diagnostic.observedModel = typeof parsed?.model === "string" ? parsed.model : null;
+  if (parsed?.model !== model) { diagnostic.reason = "model_identity_mismatch"; return diagnostic; }
+  if (!Array.isArray(parsed?.choices) || parsed.choices.length !== 1) {
+    diagnostic.reason = "choice_count_mismatch"; return diagnostic;
+  }
   const choice = parsed.choices[0];
+  diagnostic.finishReason = typeof choice?.finish_reason === "string" ? choice.finish_reason : null;
   const calls = choice?.message?.tool_calls;
-  if (choice?.finish_reason !== "tool_calls" || !Array.isArray(calls) || calls.length !== 1) return false;
+  diagnostic.toolCallCount = Array.isArray(calls) ? calls.length : 0;
+  if (choice?.finish_reason !== "tool_calls" || !Array.isArray(calls) || calls.length !== 1) {
+    diagnostic.reason = "required_tool_call_not_emitted"; return diagnostic;
+  }
   const call = calls[0];
-  if (call?.type !== "function" || call.function?.name !== "report_ready" || typeof call.function.arguments !== "string") return false;
+  diagnostic.toolName = typeof call?.function?.name === "string" ? call.function.name : null;
+  if (call?.type !== "function" || call.function?.name !== "report_ready" || typeof call.function.arguments !== "string") {
+    diagnostic.reason = "tool_call_shape_mismatch"; return diagnostic;
+  }
   let args;
-  try { args = JSON.parse(call.function.arguments); } catch { return false; }
+  try { args = JSON.parse(call.function.arguments); } catch { diagnostic.reason = "tool_arguments_invalid_json"; return diagnostic; }
+  diagnostic.argumentKeys = args && !Array.isArray(args) && typeof args === "object" ? Object.keys(args).sort() : [];
   if (!args || Array.isArray(args) || Object.keys(args).length !== 2 ||
-      args.ready !== EXPECTED.ready || args.note !== EXPECTED.note) return false;
+      args.ready !== EXPECTED.ready || args.note !== EXPECTED.note) {
+    diagnostic.reason = "tool_arguments_mismatch"; return diagnostic;
+  }
   const usage = parsed.usage;
-  if (!usage || !Number.isSafeInteger(usage.prompt_tokens) || usage.prompt_tokens < 0 ||
-      !Number.isSafeInteger(usage.completion_tokens) || usage.completion_tokens < 0 ||
-      !Number.isSafeInteger(usage.total_tokens) || usage.total_tokens !== usage.prompt_tokens + usage.completion_tokens ||
-      usage.total_tokens < 1) return false;
-  return true;
+  diagnostic.usageVerified = Boolean(usage && Number.isSafeInteger(usage.prompt_tokens) && usage.prompt_tokens >= 0 &&
+      Number.isSafeInteger(usage.completion_tokens) && usage.completion_tokens >= 0 &&
+      Number.isSafeInteger(usage.total_tokens) && usage.total_tokens === usage.prompt_tokens + usage.completion_tokens &&
+      usage.total_tokens >= 1);
+  if (!diagnostic.usageVerified) { diagnostic.reason = "usage_missing_or_inconsistent"; return diagnostic; }
+  diagnostic.passed = true;
+  diagnostic.reason = "verified";
+  return diagnostic;
+}
+
+export function verifyToolResponse(status, raw, model) {
+  return inspectToolResponse(status, raw, model).passed;
 }
 
 async function request(fetchImpl, url, init, timeoutMs = 60000, maxBytes = 262144) {
@@ -163,7 +198,8 @@ export async function runProviderSmoke({ provider, apiKey = "", fetchImpl = fetc
     });
     let parsed = null;
     try { parsed = JSON.parse(raw); } catch {}
-    const passed = verifyToolResponse(status, raw, candidate.id);
+    const diagnostic = inspectToolResponse(status, raw, candidate.id);
+    const passed = diagnostic.passed;
     const usage = parsed?.usage && typeof parsed.usage === "object"
       ? Object.fromEntries(["prompt_tokens", "completion_tokens", "total_tokens"]
           .filter(key => Number.isSafeInteger(parsed.usage[key]) && parsed.usage[key] >= 0)
@@ -178,6 +214,7 @@ export async function runProviderSmoke({ provider, apiKey = "", fetchImpl = fetc
       catalogPricing: candidate.pricing,
       zeroPriceVerified: config.catalogPriceRequired,
       responseSha256: sha256(raw),
+      diagnostic,
       nativeSmokePassed: passed,
       adapterQualificationPassed: false,
       roleAdmission: false,
@@ -230,6 +267,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       runURL: process.env.RUN_URL || "",
     });
     writeFileSync(reportPath, JSON.stringify(report, null, 2) + "\n", { mode: 0o600 });
+    for (const result of report.results) {
+      console.log(provider + " " + result.requestedModel + ": " +
+        (result.nativeSmokePassed ? "PASS" : "FAIL (" + result.diagnostic.reason + ")") +
+        "; observedModel=" + (result.observedModel || "none") +
+        "; finishReason=" + (result.diagnostic.finishReason || "none") +
+        "; toolCalls=" + result.diagnostic.toolCallCount);
+    }
     console.log(provider + " native synthetic smoke: " + (report.allPassed ? "PASS" : "FAIL") +
       "; native tool calls only; adapter and role qualification remain false.");
     if (!report.allPassed) process.exitCode = 1;
