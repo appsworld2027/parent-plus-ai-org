@@ -163,3 +163,30 @@ test('tool-call failures expose safe structured diagnostics without argument or 
  }
  assert.equal(pathDenied.events.find(x=>x.type==='tool_call_rejected')?.pathAllowed,false);
 });
+
+test('invalid tool rounds report only bounded shape metadata, never model content',async()=>{
+ const makeRun=async(message)=>{
+  const events=[];
+  const error=await runDirectSession({
+   model,prompt:'Synthetic tool-round diagnostic',policy:{root:'/task',read:['safe.txt'],write:[]},execute:async()=>({ok:true}),
+   transport:async()=>({body:{model,choices:[{finish_reason:'tool_calls',message}],usage:{total_tokens:20}}}),
+   onEvent:event=>events.push(event),maxRounds:6,completionLimit:500,tokenBudget:1000
+  }).then(()=>null).catch(value=>value);
+  return{error,events};
+ };
+ const missing=await makeRun({content:'PRIVATE_MODEL_CONTENT_SENTINEL'});
+ assert.equal(missing.error.code,'TOOL_ROUND_INVALID');
+ assert.equal(missing.error.details.toolCallsArray,false);
+ assert.equal(missing.error.details.toolCallsFieldType,'undefined');
+ assert.equal(missing.error.details.toolCallCount,0);
+ assert.equal(missing.error.details.toolCallCountValid,false);
+ assert.equal(missing.error.details.roundLimitReached,false);
+ assert.equal(missing.error.details.contentPresent,true);
+ assert.ok(missing.error.details.contentBytes>0);
+ const tooMany=await makeRun({tool_calls:Array.from({length:5},(_,i)=>({id:'id-'+i,type:'function',function:{name:'Read',arguments:JSON.stringify({path:'safe.txt'})}}))});
+ assert.equal(tooMany.error.code,'TOOL_ROUND_INVALID');
+ assert.equal(tooMany.error.details.toolCallsArray,true);
+ assert.equal(tooMany.error.details.toolCallCount,5);
+ assert.equal(tooMany.error.details.toolCallCountValid,false);
+ for(const item of [missing,tooMany])assert.doesNotMatch(JSON.stringify(item.events),/PRIVATE_MODEL_CONTENT_SENTINEL/);
+});
