@@ -66,8 +66,8 @@ test("the canonical background worker requires provider-enforced zero-charge eli
   assert.ok(worker.includes("--tool-mode \"$TOOL_MODE\""));
   assert.ok(worker.includes("Synthetic stage override is restricted to read-only AI Org smoke-test issues."));
   assert.ok(worker.includes('TOOLS="Bash,Read"'));
-  assert.ok(worker.includes('--tools "$TOOLS"'));
-  assert.ok(worker.includes('--allowedTools "$ALLOWED_TOOLS"'));
+  assert.ok(worker.includes('--tools "" --allowedTools ""'));
+  assert.ok(worker.includes('Tool-enabled client is not admitted until controller isolation is proven.'));
   assert.ok(!worker.includes('--allowedTools "$TOOLS"'), "read-only mode must not pre-authorize unrestricted Bash");
   assert.equal((worker.match(/- name: Run agent with the selected free provider/g) || []).length, 1);
   const strategy = JSON.parse(read("../governance/EXECUTION_STRATEGIES.json")).profiles["free-packeted"];
@@ -76,7 +76,7 @@ test("the canonical background worker requires provider-enforced zero-charge eli
   assert.ok(caps.every(n=>n < 1000));
   assert.ok(worker.includes('CLAUDE_CODE_MAX_OUTPUT_TOKENS="$OUTPUT_TOKEN_CAP"'));
   assert.ok(worker.includes('--max-turns "$STRATEGY_MAX_TURNS"'));
-  assert.ok(worker.includes('timeout "$STRATEGY_WALL_SECONDS" claude'));
+  assert.ok(worker.includes('timeout "$STRATEGY_WALL_SECONDS" sudo -u ai-org-readonly env -i'));
   assert.ok(worker.includes("Missing or invalid trusted strategy ceilings"));
   assert.ok(worker.includes("unset GROQ_API_KEY API_KEY"));
   const systemPrompt = read("../governance/FREE_AGENT_SYSTEM_PROMPT.md");
@@ -250,7 +250,7 @@ test("dashboard workflow checks AI_ORG_PROVIDER_ELIGIBILITY before claiming Groq
   assert.ok(eligibilityIdx >= 0 && eligibilityIdx < buildIdx);
   assert.equal(steps[eligibilityIdx].env.AI_ORG_PROVIDER_ELIGIBILITY, "${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}");
   assert.ok(steps[eligibilityIdx].run.includes("scripts/course-pilot/eligibility.mjs"));
-  assert.equal(steps[buildIdx].env.ENGINE_FREE, "${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' }}");
+  assert.equal(steps[buildIdx].env.ENGINE_FREE, "${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' && steps.execution_boundary.outputs.admitted == 'true' }}");
   assert.ok(!raw.includes("NVIDIA_NIM_API_KEY"));
   const dashboardScript = read("../scripts/build-dashboard.mjs");
   assert.ok(dashboardScript.includes("not verified / paused"));
@@ -355,4 +355,33 @@ test("canonical worker installs pinned client before credential use, verifies ex
   const log=steps.find(s=>s.name==="Save agent logs");
   assert.match(log.with.path,/worker-result\.json/);
   assert.doesNotMatch(log.with.path,/fcc\.log|agent\.jsonl|agent\.stderr|probe-response/);
+});
+
+test("standard worker cannot infer or expose controller credentials without an isolated execution boundary",()=>{
+  const doc=parseDocument(read("../.github/workflows/agent-worker.yml")).toJS();
+  const job=doc.jobs.agent, steps=job.steps;
+  const boundary=steps.find(s=>s.id==="execution_boundary"), route=steps.find(s=>s.id==="router");
+  const execution=steps.find(s=>s.name?.startsWith("Run agent with the selected free provider"));
+  assert.ok(steps.indexOf(boundary)<steps.indexOf(route));
+  assert.equal(Object.hasOwn(job.env,"GH_TOKEN"),false);
+  assert.equal(steps[0].with["persist-credentials"],false);
+  assert.match(boundary.run,/\[ "\$TOOL_MODE" = "readonly" \]/);
+  assert.match(boundary.run,/admitted=false/);
+  assert.match(route.env.ENGINE_GROQ,/execution_boundary.outputs.admitted == 'true'/);
+  assert.match(execution.if,/execution_boundary.outputs.admitted == 'true'/);
+  assert.equal(execution.env.GH_TOKEN,"");
+  assert.equal(execution.env.GITHUB_TOKEN,"");
+  assert.doesNotMatch(execution.run,/--tools "\$TOOLS"|--allowedTools "\$ALLOWED_TOOLS"/);
+  assert.match(execution.run,/ENABLE_WEB_SERVER_TOOLS=false/);
+  const report=steps.find(s=>s.name==="Report a failed run");
+  assert.doesNotMatch(report.run,/agent\.jsonl|tail -c|\/tmp\/agent-logs\/\*\.txt/);
+  assert.match(report.run,/Raw model text and diagnostics withheld/);
+});
+test("launch-critical changes get automatic exact-main quality verification",()=>{
+  const d=parseDocument(read("../.github/workflows/quality.yml")).toJS();
+  assert.ok(d.on.push.branches.includes("main"));
+  assert.ok(d.on.push.paths.includes("governance/ROLE_QUALIFICATION_ADMISSION.json"));
+  assert.ok(d.on.push.paths.includes(".github/workflows/agent-worker.yml"));
+  assert.equal(d.jobs.quality.if,undefined);
+  assert.equal(d.jobs.quality.steps[0].with.ref,"${{ github.event.pull_request.head.sha || github.sha }}");
 });

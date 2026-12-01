@@ -18,12 +18,34 @@ on:
           - quinn-v1
           - rex-v1
           - sam-v2
+          - kiran-edge-v1
+          - kiran-adversarial-v1
+          - leela-edge-v1
+          - leela-adversarial-v1
+          - maya-edge-v1
+          - maya-adversarial-v1
+          - arjun-edge-v1
+          - arjun-adversarial-v1
+          - iris-edge-v1
+          - iris-adversarial-v1
+          - dev-edge-v1
+          - dev-adversarial-v1
+          - tara-edge-v1
+          - tara-adversarial-v1
+          - ravi-edge-v1
+          - ravi-adversarial-v1
+          - quinn-edge-v1
+          - quinn-adversarial-v1
+          - rex-edge-v1
+          - rex-adversarial-v1
+          - sam-edge-v1
+          - sam-adversarial-v1
       issue_number:
         description: Dedicated [ROLE QUALIFICATION] issue number
         required: true
         type: string
       handbook_ref:
-        description: Exact handbook commit SHA
+        description: Exact adopted main commit SHA (must equal dispatched workflow SHA)
         required: true
         type: string
 permissions:
@@ -34,7 +56,7 @@ permissions:
   statuses: read
 jobs:
   qualify:
-    if: vars.UNATTENDED_AGENTS == 'on' && github.repository == 'appsworld2027/parent-plus-ai-org'
+    if: vars.UNATTENDED_AGENTS == 'on' && github.repository == 'appsworld2027/parent-plus-ai-org' && github.ref == 'refs/heads/main' && inputs.handbook_ref == github.sha
     uses: ./.github/workflows/agent-worker.yml
     with:
       number: ${{ inputs.issue_number }}

@@ -62,3 +62,16 @@ they do not override the current Charter's launch gates.
   these deterministic mitigations; provider qualification and protected
   independent delivery evidence remain mandatory.
 
+
+## 2026-12-01 execution boundary containment
+
+The standard tool-enabled worker cannot be launched merely by installing a
+provider eligibility receipt. The worker gate now permits only an explicitly
+scoped AI Org no-tool synthetic smoke or role qualification, with the isolated
+unprivileged client and no job-wide GitHub token. Product checkout credentials
+are not persisted; controller-only steps have explicit credentials. The generic
+standard worker stays held until a separate write-credential controller and
+isolated capability-bound tool execution are implemented and independently
+verified. This is containment, not closure of the isolation debt. Failed-run
+comments no longer publish raw model text; the structured error and run pointer
+are retained. No owner switch, paid fallback or product access is introduced.

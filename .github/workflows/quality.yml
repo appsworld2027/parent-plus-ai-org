@@ -13,6 +13,18 @@ on:
       - 'tests/frontier-admission.test.mjs'
       - 'tests/frontier-casebook.test.mjs'
       - '.github/workflows/quality.yml'
+      - '.github/workflows/agent-worker.yml'
+      - '.github/workflows/role-qualification.yml'
+      - 'scripts/recovery-validation.mjs'
+      - 'scripts/fresh-recovery-smoke.mjs'
+      - 'scripts/role-qualification.mjs'
+      - 'scripts/agent-router.mjs'
+      - 'scripts/course-pilot/eligibility.mjs'
+      - 'governance/ROLE_QUALIFICATION_FIXTURES.json'
+      - 'governance/ROLE_QUALIFICATION_ADMISSION.json'
+      - 'tests/role-qualification.test.mjs'
+      - 'tests/session-recovery.test.mjs'
+      - 'tests/workflow-contract.test.mjs'
   workflow_dispatch:
     inputs:
       live_recovery:
@@ -36,7 +48,7 @@ permissions:
   contents: read
 jobs:
   quality:
-    if: github.event_name != 'push'
+    # Launch-critical source updates also run quality on the actual merged main.
     permissions:
       contents: read
       pull-requests: read
@@ -71,6 +83,8 @@ jobs:
               printf 'null\n' > "$RUNNER_TEMP/pr-files.json"
             fi
             node scripts/ci-scope.mjs "$RUNNER_TEMP/pr-files.json" "$CHANGED_FILES"
+          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            printf 'plan=false\nreceipt=false\niris=false\ninventory=false\n' >> "$GITHUB_OUTPUT"
           else
             printf 'plan=true\nreceipt=%s\niris=%s\ninventory=%s\n' "$EXTENDED" "$EXTENDED" "$INVENTORY" >> "$GITHUB_OUTPUT"
           fi

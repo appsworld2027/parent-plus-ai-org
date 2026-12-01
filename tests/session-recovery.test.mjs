@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { parseDocument } from 'yaml'
-import { assertNoCurrentAuthorityConflicts, currentAuthorityConflicts, latestExecutionCheckpoint, validateCheckpointFreshness, latestProgrammeCheckpoint, qualificationLedgerState, validateProgrammeRecovery } from '../scripts/recovery-validation.mjs'
+import { assertNoCurrentAuthorityConflicts, currentAuthorityConflicts, latestExecutionCheckpoint, validateCheckpointFreshness, latestProgrammeCheckpoint, qualificationLedgerState, validateProgrammeRecovery, currentAdmissionState } from '../scripts/recovery-validation.mjs'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const instructions = read('AGENTS.md')
@@ -140,3 +140,26 @@ test('live recovery proof is consolidated into an opt-in manual quality job', ()
   assert.equal(workflow.jobs['recovery-live'].steps.at(-1).run,'node scripts/fresh-recovery-smoke.mjs')
   assert.ok(workflow.jobs['recovery-live'].steps.every(step=>!step.env))
 })
+
+test('v2 recovers merged exact-main quality evidence without an obsolete draft branch',()=>{
+  const repo='appsworld2027/parent-plus-ai-org';
+  const ledger=read('governance/ROLE_QUALIFICATION_ADMISSION.json'), fixtures=read('governance/ROLE_QUALIFICATION_FIXTURES.json');
+  const pointer={schema:2,programme:82,mainSha:A,pr:217,headSha:B,ledgerPath:'governance/ROLE_QUALIFICATION_ADMISSION.json',passed:0,total:33,nextCase:'Q-001',run:{id:42,headSha:A,status:'completed',conclusion:'success'},nextAction:'Resume bounded synthetic screens after provider admission'};
+  const mark=p=>({id:10,body:'<!-- ai-org:programme-recovery-v2\n'+JSON.stringify(p)+'\n-->'});
+  const checkpoint=latestProgrammeCheckpoint([comment({...pointer,schema:1},9),mark(pointer)]);
+  const pr={number:217,state:'closed',merged:true,merge_commit_sha:A,base:{ref:'main',repo:{full_name:repo}},head:{sha:B,repo:{full_name:repo}}};
+  const run={id:42,head_sha:A,head_branch:'main',status:'completed',conclusion:'success',path:'.github/workflows/quality.yml',repository:{full_name:repo},event:'push'};
+  const jobs=[{name:'quality',run_id:42,status:'completed',conclusion:'success'}];
+  const input={checkpoint,issue:{number:82,state:'open'},mainSha:A,pr,run,jobs,ledger,fixtures};
+  const recovered=validateProgrammeRecovery(input);
+  assert.equal(recovered.mergedPr,217);assert.equal(recovered.passed,0);assert.equal(recovered.total,33);
+  assert.equal(recovered.qualification,false);assert.equal(recovered.productionReady,false);
+  assert.throws(()=>validateProgrammeRecovery({...input,mainSha:C}),/main advanced/);
+  assert.throws(()=>validateProgrammeRecovery({...input,pr:{...pr,merge_commit_sha:C}}),/Merged PR evidence changed/);
+  assert.throws(()=>validateProgrammeRecovery({...input,run:{...run,head_sha:B}}),/Exact main workflow evidence changed/);
+  assert.throws(()=>validateProgrammeRecovery({...input,jobs:[{...jobs[0],conclusion:'skipped'}]}),/quality job did not pass/);
+  assert.throws(()=>validateProgrammeRecovery({...input,ledger:ledger.replace('not-admitted','PASS')}),/admission or mapping invalid/);
+  assert.throws(()=>latestProgrammeCheckpoint([mark({...pointer,passed:1})]),/invalid/);
+  assert.throws(()=>latestProgrammeCheckpoint([mark(pointer),{id:11,body:'new evidence'}]),/Newer unassessed/);
+  assert.deepEqual(currentAdmissionState(ledger,fixtures),{passed:0,total:33,nextCase:'Q-001',trustedAdmissionImplemented:false});
+});
