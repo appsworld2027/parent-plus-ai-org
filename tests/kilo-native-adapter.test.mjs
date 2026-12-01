@@ -269,3 +269,29 @@ test('native adapter system prompt states exact tool-call and round-budget limit
  assert.match(seenPrompts[1].sys,/at most 4 tool calls per response/);
  assert.match(seenPrompts[1].sys,/at most 6 rounds total; reserve the final round/);
 });
+
+test('preloaded-only sessions permit empty read allowlist and expose Replace without empty Read enum',async()=>{
+ const replies=[
+  {model,choices:[{finish_reason:'tool_calls',message:{tool_calls:[{id:'rep-1',type:'function',function:{name:'Replace',arguments:JSON.stringify({path:'doc.md',sha256:sha('before'),old:'before',replacement:'after'})}}]}}],usage:{total_tokens:30}},
+  {model,choices:[{finish_reason:'stop',message:{content:'MAYA_DOC_COMPLETE: acceptance'}}],usage:{total_tokens:15}}
+ ];
+ let index=0;
+ const result=await runDirectSession({
+  model,prompt:'Replace doc using preloaded SHA.',
+  policy:{root:'/task',read:[],write:['doc.md']},
+  initialReadHashes:{'doc.md':sha('before')},
+  execute:async(_policy,req)=>{
+   assert.equal(req.tool,'Replace');
+   return{ok:true,result:{path:'doc.md',beforeSha256:sha('before'),afterSha256:sha('after')}};
+  },
+  transport:async body=>{
+   assert.deepEqual(body.tools.map(t=>t.function.name),['Replace']);
+   return{body:replies[index++]};
+  },
+  allowWrite:true,maxRounds:2,completionLimit:2400,tokenBudget:8000,maxToolCallsPerRound:1
+ });
+ assert.equal(result.readCount,0);
+ assert.equal(result.preloadedReadCount,1);
+ assert.equal(result.writeCount,1);
+ assert.equal(result.final,'MAYA_DOC_COMPLETE: acceptance');
+});
