@@ -17,7 +17,7 @@ Configured routes are not proof of provider availability, free entitlement or mo
 | Paid fallback | false |
 | Quota exhaustion | pause-or-approved-free-fallback-only |
 | Multi-provider free fallback catalog | groq, nvidia, opencode, openrouter, kilo (zero-charge eligibility required; distinct reviewer family=true) |
-| Builder free fallback chain | groq/openai/gpt-oss-120b → nvidia/nvidia/nemotron-3-ultra-550b-a55b → opencode/deepseek-v4.1-flash-free → openrouter/google/gemma-4-31b-it:free → kilo/google/gemma-4-31b-it:free → groq/openai/gpt-oss-20b |
+| Builder free fallback chain | groq/openai/gpt-oss-120b → nvidia/nvidia/nemotron-3-ultra-550b-a55b → opencode/deepseek-v4.1-flash-free → openrouter/google/gemma-4-31b-it:free → kilo/nvidia/nemotron-3.5-super-vl:free → groq/openai/gpt-oss-20b |
 | Reviewer free fallback chain | groq/qwen/qwen3.8-27b → nvidia/mistralai/mistral-large-4-1t-a52b → openrouter/baidu/ernie-5.5-flash-preview:free → openrouter/google/gemma-4-26b-a4b-it:free → kilo/baidu/ernie-5.5-flash-preview:free |
 
 GitHub Actions is the canonical unattended orchestrator. Studio model recommendations are advisory.
