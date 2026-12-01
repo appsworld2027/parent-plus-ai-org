@@ -54,3 +54,15 @@ Receiving branch: `chatgpt-branch-consolidation` (previously `chatgpt`). All lis
 | `main` | `bdbdb3de59d1fc133bb8a67a6dd4a6826cb52393` | Contained in main |
 
 Conflicts were resolved against the newer integrated pilot and free-provider implementations. The consolidation retains the isolated pilot source, the current completion budgets, sanitized diagnostics, and exact free-model checks. It incorporates preloaded-only tool access with compatibility for existing worker callers, exact single-model FCC smoke dispatch, and a qualified structured scenario writer restricted to the diagnostic mode. Full pilot review retains independent model families. The legacy Gemini debug workflow was reconciled with the current isolated probes and sanitized evidence.
+
+## Remote branch cleanup
+
+After checking the exact remote tips against consolidation commit `6160101316530ae283b4d06bb6b00a155d7c5670`, deleted 37 obsolete GitHub branches in one atomic push. Verified that these five branch names still pointed to their original tips immediately after deletion.
+
+| Retained branch | Purpose |
+| --- | --- |
+| `main` | Default branch |
+| `chatgpt-branch-consolidation` | Verified consolidation |
+| `integration/all-branches-20261130` | Frontier workflow and inventory dependency |
+| `archive/retain-ai-org-source-20261130` | Designated archive in the prior retention record |
+| `fix/cezar-init-live-guard-20261201` | Source branch for open draft PR #212 targeting main |
