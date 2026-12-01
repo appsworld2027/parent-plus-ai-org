@@ -19,7 +19,7 @@ function makeProviderEntry(provider, models) {
   const adapterLink = `https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/${provider.length}02`;
   return {
     provider,
-    adapter: provider === "opencode" ? "opencode-standalone@1.0" : "free-claude-code@6.19.56",
+    adapter: provider === "opencode" ? "opencode-cli@2.4.3" : "free-claude-code@6.19.56",
     billingGuard: "provider-enforced-no-charge",
     paidFallback: false,
     dataClass: "public-source-and-synthetic-only",
@@ -189,17 +189,18 @@ test("receipt validator requires approved adapter pins and exact model identitie
       makeProviderEntry("nvidia", ["nvidia/nvidia/nemotron-3-ultra-550b-a55b"]),
       makeProviderEntry("openrouter", ["openrouter/google/gemma-4-31b-it:free"]),
       makeProviderEntry("kilo", ["kilo/baidu/ernie-5.5-flash-preview:free"]),
+      makeProviderEntry("opencode", ["opencode/deepseek-v4.1-flash-free"]),
     ],
   };
   const verified = checkMultiProviderEligibility(JSON.stringify(receipt), now);
   assert.deepEqual(verified.eligibleProviders, {
     groq: true,
     nvidia: true,
-    opencode: false,
+    opencode: true,
     openrouter: true,
     kilo: true,
   });
-  assert.equal(verified.eligibleModels.length, 5);
+  assert.equal(verified.eligibleModels.length, 6);
 
   const nonFreeOpenRouter = structuredClone(receipt);
   nonFreeOpenRouter.providers[2].routes[0].id = "openrouter/anthropic/claude-opus-4";
@@ -244,5 +245,5 @@ test("receipts reject unpinned adapters, unknown exact models and duplicate mode
   assert.throws(()=>checkMultiProviderEligibility(wrap({...p,adapter:"free-claude-code@unreviewed"}),now),/guard/);
   assert.throws(()=>checkMultiProviderEligibility(wrap(makeProviderEntry("groq",["groq/unapproved"])),now),/Unknown or duplicate/);
   assert.throws(()=>checkMultiProviderEligibility(wrap({...p,routes:[p.routes[0],p.routes[0]]}),now),/Unknown or duplicate/);
-  assert.throws(()=>checkMultiProviderEligibility(wrap(makeProviderEntry("opencode",["opencode/deepseek-v4.1-flash-free"])),now),/guard/);
+  assert.throws(()=>checkMultiProviderEligibility(wrap({...makeProviderEntry("opencode",["opencode/deepseek-v4.1-flash-free"]),adapter:"free-claude-code@6.19.56"}),now),/guard/);
 });
