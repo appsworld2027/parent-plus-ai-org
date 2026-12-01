@@ -87,6 +87,65 @@ def verify_sse(raw,model):
                 if f.get("arguments"):args.append(f["arguments"])
     if not done or not finished or len(ids)!=1 or names!=["report_ready"] or exact_json("".join(args))!=ARGS or usage is None:raise ValueError("incomplete fixed tool evidence")
     return {"observedIdentity":model,"usage":usage,"toolVerified":True,"responseSha256":sha(raw)}
+def inspect_sse(raw,model):
+    summary={"responseBytes":len(raw) if isinstance(raw,bytes) else 0,"dataChunkCount":0,"parseErrorCount":0,
+        "done":False,"observedModels":[],"finishReasons":[],"toolNames":[],"toolCallIds":0,
+        "argumentBytes":0,"usage":None}
+    if not isinstance(raw,bytes):return summary
+    ids=set()
+    try:lines=raw.decode("utf-8").splitlines()
+    except UnicodeDecodeError:
+        summary["parseErrorCount"]=1;return summary
+    for line in lines:
+        if not line.startswith("data:"):continue
+        data=line[5:].strip()
+        if data=="[DONE]":summary["done"]=True;continue
+        try:chunk=exact_json(data)
+        except Exception:
+            summary["parseErrorCount"]+=1;continue
+        summary["dataChunkCount"]+=1
+        if isinstance(chunk.get("model"),str):summary["observedModels"].append(chunk["model"])
+        if chunk.get("usage") is not None:
+            u=chunk["usage"]
+            if isinstance(u,dict):
+                summary["usage"]={k:u.get(k) for k in ("prompt_tokens","completion_tokens","total_tokens")}
+        for choice in chunk.get("choices",[]) if isinstance(chunk.get("choices"),list) else []:
+            if isinstance(choice.get("finish_reason"),str):summary["finishReasons"].append(choice["finish_reason"])
+            message=choice.get("delta",{})
+            for call in message.get("tool_calls",[]) if isinstance(message,dict) and isinstance(message.get("tool_calls"),list) else []:
+                if isinstance(call.get("id"),str):ids.add(call["id"])
+                fn=call.get("function",{})
+                if isinstance(fn,dict):
+                    if isinstance(fn.get("name"),str):summary["toolNames"].append(fn["name"])
+                    if isinstance(fn.get("arguments"),str):summary["argumentBytes"]+=len(fn["arguments"].encode("utf-8"))
+    summary["toolCallIds"]=len(ids)
+    return summary
+SAFE_ERROR_CODES={
+    "unexpected provider/model/prompt/stream":"request_contract_mismatch",
+    "unexpected tool":"tool_contract_mismatch",
+    "invalid upstream token limit":"token_limit_mismatch",
+    "provider model catalogue malformed":"catalogue_malformed",
+    "exact free model absent from provider catalogue":"exact_model_missing",
+    "provider model input/output price is not zero":"nonzero_price",
+    "provider catalogue does not advertise required tool calling":"tool_support_missing",
+    "Kilo model catalogue HTTP error":"catalogue_http_error",
+    "Kilo model catalogue exceeded cap":"catalogue_response_too_large",
+    "provider HTTP error":"provider_http_error",
+    "provider response exceeded cap":"provider_response_too_large",
+    "invalid bounded response":"invalid_stream_body",
+    "observed upstream model mismatch":"upstream_identity_mismatch",
+    "duplicate usage":"duplicate_usage",
+    "invalid usage":"invalid_usage",
+    "unexpected choice":"unexpected_choice",
+    "unexpected completion finish":"finish_reason_mismatch",
+    "unexpected tool call index":"tool_index_mismatch",
+    "unexpected tool type":"tool_type_mismatch",
+    "response after DONE":"post_done_data",
+    "incomplete fixed tool evidence":"tool_evidence_incomplete",
+    "duplicate JSON field":"duplicate_json_field",
+}
+def safe_error_code(exc):
+    return SAFE_ERROR_CODES.get(str(exc),"unclassified_"+type(exc).__name__.lower())
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):return None
 def zero_price(value):
