@@ -36,7 +36,7 @@ test('pilot policy and workflow are synthetic-only, owner-triggered and write-is
  assert.match(workflow,/refs\/heads\/MM\/development:refs\/remotes\/origin\/MM\/development/);
  assert.match(workflow,/merge-base --is-ancestor/);
  assert.match(workflow,/full mode requires current pilot branch tip/);
- assert.doesNotMatch(workflow,/git merge\s|git push\s/);
+ assert.doesNotMatch(workflow,/git merge\b|git push\b/);
  assert.ok(runner.includes('sourceRef:CONFIG.product.pilotRef'));
  assert.match(workflow,new RegExp('default: '+policy.product.baseShaDefault));
  assert.equal(policy.provider.routeMode,'multi-provider-router-single-qualified-provider');
