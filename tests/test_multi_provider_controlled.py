@@ -13,7 +13,7 @@ class MultiProviderControlledTests(unittest.TestCase):
     def test_kilo_route_is_exact_and_free_pinned(self):
         self.assertEqual(
             controlled.ROUTES["kilo"],
-            ("baidu/ernie-5.5-flash-preview:free",),
+            ("nvidia/nemotron-3.5-super-vl:free", "baidu/ernie-5.5-flash-preview:free"),
         )
         self.assertTrue(all(model.endswith(":free") for model in controlled.ROUTES["kilo"]))
         self.assertEqual(
