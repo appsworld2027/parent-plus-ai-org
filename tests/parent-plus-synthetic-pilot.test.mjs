@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {route} from '../scripts/agent-router.mjs';
+import {KILO_DIRECT_MODELS,GROQ_DIRECT_MODELS} from '../scripts/course-pilot/native-adapter.mjs';
+
+const root=new URL('../',import.meta.url);
+const policy=JSON.parse(readFileSync(new URL('governance/PARENT_PLUS_SYNTHETIC_PILOT.json',root),'utf8'));
+const workflow=readFileSync(new URL('.github/workflows/parent-plus-synthetic-pilot.yml',root),'utf8');
+const runner=readFileSync(new URL('scripts/parent-plus-synthetic-pilot.mjs',root),'utf8');
+const eligibleModels=['kilo/nvidia/nemotron-3.5-super-vl:free','kilo/baidu/ernie-5.5-flash-preview:free'];
+
+test('existing multi-provider router selects qualified Kilo builder and distinct-family reviewer',()=>{
+ const common={engines:{free:true},supervisedTrial:true,multiProviderFallback:true,freeProviders:{kilo:true},eligibleModels};
+ const builder=route({...common,labels:['ai:build'],builderModel:''});
+ const reviewer=route({...common,labels:['ai:review'],builderModel:builder.free_model});
+ assert.equal(builder.action,'run');assert.equal(builder.free_model,eligibleModels[0]);assert.equal(builder.free_provider,'kilo');
+ assert.equal(reviewer.action,'run');assert.equal(reviewer.free_model,eligibleModels[1]);assert.notEqual(builder.free_model_family,reviewer.free_model_family);
+ assert.equal(builder.free_fallback_used,true);
+});
+
+test('router pauses when no model has a live native tool qualification receipt',()=>{
+ const result=route({labels:['ai:build'],engines:{free:true},supervisedTrial:true,multiProviderFallback:true,freeProviders:{kilo:false},eligibleModels:[]});
+ assert.equal(result.action,'pause');
+});
+
+test('pilot policy and workflow are synthetic-only, owner-triggered and write-isolated',()=>{
+ assert.equal(policy.enabled,true);assert.equal(policy.scope,'one-time-manual-owner-only');
+ assert.equal(policy.product.repository,'appsworld2027/Parent-plus-');assert.equal(policy.product.baseRef,'MM/development');
+ assert.equal(policy.product.baseShaDefault,'e222af4e93e41ddc03fa3369dddaff0498bfc3f7');
+ assert.match(workflow,new RegExp('default: '+policy.product.baseShaDefault));
+ assert.equal(policy.provider.routeMode,'multi-provider-router-single-qualified-provider');
+ assert.match(workflow,/uses:\s+actions\/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02/);
+ assert.doesNotMatch(workflow,/uses:\s+actions\/[^\s]+@v\d/);
+ assert.match(runner,/PARENT_PLUS_FULL_TEST_REPORT/);
+ assert.doesNotMatch(runner,/shaCol\]\s*=\s*['"]wip['"]/);
+ for(const key of ['productionData','customerData','childData','productionCredentials','hostedDatabaseAccess','migrations'])assert.equal(policy.data[key],false);
+ for(const key of ['workerCredentials','workerShell','githubTokenToWorker','productRepoWrite','paidFallback','deployment','release'])assert.equal(policy.execution[key],false);
+ assert.equal(policy.execution.workerNetwork,'none');assert.equal(policy.provider.catalogCheckedBeforeEveryInference,true);
+ assert.equal(policy.provider.authorizationHeader,false);assert.equal(policy.provider.retries,false);assert.equal(policy.provider.paidFallback,false);
+ assert.ok(KILO_DIRECT_MODELS.includes('nvidia/nemotron-3.5-super-vl:free'));assert.ok(KILO_DIRECT_MODELS.includes('baidu/ernie-5.5-flash-preview:free'));
+ assert.ok(!GROQ_DIRECT_MODELS.includes('nvidia/nemotron-3.5-super-vl:free'));
+ assert.match(workflow,/workflow_dispatch:/);assert.match(workflow,/permissions:\s+contents:\s+read/);assert.match(workflow,/persist-credentials:\s+false/);
+ assert.match(workflow,/github\.actor == 'appsworld2027'/);assert.match(workflow,/PARENT PLUS SYNTHETIC PILOT ONLY/);
+ assert.doesNotMatch(workflow,/secrets\.[A-Z0-9_]+|GITHUB_TOKEN:|git push|gh pr create/i);
+});
+
+test('pilot journals bounded stage and model progress without exposing prompts or file contents',()=>{
+ assert.ok(runner.includes('PILOT_EXECUTION_JOURNAL.jsonl'));
+ assert.match(runner,/model_request_heartbeat/);
+ assert.match(runner,/agent_stage_started/);
+ assert.match(runner,/agent_stage_completed/);
+ assert.match(runner,/agent_stage_failed/);
+ assert.match(runner,/safeFailure/);
+ assert.match(runner,/sanitized workflow diagnostics/);
+ assert.match(runner,/totalInferenceRequests:nativeSmokeRequests\+modelRequests/);
+ assert.doesNotMatch(runner,/console\.error\(error\)/);
+ assert.match(runner,/PILOT_EVENT/);
+ assert.match(runner,/tokenBudget:6000/);
+ assert.match(runner,/tokenBudget:3500/);
+ assert.match(runner,/maxRounds:4,completionLimit:500/);
+ assert.match(runner,/maxRounds:3,completionLimit:400/);
+ assert.doesNotMatch(runner,/PILOT_EXECUTION_JOURNAL.*(?:prompt|content)/i);
+});

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseDocument } from "yaml";
@@ -163,6 +163,8 @@ test("read-only completion normalizes the role prefix and verifies the exact run
   assert.ok(worker.includes('startswith($marker) and contains($receipt)'));
   assert.ok(worker.includes('REPORT=$(printf'));
   assert.ok(worker.includes('"$MARKER" "$REPORT" "$RECEIPT"'));
+  assert.ok(worker.includes('issues/comments/$COMMENT_ID'));
+  assert.ok(worker.includes('for attempt in 1 2 3 4 5'));
 });
 
 test("free smoke can exercise only synthetic discovery and reviewer seats", () => {
@@ -459,4 +461,66 @@ test("canonical delivery controller never falls back to unauthenticated verdicts
   assert.match(loop,/waiting for authorized exact-head release review/);
   assert.match(loop,/Deployment and post-merge checks are not yet verified/);
   assert.doesNotMatch(loop,/if \(reviewerIds !== undefined\)/);
+});
+
+test("qualification prompt suppresses conflicting report/verdict prose and has_report tolerates pagination and clock skew",()=>{
+  const worker=read("../.github/workflows/agent-worker.yml");
+  assert.ok(worker.includes('if [ -z "$QUALIFICATION_FIXTURE" ]; then'));
+  assert.match(worker,/Qualification override \(supersedes all earlier formatting, verdict, and reporting instructions\): output ONLY a single line starting with QUALIFICATION_JSON:/);
+  assert.ok(worker.includes('MIN_COMMENT_EPOCH=$((STARTED_EPOCH - 10))'));
+  assert.ok(worker.includes('Read-only report verification diagnostics:'));
+
+  const doc=parseDocument(worker).toJS();
+  const step=doc.jobs.agent.steps.find(s=>s.name==="Publish and verify read-only completion report");
+  assert.ok(step);
+  // Extract has_report() and verification parameters from the workflow step and exercise pagination + 10s skew.
+  const root=mkdtempSync(join(tmpdir(),"worker-report-"));
+  try{
+    const bin=join(root,"bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin,"gh"),`#!/usr/bin/env bash
+if [ "$1" = "api" ] && [ "$2" = "--paginate" ]; then
+  printf '%s\n%s\n' "$PAGE1" "$PAGE2"
+  exit 0
+fi
+exit 1
+`,{mode:0o755});
+    const runHasReport=scriptEnv=>spawnSync("bash",["-c",`
+set -euo pipefail
+STARTED_AT="2026-12-01T08:00:10Z"
+STARTED_EPOCH=$(date -d "$STARTED_AT" +%s)
+MIN_COMMENT_EPOCH=$((STARTED_EPOCH - 10))
+RUN_URL="https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/999"
+MARKER="[Arjun — AI CPTO]"
+RECEIPT="Run: $RUN_URL (attempt 1)"
+COMMENT_ID=""
+${step.run.slice(step.run.indexOf("has_report()"),step.run.indexOf("if ! has_report;"))}
+has_report
+`],{encoding:"utf8",env:{PATH:`${bin}:${process.env.PATH}`,GITHUB_REPOSITORY:"appsworld2027/parent-plus-ai-org",NUMBER:"126",...scriptEnv}});
+    const passSkew=runHasReport({
+      PAGE1:JSON.stringify([{id:1,user:{login:"other"},created_at:"2026-12-01T08:00:05Z",body:"old"}]),
+      PAGE2:JSON.stringify([{id:2,user:{login:"github-actions[bot]"},created_at:"2026-12-01T08:00:05Z",body:"[Arjun — AI CPTO]\n\nQUALIFICATION_JSON: {\"ok\":true}\n\nRun: https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/999 (attempt 1)"}])
+    });
+    assert.equal(passSkew.status,0,passSkew.stderr);
+    const failOutsideSkew=runHasReport({
+      PAGE1:"[]",
+      PAGE2:JSON.stringify([{id:3,user:{login:"github-actions[bot]"},created_at:"2026-12-01T07:59:50Z",body:"[Arjun — AI CPTO]\n\nQUALIFICATION_JSON: {\"ok\":true}\n\nRun: https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/999 (attempt 1)"}])
+    });
+    assert.notEqual(failOutsideSkew.status,0);
+    const diagResult=spawnSync("bash",["-c",`
+set -euo pipefail
+STARTED_AT="2026-12-01T08:00:10Z"
+STARTED_EPOCH=$(date -d "$STARTED_AT" +%s)
+MIN_COMMENT_EPOCH=$((STARTED_EPOCH - 10))
+RUN_URL="https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/999"
+MARKER="[Arjun — AI CPTO]"
+RECEIPT="Run: $RUN_URL (attempt 1)"
+COMMENT_ID=""
+verified=false
+${step.run.slice(step.run.indexOf('if [ "$verified" != true ]; then'),step.run.indexOf('if [ "${{ inputs.stage_override }}"'))}
+`],{encoding:"utf8",env:{PATH:`${bin}:${process.env.PATH}`,GITHUB_REPOSITORY:"appsworld2027/parent-plus-ai-org",NUMBER:"126",PAGE1:"[]",PAGE2:"[]"}});
+    assert.equal(diagResult.status,1);
+    assert.match(diagResult.stdout,/Read-only report verification diagnostics: issue=#126 .*min_epoch=/);
+    assert.match(diagResult.stdout,/::error::Workflow could not verify its read-only report comment\./);
+  }finally{rmSync(root,{recursive:true,force:true});}
 });

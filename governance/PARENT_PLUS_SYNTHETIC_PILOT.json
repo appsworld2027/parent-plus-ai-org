@@ -1,0 +1,102 @@
+{
+  "schema": "ai-org-supervised-synthetic-pilot/v1",
+  "enabled": true,
+  "scope": "one-time-manual-owner-only",
+  "ownerActor": "appsworld2027",
+  "product": {
+    "repository": "appsworld2027/Parent-plus-",
+    "visibility": "public",
+    "baseRef": "MM/development",
+    "baseShaInput": "product_base_sha",
+    "baseShaDefault": "e222af4e93e41ddc03fa3369dddaff0498bfc3f7",
+    "feature": "parent-side-unread-inbox"
+  },
+  "data": {
+    "source": "public-source-and-synthetic-fixtures-only",
+    "productionData": false,
+    "customerData": false,
+    "childData": false,
+    "productionCredentials": false,
+    "hostedDatabaseAccess": false,
+    "migrations": false
+  },
+  "provider": {
+    "router": "scripts/agent-router.mjs",
+    "routeMode": "multi-provider-router-single-qualified-provider",
+    "eligibleProviderForThisPilot": "kilo",
+    "builderModel": "kilo/nvidia/nemotron-3.5-super-vl:free",
+    "reviewerModel": "kilo/baidu/ernie-5.5-flash-preview:free",
+    "nativeSmokeRequired": true,
+    "exactZeroPriceRequired": true,
+    "toolCallRequired": true,
+    "adapterQualificationRequired": true,
+    "catalogCheckedBeforeEveryInference": true,
+    "authorizationHeader": false,
+    "retries": false,
+    "paidFallback": false
+  },
+  "execution": {
+    "workflowEvent": "workflow_dispatch",
+    "requiredRef": "refs/heads/main",
+    "requiredConfirmation": "PARENT PLUS SYNTHETIC PILOT ONLY",
+    "workerImage": "node:22-alpine",
+    "workerNetwork": "none",
+    "workerCredentials": false,
+    "workerShell": false,
+    "githubTokenToWorker": false,
+    "productRepoWrite": false,
+    "productWriteAuthority": "ChatGPT GitHub controller only",
+    "allowedTools": [
+      "Read",
+      "Replace",
+      "Create"
+    ],
+    "maxModelRequests": 45,
+    "maxRoundsPerRole": 8,
+    "maxRepairRounds": 1,
+    "deployment": false,
+    "release": false,
+    "paidFallback": false
+  },
+  "readPaths": [
+    "AGENTS.md",
+    "BRANCH_MANAGEMENT.md",
+    "package.json",
+    "src/parent/ParentApp.tsx",
+    "src/parent/model.ts",
+    "src/messages/inbox.ts",
+    "src/messages/inboxToday.tsx",
+    "src/messages/MessageThread.tsx",
+    "src/messages/rules.ts",
+    "src/ui/prototypeTheme.ts",
+    "src/ui/Typography.tsx",
+    "tests/messages-inbox.test.ts",
+    "tests/component/MessageThread.interact.test.tsx",
+    "tests/component/CoachMessagesToday.test.tsx",
+    "docs/product/parent-messages/ACCEPTANCE.md",
+    "docs/product/parent-messages/SCENARIOS.csv",
+    "docs/product/FOUNDER_TEST_SCRIPT.md",
+    "docs/product/coach-plus/DECISIONS_LOG.md"
+  ],
+  "writePaths": [
+    "src/parent/ParentApp.tsx",
+    "src/messages/ParentMessageInbox.tsx",
+    "tests/component/ParentMessageInbox.test.tsx",
+    "docs/product/parent-messages/ACCEPTANCE.md",
+    "docs/product/parent-messages/SCENARIOS.csv",
+    "docs/product/FOUNDER_TEST_SCRIPT.md",
+    "docs/product/coach-plus/DECISIONS_LOG.md"
+  ],
+  "generatedPaths": [
+    "testing/workbooks/parent-messages.xlsx"
+  ],
+  "reviewPaths": [
+    "src/parent/ParentApp.tsx",
+    "src/messages/ParentMessageInbox.tsx",
+    "tests/component/ParentMessageInbox.test.tsx",
+    "docs/product/parent-messages/ACCEPTANCE.md",
+    "docs/product/parent-messages/SCENARIOS.csv",
+    "docs/product/FOUNDER_TEST_SCRIPT.md",
+    "docs/product/coach-plus/DECISIONS_LOG.md"
+  ]
+}
