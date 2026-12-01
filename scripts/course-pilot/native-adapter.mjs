@@ -2,8 +2,11 @@
 // No arbitrary shell or model-controlled argv. Secrets remain in the controller.
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {selectCatalogModels} from '../free-provider-smoke.mjs';
 import {isAbsolute} from 'node:path';
-export const DIRECT_MODELS=Object.freeze(['openai/gpt-oss-120b','qwen/qwen3.8-27b']);
+export const GROQ_DIRECT_MODELS=Object.freeze(['openai/gpt-oss-120b','qwen/qwen3.8-27b']);
+export const KILO_DIRECT_MODELS=Object.freeze(['nvidia/nemotron-3.5-super-vl:free','baidu/ernie-5.5-flash-preview:free']);
+export const DIRECT_MODELS=Object.freeze([...GROQ_DIRECT_MODELS,...KILO_DIRECT_MODELS]);
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
 const fields={
@@ -13,6 +16,7 @@ const fields={
 };
 function definition(name,paths){const p={...fields[name],path:{type:'string',enum:paths}};return {type:'function',function:{name,description:'Exact task-allowlisted '+name+' only',parameters:{type:'object',properties:p,required:Object.keys(p),additionalProperties:false}}};}
 export async function nativeGroqTransport(body,key){
+ if(!GROQ_DIRECT_MODELS.includes(body.model))throw Error('Model is not in the Groq direct allowlist');
  if(!key)throw Error('Approved free key missing');
  const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(90000)});
  const rate=Object.fromEntries(['retry-after','x-ratelimit-reset-requests','x-ratelimit-reset-tokens','x-ratelimit-remaining-requests','x-ratelimit-remaining-tokens'].map(x=>[x,r.headers.get(x)]));
@@ -30,6 +34,33 @@ export function isolatedBoundedExecutor({node,helper}){
   throw Error('Unexpected isolated tool status');
  };
 }
+export function createNativeKiloTransport({fetchImpl=fetch,now=()=>new Date().toISOString()}={}){
+ const base='https://ai-gateway.kilo.ai/api/v1';
+ return async function nativeKiloTransport(body){
+  if(!KILO_DIRECT_MODELS.includes(body.model)||!body.model.endsWith(':free'))throw Error('Model is not in the exact Kilo free-model allowlist');
+  if(body.stream)throw Error('Kilo native adapter is non-streaming only');
+  if(!Number.isSafeInteger(body.max_completion_tokens)||body.max_completion_tokens<1||body.max_completion_tokens>8192)throw Error('Invalid bounded completion limit');
+  const catalogResponse=await fetchImpl(base+'/models',{method:'GET',headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(15000)});
+  if(!catalogResponse.ok)throw Error('Kilo catalogue HTTP '+catalogResponse.status+'; no retry or fallback');
+  const catalogRaw=await catalogResponse.text();
+  if(Buffer.byteLength(catalogRaw,'utf8')>2*1024*1024)throw Error('Kilo catalogue exceeds the bounded response size');
+  let catalog;try{catalog=JSON.parse(catalogRaw)}catch{throw Error('Kilo catalogue returned invalid JSON')}
+  const admitted=selectCatalogModels('kilo',catalog).find(entry=>entry.id===body.model&&entry.toolsListed===true);
+  if(!admitted||Number(admitted.pricing.prompt)!==0||Number(admitted.pricing.completion)!==0)throw Error('Exact Kilo model is not currently listed as zero-price and tool-capable');
+  const outbound={...body,max_tokens:body.max_completion_tokens};delete outbound.max_completion_tokens;
+  const response=await fetchImpl(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(outbound),redirect:'error',signal:AbortSignal.timeout(90000)});
+  if(!response.ok)throw Error('Kilo inference HTTP '+response.status+'; no retry or fallback');
+  const raw=await response.text();
+  if(Buffer.byteLength(raw,'utf8')>262144)throw Error('Kilo response exceeds the bounded response size');
+  let payload;try{payload=JSON.parse(raw)}catch{throw Error('Kilo returned invalid JSON')}
+  if(payload.model!==body.model)throw Error('Kilo returned an unexpected model identity');
+  if(!Array.isArray(payload.choices)||payload.choices.length!==1)throw Error('Kilo returned an unexpected choice count');
+  if(!Number.isSafeInteger(payload.usage?.total_tokens)||payload.usage.total_tokens<1)throw Error('Kilo response omitted trustworthy token usage');
+  return {body:payload,rate:{provider:'kilo',model:body.model,pricing:admitted.pricing,catalogCheckedAt:now(),catalogModelSha256:createHash('sha256').update(JSON.stringify(admitted)).digest('hex'),retryAfter:response.headers.get('retry-after'),remaining:response.headers.get('x-ratelimit-remaining')}};
+ };
+}
+export const nativeKiloTransport=createNativeKiloTransport();
+
 export async function runDirectSession({model,prompt,policy,transport,execute,allowWrite=false,maxRounds=5,completionLimit=1800,tokenBudget=18000,requireRead=true}){
  if(!DIRECT_MODELS.includes(model)||typeof prompt!=='string'||Buffer.byteLength(prompt)>32*1024||!obj(policy)||!Array.isArray(policy.read)||!Array.isArray(policy.write)||!policy.read.length||typeof execute!=='function'||typeof transport!=='function')throw Error('Invalid trusted session configuration');
  if(!Number.isInteger(maxRounds)||maxRounds<2||maxRounds>8||!Number.isInteger(completionLimit)||completionLimit<200||completionLimit>5000||!Number.isInteger(tokenBudget)||tokenBudget<completionLimit||tokenBudget>30000)throw Error('Invalid trusted limits');
