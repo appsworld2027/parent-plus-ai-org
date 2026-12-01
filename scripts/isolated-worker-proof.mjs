@@ -7,6 +7,7 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {invokeIsolated,boundedWorker} from './isolated-worker.mjs';
+import {stageSyntheticCommit,initSyntheticStage} from './isolated-worker-staging.mjs';
 import {runDirectSession} from './course-pilot/native-adapter.mjs';
 import {fixtures,fixtureHash,prepareFixture} from './role-qualification.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
@@ -60,9 +61,30 @@ try{
   const grade=invokeIsolated(review);
   assert.equal(grade.commit,commit);assert.equal(grade.submissionSha256,sha(raw));assert.equal(grade.workerArtifactSha256,sha(artifact));
   assert.equal(grade.positiveControls,33);assert.equal(grade.negativeControls,165);assert.equal(grade.trustedQualifications,0);assert.equal(grade.liveModelCalls,0);
+  // Only the trusted controller stages the immutable, independently graded result.
+  const stageRoot=join(temp,'controller-stage');mkdirSync(stageRoot,{mode:0o700});
+  const baseSha=initSyntheticStage(stageRoot,baseline);
+  const staging={root:stageRoot,baseSha,sourceSha:commit,relativePath:'answer.json',baseline,candidate:artifact,submissionRaw:raw,grade};
+  const expectReject=(overrides,pattern)=>assert.throws(()=>stageSyntheticCommit({...staging,...overrides}),pattern);
+  expectReject({baseSha:'0'.repeat(40)},/Base changed/);
+  expectReject({relativePath:'.github/workflows/quality.yml'},/scope denied/);
+  expectReject({candidate:artifact+'tamper'},/binding invalid/);
+  expectReject({grade:{...grade,submissionSha256:'0'.repeat(64)}},/binding invalid/);
+  expectReject({sourceSha:'0'.repeat(40)},/binding invalid/);
+  expectReject({grade:{...grade,mode:'actual'}},/binding invalid/);
+  writeFileSync(join(stageRoot,'unexpected.txt'),'untracked');
+  expectReject({},/working tree is not clean/);unlinkSync(join(stageRoot,'unexpected.txt'));
+  // A remote-shaped repository may never use this synthetic candidate.
+  execFileSync('/usr/bin/git',['-C',stageRoot,'remote','add','origin','https://example.invalid/never-contacted']);
+  expectReject({},/without a remote/);
+  execFileSync('/usr/bin/git',['-C',stageRoot,'remote','remove','origin']);
+  const staged=stageSyntheticCommit(staging);assert.equal(staged.liveWriteAuthorized,false);
+  assert.equal(staged.candidateSha256,sha(artifact));assert.equal(staged.baseSha,baseSha);
+  assert.notEqual(staged.headSha,baseSha);
+  expectReject({},/Base changed/);
   // Independently reject a tampered submission, including rehashing its wrong objective answer.
   chmodSync(submission,0o644);const wrong=structuredClone(envelope);wrong.cases[0].report='QUALIFICATION_JSON:{}';wrong.cases[0].artifactSha256=sha(wrong.cases[0].report);
   writeFileSync(submission,JSON.stringify(wrong));chmodSync(submission,0o444);
   assert.throws(()=>invokeIsolated(review));
-  console.log('ISOLATED_WORKER_PROOF '+JSON.stringify({commit,image,workerBoundary:'passed',reviewBoundary:'passed',toolNegativeControls:6,observedTools:session.toolEvents.map(e=>({tool:e.tool,ok:e.ok,artifactSha256:e.artifactSha256})),grade,tamperedSubmissionRejected:true,liveModelCalls:0,standardWorkerAdmitted:false}));
+  console.log('ISOLATED_WORKER_PROOF '+JSON.stringify({commit,image,workerBoundary:'passed',reviewBoundary:'passed',toolNegativeControls:6,observedTools:session.toolEvents.map(e=>({tool:e.tool,ok:e.ok,artifactSha256:e.artifactSha256})),grade,staged,stagingNegativeControls:9,tamperedSubmissionRejected:true,liveModelCalls:0,standardWorkerAdmitted:false}));
 }finally{rmSync(temp,{recursive:true,force:true})}
