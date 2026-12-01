@@ -176,3 +176,17 @@ test("tool-call diagnostics expose only safe structural failure details", () => 
   assert.equal(Object.hasOwn(result, "raw"), false);
   assert.equal(Object.hasOwn(result, "content"), false);
 });
+
+test("Kilo FCC adapter workflow is owner-only, main-only, synthetic-only and uses no credential", () => {
+  const raw = readFileSync(new URL("../.github/workflows/kilo-fcc-smoke.yml", import.meta.url), "utf8");
+  const workflow = parseDocument(raw).toJS();
+  assert.deepEqual(workflow.permissions, { contents: "read" });
+  assert.equal(workflow.on.workflow_dispatch, null);
+  assert.equal(workflow.on.schedule, undefined);
+  assert.match(raw, /github\.repository == 'appsworld2027\/parent-plus-ai-org'/);
+  assert.match(raw, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(raw, /github\.actor == github\.repository_owner/);
+  assert.match(raw, /github\.triggering_actor == github\.repository_owner/);
+  assert.match(raw, /host "\$CONTROLLED_FCC_IMAGE" actual kilo/);
+  assert.doesNotMatch(raw, /secrets\.|GROQ_API_KEY|NVIDIA_NIM_API_KEY|OPEN_ROUTER_KEY|OPENROUTER_API_KEY/);
+});
