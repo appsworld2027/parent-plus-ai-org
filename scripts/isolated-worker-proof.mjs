@@ -23,13 +23,13 @@ try{
   const helper=join(root,'scripts/course-pilot/bounded-tool.mjs');
   const worker={image,kind:'worker',workspace,helper};
   assert.equal(invokeIsolated({...worker,probe:true}).role,'worker');
-  const execute=boundedWorker(worker),policy={root:'/task',read:['answer.json'],write:['answer.json']};
+  const execute=boundedWorker(worker),policy={root:'/task',read:['answer.json'],write:['answer.json'],preloadedRead:[]};
   assert.equal(execute(policy,{tool:'Read',path:'other.json'}).ok,false);
   assert.equal(execute(policy,{tool:'Read',path:'../etc/passwd'}).ok,false);
   assert.equal(execute(policy,{tool:'Shell',command:'id'}).ok,false);
   assert.equal(execute(policy,{tool:'Replace',path:'answer.json',sha256:'0'.repeat(64),old:'unverified',replacement:'hold'}).ok,false);
   const symlink=join(workspace,'link.json');symlinkSync('answer.json',symlink);
-  assert.equal(execute({read:['link.json'],write:[]},{tool:'Read',path:'link.json'}).ok,false);
+  assert.equal(execute({root:'/task',read:['link.json'],write:[],preloadedRead:[]},{tool:'Read',path:'link.json'}).ok,false);
   unlinkSync(symlink);linkSync(target,symlink);
   assert.equal(execute(policy,{tool:'Read',path:'answer.json'}).ok,false);unlinkSync(symlink);
   const model='openai/gpt-oss-120b';

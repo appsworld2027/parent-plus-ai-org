@@ -119,7 +119,7 @@ test('discovery diagnostic accepts only the exact previously baseline-qualified 
 });
 test('discovery uses four single-document preloaded sessions and validates exact diagnostic output',()=>{
  assert.ok(runner.includes('for(const spec of specs)'));
- assert.ok(runner.includes('read:[spec.path],write:[spec.path]'));
+ assert.ok(runner.includes('read:[],write:[spec.path]'));
  assert.ok(runner.includes('initialReadHashes:{[spec.path]:spec.snapshot.sha256}'));
  assert.ok(runner.includes('assertDiscoveryDocs(changed)'));
  assert.ok(runner.includes("documentValidation:'PASS'"));
