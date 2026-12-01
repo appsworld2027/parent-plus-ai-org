@@ -84,3 +84,24 @@ test("reviewer and builder routes cannot substitute for each other, all cases ar
   assert.deepEqual(options.sort(),fixtures.map(f=>f.id).sort());
   assert.match(wrapper,/github\.ref == 'refs\/heads\/main' && inputs\.handbook_ref == github\.sha/);
 });
+
+test("qualification prompt mode suppresses verdict-first and gh issue view instructions and accepts edge/adversarial IDs",async()=>{
+  const { buildPrompt } = await import("../scripts/agent-router.mjs");
+  const { execFileSync } = await import("node:child_process");
+  const p = buildPrompt({
+    agent:{name:"Rex",role:"Code Reviewer",slug:"rex-reviewer"},
+    number:"126",isPR:false,repo:"appsworld2027/parent-plus-ai-org",
+    stage:"ai:review",toolMode:"readonly",qualificationMode:true
+  });
+  assert.doesNotMatch(p,/put the verdict first/i);
+  assert.doesNotMatch(p,/gh issue view/i);
+  assert.match(p,/QUALIFICATION_JSON/);
+  const out = execFileSync(process.execPath,["scripts/agent-router.mjs","--labels","ai:database","--tool-mode","readonly","--number","126","--repo","appsworld2027/parent-plus-ai-org"],{
+    cwd:new URL("../",import.meta.url),
+    env:{...process.env,ENGINE_FREE:"true",ENGINE_GROQ:"false",ENGINE_NVIDIA:"true",GITHUB_WORKFLOW:"Role qualification (synthetic, read only)",GITHUB_EVENT_NAME:"workflow_dispatch",QUALIFICATION_FIXTURE:"tara-adversarial-v1"},
+    encoding:"utf8"
+  });
+  const parsed = JSON.parse(out);
+  assert.equal(parsed.action,"run");
+  assert.equal(parsed.free_model,FREE_MODELS.nvidiaBuilder);
+});
