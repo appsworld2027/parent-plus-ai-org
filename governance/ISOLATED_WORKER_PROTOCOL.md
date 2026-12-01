@@ -1,0 +1,18 @@
+# Isolated synthetic worker boundary and qualification replay
+
+Programme #82, Steps 1–3. This is a **synthetic-only controller candidate**, not authority to run standard tasks, call a provider or release a product.
+
+## Trust boundary
+
+The controller owns the exact task allowlist, input snapshots, model route and bounded request budget. Candidate response text does not own the tool policy, executable, container image, mounts, credentials, review verdict or GitHub writes. The new launcher only starts fixed Node commands in separate nonroot disposable containers. Worker has only the synthetic task workspace and a read-only bounded tool helper. Reviewer has the read-only reviewed source/fixture inputs and sealed submission, but no candidate workspace or write tool. Both have a read-only root, no external network interface, no capabilities, no-new-privileges, bounded resources, no host Docker socket and no inherited credential environment. The controller pins a locally observed image ID; there is no implicit image pull by the worker. This tests process/filesystem/network separation, not a claim of a formally escape-proof sandbox or a qualified runtime image supply chain.
+
+The hosted CI proof runs the existing native controller loop against a **scripted transport, not a model**. It observes one real Read and one real Replace through the isolated helper, verifies hashes and rejects six unauthorized operations (unapproved path, traversal, shell, stale hash, symlink, hardlink). A separate read-only judge scores canonical 33 fixture answer controls across all 11 roles and rejects five defects per fixture. It also rejects a rehashed but objectively wrong submission. The controller checks receipt digests and exact checked-out SHA. The generated reference answers and simulated route metadata are deliberately test controls, not model answers. No live provider requests, no real product data, no GitHub writes from candidate or reviewer, no actual trusted qualification.
+
+## Gates remaining
+
+- Standard agent-worker remains blocked pending integration of a production-capable trusted controller, provenance-verified independent actual role evidence, immutable adapter/dependency pins and controller-only write staging with existing branch and release policy. The no-tool synthetic path is still subject to current eligibility.
+- The policy catalog is a candidate list, not a quality ranking or entitlement. Groq GPT-OSS 120B builder and Qwen 3.8 27B reviewer are separate candidate families. Neither is eligible on name, known historical smoke or simulated transport alone. Validate provider-enforced zero-charge billing and permitted data scope; exact observed native and independent pinned FCC receipts must be separate, dated and bound to actual run/artifact/source identity. If terms, account access, pricing or identity cannot be independently confirmed, hold.
+- Grade actual candidate outputs against unchanged fixture prompt/version/hash in a fresh independent evaluator, reject missing/duplicated/mismatched evidence and retain defects. The replay only validates deterministic grading; it cannot establish actual role performance. The reviewed admission register remains 0/33. Do not promote synthetic objective controls to actual independent AI quality grades or product readiness.
+- No paid fallback, no product or production access, no bypass of existing merge/release/held review rules.
+
+Run evidence: Organization quality, step "Prove isolated synthetic controller, worker and independent judge (no inference)", exact PR head and merged main. Inspect ISOLATED_WORKER_PROOF, controller-selected image ID, commit, positive/negative counts and admissions. A failing check must hold integration.
