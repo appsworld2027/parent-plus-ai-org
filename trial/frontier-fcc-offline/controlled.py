@@ -268,7 +268,10 @@ def host(image,mode,provider_name="groq"):
         except Exception as exc:
             results.append({"id":provider_name+"/"+model,"errorType":type(exc).__name__,
                 "gatewayErrorType":record.get("errorType"),"gatewayAttempts":record.get("attempts"),
-                "actualProviderIdentity":False,"toolVerified":False,"isolationVerified":False})
+                "observedIdentity":record.get("observedIdentity"),"providerResponseSha256":record.get("responseSha256"),
+                "catalogPricing":record.get("catalogPricing"),"billingEvidence":record.get("billingEvidence"),
+                "actualProviderIdentity":bool(mode=="actual" and record.get("observedIdentity")==model),
+                "toolVerified":False,"isolationVerified":False})
             print("FCC_CONTROLLED_MODEL_HOLD "+json.dumps({"provider":provider_name,"model":model,
                 "errorType":type(exc).__name__,"gatewayErrorType":record.get("errorType"),
                 "attempts":record.get("attempts")}),flush=True)
