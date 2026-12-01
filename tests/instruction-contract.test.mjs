@@ -17,7 +17,8 @@ test("repository sources declare the governance and operating-standard precedenc
   assert.match(charter, /authoritative governance source/);
   assert.match(charter, /higher-priority platform instructions/i);
   assert.match(charter, /explicit founder decisions/);
-  assert.match(charter, /Human approval is required only at protected merge, release/);
+  assert.match(charter, /Escalate only external gates that require human action, new paid inference/);
+  assert.match(charter, /Share credentials with authorized recipients through an approved secret manager/);
   assert.match(agents, /merge only when required protected-branch checks and human approvals are satisfied/);
   assert.match(agents, /production deployment requires the applicable authorized release approval/);
   assert.match(agents, /Founder Operating Charter is the canonical AI Org governance policy/);
@@ -124,8 +125,8 @@ test("interactive recovery and scheduled reports resolve the same canonical temp
 
 test("autonomy rule keeps its escalation limits; role tiers set effort while subagents inherit the selected free model", () => {
   assert.match(agents, /Never ask the founder to approve a task, sub-feature/);
-  assert.match(agents, /does \*\*not\*\* bypass anything enforced elsewhere/);
-  assert.match(agents, /irreversible, destructive or privacy\/security risk/);
+  assert.match(agents, /Follow enforced platform permissions, protected paths, external repository owner rules/);
+  assert.match(agents, /material blockers that agents cannot resolve with delegated access/);
   const registry = JSON.parse(read("orchestration/agent-registry.json")).agents;
   assert.equal(registry.length, 11);
   const model = (slug) => {
