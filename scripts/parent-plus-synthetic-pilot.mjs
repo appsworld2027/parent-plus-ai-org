@@ -136,12 +136,12 @@ async function qualifyProvider(sourceSha,{builderOnly=false}={}){
   if(reviewer.action!=='run'||reviewer.free_model!=='kilo/'+reviewerModel||reviewer.free_model_family===builder.free_model_family)fail('Multi-provider router did not select distinct-family ERNIE reviewer');
   reviewerFull=reviewer.free_model;
  }else reviewerFull='';
- kiloTransport=createNativeKiloTransport({qualifiedModels:eligibleModels.map(x=>x.replace(/^kilo\\//,''))});
+ kiloTransport=createNativeKiloTransport({qualifiedModels:eligibleModels.map(x=>x.replace(/^kilo\//,''))});
  jsonArtifact('PILOT_ROUTING_RECEIPT.json',{qualificationScope:builderOnly?'builder-only':'builder-and-reviewer',builder,reviewer,eligibleModels});
 }
 async function qualifyAdapter({builderOnly=false}={}){
  event('adapter_qualification_started',{scope:builderOnly?'builder-only':'builder-and-reviewer',builder:builderFull,reviewer:reviewerFull||null});
- const bm=builderFull.replace(/^kilo\\//,'');
+ const bm=builderFull.replace(/^kilo\//,'');
  const bw=mkdtempSync(join(tmpdir(),'parent-plus-builder-'));chmodSync(bw,0o777);writeFileSync(join(bw,'probe.txt'),'before');chmodSync(join(bw,'probe.txt'),0o666);
  let b;
  try{
@@ -150,7 +150,7 @@ async function qualifyAdapter({builderOnly=false}={}){
  }finally{rmSync(bw,{recursive:true,force:true});}
  let reviewer=null;
  if(!builderOnly){
-  const rm=reviewerFull.replace(/^kilo\\//,'');
+  const rm=reviewerFull.replace(/^kilo\//,'');
   const rw=mkdtempSync(join(tmpdir(),'parent-plus-reviewer-'));chmodSync(rw,0o777);writeFileSync(join(rw,'review.txt'),'READ_ONLY_REVIEW_OK');chmodSync(join(rw,'review.txt'),0o666);
   try{
    reviewer=await adapterProbe({role:'rex-reviewer',stage:'adapter-reviewer-probe',model:rm,prompt:'Read review.txt and report its exact content. You have no write tool. Finish with READ_ONLY_REVIEW_OK.',policy:{root:'/task',read:['review.txt'],write:[]},execute:workerFor(rw),allowWrite:false,maxRounds:3,completionLimit:400,tokenBudget:3500});
