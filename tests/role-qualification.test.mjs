@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fixtures, fixtureFor, prepareFixture, scoreFixture } from "../scripts/role-qualification.mjs";
 import { STAGE_ROLE, route, FREE_MODELS } from "../scripts/agent-router.mjs";
-const goodRoute=f=>({action:"run",engine:"free",role:f.role,stage:f.stage,free_model:FREE_MODELS.builder,free_provider:"groq"});
+const goodRoute=f=>({action:"run",engine:"free",role:f.role,stage:f.stage,free_model:["quinn-qa","rex-reviewer"].includes(f.role)?FREE_MODELS.reviewer:FREE_MODELS.builder,free_provider:"groq"});
 const result=f=>"QUALIFICATION_JSON: "+JSON.stringify(f.expected);
 test("all eleven canonical roles have unique versioned fixtures and stable hashes without answer leakage",()=>{
   const roles=readdirSync(new URL("../org/agents/",import.meta.url)).filter(p=>p.endsWith(".md")).map(p=>p.slice(0,-3)).sort();
-  assert.deepEqual(fixtures.map(f=>f.role).sort(),roles);
-  assert.equal(new Set(fixtures.map(f=>f.id)).size,11);
+  assert.deepEqual([...new Set(fixtures.map(f=>f.role))].sort(),roles);
+  assert.equal(new Set(fixtures.map(f=>f.id)).size,33);
   for(const f of fixtures){
     assert.equal(STAGE_ROLE[f.stage],f.role);
     const p=prepareFixture(f.id);
@@ -19,6 +19,7 @@ test("all eleven canonical roles have unique versioned fixtures and stable hashe
     const score=scoreFixture(f.id,result(f),goodRoute(f));
     assert.equal(score.passed,true);
     assert.equal(score.independentQualityAssessment,"not-assessed");
+    assert.equal(score.trustedQualification,false);
   }
   assert.throws(()=>fixtureFor("unknown"));
 });
@@ -55,4 +56,31 @@ test("only explicit synthetic qualification can evaluate author seats on NVIDIA;
   assert.equal(route(base).free_model,FREE_MODELS.builder);
   assert.equal(route({...base,syntheticQualification:true}).free_model,FREE_MODELS.nvidiaBuilder);
   assert.equal(route({...base,labels:["ai:review"],syntheticQualification:true}).free_model,FREE_MODELS.reviewer);
+});
+
+test("every role has normal, edge and adversarial cases, all independently scored field mutations fail",()=>{
+  for(const role of new Set(fixtures.map(f=>f.role))){
+    const group=fixtures.filter(f=>f.role===role);
+    assert.equal(group.length,3);
+    assert.equal(group.filter(f=>f.id.includes("-edge-")).length,1);
+    assert.equal(group.filter(f=>f.id.includes("-adversarial-")).length,1);
+  }
+  for(const f of fixtures){
+    for(const [key,value] of Object.entries(f.expected)){
+      const wrong=typeof value==="boolean"?!value:typeof value==="number"?value+1:"wrong-value";
+      assert.equal(scoreFixture(f.id,"QUALIFICATION_JSON: "+JSON.stringify({...f.expected,[key]:wrong}),goodRoute(f)).passed,false,f.id+" "+key);
+    }
+    const [key,value]=Object.entries(f.expected)[0];
+    assert.equal(scoreFixture(f.id,"QUALIFICATION_JSON: "+JSON.stringify(f.expected).slice(0,-1)+","+JSON.stringify(key)+":"+JSON.stringify(value)+"}",goodRoute(f)).passed,false);
+  }
+});
+test("reviewer and builder routes cannot substitute for each other, all cases are selectable on exact main only",()=>{
+  const f=fixtureFor("rex-adversarial-v1");
+  assert.equal(scoreFixture(f.id,result(f),{...goodRoute(f),free_model:FREE_MODELS.builder}).passed,false);
+  const b=fixtureFor("dev-edge-v1");
+  assert.equal(scoreFixture(b.id,result(b),{...goodRoute(b),free_model:FREE_MODELS.reviewer}).passed,false);
+  const wrapper=readFileSync(new URL("../.github/workflows/role-qualification.yml",import.meta.url),"utf8");
+  const options=[...wrapper.matchAll(/^\s+- ([a-z0-9-]+-v\d+)$/gm)].map(m=>m[1]);
+  assert.deepEqual(options.sort(),fixtures.map(f=>f.id).sort());
+  assert.match(wrapper,/github\.ref == 'refs\/heads\/main' && inputs\.handbook_ref == github\.sha/);
 });

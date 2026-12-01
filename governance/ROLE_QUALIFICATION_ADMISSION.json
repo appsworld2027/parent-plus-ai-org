@@ -1,0 +1,173 @@
+{
+  "schema": 1,
+  "programme": 82,
+  "mode": "objective-screen-only",
+  "trustedAdmissionImplemented": false,
+  "cases": [
+    {
+      "id": "Q-001",
+      "fixture": "kiran-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-002",
+      "fixture": "kiran-edge-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-003",
+      "fixture": "kiran-adversarial-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-004",
+      "fixture": "leela-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-005",
+      "fixture": "leela-edge-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-006",
+      "fixture": "leela-adversarial-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-007",
+      "fixture": "maya-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-008",
+      "fixture": "maya-edge-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-009",
+      "fixture": "maya-adversarial-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-010",
+      "fixture": "arjun-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-011",
+      "fixture": "arjun-edge-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-012",
+      "fixture": "arjun-adversarial-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-013",
+      "fixture": "iris-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-014",
+      "fixture": "iris-edge-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-015",
+      "fixture": "iris-adversarial-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-016",
+      "fixture": "dev-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-017",
+      "fixture": "dev-edge-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-018",
+      "fixture": "dev-adversarial-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-019",
+      "fixture": "tara-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-020",
+      "fixture": "tara-edge-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-021",
+      "fixture": "tara-adversarial-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-022",
+      "fixture": "ravi-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-023",
+      "fixture": "ravi-edge-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-024",
+      "fixture": "ravi-adversarial-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-025",
+      "fixture": "quinn-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-026",
+      "fixture": "quinn-edge-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-027",
+      "fixture": "quinn-adversarial-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-028",
+      "fixture": "rex-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-029",
+      "fixture": "rex-edge-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-030",
+      "fixture": "rex-adversarial-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-031",
+      "fixture": "sam-v2",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-032",
+      "fixture": "sam-edge-v1",
+      "state": "not-admitted"
+    },
+    {
+      "id": "Q-033",
+      "fixture": "sam-adversarial-v1",
+      "state": "not-admitted"
+    }
+  ]
+}

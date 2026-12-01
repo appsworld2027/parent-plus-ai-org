@@ -216,37 +216,18 @@ test("receipt validator requires approved adapter pins and exact model identitie
   assert.throws(() => checkMultiProviderEligibility(JSON.stringify(expired), now), /Expired/);
 });
 
-test("all 11 synthetic role fixtures score deterministically across all 5 free providers while rejecting paid routes", () => {
-  const providers = [
-    ["groq", "groq/openai/gpt-oss-120b"],
-    ["nvidia", "nvidia/nvidia/nemotron-3-ultra-550b-a55b"],
-    ["opencode", "opencode/deepseek-v4.1-flash-free"],
-    ["openrouter", "openrouter/google/gemma-4-31b-it:free"],
-    ["kilo", "kilo/baidu/ernie-5.5-flash-preview:free"],
-  ];
-  assert.equal(fixtures.length, 11);
+test("all 33 synthetic role fixtures score exact role-specific free catalog routes and reject other roles or paid routes", () => {
+  const catalog=resolveMultiProviderFallbackCatalog(policy);
+  assert.equal(fixtures.length, 33);
   for (const f of fixtures) {
     const report = "QUALIFICATION_JSON: " + JSON.stringify(f.expected);
-    for (const [free_provider, free_model] of providers) {
-      const scored = scoreFixture(f.id, report, {
-        action: "run",
-        engine: "free",
-        role: f.role,
-        stage: f.stage,
-        free_provider,
-        free_model,
-      });
-      assert.equal(scored.passed, true, `${f.id} via ${free_provider}`);
-    }
-    const rejectedPaid = scoreFixture(f.id, report, {
-      action: "run",
-      engine: "free",
-      role: f.role,
-      stage: f.stage,
-      free_provider: "openai",
-      free_model: "openai/gpt-5",
-    });
-    assert.equal(rejectedPaid.passed, false, `${f.id} must reject paid provider`);
+    const reviewer=["quinn-qa","rex-reviewer"].includes(f.role);
+    const allowed=reviewer?catalog.reviewerFallbackChain:catalog.builderFallbackChain;
+    const other=reviewer?catalog.builderFallbackChain:catalog.reviewerFallbackChain;
+    const check=(model)=>scoreFixture(f.id,report,{action:"run",engine:"free",role:f.role,stage:f.stage,free_provider:model.split("/")[0],free_model:model});
+    for(const model of allowed){const result=check(model);assert.equal(result.passed,true,f.id+" via "+model);assert.equal(result.trustedQualification,false);}
+    for(const model of other)assert.equal(check(model).passed,false,f.id+" rejects wrong seat "+model);
+    assert.equal(check("openai/gpt-5").passed,false,f.id+" rejects paid");
   }
 });
 

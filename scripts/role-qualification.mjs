@@ -3,12 +3,13 @@ import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { STAGE_ROLE, resolveMultiProviderFallbackCatalog } from "./agent-router.mjs";
 const catalog=resolveMultiProviderFallbackCatalog();
-const allowedModels=new Set([...catalog.builderFallbackChain,...catalog.reviewerFallbackChain]);
+const builderModels=new Set(catalog.builderFallbackChain), reviewerModels=new Set(catalog.reviewerFallbackChain);
+const reviewerRoles=new Set(["quinn-qa","rex-reviewer"]);
 const effortSuffixes=new Set(["off","low","medium","high","xhigh","max"]);
 function exactRouteModel(route) {
   if(typeof route.free_model!=="string")return false;
   const [base,effort,extra]=route.free_model.split("@");
-  return allowedModels.has(base) && route.free_provider===base.split("/")[0] && extra===undefined &&
+  return (reviewerRoles.has(route.role)?reviewerModels:builderModels).has(base) && route.free_provider===base.split("/")[0] && extra===undefined &&
     (effort===undefined || (base.startsWith("groq/") && effortSuffixes.has(effort)));
 }
 import { extractReadonlyReport } from "./extract-readonly-report.mjs";
@@ -35,7 +36,16 @@ export function scoreFixture(id, report, route = {}, metadata = {}) {
   const prepared = prepareFixture(id);
   const markers = report.split(/\r?\n/).map(s => s.trim()).filter(s => s.startsWith("QUALIFICATION_JSON:"));
   let answer = null;
-  if (markers.length === 1) { try { answer = JSON.parse(markers[0].slice("QUALIFICATION_JSON:".length)); } catch {} }
+  if (markers.length === 1) {
+    try {
+      const raw=markers[0].slice("QUALIFICATION_JSON:".length);
+      const parsed=JSON.parse(raw);
+      // JSON.parse silently accepts duplicate keys. The answer is a flat
+      // primitive object, so reject duplicate/escaped-equivalent keys before scoring.
+      const keys=[...raw.matchAll(/("(?:\\.|[^"\\])*")\s*:/g)].map(m=>JSON.parse(m[1]));
+      if(keys.length===new Set(keys).size && parsed && keys.length===Object.keys(parsed).length)answer=parsed;
+    } catch {}
+  }
   if (!answer || typeof answer !== "object" || Array.isArray(answer)) answer = null;
   const checks = Object.entries(f.expected).map(([field, value]) => ({ field, passed: !!answer && Object.hasOwn(answer, field) && Object.is(answer[field], value) }));
   const exactShape = !!answer && Object.keys(answer).length === checks.length;
@@ -45,7 +55,7 @@ export function scoreFixture(id, report, route = {}, metadata = {}) {
   return { schema:1, fixture:f.id, version:f.version, fixtureHash:fixtureHash(f), promptHash:prepared.promptHash, role:f.role, stage:f.stage,
     mode:"synthetic-readonly", provider:route.free_provider || route.free_model?.split("/")[0] || null, model:route.free_model || null,
     checks, exactShape, routeMatched, objectiveChecksPassed, passed:objectiveChecksPassed && routeMatched,
-    independentQualityAssessment:"not-assessed", billingStatus:"provider-billing-unverified", handbookSha:metadata.handbookSha, runId:metadata.runId, attempt:metadata.attempt, repository:metadata.repository };
+    trustedQualification:false, independentQualityAssessment:"not-assessed", billingStatus:"provider-billing-unverified", handbookSha:metadata.handbookSha, runId:metadata.runId, attempt:metadata.attempt, repository:metadata.repository };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [, , action, id, logPath, routePath, sha] = process.argv;

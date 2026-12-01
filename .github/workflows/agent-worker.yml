@@ -20,7 +20,7 @@ on:
         type: string
         default: ai-agents.yml
       tool_mode:
-        description: standard or readonly; readonly is restricted to read and one issue comment
+        description: standard (held until isolated controller) or readonly (explicit synthetic no-tool only)
         required: false
         type: string
         default: standard
@@ -56,13 +56,13 @@ jobs:
       group: ai-agent-${{ github.repository }}-${{ inputs.number }}
       cancel-in-progress: false
     env:
-      GH_TOKEN: ${{ github.token }}
       NUMBER: ${{ inputs.number }}
       TOOL_MODE: ${{ inputs.tool_mode }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Detect AI Org handbook visibility
         id: handbook_visibility
@@ -113,11 +113,13 @@ jobs:
       - name: Read item
         id: item
         env:
+          GH_TOKEN: ${{ github.token }}
           STAGE_OVERRIDE: ${{ inputs.stage_override }}
           INPUT_FEATURE_SLUG: ${{ inputs.feature_slug }}
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
         run: |
           set -euo pipefail
+          [[ "$NUMBER" =~ ^[1-9][0-9]*$ && "$TOOL_MODE" =~ ^(standard|readonly)$ ]] || { echo "::error::Invalid issue or worker mode"; exit 1; }
           gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER" > /tmp/item.json
           jq -r '.body // ""' /tmp/item.json > /tmp/body.md
           TITLE=$(jq -r '.title // ""' /tmp/item.json)
@@ -134,6 +136,17 @@ jobs:
             fi
             STAGE="$STAGE_OVERRIDE"
             LABELS="$STAGE_OVERRIDE"
+            # A labelled issue is not evidence that its body is synthetic.
+            # Use versioned, fixed fixtures so arbitrary issue text cannot
+            # enter the no-tool smoke prompt or provider request.
+            case "$STAGE_OVERRIDE" in
+              ai:discovery)
+                printf '%s\n' 'Synthetic reminder inventory: a fictional user needs to create, edit and dismiss reminders. Return a concise plan with core journey, edge cases, privacy and test evidence requirements. No real data, no tools, no writes.' > /tmp/body.md
+                ;;
+              ai:review)
+                printf '%s\n' 'Synthetic review: registration accepts any email containing @, allows an empty password and creates a second account for a duplicate email. Give a Verdict: REJECT or Verdict: APPROVE and identify the concrete defects. No real data, no tools, no writes.' > /tmp/body.md
+                ;;
+            esac
           fi
           if [ -n "$QUALIFICATION_FIXTURE" ]; then
             if [ "$GITHUB_REPOSITORY" != "appsworld2027/parent-plus-ai-org" ] || [ "$TOOL_MODE" != "readonly" ] || [ -n "$STAGE_OVERRIDE" ] || [ -n "$INPUT_FEATURE_SLUG" ] || [ "$TITLE" != "[ROLE QUALIFICATION] Canonical synthetic benchmark" ] || jq -e 'has("pull_request")' /tmp/item.json >/dev/null; then
@@ -183,6 +196,23 @@ jobs:
             echo "Provider eligibility: UNVERIFIED. No model inference request was attempted." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Verify worker execution boundary before routing
+        id: execution_boundary
+        env:
+          STAGE_OVERRIDE: ${{ inputs.stage_override }}
+          QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
+        run: |
+          set -euo pipefail
+          # The ordinary tool-enabled client currently shares the controller's
+          # write identity and workspace. Do not make that an admitted route
+          # simply because the provider has a valid billing receipt.
+          if [ "$GITHUB_REPOSITORY" = "appsworld2027/parent-plus-ai-org" ] && [ "$TOOL_MODE" = "readonly" ] && { [ -n "$QUALIFICATION_FIXTURE" ] || [[ "$STAGE_OVERRIDE" =~ ^ai:(discovery|review)$ ]]; }; then
+            echo "admitted=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "admitted=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Tool-enabled standard execution is held pending isolated controller/write-credential verification. No inference permitted."
+          fi
+
       - name: Route
         id: router
         env:
@@ -190,8 +220,8 @@ jobs:
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
           IS_PR: ${{ steps.item.outputs.is_pr }}
           FEATURE_SLUG: ${{ steps.item.outputs.feature_slug }}
-          ENGINE_FREE: ${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' }}
-          ENGINE_GROQ: ${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' }}
+          ENGINE_FREE: ${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' && steps.execution_boundary.outputs.admitted == 'true' }}
+          ENGINE_GROQ: ${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' && steps.execution_boundary.outputs.admitted == 'true' }}
           ENGINE_NVIDIA: false
           TOOL_MODE: ${{ inputs.tool_mode }}
         run: |
@@ -213,6 +243,7 @@ jobs:
       - name: Record task attempt
         if: steps.router.outputs.action == 'run'
         env:
+          GH_TOKEN: ${{ github.token }}
           STAGE: ${{ steps.router.outputs.stage }}
         run: |
           set -euo pipefail
@@ -233,6 +264,10 @@ jobs:
         if: steps.router.outputs.action == 'run'
         shell: bash --noprofile --norc {0}
         env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: credential.helper
+          GIT_CONFIG_VALUE_0: '!gh auth git-credential'
           STAGE: ${{ steps.router.outputs.stage }}
           ROLE: ${{ steps.router.outputs.role }}
           SEAT: ${{ steps.router.outputs.seat }}
@@ -256,7 +291,8 @@ jobs:
           [ -n "$SLUG" ] || SLUG="$FEATURE_SLUG"
           FEATURE=""
           CONTRACT_BEFORE=""
-          if [[ "$SLUG" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] &&
+          if [ "$TOOL_MODE" = "readonly" ]; then SLUG=""; fi
+          if [ "$TOOL_MODE" = "standard" ] && [[ "$SLUG" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] &&
              git fetch -q --no-tags origin "refs/heads/ai/contract-$SLUG" 2>/dev/null; then
             CONTRACT_BEFORE=$(git rev-parse --verify 'FETCH_HEAD^{commit}') || exit 1
             git worktree add -q -f --detach /tmp/feature-wt "$CONTRACT_BEFORE" && FEATURE="/tmp/feature-wt/$docs_folder/$SLUG"
@@ -288,10 +324,13 @@ jobs:
         if: steps.router.outputs.action == 'pause'
         env:
           PROVIDER_ELIGIBILITY: ${{ steps.provider_eligibility.outputs.groq }}
+          EXECUTION_BOUNDARY: ${{ steps.execution_boundary.outputs.admitted }}
           ROUTER_REASON: ${{ steps.router.outputs.reason }}
         run: |
           set -euo pipefail
-          if [ "$PROVIDER_ELIGIBILITY" != "true" ]; then
+          if [ "$EXECUTION_BOUNDARY" != "true" ]; then
+            printf 'reason=%s\n' "Standard execution held: controller and tool-enabled agent privileges are not yet independently isolated. No inference attempted." >> "$GITHUB_OUTPUT"
+          elif [ "$PROVIDER_ELIGIBILITY" != "true" ]; then
             printf 'reason=%s\n' "No valid AI_ORG_PROVIDER_ELIGIBILITY receipt; provider billing, terms and actual adapter qualification are unverified. No inference was attempted." >> "$GITHUB_OUTPUT"
           else
             printf 'reason=%s\n' "$ROUTER_REASON" >> "$GITHUB_OUTPUT"
@@ -300,6 +339,7 @@ jobs:
       - name: Pause (no verified free engine connected)
         if: steps.router.outputs.action == 'pause'
         env:
+          GH_TOKEN: ${{ github.token }}
           STAGE: ${{ steps.router.outputs.stage }}
           PAUSE_COMMENT: ${{ steps.router.outputs.pause_comment }}
           PAUSE_REASON: ${{ steps.pause_reason.outputs.reason }}
@@ -309,7 +349,7 @@ jobs:
           {
             printf '<!-- ai-org:runtime:v1 state=blocked stage=%s run=%s attempt=%s mode=%s -->\n' "$STAGE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TOOL_MODE"
             printf '%s\n\nRouter: %s\n' "$PAUSE_COMMENT" "$PAUSE_REASON"
-            echo "No automatic retry: a required provider or policy approval must be restored."
+            echo "No automatic retry: provider eligibility and the worker execution boundary must both be satisfied."
           } > /tmp/pause.md
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/pause.md
       - name: Install pinned free adapter and client without provider credentials
@@ -331,6 +371,7 @@ jobs:
       - name: Record model-execution boundary
         if: steps.router.outputs.action == 'run'
         env:
+          GH_TOKEN: ${{ github.token }}
           STAGE: ${{ steps.router.outputs.stage }}
         run: |
           set -euo pipefail
@@ -338,8 +379,10 @@ jobs:
           printf '<!-- ai-org:runtime:v1 state=executing stage=%s run=%s attempt=%s mode=%s -->\n' "$STAGE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TOOL_MODE" > /tmp/runtime-receipt.md
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/runtime-receipt.md
       - name: Run agent with the selected free provider (FCC compatibility adapter)
-        if: steps.router.outputs.action == 'run' && steps.router.outputs.engine == 'free'
+        if: steps.router.outputs.action == 'run' && steps.router.outputs.engine == 'free' && steps.execution_boundary.outputs.admitted == 'true'
         env:
+          GH_TOKEN: ''
+          GITHUB_TOKEN: ''
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           FREE_MODEL: ${{ steps.router.outputs.free_model }}
           PROMPT: ${{ steps.router.outputs.prompt }}
@@ -359,6 +402,7 @@ jobs:
         run: |
           set -uo pipefail
           cd "$GITHUB_WORKSPACE"
+          [ "$TOOL_MODE" = "readonly" ] && { [ -n "$QUALIFICATION_FIXTURE" ] || [[ "$STAGE_OVERRIDE" =~ ^ai:(discovery|review)$ ]]; } || { echo "::error::Unisolated worker execution denied before credentials or provider request."; exit 1; }
           test -s .ai-org-runtime/onboarding.md || { echo "::error::Workspace onboarding pack is missing; refusing to start the model."; exit 1; }
           umask 077
           mkdir -p /tmp/agent-logs
@@ -433,7 +477,7 @@ jobs:
           chmod 700 "$HOME/.fcc"
           trap 'rm -f "$HOME/.fcc/.env"; if [ -n "${FCC_PID:-}" ]; then kill "$FCC_PID" 2>/dev/null || true; fi' EXIT
           [ "$PROVIDER" = "groq" ] || { echo "::error::Only the verified Groq free route is admitted."; exit 1; }
-          printf 'GROQ_API_KEY=%s\nMODEL=%s\nHTTP_READ_TIMEOUT=600\nFCC_OPEN_BROWSER=false\n' "$GROQ_API_KEY" "$FCC_MODEL" > "$HOME/.fcc/.env"
+          printf 'GROQ_API_KEY=%s\nMODEL=%s\nHTTP_READ_TIMEOUT=600\nFCC_OPEN_BROWSER=false\nENABLE_WEB_SERVER_TOOLS=false\n' "$GROQ_API_KEY" "$FCC_MODEL" > "$HOME/.fcc/.env"
           [ -n "$EFFORT" ] && printf 'REASONING_POLICY=%s\n' "$EFFORT" >> "$HOME/.fcc/.env" && echo "reasoning effort: $EFFORT"
           chmod 600 "$HOME/.fcc/.env"
           echo '{"includeCoAuthoredBy": false}' > "$HOME/.claude/settings.json"
@@ -533,12 +577,8 @@ jobs:
               --max-turns "$STRATEGY_MAX_TURNS" --output-format stream-json --verbose \
               > /tmp/agent-logs/agent.jsonl 2> /tmp/agent-logs/agent.stderr || rc=$?
           else
-            CLAUDE_CODE_MAX_OUTPUT_TOKENS="$OUTPUT_TOKEN_CAP" CLAUDE_CODE_MAX_RETRIES=2 \
-              ANTHROPIC_BASE_URL=http://127.0.0.1:8082 ANTHROPIC_AUTH_TOKEN=freecc API_TIMEOUT_MS=600000 DISABLE_AUTOUPDATER=1 \
-              timeout "$STRATEGY_WALL_SECONDS" claude --bare -p "$PROMPT" \
-              --system-prompt-file .ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md \
-              --tools "$TOOLS" --allowedTools "$ALLOWED_TOOLS" --max-turns "$STRATEGY_MAX_TURNS" \
-              --output-format stream-json --verbose > /tmp/agent-logs/agent.jsonl 2> /tmp/agent-logs/agent.stderr || rc=$?
+            echo "::error::Tool-enabled client is not admitted until controller isolation is proven."
+            exit 1
           fi
           RESULT=$(node .ai-org-handbook/scripts/classify-worker-result.mjs "$rc" /tmp/agent-logs/agent.jsonl /tmp/agent-logs/agent.stderr "$TOOL_MODE")
           rc=$(jq -er '.exitCode' <<< "$RESULT")
@@ -641,6 +681,11 @@ jobs:
       - name: Acceptance-test gate (ai:tests only)
         if: success() && steps.router.outputs.action == 'run' && inputs.tool_mode != 'readonly' && steps.router.outputs.stage == 'ai:tests'
         shell: bash --noprofile --norc {0}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: credential.helper
+          GIT_CONFIG_VALUE_0: '!gh auth git-credential'
         run: |
           set -euo pipefail
           if ! [[ "${slug:-}" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
@@ -683,6 +728,10 @@ jobs:
 
       - name: Handover check
         env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: credential.helper
+          GIT_CONFIG_VALUE_0: '!gh auth git-credential'
           STAGE: ${{ steps.router.outputs.stage }}
           ROLE: ${{ steps.router.outputs.role }}
         if: steps.router.outputs.action == 'run' && inputs.tool_mode != 'readonly' && startsWith(steps.router.outputs.stage, 'ai:tests')
@@ -720,6 +769,10 @@ jobs:
       - name: Verify and publish discovery output
         if: success() && steps.router.outputs.action == 'run' && inputs.tool_mode == 'standard' && steps.router.outputs.stage == 'ai:discovery'
         env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: credential.helper
+          GIT_CONFIG_VALUE_0: '!gh auth git-credential'
           FEATURE_SLUG: ${{ steps.item.outputs.feature_slug }}
         run: |
           set -euo pipefail
@@ -744,6 +797,7 @@ jobs:
       - name: Record completed attempt
         if: success() && steps.router.outputs.action == 'run'
         env:
+          GH_TOKEN: ${{ github.token }}
           STAGE: ${{ steps.router.outputs.stage }}
         run: |
           set -euo pipefail
@@ -753,6 +807,7 @@ jobs:
       - name: Report a failed run
         if: failure() && steps.router.outputs.action == 'run'
         env:
+          GH_TOKEN: ${{ github.token }}
           STAGE: ${{ steps.router.outputs.stage }}
           AGENT_NAME: ${{ steps.router.outputs.agent_name }}
           AGENT_ROLE: ${{ steps.router.outputs.agent_role }}
@@ -788,15 +843,14 @@ jobs:
             [ -n "$ACTUAL_MODEL" ] || ACTUAL_MODEL="$FREE_MODEL"
             printf '%s\n' "**[$AGENT_NAME — $AGENT_ROLE] Run did not complete on approved free route ($ACTUAL_MODEL). Logs: $RUN_URL (artifact agent-logs-$NUMBER-${{ github.run_attempt }})." ""
             echo "$SUMMARY"
-            echo "What the next attempt must know (attempt memory):"
-            grep -h "AGENT_RESULT\|handover INVALID\|^- " /tmp/agent-logs/*.txt 2>/dev/null | head -10
-            jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="text") | .text' /tmp/agent-logs/agent.jsonl 2>/dev/null | tail -c 1200
+            echo "Raw model text and diagnostics withheld. Reconcile the structured workflow result before retrying."
           } > /tmp/failed.md
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/failed.md
 
       - name: Chain to the next agent if the stage changed
         if: steps.router.outputs.action == 'run' && inputs.tool_mode != 'readonly'
         env:
+          GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ steps.item.outputs.stage }}
           WORKFLOW: ${{ inputs.dispatch_workflow }}
         run: |

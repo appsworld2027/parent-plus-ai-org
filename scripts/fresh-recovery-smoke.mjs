@@ -22,10 +22,14 @@ try{
   const checkpoint=latestProgrammeCheckpoint(comments),p=checkpoint.pointer
   const [main,pr,run]=await Promise.all([get('/branches/main'),get('/pulls/'+p.pr),get('/actions/runs/'+p.run.id)])
   const [ledger,agents,charter,standard,decisions]=await Promise.all([
-    file(p.ledgerPath,pr.head.sha),file('AGENTS.md',main.commit.sha),file('FOUNDER_OPERATING_CHARTER.md',main.commit.sha),
+    file(p.ledgerPath,p.schema===2?main.commit.sha:pr.head.sha),file('AGENTS.md',main.commit.sha),file('FOUNDER_OPERATING_CHARTER.md',main.commit.sha),
     file('governance/PERSONAL_OPERATING_STANDARD.md',main.commit.sha),file('governance/decisions/LOG.md',main.commit.sha)
   ])
   if([agents,charter,standard,decisions].some(x=>!x.text.trim()))throw Error('Authoritative source empty')
-  const result=validateProgrammeRecovery({checkpoint,issue,mainSha:main.commit.sha,pr,run,ledger:ledger.text})
+  const [fixtures,jobs]=p.schema===2?await Promise.all([
+    file('governance/ROLE_QUALIFICATION_FIXTURES.json',main.commit.sha),
+    get('/actions/runs/'+p.run.id+'/jobs?per_page=100')
+  ]):[null,null]
+  const result=validateProgrammeRecovery({checkpoint,issue,mainSha:main.commit.sha,pr,run,ledger:ledger.text,fixtures:fixtures?.text,jobs:jobs?.jobs})
   console.log(JSON.stringify({...result,authoritySources:[agents.sha,charter.sha,standard.sha,decisions.sha],newerComments:false,writes:'none',ownerAuthority:'retrieve live Parent Plus owner sources before Parent Plus work'},null,2))
 }catch(e){console.error('RECOVERY HOLD: '+String(e.message).slice(0,300));process.exitCode=1}

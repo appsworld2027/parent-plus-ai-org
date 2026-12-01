@@ -59,7 +59,7 @@ test("canonical worker must load the verified packet before inference and publis
   const workflow = read(".github/workflows/agent-worker.yml");
   const load = workflow.indexOf('node .ai-org-handbook/scripts/stage-method.mjs prepare "$STAGE" "$METHOD_ROLE"');
   const inject = workflow.indexOf("cat /tmp/stage-method.md");
-  const call = workflow.indexOf('claude --bare -p "$PROMPT"');
+  const call = workflow.indexOf('exec claude "$@"\' _ --bare -p "$PROMPT"');
   assert.ok(load >= 0 && load < inject && inject < call);
   assert.match(workflow,/METHOD_ROLE: \$\{\{ steps\.router\.outputs\.role \}\}/);
   assert.match(workflow,/\/tmp\/agent-logs\/stage-method-preparation\.json/);
