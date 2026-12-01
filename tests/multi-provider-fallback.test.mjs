@@ -91,6 +91,16 @@ test("builder seats fall back across Groq -> NVIDIA -> OpenCode -> OpenRouter ->
   assert.equal(onlyKilo.provider, "kilo");
   assert.equal(onlyKilo.fallbackUsed, true);
 
+  const kiloReviewer = chooseMultiProviderFreeRoute({
+    reviewerSeat: true,
+    eligibleModels: eligible,
+    builderModel: "kilo/nvidia/nemotron-3.5-super-vl:free",
+    eligibleProviders: { kilo: true },
+  });
+  assert.equal(kiloReviewer.selected, "kilo/baidu/ernie-5.5-flash-preview:free");
+  assert.equal(kiloReviewer.family, "ernie");
+  assert.notEqual(kiloReviewer.family, "nemotron");
+
   const onlyGroq20b = chooseMultiProviderFreeRoute({
     eligibleProviders: { groq: true },
     eligibleModels: ["groq/openai/gpt-oss-20b"],
