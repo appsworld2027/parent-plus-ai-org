@@ -7,6 +7,14 @@ on:
         type: string
         required: true
         default: e222af4e93e41ddc03fa3369dddaff0498bfc3f7
+      mode:
+        description: Full feature pilot or focused Maya discovery diagnostic
+        type: choice
+        required: true
+        default: full
+        options:
+          - full
+          - discovery-diagnostic
       confirm:
         description: Type PARENT PLUS SYNTHETIC PILOT ONLY
         type: string
@@ -74,6 +82,7 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_SERVER_URL: ${{ github.server_url }}
           PARENT_PLUS_CONFIRM: ${{ inputs.confirm }}
+          PILOT_MODE: ${{ inputs.mode }}
           PARENT_PLUS_BASE_SHA: ${{ inputs.product_base_sha }}
           PARENT_PLUS_WORKSPACE: ${{ runner.temp }}/parent-plus
           PILOT_ARTIFACT_DIR: ${{ runner.temp }}/parent-plus-pilot-artifacts
