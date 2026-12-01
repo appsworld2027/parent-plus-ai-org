@@ -52,6 +52,9 @@ test('pilot journals bounded stage and model progress without exposing prompts o
  assert.match(runner,/agent_stage_completed/);
  assert.match(runner,/agent_stage_failed/);
  assert.match(runner,/safeFailure/);
+ assert.match(runner,/sanitized workflow diagnostics/);
+ assert.match(runner,/totalInferenceRequests:nativeSmokeRequests\+modelRequests/);
+ assert.doesNotMatch(runner,/console\.error\(error\)/);
  assert.match(runner,/PILOT_EVENT/);
  assert.match(runner,/tokenBudget:6000/);
  assert.match(runner,/tokenBudget:3500/);
