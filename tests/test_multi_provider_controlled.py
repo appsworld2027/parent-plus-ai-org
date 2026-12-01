@@ -1,6 +1,13 @@
+import http.client
 import importlib.util
+import io
+import json
 import pathlib
+import threading
 import unittest
+import urllib.error
+import urllib.request
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trial" / "frontier-fcc-offline" / "controlled.py"
@@ -86,6 +93,69 @@ class MultiProviderControlledTests(unittest.TestCase):
         self.assertTrue(controlled.zero_price("0"))
         self.assertTrue(controlled.zero_price(0))
         self.assertFalse(controlled.zero_price("0.000001"))
+
+    def test_provider_sets_explicit_non_urllib_user_agent(self):
+        seen_headers = []
+        model = controlled.ROUTES["groq"][0]
+        sse = controlled.make_sse(model)
+
+        class FakeResponse:
+            status = 200
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, n=-1): return sse
+
+        class FakeOpener:
+            def open(self, req, timeout=0):
+                seen_headers.append(dict(req.header_items()))
+                return FakeResponse()
+
+        with mock.patch.object(urllib.request, "build_opener", return_value=FakeOpener()):
+            raw, _ = controlled.provider({"model": model}, "dummy-key", provider_name="groq", actual=True)
+        self.assertEqual(raw, sse)
+        self.assertEqual(len(seen_headers), 1)
+        self.assertEqual(seen_headers[0].get("User-agent"), controlled.PROBE_USER_AGENT)
+        self.assertFalse(seen_headers[0].get("User-agent", "").startswith("Python-urllib"))
+
+    def test_host_handler_records_http_status_without_body_on_http_error(self):
+        model = controlled.ROUTES["groq"][0]
+        record = {"attempts": 0}
+        lock = threading.Lock()
+        gate_cls = controlled.host_handler(model, "dummy-key", "groq", True, record, lock)
+        err = urllib.error.HTTPError(
+            "https://api.groq.com/openai/v1/chat/completions",
+            403,
+            "Forbidden",
+            {},
+            io.BytesIO(b'{"secret":"leak"}'),
+        )
+        req_body = controlled.encode({
+            "model": model,
+            "messages": [{"role": "user", "content": controlled.PROMPT}],
+            "stream": True,
+            "max_completion_tokens": 128,
+            "tools": [controlled.TOOL],
+            "tool_choice": "required",
+        })
+        server = controlled.ThreadingHTTPServer(("127.0.0.1", 0), gate_cls)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with mock.patch.object(controlled, "provider", side_effect=err):
+                c = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                c.request("POST", "/v1/chat/completions", req_body, {"Content-Type": "application/json"})
+                res = c.getresponse()
+                body = json.loads(res.read())
+                c.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+        self.assertEqual(res.status, 400)
+        self.assertEqual(body["error"]["message"], "controlled gateway rejected request")
+        self.assertEqual(record["errorType"], "HTTPError")
+        self.assertEqual(record["httpStatus"], 403)
+        self.assertNotIn("secret", json.dumps(record))
 
 
 if __name__ == "__main__":
