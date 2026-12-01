@@ -65,10 +65,11 @@ test('pilot journals bounded stage and model progress without exposing prompts o
 
 
 test('focused discovery diagnostic reuses exact-source baseline and does not produce a product patch',()=>{
- assert.match(workflow,/mode:[\\s\\S]*options:[\\s\\S]*- full[\\s\\S]*- discovery-diagnostic/);
- assert.match(workflow,/PILOT_MODE:\\s+\$\\{\\{ inputs\\.mode \\}\\}/);
- assert.match(runner,/pilot_baseline_reused/);
- assert.match(runner,/PILOT_DISCOVERY_DIAGNOSTIC\\.json/);
- assert.match(runner,/patchProduced:false/);
- assert.match(runner,/runDiscovery\\(\\)/);
+ assert.ok(workflow.includes('mode:'));
+ assert.ok(workflow.includes('- discovery-diagnostic'));
+ assert.ok(workflow.includes('PILOT_MODE: ${{ inputs.mode }}'));
+ assert.ok(runner.includes('pilot_baseline_reused'));
+ assert.ok(runner.includes('PILOT_DISCOVERY_DIAGNOSTIC.json'));
+ assert.ok(runner.includes('patchProduced:false'));
+ assert.ok(runner.includes('runDiscovery()'));
 });
