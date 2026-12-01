@@ -174,8 +174,8 @@ jobs:
           set -euo pipefail
           if node .ai-org-handbook/scripts/course-pilot/eligibility.mjs /tmp/provider-eligibility.json > /tmp/provider-eligibility.log 2>&1; then
             echo "groq=true" >> "$GITHUB_OUTPUT"
-            echo "reason=Verified provider-enforced zero-charge billing, terms and actual adapter qualification." >> "$GITHUB_OUTPUT"
-            echo "Provider eligibility: VERIFIED." >> "$GITHUB_STEP_SUMMARY"
+            echo "reason=Owner-supplied no-charge and adapter receipt schema validated; underlying evidence must be independently established." >> "$GITHUB_OUTPUT"
+            echo "Provider eligibility: OWNER RECEIPT VALIDATED (not independent billing verification)." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "groq=false" >> "$GITHUB_OUTPUT"
             echo "reason=No valid AI_ORG_PROVIDER_ELIGIBILITY receipt; provider billing, terms and adapter qualification are unverified. No inference was attempted." >> "$GITHUB_OUTPUT"
@@ -312,6 +312,22 @@ jobs:
             echo "No automatic retry: a required provider or policy approval must be restored."
           } > /tmp/pause.md
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/pause.md
+      - name: Install pinned free adapter and client without provider credentials
+        if: steps.router.outputs.action == 'run' && steps.router.outputs.engine == 'free'
+        env:
+          GH_TOKEN: ''
+          GITHUB_TOKEN: ''
+          GROQ_API_KEY: ''
+        run: |
+          set -euo pipefail
+          curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          uv tool install "free-claude-code==6.19.56" >/dev/null
+          npm install -g @anthropic-ai/claude-code@2.1.332 >/dev/null
+          fcc-server --version
+          claude --version
+
       - name: Record model-execution boundary
         if: steps.router.outputs.action == 'run'
         env:
@@ -344,7 +360,9 @@ jobs:
           set -uo pipefail
           cd "$GITHUB_WORKSPACE"
           test -s .ai-org-runtime/onboarding.md || { echo "::error::Workspace onboarding pack is missing; refusing to start the model."; exit 1; }
+          umask 077
           mkdir -p /tmp/agent-logs
+          chmod 700 /tmp/agent-logs
           [ "$EXECUTION_STRATEGY" = "free-packeted" ] || { echo "::error::Invalid execution strategy for free worker."; exit 1; }
           [[ "$STRATEGY_MAX_TURNS" =~ ^[1-9][0-9]{0,2}$ && "$STRATEGY_WALL_SECONDS" =~ ^[1-9][0-9]{0,3}$ && "$STRATEGY_OUTPUT_CAP" =~ ^[1-9][0-9]{0,2}$ && "$STRATEGY_REVIEW_OUTPUT_CAP" =~ ^[1-9][0-9]{0,2}$ ]] || { echo "::error::Missing or invalid trusted strategy ceilings."; exit 1; }
           [ "$STRATEGY_MAX_TURNS" -le 150 ] && [ "$STRATEGY_WALL_SECONDS" -le 5400 ] || { echo "::error::Strategy bounds exceeded."; exit 1; }
@@ -376,7 +394,7 @@ jobs:
               messages:[{role:"user",content:"Call the report_ready tool with ready=true now."}],
               tools:[{type:"function",function:{name:"report_ready",description:"Report that the model can call tools.",parameters:{type:"object",properties:{ready:{type:"boolean"}},required:["ready"],additionalProperties:false}}}],
               tool_choice:"required",
-              max_tokens:80
+              max_completion_tokens:128
             }' > "/tmp/agent-logs/$PROVIDER-probe-request.json"
             HTTP_STATUS=$(curl -sS --max-time 120 -D "/tmp/agent-logs/$PROVIDER-probe.headers" -o "/tmp/agent-logs/$PROVIDER-probe-response.json" -w '%{http_code}' \
               -H "Authorization: Bearer $API_KEY" -H "Content-Type: application/json" \
@@ -385,11 +403,18 @@ jobs:
               if [ "$HTTP_STATUS" = "429" ] || [[ "$HTTP_STATUS" =~ ^5 ]]; then
                 touch "/tmp/agent-logs/$PROVIDER-probe-retryable"
               fi
-              jq -r '.error.message // "Provider request failed."' "/tmp/agent-logs/$PROVIDER-probe-response.json" 2>/dev/null | cut -c1-300 || true
+              echo "Provider request failed (HTTP $HTTP_STATUS); raw response withheld."
               return 1
             fi
-            if ! jq -e '.choices[0].message.tool_calls | length > 0' "/tmp/agent-logs/$PROVIDER-probe-response.json" >/dev/null; then
-              PROBE_REASON="no-tool-call"
+            if ! jq -e --arg model "$MODEL_ID" '
+              .model == $model and (.choices | length == 1) and
+              .choices[0].finish_reason == "tool_calls" and
+              (.choices[0].message.tool_calls | length == 1) and
+              .choices[0].message.tool_calls[0].type == "function" and
+              .choices[0].message.tool_calls[0].function.name == "report_ready" and
+              (.choices[0].message.tool_calls[0].function.arguments | fromjson | . == {"ready":true})
+            ' "/tmp/agent-logs/$PROVIDER-probe-response.json" >/dev/null 2>&1; then
+              PROBE_REASON="wrong-model-or-tool-result"
               return 1
             fi
             return 0
@@ -403,11 +428,10 @@ jobs:
           jq --arg model "$MODEL_ROUTE" --arg provider "$PROVIDER" --argjson fallback "$MODEL_FALLBACK" '.free_model=$model | .free_provider=$provider | .model_fallback=$fallback' /tmp/route.json > /tmp/route.json.tmp
           mv /tmp/route.json.tmp /tmp/route.json
           echo "Free provider tool-call preflight: PASS ($PROVIDER/$MODEL_ID)"
-          curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null
-          export PATH="$HOME/.local/bin:$PATH"
-          uv tool install "free-claude-code==6.19.56" >/dev/null
-          npm install -g @anthropic-ai/claude-code >/dev/null
+          umask 077
           mkdir -p "$HOME/.fcc" "$HOME/.claude"
+          chmod 700 "$HOME/.fcc"
+          trap 'rm -f "$HOME/.fcc/.env"; if [ -n "${FCC_PID:-}" ]; then kill "$FCC_PID" 2>/dev/null || true; fi' EXIT
           [ "$PROVIDER" = "groq" ] || { echo "::error::Only the verified Groq free route is admitted."; exit 1; }
           printf 'GROQ_API_KEY=%s\nMODEL=%s\nHTTP_READ_TIMEOUT=600\nFCC_OPEN_BROWSER=false\n' "$GROQ_API_KEY" "$FCC_MODEL" > "$HOME/.fcc/.env"
           [ -n "$EFFORT" ] && printf 'REASONING_POLICY=%s\n' "$EFFORT" >> "$HOME/.fcc/.env" && echo "reasoning effort: $EFFORT"
@@ -416,7 +440,10 @@ jobs:
           # The adapter reads its protected env file; do not pass provider keys into the agent shell.
           unset GROQ_API_KEY API_KEY
           nohup fcc-server > /tmp/agent-logs/fcc.log 2>&1 &
-          for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8082/v1/models && break; sleep 1; done
+          FCC_PID=$!
+          ready=false
+          for i in $(seq 1 60); do if curl -s -o /dev/null http://127.0.0.1:8082/v1/models; then ready=true; break; fi; sleep 1; done
+          [ "$ready" = true ] || { echo "::error::Local FCC adapter failed to start"; exit 1; }
           git config user.name "$AGENT_NAME (AppsWorld AI Org)"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Load only the pinned stage-specific Superpowers excerpt and bounded adaptation.
@@ -490,15 +517,33 @@ jobs:
           date -u +%Y-%m-%dT%H:%M:%SZ > /tmp/agent-logs/started-at
           start=$(date +%s)
           rc=0
-          CLAUDE_CODE_MAX_OUTPUT_TOKENS="$OUTPUT_TOKEN_CAP" CLAUDE_CODE_MAX_RETRIES=2 \
-            ANTHROPIC_BASE_URL=http://127.0.0.1:8082 ANTHROPIC_AUTH_TOKEN=freecc API_TIMEOUT_MS=600000 DISABLE_AUTOUPDATER=1 \
-            timeout "$STRATEGY_WALL_SECONDS" claude --bare -p "$PROMPT" \
-            --system-prompt-file .ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md \
-            --tools "$TOOLS" --allowedTools "$ALLOWED_TOOLS" --max-turns "$STRATEGY_MAX_TURNS" \
-            --output-format stream-json --verbose > /tmp/agent-logs/agent.jsonl 2> /tmp/agent-logs/agent.stderr || rc=$?
+          if [ "$TOOL_MODE" = "readonly" ] && [ -z "$TOOLS" ]; then
+            # Synthetic role/smoke qualification is no-tools. Run the client as
+            # a separate unprivileged UID with no GH token, provider key, or
+            # inherited runner environment. The controller alone publishes.
+            sudo useradd -m -s /bin/bash ai-org-readonly || exit 1
+            sudo install -o ai-org-readonly -g ai-org-readonly -m 0400 \
+              .ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md /home/ai-org-readonly/system.md || exit 1
+            timeout "$STRATEGY_WALL_SECONDS" sudo -u ai-org-readonly env -i \
+              PATH="$PATH" HOME=/home/ai-org-readonly \
+              CLAUDE_CODE_MAX_OUTPUT_TOKENS="$OUTPUT_TOKEN_CAP" CLAUDE_CODE_MAX_RETRIES=2 \
+              ANTHROPIC_BASE_URL=http://127.0.0.1:8082 ANTHROPIC_AUTH_TOKEN=freecc API_TIMEOUT_MS=600000 DISABLE_AUTOUPDATER=1 \
+              /bin/bash -c 'cd "$HOME" && exec claude "$@"' _ --bare -p "$PROMPT" \
+              --system-prompt-file /home/ai-org-readonly/system.md --tools "" --allowedTools "" \
+              --max-turns "$STRATEGY_MAX_TURNS" --output-format stream-json --verbose \
+              > /tmp/agent-logs/agent.jsonl 2> /tmp/agent-logs/agent.stderr || rc=$?
+          else
+            CLAUDE_CODE_MAX_OUTPUT_TOKENS="$OUTPUT_TOKEN_CAP" CLAUDE_CODE_MAX_RETRIES=2 \
+              ANTHROPIC_BASE_URL=http://127.0.0.1:8082 ANTHROPIC_AUTH_TOKEN=freecc API_TIMEOUT_MS=600000 DISABLE_AUTOUPDATER=1 \
+              timeout "$STRATEGY_WALL_SECONDS" claude --bare -p "$PROMPT" \
+              --system-prompt-file .ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md \
+              --tools "$TOOLS" --allowedTools "$ALLOWED_TOOLS" --max-turns "$STRATEGY_MAX_TURNS" \
+              --output-format stream-json --verbose > /tmp/agent-logs/agent.jsonl 2> /tmp/agent-logs/agent.stderr || rc=$?
+          fi
           RESULT=$(node .ai-org-handbook/scripts/classify-worker-result.mjs "$rc" /tmp/agent-logs/agent.jsonl /tmp/agent-logs/agent.stderr "$TOOL_MODE")
           rc=$(jq -er '.exitCode' <<< "$RESULT")
           KIND=$(jq -er '.kind' <<< "$RESULT")
+          printf '%s\n' "$RESULT" > /tmp/agent-logs/worker-result.json
           case "$KIND" in
             incomplete)
               touch /tmp/agent-logs/incomplete
@@ -523,15 +568,11 @@ jobs:
           esac
           secs=$(( $(date +%s) - start ))
           stats=$(jq -r 'select(.type=="result") | "turns=\(.num_turns) subtype=\(.subtype) is_error=\(.is_error)"' /tmp/agent-logs/agent.jsonl 2>/dev/null | tail -1)
-          final=$(jq -r 'select(.type=="result") | .result // ""' /tmp/agent-logs/agent.jsonl 2>/dev/null | tail -c 3000)
           {
             echo "### Free engine run — $AGENT_NAME on $FREE_MODEL — exit $rc in $secs seconds — $stats"
-            echo "Router and final response are available in the artifacts."
-            printf '%s\n' "$final"
+            echo "Structured result, route and usage evidence are retained; raw provider responses and transcripts are withheld."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "AGENT_RESULT exit=$rc secs=$secs $stats"
-          printf '%s\n' "$final" | tail -c 3000
-          tail -c 1500 /tmp/agent-logs/agent.stderr
           exit $rc
 
       - name: Score synthetic role qualification
@@ -692,7 +733,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: agent-logs-${{ inputs.number }}-${{ github.run_attempt }}
-          path: /tmp/agent-logs/
+          path: |
+            /tmp/agent-logs/started-at
+            /tmp/agent-logs/worker-result.json
+            /tmp/agent-logs/stage-method-preparation.json
+            /tmp/agent-logs/discovery-proof.json
           if-no-files-found: ignore
           retention-days: 14
 

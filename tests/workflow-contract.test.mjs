@@ -336,3 +336,23 @@ test("adapter diagnostic requires successful process, exact file and matching sh
     x=>x[2].is_error=true
   ]) {const x=structuredClone(events);mutate(x);assert.equal(adapterDiagnostic(log(x),"FCC TOOL OK",0),false);}
 });
+
+test("canonical worker installs pinned client before credential use, verifies exact probe identity, and isolates no-tool qualification",()=>{
+  const workflow=read("../.github/workflows/agent-worker.yml"), doc=parseDocument(workflow).toJS();
+  const steps=Object.values(doc.jobs).find(j=>j.steps?.some(s=>s.name?.startsWith("Run agent with the selected free provider"))).steps;
+  const install=steps.find(s=>s.name==="Install pinned free adapter and client without provider credentials");
+  const run=steps.find(s=>s.name?.startsWith("Run agent with the selected free provider"));
+  assert.ok(steps.indexOf(install)<steps.indexOf(run));
+  assert.deepEqual(install.env,{GH_TOKEN:"",GITHUB_TOKEN:"",GROQ_API_KEY:""});
+  assert.match(install.run,/@anthropic-ai\/claude-code@2\.1\.332/);
+  assert.doesNotMatch(run.run,/npm install -g|astral\.sh\/uv\/install/);
+  assert.match(run.run,/\.model == \$model/);
+  assert.match(run.run,/\.function\.name == "report_ready"/);
+  assert.match(run.run,/fromjson \| \. == \{"ready":true\}/);
+  assert.match(run.run,/sudo -u ai-org-readonly env -i/);
+  assert.match(run.run,/--system-prompt-file \/home\/ai-org-readonly\/system\.md --tools "" --allowedTools ""/);
+  assert.match(run.run,/trap 'rm -f "\$HOME\/\.fcc\/\.env"/);
+  const log=steps.find(s=>s.name==="Save agent logs");
+  assert.match(log.with.path,/worker-result\.json/);
+  assert.doesNotMatch(log.with.path,/fcc\.log|agent\.jsonl|agent\.stderr|probe-response/);
+});
