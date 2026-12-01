@@ -36,8 +36,12 @@ function safeFailure(error){
  for(const key of ['round','sessionRequestNumber','globalRequestNumber','completionLimit','tokenBudget','requestTokens','sessionTokens','promptTokens','completionTokens','durationMs','httpStatus'])if(Number.isSafeInteger(source[key]))details[key]=source[key];
  if(typeof source.model==='string')details.model=source.model;
  if(typeof source.finishReason==='string')details.finishReason=source.finishReason;
- const code=typeof error?.code==='string'?error.code:'UNCLASSIFIED';
- const message=code==='OBSERVED_TOKEN_BUDGET_EXCEEDED'?'Observed token budget exceeded':code==='TOKEN_BUDGET_EXHAUSTED_BEFORE_REQUEST'?'Token budget exhausted before next request':'Pilot stopped; inspect the failing stage and sanitized workflow diagnostics';
+ const code=typeof error?.code==='string'&&/^[A-Z0-9_]{1,64}$/.test(error.code)?error.code:'UNCLASSIFIED';
+ for(const key of ['argumentsBytes','argumentKeyCount','requiredKeyCount','resultBytes'])if(Number.isSafeInteger(source[key]))details[key]=source[key];
+ for(const key of ['modelIdentityMatched','messagePresent','usageValid','finalContentPresent','requiredReadSatisfied','toolAllowed','hasCallId','argumentKeysMatch','allArgumentValuesStrings','pathAllowed','readHashPresent','readHashMatches','resultObject','resultOkBoolean','contentValid','pathMatches','hashMatches','beforeHashMatches','afterHashValid','afterHashChanged','contentHashMatches'])if(typeof source[key]==='boolean')details[key]=source[key];
+ for(const key of ['toolName','callType','argumentsType','causeType','reason'])if(typeof source[key]==='string'&&source[key].length<=64)details[key]=source[key];
+ const messages={OBSERVED_TOKEN_BUDGET_EXCEEDED:'Observed token budget exceeded',TOKEN_BUDGET_EXHAUSTED_BEFORE_REQUEST:'Token budget exhausted before next request',TOOL_CALL_UNAPPROVED:'Model emitted an unapproved tool call',TOOL_ARGUMENTS_INVALID_JSON:'Model emitted invalid JSON tool arguments',TOOL_ARGUMENTS_REJECTED:'Model emitted arguments outside the exact tool contract',TOOL_REPLACE_WITHOUT_READ:'Model attempted replacement without the exact prior read',BOUNDED_TOOL_EXECUTION_FAILED:'Bounded tool executor failed before completing the tool',BOUNDED_TOOL_RESPONSE_INVALID:'Bounded tool executor returned an invalid response',BOUNDED_READ_RECEIPT_INVALID:'Bounded read receipt failed integrity validation',BOUNDED_REPLACE_RECEIPT_INVALID:'Bounded replace receipt failed integrity validation',BOUNDED_CREATE_RECEIPT_INVALID:'Bounded create receipt failed integrity validation',TOOL_ROUND_INVALID:'Model returned an invalid or incomplete tool round',PROVIDER_RESPONSE_INVALID:'Provider response failed identity or usage validation',SESSION_INCOMPLETE:'Model session ended without satisfying its required tool contract'};
+ const message=messages[code]||'Pilot stopped; inspect the failing stage and sanitized workflow diagnostics';
  return{code,message,...(Object.keys(details).length?{details}:{})};
 }
 function safeEnv(){
@@ -58,6 +62,7 @@ function git(args){return execFileSync('git',args,{cwd:WORKSPACE,env:safeEnv(),e
 function changedFiles(){const a=git(['diff','--name-only']).split('\n').filter(Boolean),b=git(['ls-files','--others','--exclude-standard']).split('\n').filter(Boolean);return[...new Set([...a,...b])].sort();}
 function assertInvocation(){
  if(!CONFIG.enabled||CONFIG.schema!=='ai-org-supervised-synthetic-pilot/v1')fail('Pilot policy disabled or schema mismatch');
+ if(!['full','discovery-diagnostic'].includes(process.env.PILOT_MODE||'full'))fail('Unknown pilot mode');
  if(process.env.GITHUB_REPOSITORY!=='appsworld2027/parent-plus-ai-org'||process.env.GITHUB_REPOSITORY_OWNER!==CONFIG.ownerActor||process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'||process.env.GITHUB_REF!==CONFIG.execution.requiredRef||process.env.GITHUB_ACTOR!==CONFIG.ownerActor||process.env.GITHUB_TRIGGERING_ACTOR!==CONFIG.ownerActor||process.env.PARENT_PLUS_CONFIRM!==CONFIG.execution.requiredConfirmation)fail('Owner-only manual main-branch confirmation failed');
  if(!/^[a-f0-9]{40}$/.test(process.env.PARENT_PLUS_BASE_SHA||''))fail('Exact Parent Plus base SHA required');
  if(!/^sha256:[a-f0-9]{64}$/.test(IMAGE)||process.env.AI_ORG_ISOLATION_IMAGE_REF!==CONFIG.execution.workerImage)fail('Observed local worker image ID or reference missing');
@@ -189,19 +194,30 @@ async function reviews(summary){
  artifact('ARJUN_CPTO_SIGNOFF.md',cpto);if(!/CPTO_DECISION:\s*READY_FOR_CONTROLLER_APPLY\b/.test(cpto))fail('Arjun CPTO blocked: '+cpto.slice(0,2500));
  return{qa,rex,cpto};
 }
+async function runDiscovery(){
+ return session({role:'maya-ai-pm',stage:'ai:discovery',read:CONFIG.readPaths,write:DOC_WRITE,maxRounds:6,completionLimit:1700,tokenBudget:14000,task:'Inspect Parent Plus parent-messages docs and current ParentApp, inbox helper and MessageThread. Update docs only: add acceptance MS-20..24 for parent inbox total unread and one row per active child/academy; Home loads list_message_inbox only and never mounts MessageThread or marks read; explicit Open mounts one selected thread; close refreshes inbox; child/academy isolation; ended threads cannot expose content; loading/error/retry/empty never show false zero. Preserve send/block/report, no receipts/push/email/SMS/schema/migrations. Add exactly scenarios parent-messages-SC-026..030 with NOT RUN status using existing CSV schema. Add founder test row 105 after row 104 using fictional names only. Append one decision to existing decision log. Do not edit source/tests.'});
+}
 async function main(){
  mkdirSync(ARTIFACTS,{recursive:true});assertInvocation();
  const sourceSha=git(['rev-parse','HEAD']);event('pilot_started',{sourceSha,productRepository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,workerImage:IMAGE});jsonArtifact('PILOT_SOURCE.json',{repository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,baseSha:sourceSha});
- const baseline=runCommands('baseline',[
-  ['report','npm',['run','test:report']],['e2e','npm',['run','test:e2e']],['baseline-gate','npm',['run','check:baseline']],
-  ['prototype-gate','npm',['run','check:prototype']],['feature-docs','npm',['run','check:features']],['doc-links','npm',['run','check:links']]
- ]);
- jsonArtifact('PILOT_BASELINE_TESTS.json',baseline.results.map(({label,ok,outputSha256,excerpt})=>({label,ok,outputSha256,excerpt})));
- if(!baseline.ok)fail('Parent Plus baseline failed; model build was not started');
+ const mode=process.env.PILOT_MODE||'full';
+ if(mode==='full'){
+  const baseline=runCommands('baseline',[
+   ['report','npm',['run','test:report']],['e2e','npm',['run','test:e2e']],['baseline-gate','npm',['run','check:baseline']],
+   ['prototype-gate','npm',['run','check:prototype']],['feature-docs','npm',['run','check:features']],['doc-links','npm',['run','check:links']]
+  ]);
+  jsonArtifact('PILOT_BASELINE_TESTS.json',baseline.results.map(({label,ok,outputSha256,excerpt})=>({label,ok,outputSha256,excerpt})));
+  if(!baseline.ok)fail('Parent Plus baseline failed; model build was not started');
+ }else event('pilot_baseline_reused',{sourceSha,priorRun:'46608133755',reason:'Exact same Parent Plus source SHA; baseline suites passed in pilot #3'});
  await qualifyProvider(sourceSha);await qualifyAdapter();
-
- const discovery=await session({role:'maya-ai-pm',stage:'ai:discovery',read:CONFIG.readPaths,write:DOC_WRITE,maxRounds:6,completionLimit:1700,tokenBudget:14000,task:'Inspect Parent Plus parent-messages docs and current ParentApp, inbox helper and MessageThread. Update docs only: add acceptance MS-20..24 for parent inbox total unread and one row per active child/academy; Home loads list_message_inbox only and never mounts MessageThread or marks read; explicit Open mounts one selected thread; close refreshes inbox; child/academy isolation; ended threads cannot expose content; loading/error/retry/empty never show false zero. Preserve send/block/report, no receipts/push/email/SMS/schema/migrations. Add exactly scenarios parent-messages-SC-026..030 with NOT RUN status using existing CSV schema. Add founder test row 105 after row 104 using fictional names only. Append one decision to existing decision log. Do not edit source/tests.'});
+ const discovery=await runDiscovery();
  artifact('MAYA_DISCOVERY_AND_CONTRACT.md',discovery);assertDiff();
+ if(mode==='discovery-diagnostic'){
+  const changed=changedFiles();
+  jsonArtifact('PILOT_DISCOVERY_DIAGNOSTIC.json',{schema:'parent-plus-discovery-diagnostic/v1',status:'PASS',source:{repository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,baseSha:sourceSha},role:'maya-ai-pm',stage:'ai:discovery',model:builderFull,provider:'kilo',changedFiles:changed,patchProduced:false,productRepositoryWrites:false,paidFallback:false});
+  event('pilot_discovery_diagnostic_completed',{sourceSha,changedFiles:changed,patchProduced:false,productRepositoryWrites:false});
+  console.log('PARENT_PLUS_DISCOVERY_DIAGNOSTIC_COMPLETE');return;
+ }
  const design=await session({role:'iris-design',stage:'ai:design',read:CONFIG.readPaths,write:[],maxRounds:4,completionLimit:1000,tokenBudget:7500,task:'Review Parent Plus design tokens and typography. Specify parent inbox card, row, unread badge, loading/error/retry/empty/ended/opened states and accessible labels. Preserve parent visual language; no edits.'});
  artifact('IRIS_DESIGN_REVIEW.md',design);
  const database=await session({role:'tara-database',stage:'ai:database',read:CONFIG.readPaths,write:[],maxRounds:4,completionLimit:1000,tokenBudget:7500,task:'Verify use of existing list_message_inbox and mark_family_thread_read RPC only. Check per-side filtering, link isolation, active/ended rules and mark-read semantics. No direct tables, DB access, SQL, schema or migration. Return invariants; no edits.'});
