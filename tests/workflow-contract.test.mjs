@@ -264,11 +264,75 @@ test("no GitHub workflow defines Codex or paid OpenAI execution paths", () => {
   }
 });
 
-test("fcc-smoke supports owner-only synthetic Groq native and pinned FCC 6.19.56 adapter probes", () => {
-  const fcc = read("../.github/workflows/fcc-smoke.yml");
-  const doc = parseDocument(fcc).toJS();
-  assert.deepEqual(doc.on.workflow_dispatch.inputs.mode.options, ["groq-native", "groq-adapter", "nvidia-adapter"]);
-  assert.ok(fcc.includes("free-claude-code==6.19.56"));
-  assert.ok(fcc.includes("github.actor == github.repository_owner"));
-  assert.ok(fcc.includes("unset GROQ_API_KEY"));
+import {checkSmokeAdmission, nativeToolVerified, adapterDiagnostic, SMOKE_MODELS} from "../scripts/provider-smoke-admission.mjs";
+const smokeSha="a".repeat(40), smokeNow=Date.parse("2026-12-01T00:00:00Z");
+const admission={schema:"ai-org-smoke-admission/v1",provider:"groq",sourceSha:smokeSha,
+  billingGuard:"provider-enforced-no-charge",paidFallback:false,dataClass:"synthetic-only",privateOrCustomerData:false,
+  adapter:"free-claude-code@6.19.56",client:"claude-code@2.1.332",allowedModes:["groq-native","groq-adapter"],
+  models:[...SMOKE_MODELS["groq-native"]],verifiedAt:"2026-11-30T00:00:00Z",expiresAt:"2026-12-02T00:00:00Z",
+  billingEvidence:"https://console.groq.com/settings/billing",termsEvidence:"https://groq.com/terms"};
+test("FCC live native and adapter probes depend on owner-supplied no-charge admission, not key presence",()=>{
+  const fcc=read("../.github/workflows/fcc-smoke.yml"), doc=parseDocument(fcc).toJS();
+  assert.deepEqual(doc.on.workflow_dispatch.inputs.mode.options,["groq-native","groq-adapter","nvidia-adapter"]);
+  assert.deepEqual(doc.permissions,{contents:"read"});
+  for(const job of [doc.jobs["groq-native"],doc.jobs.adapter]){
+    assert.equal(job.needs,"admission");
+    assert.match(job.if,/needs\.admission\.result == 'success'/);
+    assert.ok(job.steps.some(s=>s.uses==="actions/checkout@v5"&&s.with?.["persist-credentials"]===false));
+  }
+  assert.doesNotMatch(JSON.stringify(doc.jobs.admission),/secrets\.|GROQ_API_KEY|NVIDIA_NIM_API_KEY/);
+  assert.match(fcc,/AI_ORG_SMOKE_ADMISSION: /);
+  assert.match(fcc,/free-claude-code==6\.19\.56/);
+  assert.match(fcc,/@anthropic-ai\/claude-code@2\.1\.332/);
+  assert.match(fcc,/sudo -u fcc-smoke-agent env -i/);
+  assert.match(fcc,/unset GROQ_API_KEY NVIDIA_NIM_API_KEY/);
+  const upload=doc.jobs.adapter.steps.find(s=>s.uses?.startsWith("actions/upload-artifact"));
+  assert.equal(upload.with.path,"/tmp/fcc-diagnostic/report.json");
+  assert.doesNotMatch(fcc,/tail -\d+ .*fcc\.log|tail -\d+ .*agent\.stderr/);
+});
+test("smoke admission rejects missing, expired, future, mismatched, paid or private evidence",()=>{
+  const run=(x,mode="groq-native",sha=smokeSha)=>checkSmokeAdmission(JSON.stringify(x),mode,sha,smokeNow);
+  assert.deepEqual(run(admission).models,SMOKE_MODELS["groq-native"]);
+  assert.deepEqual(run(admission,"groq-adapter").models,SMOKE_MODELS["groq-adapter"]);
+  assert.throws(()=>checkSmokeAdmission("","groq-native",smokeSha,smokeNow));
+  for(const changes of [
+    {billingGuard:"unverified"},{paidFallback:true},{privateOrCustomerData:true},{dataClass:"private"},
+    {billingEvidence:"https://attacker.example/receipt"},{termsEvidence:""},{sourceSha:"b".repeat(40)},
+    {allowedModes:["groq-native","nvidia-adapter"]},{allowedModes:[]},{models:["groq/unknown"]},
+    {models:[admission.models[0],admission.models[0]]},{adapter:"free-claude-code@latest"},{client:"claude-code@latest"},
+    {verifiedAt:"2026-12-02T00:00:00Z"},{expiresAt:"2026-12-01T00:00:00Z"},
+    {expiresAt:"2026-12-30T00:00:00Z"}
+  ]) assert.throws(()=>run({...admission,...changes}),JSON.stringify(changes));
+  assert.throws(()=>run(admission,"nvidia-adapter"));
+  assert.throws(()=>run(admission,"unsupported"));
+  assert.throws(()=>run(admission,"groq-native","b".repeat(40)));
+});
+test("native diagnostic requires exact tool name, arguments, outcome and observed model",()=>{
+  const model="openai/gpt-oss-120b";
+  const response={model,choices:[{finish_reason:"tool_calls",message:{tool_calls:[{type:"function",function:{name:"report_ready",arguments:'{"ready":true,"note":"SYNTHETIC_OK"}'}}]}}]};
+  assert.equal(nativeToolVerified(200,response,model),true);
+  assert.equal(nativeToolVerified(400,response,model),false);
+  for(const mutate of [
+    x=>x.model="different",x=>x.choices[0].finish_reason="stop",x=>x.choices[0].message.tool_calls=[],
+    x=>x.choices[0].message.tool_calls[0].function.name="other",
+    x=>x.choices[0].message.tool_calls[0].function.arguments='{"ready":false,"note":"SYNTHETIC_OK"}',
+    x=>x.choices[0].message.tool_calls[0].function.arguments='{"ready":true,"note":"SYNTHETIC_OK","extra":1}',
+    x=>x.choices[0].message.tool_calls.push(x.choices[0].message.tool_calls[0])
+  ]) {const x=structuredClone(response);mutate(x);assert.equal(nativeToolVerified(200,x,model),false);}
+});
+test("adapter diagnostic requires successful process, exact file and matching shell tool result; unknown is not qualification",()=>{
+  const events=[{type:"assistant",message:{content:[{type:"tool_use",name:"Bash",id:"tool1",input:{command:"cat proof.txt"}}]}},
+    {type:"user",message:{content:[{type:"tool_result",tool_use_id:"tool1",content:"FCC TOOL OK",is_error:false}]}},
+    {type:"result",subtype:"success",is_error:false}];
+  const log=x=>x.map(e=>JSON.stringify(e)).join("\n");
+  assert.equal(adapterDiagnostic(log(events),"FCC TOOL OK\n",0),true);
+  assert.equal(adapterDiagnostic(log(events),"prefix FCC TOOL OK",0),false);
+  assert.equal(adapterDiagnostic(log(events),"FCC TOOL OK",1),false);
+  assert.equal(adapterDiagnostic(log(events.slice(1)),"FCC TOOL OK",0),false);
+  for(const mutate of [
+    x=>x[0].message.content[0].input.command="echo FCC TOOL OK",
+    x=>x[1].message.content[0].tool_use_id="other",
+    x=>x[1].message.content[0].is_error=true,
+    x=>x[2].is_error=true
+  ]) {const x=structuredClone(events);mutate(x);assert.equal(adapterDiagnostic(log(x),"FCC TOOL OK",0),false);}
 });

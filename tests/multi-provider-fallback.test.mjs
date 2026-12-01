@@ -12,6 +12,7 @@ import { fixtures, scoreFixture } from "../scripts/role-qualification.mjs";
 
 const policy = JSON.parse(readFileSync(new URL("../governance/AUTONOMY_POLICY.json", import.meta.url), "utf8"));
 const now = Date.parse("2026-11-30T19:00:00Z");
+const eligible = Object.keys(policy.execution.providerPolicy.freeFallbackCatalog.modelFamilies);
 
 function makeProviderEntry(provider, models) {
   const link = `https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/${provider.length}01`;
@@ -66,26 +67,26 @@ test("multi-provider free fallback catalog includes Groq, NVIDIA, OpenCode, Open
 
 test("builder seats fall back across Groq -> NVIDIA -> OpenCode -> OpenRouter -> Kilo -> Groq-20B without paid fallback", () => {
   const full = { groq: true, nvidia: true, opencode: true, openrouter: true, kilo: true };
-  const first = chooseMultiProviderFreeRoute({ eligibleProviders: full });
+  const first = chooseMultiProviderFreeRoute({ eligibleModels: eligible, eligibleProviders: full });
   assert.equal(first.selected, "groq/openai/gpt-oss-120b");
   assert.equal(first.fallbackUsed, false);
 
-  const noGroq = chooseMultiProviderFreeRoute({ eligibleProviders: { ...full, groq: false } });
+  const noGroq = chooseMultiProviderFreeRoute({ eligibleModels: eligible, eligibleProviders: { ...full, groq: false } });
   assert.equal(noGroq.selected, "nvidia/nvidia/nemotron-3-ultra-550b-a55b");
   assert.equal(noGroq.provider, "nvidia");
   assert.equal(noGroq.fallbackUsed, true);
 
-  const onlyOpenCode = chooseMultiProviderFreeRoute({ eligibleProviders: { opencode: true, openrouter: true, kilo: true } });
+  const onlyOpenCode = chooseMultiProviderFreeRoute({ eligibleModels: eligible, eligibleProviders: { opencode: true, openrouter: true, kilo: true } });
   assert.equal(onlyOpenCode.selected, "opencode/deepseek-v4.1-flash-free");
   assert.equal(onlyOpenCode.provider, "opencode");
   assert.equal(onlyOpenCode.fallbackUsed, true);
 
-  const onlyOpenRouter = chooseMultiProviderFreeRoute({ eligibleProviders: { openrouter: true, kilo: true } });
+  const onlyOpenRouter = chooseMultiProviderFreeRoute({ eligibleModels: eligible, eligibleProviders: { openrouter: true, kilo: true } });
   assert.equal(onlyOpenRouter.selected, "openrouter/google/gemma-4-31b-it:free");
   assert.equal(onlyOpenRouter.provider, "openrouter");
   assert.equal(onlyOpenRouter.fallbackUsed, true);
 
-  const onlyKilo = chooseMultiProviderFreeRoute({ eligibleProviders: { kilo: true } });
+  const onlyKilo = chooseMultiProviderFreeRoute({ eligibleModels: eligible, eligibleProviders: { kilo: true } });
   assert.equal(onlyKilo.selected, "kilo/google/gemma-4-31b-it:free");
   assert.equal(onlyKilo.provider, "kilo");
   assert.equal(onlyKilo.fallbackUsed, true);
@@ -97,7 +98,7 @@ test("builder seats fall back across Groq -> NVIDIA -> OpenCode -> OpenRouter ->
   assert.equal(onlyGroq20b.selected, "groq/openai/gpt-oss-20b");
   assert.equal(onlyGroq20b.fallbackUsed, true);
 
-  const noneEligible = chooseMultiProviderFreeRoute({ eligibleProviders: {} });
+  const noneEligible = chooseMultiProviderFreeRoute({ eligibleModels: eligible, eligibleProviders: {} });
   assert.equal(noneEligible.selected, "");
 });
 
@@ -106,6 +107,7 @@ test("independent reviewer fallback strictly excludes the builder's model and mo
 
   const r1 = chooseMultiProviderFreeRoute({
     reviewerSeat: true,
+    eligibleModels: eligible,
     builderModel: "groq/openai/gpt-oss-120b",
     eligibleProviders: full,
   });
@@ -114,6 +116,7 @@ test("independent reviewer fallback strictly excludes the builder's model and mo
 
   const rNoGroq = chooseMultiProviderFreeRoute({
     reviewerSeat: true,
+    eligibleModels: eligible,
     builderModel: "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
     eligibleProviders: { ...full, groq: false },
   });
@@ -123,6 +126,7 @@ test("independent reviewer fallback strictly excludes the builder's model and mo
 
   const rGemmaCollision = chooseMultiProviderFreeRoute({
     reviewerSeat: true,
+    eligibleModels: eligible,
     builderModel: "openrouter/google/gemma-4-31b-it:free",
     eligibleProviders: { openrouter: true, kilo: true },
   });
@@ -151,6 +155,7 @@ test("all 11 AI Org roles and 15 active stages route and fall back across eligib
       engines: { free: true, claude: true, codex: true },
       freeProviders: { groq: false, nvidia: true, opencode: true, openrouter: true, kilo: true },
       multiProviderFallback: true,
+      eligibleModels: eligible,
       builderModel: "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
     });
     assert.equal(r.action, "run", stage);
@@ -175,14 +180,13 @@ test("all 11 AI Org roles and 15 active stages route and fall back across eligib
   assert.equal(paused.action, "pause");
 });
 
-test("multi-provider eligibility validates Groq, NVIDIA, OpenCode, OpenRouter, and Kilo receipts and rejects non-free or tampered proofs", () => {
+test("receipt validator requires approved adapter pins and exact model identities; unpinned providers remain candidates", () => {
   const receipt = {
     schema: "ai-org-multi-provider-eligibility/v1",
     paidFallback: false,
     providers: [
       makeProviderEntry("groq", ["groq/openai/gpt-oss-120b", "groq/qwen/qwen3.8-27b"]),
       makeProviderEntry("nvidia", ["nvidia/nvidia/nemotron-3-ultra-550b-a55b"]),
-      makeProviderEntry("opencode", ["opencode/deepseek-v4.1-flash-free"]),
       makeProviderEntry("openrouter", ["openrouter/google/gemma-4-31b-it:free"]),
       makeProviderEntry("kilo", ["kilo/baidu/ernie-5.5-flash-preview:free"]),
     ],
@@ -191,16 +195,16 @@ test("multi-provider eligibility validates Groq, NVIDIA, OpenCode, OpenRouter, a
   assert.deepEqual(verified.eligibleProviders, {
     groq: true,
     nvidia: true,
-    opencode: true,
+    opencode: false,
     openrouter: true,
     kilo: true,
   });
-  assert.equal(verified.eligibleModels.length, 6);
+  assert.equal(verified.eligibleModels.length, 5);
 
   const nonFreeOpenRouter = structuredClone(receipt);
-  nonFreeOpenRouter.providers[3].routes[0].id = "openrouter/anthropic/claude-opus-4";
-  nonFreeOpenRouter.providers[3].routes[0].observedIdentity = "anthropic/claude-opus-4";
-  nonFreeOpenRouter.providers[3].routes[0].adapterObservedIdentity = "anthropic/claude-opus-4";
+  nonFreeOpenRouter.providers[2].routes[0].id = "openrouter/anthropic/claude-opus-4";
+  nonFreeOpenRouter.providers[2].routes[0].observedIdentity = "anthropic/claude-opus-4";
+  nonFreeOpenRouter.providers[2].routes[0].adapterObservedIdentity = "anthropic/claude-opus-4";
   assert.throws(() => checkMultiProviderEligibility(JSON.stringify(nonFreeOpenRouter), now), /Non-free model rejected/);
 
   const paidFallback = structuredClone(receipt);
@@ -244,4 +248,20 @@ test("all 11 synthetic role fixtures score deterministically across all 5 free p
     });
     assert.equal(rejectedPaid.passed, false, `${f.id} must reject paid provider`);
   }
+});
+
+test("no exact model receipt or unknown builder family never enables fallback", () => {
+  assert.equal(chooseMultiProviderFreeRoute({eligibleProviders:{groq:true}}).selected,"");
+  for(const builderModel of ["","unapproved/model","groq/unknown"]) {
+    assert.equal(chooseMultiProviderFreeRoute({reviewerSeat:true,builderModel,eligibleProviders:{groq:true},eligibleModels:["groq/qwen/qwen3.8-27b"]}).selected,"");
+  }
+  assert.equal(chooseMultiProviderFreeRoute({eligibleProviders:{groq:true},eligibleModels:["groq/unapproved"]}).selected,"");
+});
+test("receipts reject unpinned adapters, unknown exact models and duplicate models", () => {
+  const p=makeProviderEntry("groq",["groq/openai/gpt-oss-120b"]);
+  const wrap=entry=>JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers:[entry]});
+  assert.throws(()=>checkMultiProviderEligibility(wrap({...p,adapter:"free-claude-code@unreviewed"}),now),/guard/);
+  assert.throws(()=>checkMultiProviderEligibility(wrap(makeProviderEntry("groq",["groq/unapproved"])),now),/Unknown or duplicate/);
+  assert.throws(()=>checkMultiProviderEligibility(wrap({...p,routes:[p.routes[0],p.routes[0]]}),now),/Unknown or duplicate/);
+  assert.throws(()=>checkMultiProviderEligibility(wrap(makeProviderEntry("opencode",["opencode/deepseek-v4.1-flash-free"])),now),/guard/);
 });

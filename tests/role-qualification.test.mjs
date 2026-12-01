@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fixtures, fixtureFor, prepareFixture, scoreFixture } from "../scripts/role-qualification.mjs";
 import { STAGE_ROLE, route, FREE_MODELS } from "../scripts/agent-router.mjs";
-const goodRoute=f=>({action:"run",engine:"free",role:f.role,stage:f.stage,free_model:"groq/test",free_provider:"groq"});
+const goodRoute=f=>({action:"run",engine:"free",role:f.role,stage:f.stage,free_model:FREE_MODELS.builder,free_provider:"groq"});
 const result=f=>"QUALIFICATION_JSON: "+JSON.stringify(f.expected);
 test("all eleven canonical roles have unique versioned fixtures and stable hashes without answer leakage",()=>{
   const roles=readdirSync(new URL("../org/agents/",import.meta.url)).filter(p=>p.endsWith(".md")).map(p=>p.slice(0,-3)).sort();
@@ -40,7 +40,7 @@ test("qualification prompts declare exact JSON types and retain a prompt hash",(
 test("missing, malformed, contradictory markers, extra keys, wrong decisions and unavailable routes fail closed",()=>{
   const f=fixtureFor("dev-v1"), route=goodRoute(f);
   for(const r of ["", "QUALIFICATION_JSON: broken", result(f)+"\n"+result(f), "QUALIFICATION_JSON: "+JSON.stringify({...f.expected,extra:true}), "QUALIFICATION_JSON: "+JSON.stringify({...f.expected,A:false})]) assert.equal(scoreFixture(f.id,r,route).passed,false);
-  for(const r of [{...route,engine:"paid"},{...route,role:"rex-reviewer"},{...route,stage:"ai:review"},{...route,free_model:"paid/example"}]) assert.equal(scoreFixture(f.id,result(f),r).passed,false);
+  for(const r of [{...route,engine:"paid"},{...route,role:"rex-reviewer"},{...route,stage:"ai:review"},{...route,free_model:"paid/example"},{...route,free_model:"groq/unapproved"},{...route,free_model:"groq/openai/gpt-oss-120b@unapproved"},{...route,free_model:FREE_MODELS.builder,free_provider:"opencode"}]) assert.equal(scoreFixture(f.id,result(f),r).passed,false);
 });
 test("qualification worker is restricted to pinned synthetic issue, read-only, no tools, and scores actual report",()=>{
   const worker=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");

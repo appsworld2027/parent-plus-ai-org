@@ -1,7 +1,16 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { STAGE_ROLE } from "./agent-router.mjs";
+import { STAGE_ROLE, resolveMultiProviderFallbackCatalog } from "./agent-router.mjs";
+const catalog=resolveMultiProviderFallbackCatalog();
+const allowedModels=new Set([...catalog.builderFallbackChain,...catalog.reviewerFallbackChain]);
+const effortSuffixes=new Set(["off","low","medium","high","xhigh","max"]);
+function exactRouteModel(route) {
+  if(typeof route.free_model!=="string")return false;
+  const [base,effort,extra]=route.free_model.split("@");
+  return allowedModels.has(base) && route.free_provider===base.split("/")[0] && extra===undefined &&
+    (effort===undefined || (base.startsWith("groq/") && effortSuffixes.has(effort)));
+}
 import { extractReadonlyReport } from "./extract-readonly-report.mjs";
 const FILE = new URL("../governance/ROLE_QUALIFICATION_FIXTURES.json", import.meta.url);
 export const fixtures = JSON.parse(readFileSync(FILE, "utf8"));
@@ -31,7 +40,7 @@ export function scoreFixture(id, report, route = {}, metadata = {}) {
   const checks = Object.entries(f.expected).map(([field, value]) => ({ field, passed: !!answer && Object.hasOwn(answer, field) && Object.is(answer[field], value) }));
   const exactShape = !!answer && Object.keys(answer).length === checks.length;
   const routeMatched = route.action === "run" && route.engine === "free" && route.role === f.role && route.stage === f.stage &&
-    typeof route.free_model === "string" && /^(groq|nvidia|openrouter|kilo|opencode)\//.test(route.free_model) && route.free_provider === route.free_model.split("/")[0];
+    exactRouteModel(route);
   const objectiveChecksPassed = exactShape && checks.every(c => c.passed);
   return { schema:1, fixture:f.id, version:f.version, fixtureHash:fixtureHash(f), promptHash:prepared.promptHash, role:f.role, stage:f.stage,
     mode:"synthetic-readonly", provider:route.free_provider || route.free_model?.split("/")[0] || null, model:route.free_model || null,

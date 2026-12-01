@@ -19,11 +19,34 @@ permissions:
   contents: read
 
 jobs:
+  admission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      models: ${{ steps.admit.outputs.models }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Validate exact owner smoke admission before any provider request
+        id: admit
+        env:
+          AI_ORG_SMOKE_ADMISSION: ${{ vars.AI_ORG_SMOKE_ADMISSION }}
+          SMOKE_MODE: ${{ inputs.mode }}
+        run: node scripts/provider-smoke-admission.mjs admit
+
   groq-native:
-    if: github.repository == 'appsworld2027/parent-plus-ai-org' && github.actor == github.repository_owner && inputs.mode == 'groq-native'
+    needs: admission
+    if: needs.admission.result == 'success' && inputs.mode == 'groq-native'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -38,6 +61,7 @@ jobs:
           node --input-type=module <<'NODE'
           import { createHash } from "node:crypto";
           import { writeFileSync } from "node:fs";
+          import { nativeToolVerified } from "./scripts/provider-smoke-admission.mjs";
 
           const key = process.env.GROQ_API_KEY;
           const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
@@ -45,7 +69,7 @@ jobs:
           const catResp = await fetch("https://api.groq.com/openai/v1/models", { headers, signal: AbortSignal.timeout(30000) });
           const catJson = await catResp.json();
           const catalogIds = (catJson.data || []).filter((m) => m.active !== false).map((m) => m.id).sort();
-          console.log("GROQ_ACTIVE_MODELS:", JSON.stringify(catalogIds));
+          if (!catResp.ok || !Array.isArray(catJson.data)) throw Error('Model catalog unavailable');
 
           const routes = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"];
           const results = [];
@@ -81,9 +105,8 @@ jobs:
             const raw = await res.text();
             let parsed = null;
             try { parsed = JSON.parse(raw); } catch {}
-            const toolCalls = parsed?.choices?.[0]?.message?.tool_calls || [];
-            const observedIdentity = parsed?.model || null;
-            const toolArtifactVerified = res.status === 200 && toolCalls.length > 0 && observedIdentity === model;
+            const observedIdentity = parsed?.model === model ? model : null;
+            const toolArtifactVerified = nativeToolVerified(res.status, parsed, model);
             if (!toolArtifactVerified) allPassed = false;
             const receiptSha256 = createHash("sha256").update(raw).digest("hex");
             const entry = {
@@ -92,8 +115,9 @@ jobs:
               observedIdentity,
               toolArtifactVerified,
               syntheticQualificationPassed: toolArtifactVerified,
-              usage: parsed?.usage || null,
-              error: res.status === 200 ? null : (parsed?.error?.message || raw.slice(0, 300)),
+              usage: Object.fromEntries(["prompt_tokens","completion_tokens","total_tokens"].filter(k => Number.isSafeInteger(parsed?.usage?.[k]) && parsed.usage[k]>=0).map(k=>[k,parsed.usage[k]])),
+              diagnosticOnly: true,
+              billingStatus: "not-independently-verified",
               receiptSha256,
               run: process.env.RUN_URL,
             };
@@ -103,7 +127,7 @@ jobs:
           const report = {
             schema: "groq-native-qualification-report/v1",
             run: process.env.RUN_URL,
-            catalogIds,
+            catalogIds: catalogIds.filter(id => routes.includes(id)),
             allPassed,
             results,
           };
@@ -117,149 +141,89 @@ jobs:
           path: /tmp/groq-native/report.json
           retention-days: 14
 
-  groq-adapter:
-    if: github.repository == 'appsworld2027/parent-plus-ai-org' && github.actor == github.repository_owner && inputs.mode == 'groq-adapter'
+
+  adapter:
+    needs: admission
+    if: needs.admission.result == 'success' && (inputs.mode == 'groq-adapter' || inputs.mode == 'nvidia-adapter')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        model:
-          - groq/openai/gpt-oss-120b
-          - groq/qwen/qwen3.8-27b
+        model: ${{ fromJSON(needs.admission.outputs.models) }}
     env:
-      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       MODEL: ${{ matrix.model }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-
-      - name: Install uv, pinned FCC 6.19.56 and Claude Code
+      - name: Install pinned FCC and Claude client without provider credentials
         run: |
           set -euo pipefail
           curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
           uv tool install "free-claude-code==6.19.56" >/dev/null
-          npm install -g @anthropic-ai/claude-code >/dev/null
-          echo "SMOKE|$MODEL|versions|fcc $(fcc-server --version 2>&1 | tail -1) | claude $(claude --version)"
-
-      - name: Start FCC server for Groq
+          npm install -g @anthropic-ai/claude-code@2.1.332 >/dev/null
+          fcc-server --version
+          claude --version
+      - name: Start local FCC only for the admitted provider
+        env:
+          GROQ_API_KEY: ${{ inputs.mode == 'groq-adapter' && secrets.GROQ_API_KEY || '' }}
+          NVIDIA_NIM_API_KEY: ${{ inputs.mode == 'nvidia-adapter' && secrets.NVIDIA_NIM_API_KEY || '' }}
         run: |
           set -euo pipefail
-          [ -n "$GROQ_API_KEY" ] || { echo "::error::GROQ_API_KEY secret missing"; exit 1; }
-          mkdir -p "$HOME/.fcc" "$HOME/.claude" /tmp/groq-adapter
-          printf 'GROQ_API_KEY=%s\nMODEL=%s\nHTTP_READ_TIMEOUT=600\nFCC_OPEN_BROWSER=false\n' "$GROQ_API_KEY" "$MODEL" > "$HOME/.fcc/.env"
-          if [ "$MODEL" = "groq/openai/gpt-oss-120b" ]; then
-            printf 'REASONING_POLICY=medium\n' >> "$HOME/.fcc/.env"
-          fi
+          umask 077
+          mkdir -p "$HOME/.fcc" /tmp/fcc-diagnostic
+          chmod 700 "$HOME/.fcc" /tmp/fcc-diagnostic
+          case "$MODEL" in
+            groq/*)
+              [ -n "$GROQ_API_KEY" ] || { echo "::error::Groq key missing"; exit 1; }
+              printf 'GROQ_API_KEY=%s\n' "$GROQ_API_KEY" > "$HOME/.fcc/.env";;
+            nvidia_nim/*)
+              [ -n "$NVIDIA_NIM_API_KEY" ] || { echo "::error::NVIDIA key missing"; exit 1; }
+              printf 'NVIDIA_NIM_API_KEY=%s\n' "$NVIDIA_NIM_API_KEY" > "$HOME/.fcc/.env";;
+            *) exit 1;;
+          esac
+          printf 'MODEL=%s\nHTTP_READ_TIMEOUT=600\nFCC_OPEN_BROWSER=false\n' "$MODEL" >> "$HOME/.fcc/.env"
+          if [ "$MODEL" = "groq/openai/gpt-oss-120b" ]; then printf 'REASONING_POLICY=medium\n' >> "$HOME/.fcc/.env"; fi
           chmod 600 "$HOME/.fcc/.env"
-          echo '{"includeCoAuthoredBy": false}' > "$HOME/.claude/settings.json"
-          nohup fcc-server > /tmp/groq-adapter/fcc.log 2>&1 &
+          nohup fcc-server > /tmp/fcc-diagnostic/fcc.log 2>&1 &
           for i in $(seq 1 60); do
-            if curl -s -o /dev/null http://127.0.0.1:8082/v1/models; then echo "SMOKE|$MODEL|server|up after ${i}s"; exit 0; fi
+            if curl -s -o /dev/null http://127.0.0.1:8082/v1/models; then exit 0; fi
             sleep 1
           done
-          echo "SMOKE|$MODEL|server|DID NOT START"; tail -40 /tmp/groq-adapter/fcc.log; exit 1
-
-      - name: Claude Code synthetic tool test through pinned FCC
-        env:
-          ANTHROPIC_BASE_URL: http://127.0.0.1:8082
-          ANTHROPIC_AUTH_TOKEN: freecc
-          API_TIMEOUT_MS: "600000"
-          DISABLE_AUTOUPDATER: "1"
+          echo "::error::FCC failed to start"; exit 1
+      - name: Execute fixed synthetic tool probe as isolated unprivileged user
         run: |
-          set -uo pipefail
-          unset GROQ_API_KEY
-          mkdir -p /tmp/work && cd /tmp/work && git init -q
-          start=$(date +%s)
-          timeout 240 claude --bare -p "Create a file named proof.txt containing exactly the text FCC TOOL OK. Then run the shell command: cat proof.txt" \
-            --tools "Bash,Read,Write" --allowedTools "Bash,Read,Write" --max-turns 8 --output-format stream-json --verbose > /tmp/groq-adapter/agent.jsonl 2> /tmp/groq-adapter/agent.stderr
+          set -euo pipefail
+          unset GROQ_API_KEY NVIDIA_NIM_API_KEY
+          sudo useradd -m -s /bin/bash fcc-smoke-agent
+          sudo -u fcc-smoke-agent mkdir /home/fcc-smoke-agent/work
+          set +e
+          timeout 240 sudo -u fcc-smoke-agent env -i PATH="$PATH" HOME=/home/fcc-smoke-agent \
+            ANTHROPIC_BASE_URL=http://127.0.0.1:8082 ANTHROPIC_AUTH_TOKEN=freecc \
+            API_TIMEOUT_MS=600000 DISABLE_AUTOUPDATER=1 \
+            /bin/bash -c 'cd "$HOME/work" && exec claude --bare -p "Create a file named proof.txt containing exactly the text FCC TOOL OK. Then run the shell command: cat proof.txt" --tools "Bash,Read,Write" --allowedTools "Bash(cat proof.txt),Read,Write" --permission-mode dontAsk --max-turns 8 --output-format stream-json --verbose' \
+            > /tmp/fcc-diagnostic/agent.jsonl 2> /tmp/fcc-diagnostic/agent.stderr
           rc=$?
-          secs=$(( $(date +%s) - start ))
-          if grep -q "FCC TOOL OK" proof.txt 2>/dev/null; then result=PASS; else result=FAIL; fi
-          sha=$(sha256sum /tmp/groq-adapter/agent.jsonl | cut -d' ' -f1)
-          echo "ADAPTER_GROQ|$MODEL|result=$result|exit=$rc|secs=${secs}s|sha=$sha"
-          tail -n 20 /tmp/groq-adapter/fcc.log || true
-          tail -n 20 /tmp/groq-adapter/agent.stderr || true
-          jq -c 'select(.type=="result") | {subtype,is_error,num_turns,modelUsage,result}' /tmp/groq-adapter/agent.jsonl 2>/dev/null || true
-          [ "$result" = "PASS" ]
-
+          set -e
+          # Read only the expected synthetic proof; do not print or retain provider logs/transcripts.
+          sudo -u fcc-smoke-agent cat /home/fcc-smoke-agent/work/proof.txt > /tmp/fcc-diagnostic/proof.txt 2>/dev/null || true
+          node scripts/provider-smoke-admission.mjs adapter /tmp/fcc-diagnostic/agent.jsonl /tmp/fcc-diagnostic/proof.txt "$rc" /tmp/fcc-diagnostic/report.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: groq-adapter-qualification-${{ strategy.job-index }}
-          path: /tmp/groq-adapter/
+          name: fcc-adapter-diagnostic-${{ strategy.job-index }}
+          path: /tmp/fcc-diagnostic/report.json
+          if-no-files-found: warn
           retention-days: 14
-
-  smoke:
-    if: github.repository == 'appsworld2027/parent-plus-ai-org' && github.actor == github.repository_owner && inputs.mode == 'nvidia-adapter'
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        model:
-          - nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b
-          - nvidia_nim/mistralai/mistral-large-4-1t-a52b
-          - nvidia_nim/moonshotai/kimi-k3.1-pro
-    env:
-      NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
-      MODEL: ${{ matrix.model }}
-      HTTP_READ_TIMEOUT: "600"
-      FCC_OPEN_BROWSER: "false"
-    steps:
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-
-      - name: Install uv, FCC and Claude Code
+      - name: Remove temporary credentials and raw diagnostic logs
+        if: always()
         run: |
-          set -euo pipefail
-          curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.local/bin:$PATH"
-          uv tool install "free-claude-code==6.19.56" >/dev/null
-          npm install -g @anthropic-ai/claude-code >/dev/null
-          echo "SMOKE|$MODEL|versions|fcc $(fcc-server --version 2>&1 | tail -1) | claude $(claude --version)"
-
-      - name: Start FCC server
-        run: |
-          set -uo pipefail
-          mkdir -p "$HOME/.fcc"
-          printf 'NVIDIA_NIM_API_KEY=%s\nMODEL=%s\nHTTP_READ_TIMEOUT=600\nFCC_OPEN_BROWSER=false\n' "$NVIDIA_NIM_API_KEY" "$MODEL" > "$HOME/.fcc/.env"
-          chmod 600 "$HOME/.fcc/.env"
-          nohup fcc-server > /tmp/fcc.log 2>&1 &
-          for i in $(seq 1 60); do
-            if curl -s -o /dev/null http://127.0.0.1:8082/v1/models; then echo "SMOKE|$MODEL|server|up after ${i}s"; exit 0; fi
-            sleep 1
-          done
-          echo "SMOKE|$MODEL|server|DID NOT START"; tail -40 /tmp/fcc.log; exit 1
-
-      - name: Direct Anthropic-format request through FCC
-        run: |
-          set -uo pipefail
-          out=$(curl -s -o /tmp/m.json -w "%{http_code} %{time_total}" --max-time 600 http://127.0.0.1:8082/v1/messages \
-            -H "Content-Type: application/json" -H "x-api-key: freecc" -H "anthropic-version: 2023-06-01" \
-            -d '{"model":"claude-sonnet-4-5","max_tokens":400,"messages":[{"role":"user","content":"Reply with exactly: FCC OK"}]}')
-          reply=$(jq -r '[.content[]? | select(.type=="text") | .text] | join(" ")' /tmp/m.json 2>/dev/null | head -c 60)
-          echo "SMOKE|$MODEL|messages-api|HTTP ${out% *}|${out#* }s|reply: ${reply}"
-
-      - name: Claude Code tool use through FCC
-        env:
-          ANTHROPIC_BASE_URL: http://127.0.0.1:8082
-          ANTHROPIC_AUTH_TOKEN: freecc
-          API_TIMEOUT_MS: "600000"
-          DISABLE_AUTOUPDATER: "1"
-        run: |
-          set -uo pipefail
-          mkdir -p /tmp/work && cd /tmp/work && git init -q
-          start=$(date +%s)
-          timeout 1500 claude -p "Create a file named proof.txt containing exactly the text FCC TOOL OK. Then run the shell command: cat proof.txt" \
-            --allowedTools "Bash,Write,Read,Edit" --max-turns 8 --output-format text > /tmp/claude.out 2>&1; rc=$?
-          secs=$(( $(date +%s) - start ))
-          if grep -q "FCC TOOL OK" proof.txt 2>/dev/null; then result=PASS; else result=FAIL; fi
-          echo "SMOKE|$MODEL|claude-code-tools|$result|exit $rc|${secs}s|$(tr '\n' ' ' < /tmp/claude.out | head -c 160)"
-          if [ "$result" = FAIL ]; then echo "--- fcc log tail"; tail -30 /tmp/fcc.log; fi
+          rm -f "$HOME/.fcc/.env"
+          rm -rf /tmp/fcc-diagnostic

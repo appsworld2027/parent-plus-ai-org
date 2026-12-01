@@ -135,7 +135,7 @@ export function chooseMultiProviderFreeRoute({
   const families = catalog.modelFamilies;
   const builderBase = typeof builderModel === "string" ? builderModel.split("@")[0] : "";
   const builderFamily = families[builderBase] || "";
-  const modelAllowSet = Array.isArray(eligibleModels) ? new Set(eligibleModels) : null;
+  const modelAllowSet = new Set(Array.isArray(eligibleModels) ? eligibleModels : []);
   const skippedReasons = [];
 
   const isEligible = (id) => {
@@ -144,12 +144,16 @@ export function chooseMultiProviderFreeRoute({
       skippedReasons.push({ model: id, reason: `provider ${provider} not eligible` });
       return false;
     }
-    if (modelAllowSet && !modelAllowSet.has(id)) {
+    if (!modelAllowSet.has(id)) {
       skippedReasons.push({ model: id, reason: `model ${id} not in verified receipt routes` });
       return false;
     }
-    if (reviewerSeat && builderBase) {
-      if (id === builderBase || (builderFamily && families[id] === builderFamily)) {
+    if (reviewerSeat && !builderFamily) {
+      skippedReasons.push({ model: id, reason: 'verified builder model family is required for independent review' });
+      return false;
+    }
+    if (reviewerSeat) {
+      if (id === builderBase || families[id] === builderFamily) {
         skippedReasons.push({ model: id, reason: `same model or family (${builderFamily}) as builder ${builderBase}` });
         return false;
       }
