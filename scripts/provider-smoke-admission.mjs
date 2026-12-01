@@ -28,6 +28,7 @@ export function checkSmokeAdmission(raw, mode, sourceSha, now = Date.now()) {
   try { x = JSON.parse(raw); } catch { throw Error('Missing or malformed owner smoke admission'); }
   if (!x || x.schema !== 'ai-org-smoke-admission/v1' || x.provider !== providerFor(mode) ||
       x.billingGuard !== 'provider-enforced-no-charge' || x.paidFallback !== false ||
+      x.accountTier !== 'Free' || x.freeTierConfirmed !== true || x.paidUpgrade !== false || x.autoRecharge !== false ||
       x.dataClass !== 'synthetic-only' || x.privateOrCustomerData !== false ||
       x.adapter !== 'free-claude-code@6.19.56' || x.client !== 'claude-code@2.1.332' ||
       !/^[a-f0-9]{40}$/.test(sourceSha) || x.sourceSha !== sourceSha) throw Error('Smoke admission scope or exact revision is unverified');
