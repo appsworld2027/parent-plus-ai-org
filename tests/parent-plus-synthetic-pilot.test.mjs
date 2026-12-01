@@ -123,4 +123,5 @@ test('discovery uses four single-document preloaded sessions and validates exact
  assert.ok(runner.includes("fields[9]!=='NOT RUN'"));
  assert.ok(runner.includes("fields[13]!=='2026-12-01'"));
  assert.ok(runner.includes('MAYA_DOC_COMPLETE: '));
+ assert.ok(runner.includes("artifact('MAYA_DISCOVERY_'+spec.slug.toUpperCase()+'.md',output)"));
 });
