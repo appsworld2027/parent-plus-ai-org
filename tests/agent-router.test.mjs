@@ -6,13 +6,19 @@ const autonomyPolicy = JSON.parse(readFileSync(new URL("../governance/AUTONOMY_P
 import { route as policyRoute, ENGINES, ALLOWED_ENGINES, agentInfo, buildPrompt, pauseComment, PAUSE_MARKER, FREE_MODELS, testsBrief, buildBrief, STAGE_SEAT, STAGE_ROLE } from "../scripts/agent-router.mjs";
 
 // Tests exercise the canonical policy: caller inputs cannot widen the allowed engine set.
-// These assertions exercise the retired, explicitly opted-in policy route. Canonical workers require a live eligibility receipt.\nconst route = (a) => policyRoute({ legacyPolicyRouting: true, freeProviders: { groq: true, nvidia: false }, ...a });
+// These assertions exercise the retired, explicitly opted-in policy route. Canonical workers require a live eligibility receipt.
+const route = (a) => policyRoute({ legacyPolicyRouting: true, freeProviders: { groq: true, nvidia: false }, ...a });
 const both = { claude: true, codex: true, free: false }, none = { claude: false, codex: false, free: false };
 const freeOnly = { claude: false, codex: false, free: true }, all = { claude: true, codex: true, free: true };
 
 test("no stage label is skipped", () => assert.equal(route({ labels: ["bug"] }).action, "skip"));
 
-test("canonical routing never assumes Groq or any provider when no current receipt is supplied", () => {\n  const result = policyRoute({ labels: ["ai:build"], engines: freeOnly });\n  assert.equal(result.action, "pause");\n  assert.match(result.reason, /current provider eligibility receipt/i);\n  assert.equal(result.free_model, undefined);\n});
+test("canonical routing never assumes Groq or any provider when no current receipt is supplied", () => {
+  const result = policyRoute({ labels: ["ai:build"], engines: freeOnly });
+  assert.equal(result.action, "pause");
+  assert.match(result.reason, /current provider eligibility receipt/i);
+  assert.equal(result.free_model, undefined);
+});
 test("founder and blocked stages never run an agent", () => {
   for (const s of ["ai:founder-decision", "ai:founder-test", "ai:blocked", "ai:release", "ai:delivery", "ai:contract"]) assert.equal(route({ labels: [s, "ai:build"], engines: all }).action, "skip");
 });
