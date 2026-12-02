@@ -38,29 +38,47 @@ export function isolatedBoundedExecutor({node,helper}){
  };
 }
 export function createNativeKiloTransport({fetchImpl=fetch,now=()=>new Date().toISOString(),qualifiedModels=[]}={}){
+ const fault=(code,message,reason,model,status,retryAfterSeconds)=>{
+  const details={provider:'kilo',model,reason};
+  if(Number.isInteger(status)&&status>=100&&status<=599)details.httpStatus=status;
+  if(Number.isSafeInteger(retryAfterSeconds)&&retryAfterSeconds>=0)details.retryAfterSeconds=retryAfterSeconds;
+  const error=sessionFault(code,message,details);
+  if(details.httpStatus!==undefined)error.status=details.httpStatus;
+  return error;
+ };
  const base='https://ai-gateway.kilo.ai/api/v1';
  return async function nativeKiloTransport(body){
   if(!KILO_DIRECT_MODELS.includes(body.model)||!body.model.endsWith(':free'))throw Error('Model is not in the exact Kilo free-model allowlist');
   if(body.stream)throw Error('Kilo native adapter is non-streaming only');
   if(!Number.isSafeInteger(body.max_completion_tokens)||body.max_completion_tokens<1||body.max_completion_tokens>8192)throw Error('Invalid bounded completion limit');
-  const catalogResponse=await fetchImpl(base+'/models',{method:'GET',headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(15000)});
-  if(!catalogResponse.ok)throw Error('Kilo catalogue HTTP '+catalogResponse.status+'; no retry or fallback');
-  const catalogRaw=await catalogResponse.text();
-  if(Buffer.byteLength(catalogRaw,'utf8')>2*1024*1024)throw Error('Kilo catalogue exceeds the bounded response size');
-  let catalog;try{catalog=JSON.parse(catalogRaw)}catch{throw Error('Kilo catalogue returned invalid JSON')}
-  if(!Array.isArray(qualifiedModels)||qualifiedModels.some(id=>!KILO_DIRECT_MODELS.includes(id)))throw Error('Invalid prior Kilo tool qualification receipt');
-  const admitted=selectCatalogModels('kilo',catalog).find(entry=>entry.id===body.model);
+  const request=async(phase,path,options)=>{
+   let response;try{response=await fetchImpl(base+path,options)}catch{throw fault('KILO_TRANSPORT_FAILED','Kilo '+phase+' transport failed',phase+'_fetch',body.model)}
+   if(!response.ok){
+    const header=response.headers.get('retry-after');
+    const seconds=header!==null&&/^\d+$/.test(header)?Number(header):undefined;
+    throw fault(response.status===429?'PROVIDER_RATE_LIMITED':'KILO_HTTP_ERROR','Kilo '+phase+' HTTP '+response.status+'; no retry or fallback',phase+'_http',body.model,response.status,seconds);
+   }
+   return response;
+  };
+  const read=async(phase,response)=>{
+   try{return await response.text()}catch{throw fault('KILO_TRANSPORT_FAILED','Kilo '+phase+' response read failed',phase+'_read',body.model,response.status)}
+  };
+  const catalogResponse=await request('catalogue','/models',{method:'GET',headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(15000)});
+  const catalogRaw=await read('catalogue',catalogResponse);
+  if(Buffer.byteLength(catalogRaw,'utf8')>2*1024*1024)throw fault('KILO_RESPONSE_INVALID','Kilo catalogue exceeds the bounded response size','catalogue_size',body.model,catalogResponse.status);
+  let catalog;try{catalog=JSON.parse(catalogRaw)}catch{throw fault('KILO_RESPONSE_INVALID','Kilo catalogue returned invalid JSON','catalogue_json',body.model,catalogResponse.status)}
+  if(!Array.isArray(qualifiedModels)||qualifiedModels.some(id=>!KILO_DIRECT_MODELS.includes(id)))throw fault('KILO_ADMISSION_DENIED','Invalid prior Kilo tool qualification receipt','qualification_receipt',body.model,catalogResponse.status);
+  let admitted;try{admitted=selectCatalogModels('kilo',catalog).find(entry=>entry.id===body.model)}catch{throw fault('KILO_RESPONSE_INVALID','Kilo catalogue shape invalid','catalogue_shape',body.model,catalogResponse.status)}
   const toolCapability=qualifiedModels.includes(body.model)&&admitted?.toolsListed!==false;
-  if(!admitted||!toolCapability||Number(admitted.pricing.prompt)!==0||Number(admitted.pricing.completion)!==0)throw Error('Exact Kilo model is not listed as zero-price and tool-capable or prior native tool qualification is missing');
+  if(!admitted||!toolCapability||Number(admitted.pricing.prompt)!==0||Number(admitted.pricing.completion)!==0)throw fault('KILO_ADMISSION_DENIED','Exact Kilo model is not listed as zero-price and tool-capable or prior native tool qualification is missing','catalogue_admission',body.model,catalogResponse.status);
   const outbound={...body,max_tokens:body.max_completion_tokens};delete outbound.max_completion_tokens;
-  const response=await fetchImpl(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(outbound),redirect:'error',signal:AbortSignal.timeout(90000)});
-  if(!response.ok)throw Error('Kilo inference HTTP '+response.status+'; no retry or fallback');
-  const raw=await response.text();
-  if(Buffer.byteLength(raw,'utf8')>262144)throw Error('Kilo response exceeds the bounded response size');
-  let payload;try{payload=JSON.parse(raw)}catch{throw Error('Kilo returned invalid JSON')}
-  if(payload.model!==body.model)throw Error('Kilo returned an unexpected model identity');
-  if(!Array.isArray(payload.choices)||payload.choices.length!==1)throw Error('Kilo returned an unexpected choice count');
-  if(!Number.isSafeInteger(payload.usage?.total_tokens)||payload.usage.total_tokens<1)throw Error('Kilo response omitted trustworthy token usage');
+  const response=await request('inference','/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(outbound),redirect:'error',signal:AbortSignal.timeout(90000)});
+  const raw=await read('inference',response);
+  if(Buffer.byteLength(raw,'utf8')>262144)throw fault('KILO_RESPONSE_INVALID','Kilo response exceeds the bounded response size','inference_size',body.model,response.status);
+  let payload;try{payload=JSON.parse(raw)}catch{throw fault('KILO_RESPONSE_INVALID','Kilo returned invalid JSON','inference_json',body.model,response.status)}
+  if(!obj(payload)||payload.model!==body.model)throw fault('KILO_RESPONSE_INVALID','Kilo returned an unexpected model identity','inference_identity',body.model,response.status);
+  if(!Array.isArray(payload.choices)||payload.choices.length!==1)throw fault('KILO_RESPONSE_INVALID','Kilo returned an unexpected choice count','inference_choices',body.model,response.status);
+  if(!Number.isSafeInteger(payload.usage?.total_tokens)||payload.usage.total_tokens<1)throw fault('KILO_RESPONSE_INVALID','Kilo response omitted trustworthy token usage','inference_usage',body.model,response.status);
   return {body:payload,rate:{provider:'kilo',model:body.model,pricing:admitted.pricing,catalogCheckedAt:now(),catalogModelSha256:createHash('sha256').update(JSON.stringify(admitted)).digest('hex'),retryAfter:response.headers.get('retry-after'),remaining:response.headers.get('x-ratelimit-remaining')}};
  };
 }
