@@ -35,22 +35,38 @@ const brief = 'BRIEF.md';
 writeFileSync(join(workspace,brief),readFileSync(join(root,'trial/coach-community',brief)),{mode:0o444});
 const record = {ideaId:'IDEA-20261202-ce18fc98',source:expected,aiOrgCommit:env.GITHUB_SHA,scope:'synthetic community domain pilot',status:'HOLD',requests:0,stages:[]};
 const docs = ['PRD.md','USER_JOURNEYS.md','ACCEPTANCE.md','QA_SCENARIOS.md','DECISIONS.md'];
-const execute = boundedWorker({image,workspace,helper:join(root,'scripts/course-pilot/bounded-tool.mjs')});
+const helper = join(env.RUNNER_TEMP,'coach-community-bounded-tool.mjs');
+const lockedTests = join(env.RUNNER_TEMP,'coach-community-acceptance.mjs');
+for (const [src,dst] of [['scripts/course-pilot/bounded-tool.mjs',helper],['trial/coach-community/acceptance.mjs',lockedTests]]) {
+  writeFileSync(dst,readFileSync(join(root,src)),{mode:0o444,flag:'wx'});
+}
+const execute = boundedWorker({image,workspace,helper});
+const placeholder = 'PILOT_PLACEHOLDER';
 let transport;
 let phase = 'free-model qualification';
 function copyArtifact(path) {
   const filename = join(workspace,path);
   if (!statSync(filename).isFile()) throw Error('Expected artifact is missing');
   const content = readFileSync(filename);
-  if (!content.toString().trim()) throw Error('Expected artifact is empty');
+  if (!content.toString().trim() || content.toString() === placeholder) throw Error('Expected artifact is empty');
   put(path,content.toString());
   return digest(content);
 }
 
 async function session(role,stage,model,task,read,write,maxRounds=7) {
   const {prompt,receipt} = prepareStageMethod({stage,role});
+  const initialReadHashes = {};
+  for (const path of write) {
+    const file = join(workspace,path);
+    writeFileSync(file,placeholder,{flag:'wx',mode:0o666});
+    chmodSync(file,0o666);
+    initialReadHashes[path] = digest(placeholder);
+  }
+  const instructions = write.length
+    ? '\nUse Replace on each output, with old set to '+placeholder+' and these exact controller-read hashes: '+JSON.stringify(initialReadHashes)+'.'
+    : '';
   const result = await runDirectSession({
-    model,prompt:prompt+'\n'+task,policy:{root:'/task',read,write},execute,transport,
+    model,prompt:prompt+'\n'+task+instructions,policy:{root:'/task',read,write},execute,transport,initialReadHashes,
     allowWrite:write.length>0,maxRounds,completionLimit:4500,tokenBudget:28000,maxToolCallsPerRound:1
   });
   const artifacts = Object.fromEntries(write.map(path=>[path,copyArtifact(path)]));
@@ -63,7 +79,7 @@ function acceptance() {
     'run','--rm','--pull=never','--network=none','--read-only','--cap-drop=ALL','--security-opt=no-new-privileges',
     '--pids-limit=32','--memory=128m','--cpus=0.5','--user','10001:10001',
     '--mount',`type=bind,source=${workspace},target=/candidate,readonly`,
-    '--mount',`type=bind,source=${join(root,'trial/coach-community/acceptance.mjs')},target=/acceptance.mjs,readonly`,
+    '--mount',`type=bind,source=${lockedTests},target=/acceptance.mjs,readonly`,
     '--entrypoint','/usr/local/bin/node',image,'--test','/acceptance.mjs'
   ],{encoding:'utf8',timeout:25000,maxBuffer:1024*1024});
   return {exitCode:result.status,log:(result.stdout||'')+'\n'+(result.stderr||'')};
@@ -81,7 +97,7 @@ try {
 
   phase = 'Maya discovery';
   await session('maya-ai-pm','ai:discovery',builder,
-    'Read BRIEF.md. Create each of '+docs.join(', ')+'. Keep each document under 600 words. Make requirements specific and testable, state assumptions and production gaps. Do not claim implementation. Finish after all five files exist.',
+    'Read BRIEF.md. Fill in each of '+docs.join(', ')+'. Keep each document under 600 words. Make requirements specific and testable, state assumptions and production gaps. Do not claim implementation. Finish after all five files exist.',
     [brief],docs,8);
   phase = 'locked acceptance red';
   const red=acceptance();
@@ -90,7 +106,7 @@ try {
 
   phase = 'builder';
   await session('dev-coder','ai:build',builder,
-    'Read BRIEF.md then create only community.mjs implementing the locked interface. The locked test is red because the module does not exist. Use exact API names and no I/O or dependencies. Finish after creating the module.',
+    'Read BRIEF.md then fill in community.mjs implementing the locked interface. The locked test is red because the module does not exist. Use exact API names and no I/O or dependencies. Finish after creating the module.',
     [brief],['community.mjs'],5);
   const candidateHash=digest(readFileSync(join(workspace,'community.mjs')));
   phase = 'locked acceptance green';
@@ -111,7 +127,7 @@ try {
   record.failure={phase,code:typeof error?.code==='string'?error.code:'PILOT_STAGE_FAILED',httpStatus:error?.status??error?.details?.httpStatus??null};
   process.exitCode=1;
 } finally {
-  record.availableDocuments = docs.filter(path => existsSync(join(workspace,path)) && statSync(join(workspace,path)).size > 0);
+  record.availableDocuments = docs.filter(path => existsSync(join(workspace,path)) && readFileSync(join(workspace,path),'utf8').trim() && readFileSync(join(workspace,path),'utf8') !== placeholder);
   for (const path of record.availableDocuments) copyArtifact(path);
   put('PILOT_EVIDENCE.json',record);
   console.log(JSON.stringify({status:record.status,phase,requests:record.requests,stages:record.stages.map(({role,model})=>({role,model})),failure:record.failure}));
