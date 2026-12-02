@@ -67,7 +67,7 @@ test('pilot agents receive role-scoped context instead of the full product read 
  assert.ok(runner.includes("read:ROLE_READS.independentReview"));
  assert.doesNotMatch(runner,/read:CONFIG\\.(?:readPaths|reviewPaths)/);
  assert.match(runner,/read=\\[\\]/);
- assert.deepEqual(ROLE_READS.design,['src/ui/prototypeTheme.ts','src/ui/Typography.tsx']);
+ assert.ok(runner.includes("design:['src/ui/prototypeTheme.ts','src/ui/Typography.tsx']"));
 });
  
 test('pilot journals bounded stage and model progress without exposing prompts or file contents',()=>{
