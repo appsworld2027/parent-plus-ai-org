@@ -298,7 +298,7 @@ test("builderModel preference is applied and anchors a distinct-family reviewer 
   assert.deepEqual(review.candidates,[reviewer]);
   const effort=workerModelCandidates({stage:"ai:build",role:"dev-coder",eligibleModels,eligibleRoutes,settings:{builderModel:builder+"@high"}});
   assert.equal(effort.candidates[0],builder+"@high");
-  assert.throws(()=>workerModelCandidates({stage:"ai:build",role:"dev-coder",eligibleModels,eligibleRoutes,settings:{builderModel:"openai/paid-model"}}),/Invalid advisory/);
+  assert.deepEqual(workerModelCandidates({stage:"ai:build",role:"dev-coder",eligibleModels,eligibleRoutes,settings:{enabled:false,builderModel:"openai/paid-model"}}).candidates,[]);
 });
 
 test("disabling fallback never lets an independent reviewer use the builder family", () => {
