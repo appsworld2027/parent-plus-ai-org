@@ -73,7 +73,7 @@ export function resolveMultiProviderFallbackCatalog(policy = AUTONOMY_POLICY) {
   const e=policy?.execution,p=e?.providerPolicy,cat=p?.freeFallbackCatalog;
   if(!e||!p||!cat||cat.enabled!==true||cat.paidFallback!==false||cat.requireProviderEligibility!==true||
      cat.requireDistinctReviewerFamily!==true||p.paidFallback!==false||e.allowPaidFallback!==false)
-    throw new Error("Multi-provider free fallback preferences must remain enabled, zero-charge and family-independent.");
+    throw new Error("Free-only multi-provider fallback preferences must remain enabled, zero-charge and family-independent.");
   const validRoute=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
   const providers=Array.isArray(cat.providers)?cat.providers.filter(x=>typeof x==="string"):[];
   const families=cat.modelFamilies&&typeof cat.modelFamilies==="object"?cat.modelFamilies:{};
@@ -96,7 +96,7 @@ export function chooseMultiProviderFreeRoute({
   const routeOrder=(eligibleRoutes||[]).slice().sort((a,b)=>(a.preferenceRank??1000)-(b.preferenceRank??1000)).map(x=>x.id);
   const eligible=new Set(Array.isArray(eligibleModels)?eligibleModels:routeOrder);
   const builderBase=typeof builderModel==="string"?builderModel.split("@")[0]:"";
-  const builderFamily=families[builderBase]||families[catalog.builderFallbackChain[0]]||"";
+  const builderFamily=families[builderBase]||"";
   const candidates=[...new Set([...preferences,...routeOrder])].filter(id=>{
     const provider=id.split("/")[0];
     return eligible.has(id)&&eligibleProviders?.[provider]===true&&
@@ -132,7 +132,7 @@ export function choosePolicyModel({ policy = FREE_ROUTING, reviewerSeat = false,
 }
 const REVIEW_ROLES = ["quinn-qa", "rex-reviewer"];
 
-export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,settings,eligibleModels,eligibleRoutes=[]}) {
+export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,settings,eligibleModels,eligibleRoutes=[],builderModel=""}) {
   const catalogue=resolveMultiProviderFallbackCatalog();
   if(settings&&(typeof settings!=="object"||Array.isArray(settings)||Object.keys(settings).some(key=>!["enabled","models","builderModel"].includes(key))))
     throw Error("Invalid AI_ORG_FREE_MODEL_ROUTING settings");
@@ -157,7 +157,7 @@ export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,se
   const builderFamily=families[builderBase]||"";
   const candidates=[...new Set([base,...chain,...orderedRoutes])].filter(Boolean).filter(id=>eligible.has(id))
     .filter(id=>!reviewerSeat||(builderFamily&&id!==builderBase&&families[id]&&families[id]!==builderFamily));
-  const result=enabled?candidates:candidates.slice(0,1);
+  const result=enabled?candidates:(eligible.has(base)?[base]:[]);
   return {candidates:result.map(id=>id===base&&effort?id+"@"+effort:id),overrideRejected:Boolean(requested&&!requestedQualified)};
 }
 
