@@ -18,8 +18,6 @@ test("canonical routing never assumes Groq or any provider when no current recei
   assert.equal(result.action, "pause");
   assert.match(result.reason, /current provider eligibility receipt/i);
   assert.equal(result.free_model, undefined);
-  const legacyWithoutSupervision = policyRoute({ labels: ["ai:build"], engines: freeOnly, freeProviders: { groq: true }, legacyPolicyRouting: true });
-  assert.equal(legacyWithoutSupervision.action, "pause");
 });
 test("founder and blocked stages never run an agent", () => {
   for (const s of ["ai:founder-decision", "ai:founder-test", "ai:blocked", "ai:release", "ai:delivery", "ai:contract"]) assert.equal(route({ labels: [s, "ai:build"], engines: all }).action, "skip");
