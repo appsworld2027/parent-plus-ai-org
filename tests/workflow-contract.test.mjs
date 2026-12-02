@@ -62,7 +62,7 @@ test("the canonical background worker routes any qualified zero-charge provider 
   assert.ok(worker.includes("Actual FCC provider tool-call preflight: PASS"));
   assert.ok(worker.includes("free_claude_code-6.19.56-*.whl"));
   assert.ok(worker.includes("aa8f616be3fa899eb2bb3fb7413921194c07cdf0f5601145381b3b3afe3b791f"));
-  const credentialUnset = worker.indexOf("unset AI_ORG_PROVIDER_CREDENTIALS GROQ_API_KEY API_KEY");
+  const credentialUnset = worker.indexOf("unset AI_ORG_PROVIDER_CREDENTIALS API_KEY");
   const fccStart = worker.indexOf("nohup fcc-server");
   assert.ok(credentialUnset >= 0 && fccStart > credentialUnset, "FCC server must not inherit the full provider credential map");
   assert.ok(worker.includes('rm -f "$CREDENTIALS_FILE"'));
@@ -89,7 +89,7 @@ test("the canonical background worker routes any qualified zero-charge provider 
   assert.ok(worker.includes('--max-turns "$STRATEGY_MAX_TURNS"'));
   assert.ok(worker.includes('timeout "$STRATEGY_WALL_SECONDS" sudo -u ai-org-readonly env -i'));
   assert.ok(worker.includes("Missing or invalid trusted strategy ceilings"));
-  assert.ok(worker.includes("unset AI_ORG_PROVIDER_CREDENTIALS GROQ_API_KEY API_KEY"));
+  assert.ok(worker.includes("unset AI_ORG_PROVIDER_CREDENTIALS API_KEY"));
   const systemPrompt = read("../governance/FREE_AGENT_SYSTEM_PROMPT.md");
   assert.ok(systemPrompt.includes("There is no provider allowlist or model allowlist"));
   assert.ok(systemPrompt.includes("Never call a paid model"));
@@ -145,7 +145,8 @@ test("read-only completion verification compares parsed timestamps, not ISO stri
 
 test("the canonical organization workflow delegates only approved free providers", () => {
   const workflow = read("../.github/workflows/ai-agents.yml");
-  assert.ok(workflow.includes("GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}"));
+  assert.doesNotMatch(workflow,/GROQ_API_KEY|ENGINE_GROQ/);
+  assert.ok(workflow.includes("AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}"));
   assert.ok(!workflow.includes("NVIDIA_NIM_API_KEY"));
   assert.ok(!workflow.includes("ANTHROPIC_API_KEY"));
   assert.ok(!workflow.includes("OPENAI_API_KEY"));
@@ -364,7 +365,7 @@ test("canonical worker installs pinned client before credential use, verifies ex
   const install=steps.find(s=>s.name==="Install pinned free adapter and client without provider credentials");
   const run=steps.find(s=>s.name?.startsWith("Run agent with the selected free provider"));
   assert.ok(steps.indexOf(install)<steps.indexOf(run));
-  assert.deepEqual(install.env,{GH_TOKEN:"",GITHUB_TOKEN:"",GROQ_API_KEY:""});
+  assert.deepEqual(install.env,{GH_TOKEN:"",GITHUB_TOKEN:""});
   assert.match(install.run,/@anthropic-ai\/claude-code@2\.1\.332/);
   assert.match(install.run,/pip download --python-version 3\.14\.10 --no-deps --only-binary=:all:/);
   assert.match(install.run,/uv tool install --python 3\.14\.10 "\$wheel"/);
