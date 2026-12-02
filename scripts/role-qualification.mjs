@@ -1,18 +1,22 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { STAGE_ROLE, resolveMultiProviderFallbackCatalog } from "./agent-router.mjs";
-const catalog=resolveMultiProviderFallbackCatalog();
-const builderModels=new Set(catalog.builderFallbackChain), reviewerModels=new Set(catalog.reviewerFallbackChain);
-const reviewerRoles=new Set(["quinn-qa","rex-reviewer"]);
-const effortSuffixes=new Set(["off","low","medium","high","xhigh","max"]);
-function exactRouteModel(route) {
-  if(typeof route.free_model!=="string")return false;
-  const [base,effort,extra]=route.free_model.split("@");
-  return (reviewerRoles.has(route.role)?reviewerModels:builderModels).has(base) && route.free_provider===base.split("/")[0] && extra===undefined &&
-    (effort===undefined || (base.startsWith("groq/") && effortSuffixes.has(effort)));
-}
+import { STAGE_ROLE } from "./agent-router.mjs";
 import { extractReadonlyReport } from "./extract-readonly-report.mjs";
+
+const candidatePattern = /^([a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255})(?:@(off|low|medium|high|xhigh|max))?$/;
+function exactRouteModel(route) {
+  const model = route.free_model;
+  if (typeof model !== "string" || !candidatePattern.test(model) ||
+      model.includes("@") || route.free_provider !== model.split("/")[0]) return false;
+
+  // The canonical router builds this list from current eligible routes for the
+  // assigned seat. The workflow records the model that passed adapter preflight
+  // in free_model and strips its optional reasoning-effort suffix.
+  return Array.isArray(route.free_worker_candidates) && route.free_worker_candidates.some(candidate =>
+    typeof candidate === "string" && candidate.match(candidatePattern)?.[1] === model
+  );
+}
 const FILE = new URL("../governance/ROLE_QUALIFICATION_FIXTURES.json", import.meta.url);
 export const fixtures = JSON.parse(readFileSync(FILE, "utf8"));
 export function fixtureFor(id) {

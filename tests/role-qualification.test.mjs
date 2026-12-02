@@ -1,9 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
 import { fixtures, fixtureFor, prepareFixture, scoreFixture } from "../scripts/role-qualification.mjs";
 import { STAGE_ROLE, route, FREE_MODELS } from "../scripts/agent-router.mjs";
-const goodRoute=f=>({action:"run",engine:"free",role:f.role,stage:f.stage,free_model:["quinn-qa","rex-reviewer"].includes(f.role)?FREE_MODELS.reviewer:FREE_MODELS.builder,free_provider:"groq"});
+const goodRoute = f => {
+  const model = ["quinn-qa", "rex-reviewer"].includes(f.role) ? FREE_MODELS.reviewer : FREE_MODELS.builder;
+  return { action:"run", engine:"free", role:f.role, stage:f.stage, free_model:model, free_provider:"groq",
+    free_worker_candidates:[model] };
+};
 const result=f=>"QUALIFICATION_JSON: "+JSON.stringify(f.expected);
 test("all eleven canonical roles have unique versioned fixtures and stable hashes without answer leakage",()=>{
   const roles=readdirSync(new URL("../org/agents/",import.meta.url)).filter(p=>p.endsWith(".md")).map(p=>p.slice(0,-3)).sort();
@@ -43,6 +50,17 @@ test("missing, malformed, contradictory markers, extra keys, wrong decisions and
   for(const r of ["", "QUALIFICATION_JSON: broken", result(f)+"\n"+result(f), "QUALIFICATION_JSON: "+JSON.stringify({...f.expected,extra:true}), "QUALIFICATION_JSON: "+JSON.stringify({...f.expected,A:false})]) assert.equal(scoreFixture(f.id,r,route).passed,false);
   for(const r of [{...route,engine:"paid"},{...route,role:"rex-reviewer"},{...route,stage:"ai:review"},{...route,free_model:"paid/example"},{...route,free_model:"groq/unapproved"},{...route,free_model:"groq/openai/gpt-oss-120b@unapproved"},{...route,free_model:FREE_MODELS.builder,free_provider:"opencode"}]) assert.equal(scoreFixture(f.id,result(f),r).passed,false);
 });
+test("qualification accepts an uncatalogued route selected from the worker's qualified candidates", () => {
+  const fixture = fixtureFor("dev-v1");
+  const model = "new-provider/vendor/code-model:free";
+  const route = { ...goodRoute(fixture), free_model:model, free_provider:"new-provider",
+    free_worker_candidates:[FREE_MODELS.builder, model + "@high"] };
+  assert.equal(scoreFixture(fixture.id, result(fixture), route).passed, true);
+  for (const candidates of [undefined, [], [model + "@invalid"], [FREE_MODELS.builder]]) {
+    assert.equal(scoreFixture(fixture.id, result(fixture), { ...route, free_worker_candidates:candidates }).passed, false);
+  }
+});
+
 test("qualification worker is restricted to pinned synthetic issue, read-only, no tools, and scores actual report",()=>{
   const worker=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
   const wrapper=readFileSync(new URL("../.github/workflows/role-qualification.yml",import.meta.url),"utf8");
@@ -87,7 +105,6 @@ test("reviewer and builder routes cannot substitute for each other, all cases ar
 
 test("qualification prompt mode suppresses verdict-first and gh issue view instructions and accepts edge/adversarial IDs",async()=>{
   const { buildPrompt } = await import("../scripts/agent-router.mjs");
-  const { execFileSync } = await import("node:child_process");
   const p = buildPrompt({
     agent:{name:"Rex",role:"Code Reviewer",slug:"rex-reviewer"},
     number:"126",isPR:false,repo:"appsworld2027/parent-plus-ai-org",
@@ -104,4 +121,29 @@ test("qualification prompt mode suppresses verdict-first and gh issue view instr
   const parsed = JSON.parse(out);
   assert.equal(parsed.action,"run");
   assert.equal(parsed.free_model,FREE_MODELS.nvidiaBuilder);
+});
+
+test("official qualification router can select a newly eligible free provider", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ai-org-role-route-"));
+  try {
+    const receipt = join(dir, "routes.json");
+    const model = "new-provider/vendor/model:free";
+    writeFileSync(receipt, JSON.stringify({eligibleModels:[model], eligibleRoutes:[
+      {id:model, provider:"new-provider", modelFamily:"vendor", apiKeyRequired:false}
+    ]}));
+    const output = execFileSync(process.execPath, ["scripts/agent-router.mjs", "--labels", "ai:lane-a",
+      "--tool-mode", "readonly", "--number", "126", "--repo", "appsworld2027/parent-plus-ai-org"], {
+      cwd:new URL("../",import.meta.url), encoding:"utf8",
+      env:{...process.env, ENGINE_FREE:"true", AI_ORG_WORKER_ELIGIBILITY_FILE:receipt,
+        AI_ORG_FREE_MODEL_ROUTING:"{}", AI_ORG_PROVIDER_CREDENTIALS:"{}", FREE_MODEL_OVERRIDE:"",
+        GITHUB_OUTPUT:"", GITHUB_WORKFLOW:"Role qualification (synthetic, read only)",
+        GITHUB_EVENT_NAME:"workflow_dispatch", QUALIFICATION_FIXTURE:"kiran-v1"}
+    });
+    const route = JSON.parse(output);
+    assert.equal(route.action, "run");
+    assert.equal(route.free_model, model);
+    assert.deepEqual(route.free_worker_candidates, [model]);
+  } finally {
+    rmSync(dir, {recursive:true, force:true});
+  }
 });

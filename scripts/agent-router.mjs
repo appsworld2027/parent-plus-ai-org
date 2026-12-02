@@ -159,7 +159,7 @@ export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,se
   const builderFamily=families[builderBase]||"";
   const candidates=[...new Set([base,...chain,...orderedRoutes])].filter(Boolean).filter(id=>eligible.has(id))
     .filter(id=>!reviewerSeat||(builderFamily&&id!==builderBase&&families[id]&&families[id]!==builderFamily));
-  const result=enabled?candidates:(eligible.has(base)?[base]:[]);
+  const result=enabled?candidates:candidates.filter(id=>id===base);
   return {candidates:result.map(id=>id===base&&effort?id+"@"+effort:id),overrideRejected:Boolean(requested&&!requestedQualified)};
 }
 
@@ -432,12 +432,12 @@ if (isMain(import.meta.url)) {
     ? (() => { const receipt=JSON.parse(readFileSync(workerEligibilityFile,"utf8")); return {
         eligibleModels:receipt.eligibleModels || receipt.routeIds || [],
         eligibleRoutes:receipt.eligibleRoutes || [],
-        settings:qualificationFixture ? {enabled:false} : JSON.parse(process.env.AI_ORG_FREE_MODEL_ROUTING || "{}")
+        settings:JSON.parse(process.env.AI_ORG_FREE_MODEL_ROUTING || "{}")
       }; })()
     : null;
   const r = route({
     workerRouting,labels, isPR, body: bodyFile && existsSync(bodyFile) ? readFileSync(bodyFile, "utf8") : "",
-    freeModel: qualificationFixture && workerRouting ? "" : (process.env.FREE_MODEL_OVERRIDE || ""), supervisedTrial: process.env.SUPERVISED_SYNTHETIC_TRIAL === "1",
+    freeModel: process.env.FREE_MODEL_OVERRIDE || "", supervisedTrial: process.env.SUPERVISED_SYNTHETIC_TRIAL === "1",
     // The dedicated manual smoke workflow validates the issue title and read-only stage before routing.
     // An ordinary labelled issue, even read-only, is not a supervised NVIDIA evaluation.
     syntheticSmoke: toolMode === "readonly" && arg("repo") === "appsworld2027/parent-plus-ai-org" &&

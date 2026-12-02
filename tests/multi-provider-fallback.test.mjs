@@ -236,7 +236,7 @@ test("receipt validator accepts any provider/model only with immutable adapter a
   assert.throws(() => checkMultiProviderEligibility(JSON.stringify(expired), now), /Expired/);
 });
 
-test("all 33 synthetic role fixtures score exact role-specific free catalog routes and reject other roles or paid routes", () => {
+test("all 33 synthetic role fixtures score exact role-specific worker candidates and reject routes outside the seat", () => {
   const catalog=resolveMultiProviderFallbackCatalog(policy);
   assert.equal(fixtures.length, 33);
   for (const f of fixtures) {
@@ -244,7 +244,7 @@ test("all 33 synthetic role fixtures score exact role-specific free catalog rout
     const reviewer=["quinn-qa","rex-reviewer"].includes(f.role);
     const allowed=reviewer?catalog.reviewerFallbackChain:catalog.builderFallbackChain;
     const other=reviewer?catalog.builderFallbackChain:catalog.reviewerFallbackChain;
-    const check=(model)=>scoreFixture(f.id,report,{action:"run",engine:"free",role:f.role,stage:f.stage,free_provider:model.split("/")[0],free_model:model});
+    const check=(model)=>scoreFixture(f.id,report,{action:"run",engine:"free",role:f.role,stage:f.stage,free_provider:model.split("/")[0],free_model:model,free_worker_candidates:allowed});
     for(const model of allowed){const result=check(model);assert.equal(result.passed,true,f.id+" via "+model);assert.equal(result.trustedQualification,false);}
     for(const model of other)assert.equal(check(model).passed,false,f.id+" rejects wrong seat "+model);
     assert.equal(check("openai/gpt-5").passed,false,f.id+" rejects paid");
@@ -278,6 +278,14 @@ test("worker settings order qualified fallbacks, honour stage precedence and sup
   assert.deepEqual(workerModelCandidates({...params,eligibleModels:[backup],settings:{enabled:false}}).candidates,[]);
   assert.deepEqual(workerModelCandidates({...params,settings:{models:{"ai:build":"future-provider/vendor/new-model"}}}).candidates,[primary,backup]);
   assert.deepEqual(workerModelCandidates({...params,reviewerSeat:true,settings:{models:{"ai:build":backup}}}).candidates,[]);
+});
+
+test("disabling fallback never lets an independent reviewer use the builder family", () => {
+  const reviewer = "groq/qwen/qwen3.8-27b";
+  const params = { stage:"ai:review", role:"rex-reviewer", reviewerSeat:true,
+    eligibleModels:[reviewer], settings:{enabled:false} };
+  assert.deepEqual(workerModelCandidates({...params,builderModel:reviewer}).candidates, []);
+  assert.deepEqual(workerModelCandidates({...params,builderModel:"groq/openai/gpt-oss-120b"}).candidates, [reviewer]);
 });
 
 test("router dynamically selects newly discovered providers and keeps reviewer families independent",()=>{
