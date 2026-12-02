@@ -13,7 +13,7 @@ function parseCredentials(raw) {
   return value;
 }
 function dotenvValue(value) {
-  return '"' + String(value).replace(/\\/g,"\\\\").replace(/"/g,'\\"').replace(/\r/g,"\\r").replace(/\n/g,"\\n") + '"';
+  return "'" + String(value).replace(/\\/g,"\\\\").replace(/'/g,"\\'").replace(/\r/g,"\\r").replace(/\n/g,"\\n") + "'";
 }
 export function prepareWorkerProvider({ route, credentials = {}, legacyGroqKey = "" }) {
   if (!route || typeof route !== "object" || !route.id) throw new Error("Qualified provider route is required");
