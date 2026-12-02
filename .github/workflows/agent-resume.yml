@@ -26,6 +26,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       WORKFLOW: ${{ inputs.dispatch_workflow }}
+      AI_ORG_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}
+      HAS_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY != '' }}
     steps:
       - name: Re-dispatch resumable items from trusted runtime receipts
         run: |
