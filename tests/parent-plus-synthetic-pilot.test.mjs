@@ -65,7 +65,7 @@ test('pilot agents receive role-scoped context instead of the full product read 
  assert.ok(runner.includes("read:ROLE_READS.testReview"));
  assert.ok(runner.includes("read:ROLE_READS.build"));
  assert.ok(runner.includes("read:ROLE_READS.independentReview"));
- assert.doesNotMatch(runner,/read:CONFIG\\.(?:readPaths|reviewPaths)/);
+ assert.doesNotMatch(runner,/read:CONFIG\.(?:readPaths|reviewPaths)/);
  assert.match(runner,/read=\[\]/);
  assert.ok(runner.includes("design:['src/ui/prototypeTheme.ts','src/ui/Typography.tsx']"));
 });
