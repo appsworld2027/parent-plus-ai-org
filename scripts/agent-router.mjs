@@ -207,17 +207,19 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
     const reviewerSeat = REVIEW_ROLES.includes(role) && stage !== "ai:tests";
     if (workerRouting) {
       const { candidates,overrideRejected }=workerModelCandidates({
-        stage,role,reviewerSeat,requestedModel:freeModel,settings:workerRouting.settings,eligibleModels:workerRouting.eligibleModels,eligibleRoutes:workerRouting.eligibleRoutes
+        stage,role,reviewerSeat,requestedModel:freeModel,settings:workerRouting.settings,
+        eligibleModels:workerRouting.eligibleModels,eligibleRoutes:workerRouting.eligibleRoutes
       });
-      const selectedProvider = candidates[0]?.split("/")[0] || "";
-      if(!candidates.length || !freeProviders[selectedProvider]) {
-        return {action:"pause",stage,role,reason:"No qualified free model is available for the selected worker policy."};
+      const availableCandidates=candidates.filter(candidate=>freeProviders[candidate.split("@")[0].split("/")[0]]===true);
+      const selectedProvider=availableCandidates[0]?.split("@")[0].split("/")[0]||"";
+      if(!availableCandidates.length) {
+        return {action:"pause",stage,role,reason:"No qualified zero-charge route has the required provider credential available."};
       }
-      out.free_model=candidates[0];
+      out.free_model=availableCandidates[0];
       out.free_provider=selectedProvider;
       out.free_model_role=reviewerSeat ? "independent-reviewer" : "builder";
       out.free_model_override_rejected=overrideRejected;
-      out.free_worker_candidates=candidates;
+      out.free_worker_candidates=availableCandidates;
     } else if (multiProviderFallback === true) {
       const mp = chooseMultiProviderFreeRoute({
         reviewerSeat,
