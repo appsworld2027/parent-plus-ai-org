@@ -145,13 +145,13 @@ export function failRounds(comments) {
 export function reviewerFailureRounds(comments, policy, role = "rex") {
   const reviewerId = policy?.[role];
   if (!Number.isSafeInteger(reviewerId) || reviewerId <= 0) return 0;
-  const reviewedHeads = new Set();
-  for (const comment of comments) {
+  const latestByHead = new Map();
+  for (const comment of [...comments].sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||"")))) {
     if (comment.user?.type !== "User" || comment.user?.id !== reviewerId) continue;
     const head = (comment.body || "").match(/^<!-- ai-org:reviewed-commit ([a-f0-9]{40}) -->$/m)?.[1];
-    if (head && latestVerdict([comment], "Rex", "") === "changes") reviewedHeads.add(head);
+    if (head && /^\\s*\\**\\[Rex(\\b|\\])/i.test(comment.body || "")) latestByHead.set(head,comment);
   }
-  return reviewedHeads.size;
+  return [...latestByHead.values()].filter(comment=>latestVerdict([comment],"Rex","")==="changes").length;
 }
 
 const REVIEW_PROGRESS_PREFIX = "<!-- ai-org:review-progress:v1 ";
