@@ -49,4 +49,3 @@ jobs:
       actions: write
     if: vars.UNATTENDED_AGENTS == 'on' && (github.repository == 'appsworld2027/parent-plus-ai-org' || github.event.repository.private == true) && github.event_name == 'schedule'
     uses: ./.github/workflows/agent-resume.yml
-    secrets:
