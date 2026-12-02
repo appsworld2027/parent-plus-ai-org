@@ -378,7 +378,7 @@ test("review repair continuation requires exact reviewer identity, immutable con
    ...ids.map(id=>"- "+id+": material issue with exact source evidence"),
    "<!-- ai-org:reviewed-commit "+head+" -->",
    "<!-- ai-org:review-progress:v1 "+JSON.stringify({schema:"ai-org-review-progress/v1",head,contractSha256:contract,acceptanceTreeSha:tree,openFindingIds:ids,...overrides})+" -->"
-  ].join("\\n")
+  ].join("\n")
  });
  const before=make(a,["R-001","R-002","R-003"]),after=make(b,["R-001","R-003"]);
  const opts={policy:{rex:12},role:"rex",head:b,contractSha256:contract,acceptanceTreeSha:tree,changedBetween:(x,y)=>x===a&&y===b};
