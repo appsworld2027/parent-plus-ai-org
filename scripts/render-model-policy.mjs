@@ -36,6 +36,16 @@ export function renderRoutingPolicy(policy) {
     "| Legacy builder preference chain | " + (p.freeFallbackCatalog?.builderFallbackChain?.join(" → ") || "none") + " |",
     "| Legacy reviewer preference chain | " + (p.freeFallbackCatalog?.reviewerFallbackChain?.join(" → ") || "none") + " |",
     "",
+    "## Canonical runtime selection",
+    "",
+    "Legacy provider/model preferences and bootstrap chains are advisory compatibility data only. The canonical worker has no Groq-specific secret, environment variable or default provider availability.",
+    "",
+    "Canonical routing requires a current exact provider/model/adapter eligibility receipt. It applies user stage/role preferences, then task-class preferences, then owner-supplied route ranking from that receipt. Legacy bootstrap preferences are considered only after eligible receipt routes. With no current receipt, the worker pauses rather than selecting Groq or another model by default.",
+    "",
+    "The model field in each agent role card describes reasoning effort, not a provider/model ID. Generated subagents inherit the selected runtime model.",
+    "",
+    "This is not yet empirically quality-scored by task. The current route ranking is preference/receipt based; trusted role qualification is required before AI Org can claim automatic best-model selection for every task.",
+    "",
     "GitHub Actions is the canonical unattended orchestrator. Studio model recommendations are advisory.",
     ""
   ].join("\n");
