@@ -230,7 +230,9 @@ export function workerReviewRepairAdmission(comments, {policy,head,base,authorId
   if (current === "approve") return true; // CI/contract correction rather than reviewer repair
   if (current !== "changes") return false;
   const marker = `<!-- ai-org:review-progress-admitted ${head} ${base} -->`;
-  return comments.filter(c=>isWorkflowBot(c)&&c.body?.split(/\r?\n/)[0]===marker).length===1;
+  const claim = `<!-- ai-org:review-progress-claimed ${head} ${base} -->`;
+  return comments.filter(c=>isWorkflowBot(c)&&c.body?.split(/\r?\n/)[0]===marker).length===1 &&
+    !comments.some(c=>isWorkflowBot(c)&&c.body?.split(/\r?\n/)[0]===claim);
 }
 
 // required: job names that must exist and succeed. Others only must not fail.

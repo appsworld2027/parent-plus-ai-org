@@ -410,11 +410,19 @@ test("review fix worker cannot race ahead of controller admission at the repair 
  assert.equal(workerReviewRepairAdmission([first],opts),true);
  assert.equal(workerReviewRepairAdmission([first,second],opts),false);
  assert.equal(workerReviewRepairAdmission([first,second,admission],opts),true);
+ assert.equal(workerReviewRepairAdmission([first,second,admission,{...admission,body:`<!-- ai-org:review-progress-claimed ${b} ${base} -->`}],opts),false);
  assert.equal(workerReviewRepairAdmission([first,second,admission],{...opts,base:a}),false);
  assert.equal(workerReviewRepairAdmission([first,second,admission,admission],opts),false);
  assert.equal(workerReviewRepairAdmission([first,second,{...admission,user:reviewer}],opts),false);
  assert.equal(workerReviewRepairAdmission([first,second],{...opts,policy:{}}),false);
  assert.equal(workerReviewRepairAdmission([first,second],{...opts,authorId:12}),false);
+});
+
+test("review repair claim precedes worker attempt and is restricted to a routed run",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const workflow=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
+ assert.ok(workflow.indexOf("Claim admitted review repair exactly once")<workflow.indexOf("Record task attempt"));
+ assert.ok(workflow.includes("steps.router.outputs.action == 'run' && steps.review_repair_admission.outputs.claim_head != ''"));
 });
 
 test("worker gates review repair before routing and before any model execution", async()=>{
