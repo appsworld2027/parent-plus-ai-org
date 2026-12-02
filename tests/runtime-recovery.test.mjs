@@ -60,8 +60,8 @@ test("workflow serializes recovery and supports every routed stage",()=>{
   assert.ok(script.indexOf("attempted++") < script.indexOf('receipt("claimed")'));
   assert.ok(script.indexOf("recoveryCapacity({hasProviderEligibility:true") < script.indexOf('receipt("claimed")'));
   assert.ok(script.includes("sort=updated&direction=asc"));
-  assert.ok(workflow.jobs.resume.env.HAS_GROQ.includes("secrets.GROQ_API_KEY"));
-  assert.ok(!workflow.jobs.resume.env.HAS_GROQ.includes("NVIDIA"));
+  assert.ok(workflow.jobs.resume.env.HAS_PROVIDER_ELIGIBILITY.includes("vars.AI_ORG_PROVIDER_ELIGIBILITY"));
+  assert.doesNotMatch(script,/GROQ_API_KEY|HAS_GROQ|hasGroq/);
   const caller=parseDocument(readFileSync(new URL("../.github/workflows/ai-agents.yml",import.meta.url),"utf8")).toJS();
   assert.equal(caller.jobs.resume.permissions.issues,"write");
   assert.equal(caller.jobs.resume.permissions["pull-requests"],"read");
