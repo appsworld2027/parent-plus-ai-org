@@ -1,11 +1,15 @@
 // On-demand specialist capability packs for the 11 AI Org roles (P0-B).
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
-const PACK_DATA = JSON.parse(
-  readFileSync(new URL("../governance/CAPABILITY_PACKS.json", import.meta.url), "utf8")
-);
+const PACK_URL = new URL("../governance/CAPABILITY_PACKS.json", import.meta.url);
 
-export const CAPABILITY_PACKS = Object.freeze(PACK_DATA.packs);
+function loadPacks() {
+  if (!existsSync(PACK_URL)) return [];
+  const data = JSON.parse(readFileSync(PACK_URL, "utf8"));
+  return Array.isArray(data.packs) ? data.packs : [];
+}
+
+export const CAPABILITY_PACKS = Object.freeze(loadPacks());
 const PACK_BY_ID = new Map(CAPABILITY_PACKS.map((p) => [p.id, p]));
 
 const DEFAULT_STAGE_PACKS = Object.freeze({
