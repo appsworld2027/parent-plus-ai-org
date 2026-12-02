@@ -131,10 +131,6 @@ test("qualification prompt mode suppresses verdict-first and gh issue view instr
     assert.equal(parsed.action,"run");
     assert.equal(parsed.free_model,FREE_MODELS.nvidiaBuilder);
   } finally { rmSync(dir,{recursive:true,force:true}); }
-  return;
-  const parsed = JSON.parse(out);
-  assert.equal(parsed.action,"run");
-  assert.equal(parsed.free_model,FREE_MODELS.nvidiaBuilder);
 });
 
 test("official qualification router can select a newly eligible free provider", () => {
