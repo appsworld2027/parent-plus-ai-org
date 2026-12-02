@@ -115,7 +115,7 @@ export function checkEligibility(raw, now = Date.now()) {
   let x;
   try { x = JSON.parse(raw); } catch { throw new Error("Malformed model eligibility receipt"); }
   if (x?.schema === "ai-org-multi-provider-eligibility/v1") return checkMultiProviderEligibility(raw, now);
-  if (!x || typeof x !== "object" || Array.isArray(x) || x.schema !== "course-provider-eligibility/v1" ||
+  if (!x || typeof x !== "object" || Array.isArray(x) || x.scope !== undefined || x.schema !== "course-provider-eligibility/v1" ||
       x.provider !== "groq" || x.adapter !== "free-claude-code@6.19.56") {
     throw new Error("Wrong legacy course receipt schema/provider/adapter");
   }
@@ -206,12 +206,26 @@ export function checkWorkerEligibility(raw, now = Date.now()) {
  * add exactly the explicitly requested synthetic qualification candidate.
  * This is receipt validation, not independent proof or role admission.
  */
+export function verifyQualificationRouteScope(route) {
+  // Kilo's documented hard no-charge control is anonymous access to exact
+  // :free models; an authenticated/BYOK route does not have that guarantee.
+  if (route?.provider === "kilo" && (route.apiKeyRequired !== false ||
+      route.baseUrl !== "https://ai-gateway.kilo.ai/api/v1" || route.apiFormat !== "openai_chat" ||
+      !route.modelId.endsWith(":free"))) {
+    throw new Error("Kilo qualification requires the exact anonymous free-only endpoint and model");
+  }
+  return route;
+}
+
 export function checkQualificationWorkerEligibility(raw, qualificationRaw, routeId, now = Date.now()) {
   if (typeof routeId !== "string" || !/^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(routeId)) {
     throw new Error("Exact synthetic qualification route is required");
   }
   const base = checkWorkerEligibility(raw, now);
-  if (base.eligibleModels.includes(routeId)) return base;
+  if (base.eligibleModels.includes(routeId)) {
+    verifyQualificationRouteScope(base.eligibleRoutes.find(item => item.id === routeId));
+    return base;
+  }
   let candidate;
   try { candidate = JSON.parse(qualificationRaw || "null"); } catch { throw new Error("Malformed synthetic qualification eligibility receipt"); }
   if (!candidate || candidate.scope !== "synthetic-role-qualification-only") {
@@ -220,6 +234,7 @@ export function checkQualificationWorkerEligibility(raw, qualificationRaw, route
   const supplemental = checkMultiProviderEligibilityForScope(qualificationRaw, now, true);
   const route = supplemental.eligibleRoutes.find(item => item.id === routeId);
   if (!route) throw new Error("Requested synthetic route lacks current exact eligibility evidence");
+  verifyQualificationRouteScope(route);
   return {
     ...base,
     eligibleProviders: { ...base.eligibleProviders, [route.provider]: true },
