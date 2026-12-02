@@ -7,8 +7,9 @@ import {
   resolveMultiProviderFallbackCatalog,
   chooseMultiProviderFreeRoute,
   workerModelCandidates,
+  exactQualificationCandidate,
 } from "../scripts/agent-router.mjs";
-import { checkEligibility, checkMultiProviderEligibility, checkWorkerEligibility } from "../scripts/course-pilot/eligibility.mjs";
+import { checkEligibility, checkMultiProviderEligibility, checkWorkerEligibility, checkQualificationWorkerEligibility } from "../scripts/course-pilot/eligibility.mjs";
 import { fixtures, scoreFixture } from "../scripts/role-qualification.mjs";
 
 const policy = JSON.parse(readFileSync(new URL("../governance/AUTONOMY_POLICY.json", import.meta.url), "utf8"));
@@ -316,4 +317,66 @@ test("a worker receipt exposes every independently qualified provider route", ()
   assert.deepEqual(worker.routeIds,[groq,kilo]);
   assert.equal(worker.eligibleRoutes.find(x=>x.id===kilo).apiKeyRequired,false);
   assert.deepEqual(checkEligibility(raw,now).routeIds,[groq,kilo]);
+});
+
+test("a synthetic-only supplemental receipt exposes exactly one requested route without mutating the general registry", () => {
+  const groq="groq/openai/gpt-oss-120b", kilo="kilo/nvidia/nemotron-3.5-super-vl:free", ernie="kilo/baidu/ernie-5.5-flash-preview:free";
+  const wrap=providers=>({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers});
+  const base=JSON.stringify(wrap([makeProviderEntry("groq",[groq])]));
+  const scoped={...wrap([makeProviderEntry("kilo",[kilo,ernie])]),scope:"synthetic-role-qualification-only"};
+  const result=checkQualificationWorkerEligibility(base,JSON.stringify(scoped),kilo,now);
+  assert.deepEqual(result.eligibleModels,[groq,kilo]);
+  assert.equal(result.qualificationRoute,kilo);
+  assert.equal(result.eligibleRoutes.find(x=>x.id===kilo).qualificationOnly,true);
+  assert.equal(result.eligibleRoutes.find(x=>x.id===groq).qualificationOnly,undefined);
+  assert.equal(result.qualificationReceiptSha256.length,64);
+  assert.deepEqual(checkWorkerEligibility(base,now).eligibleModels,[groq]);
+  assert.deepEqual(checkQualificationWorkerEligibility(base,"",groq,now).eligibleModels,[groq]);
+  assert.throws(()=>checkWorkerEligibility(JSON.stringify(scoped),now),/scope/);
+  assert.throws(()=>checkEligibility(JSON.stringify(scoped),now),/scope/);
+  assert.throws(()=>checkQualificationWorkerEligibility("",JSON.stringify(scoped),kilo,now),/No current/);
+  assert.throws(()=>checkQualificationWorkerEligibility(base,JSON.stringify(wrap(scoped.providers)),kilo,now),/Missing scoped/);
+  assert.throws(()=>checkQualificationWorkerEligibility(base,JSON.stringify(scoped),"kilo/unverified/model",now),/lacks current exact/);
+  assert.throws(()=>checkQualificationWorkerEligibility(base,JSON.stringify(scoped),kilo+"@high",now),/Exact synthetic/);
+  for (const patch of [{paidFallback:true},{zeroChargeVerified:false},{termsVerified:false},{expiresAt:"2026-11-30T18:00:00Z"}]) {
+    const bad=structuredClone(scoped); Object.assign(bad.providers[0],patch);
+    assert.throws(()=>checkQualificationWorkerEligibility(base,JSON.stringify(bad),kilo,now));
+  }
+  const wrong=structuredClone(scoped);wrong.providers[0].routes[0].adapterObservedIdentity="wrong/model";
+  assert.throws(()=>checkQualificationWorkerEligibility(base,JSON.stringify(wrong),kilo,now),/adapter qualification/);
+});
+
+test("an exact qualification override is fail-closed and cannot leak into ordinary fallback",()=>{
+  const groq="groq/openai/gpt-oss-120b", kilo="kilo/nvidia/nemotron-3.5-super-vl:free";
+  const raw=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers:[makeProviderEntry("groq",[groq])]});
+  const supplemental=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,scope:"synthetic-role-qualification-only",providers:[makeProviderEntry("kilo",[kilo])]});
+  const receipt=checkQualificationWorkerEligibility(raw,supplemental,kilo,now);
+  const input={labels:["ai:build"],engines:{free:true},freeProviders:{groq:true,kilo:true},workerRouting:{...receipt,settings:{models:{"ai:build":groq}}}};
+  const exact=route({...input,syntheticQualification:true,qualificationRoute:kilo});
+  assert.equal(exact.action,"run");
+  assert.equal(exact.free_model,kilo);
+  assert.deepEqual(exact.free_worker_candidates,[kilo]);
+  for(const attempted of ["kilo/missing","openai/gpt-5",kilo+"@high"]) {
+    assert.equal(route({...input,syntheticQualification:true,qualificationRoute:attempted}).action,"pause");
+  }
+  assert.equal(route({...input,qualificationRoute:kilo}).action,"pause");
+  assert.equal(route({...input,syntheticQualification:true,qualificationRoute:kilo,freeProviders:{groq:true}}).action,"pause");
+  assert.equal(route({...input,syntheticQualification:true,qualificationRoute:kilo,workerRouting:null}).action,"pause");
+  assert.deepEqual(route(input).free_worker_candidates,[groq]);
+  assert.equal(route({...input,freeProviders:{kilo:true}}).action,"pause");
+  const forged={...receipt,eligibleRoutes:receipt.eligibleRoutes.map(r=>r.id===kilo?{...r,observedIdentity:"wrong-model"}:r)};
+  assert.equal(route({...input,workerRouting:forged,syntheticQualification:true,qualificationRoute:kilo}).action,"pause");
+});
+
+test("exact reviewer qualification still requires a known distinct builder family",()=>{
+  const groq="groq/openai/gpt-oss-120b", kilo="kilo/nvidia/nemotron-3.5-super-vl:free";
+  const raw=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers:[makeProviderEntry("groq",[groq])]});
+  const supplementary=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,scope:"synthetic-role-qualification-only",providers:[makeProviderEntry("kilo",[kilo])]});
+  const receipt=checkQualificationWorkerEligibility(raw,supplementary,kilo,now);
+  const args={requested:kilo,reviewerSeat:true,eligibleModels:receipt.eligibleModels,eligibleRoutes:receipt.eligibleRoutes,freeProviders:{groq:true,kilo:true}};
+  assert.equal(exactQualificationCandidate({...args,builderModel:groq}),kilo);
+  assert.equal(exactQualificationCandidate({...args,builderModel:kilo}),"");
+  assert.equal(exactQualificationCandidate({...args,builderModel:""}),"");
+  assert.equal(exactQualificationCandidate({...args,builderModel:"nvidia/nvidia/nemotron-3-ultra-550b-a55b"}),"");
+  assert.equal(exactQualificationCandidate({...args,builderModel:groq,eligibleRoutes:args.eligibleRoutes.map(r=>r.id===kilo?{...r,modelFamily:"forged"}:r)}),"");
 });
