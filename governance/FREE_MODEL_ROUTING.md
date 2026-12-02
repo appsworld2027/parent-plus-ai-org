@@ -22,7 +22,7 @@ Configured routes are not proof of provider availability, free entitlement or mo
 | Free-route fallback | any-qualified-zero-charge-route |
 | Adapter qualification | required=true; tool calling=true |
 | Paid inference | allowed=false; paid fallback=false |
-| Runtime migration | provider-neutral-adapter-pending |
+| Runtime migration | provider-neutral-readonly-worker-wired-live-route-qualification-pending-standard-tool-isolation-pending |
 | Paid fallback | false |
 | Quota exhaustion | pause-or-approved-free-fallback-only |
 | Legacy bootstrap candidates (advisory only) | groq, nvidia, opencode, openrouter, kilo (not an allowlist; zero-charge eligibility required) |

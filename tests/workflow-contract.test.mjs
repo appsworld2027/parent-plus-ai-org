@@ -45,20 +45,28 @@ test("agent onboarding pack stays inside the workspace and is ignored by Git", (
   assert.ok(!router.includes("FIRST read `/tmp/onboarding.md`"));
 });
 
-test("the canonical background worker requires provider-enforced zero-charge eligibility before inference", () => {
+test("the canonical background worker routes any qualified zero-charge provider through the pinned FCC adapter", () => {
   const worker = read("../.github/workflows/agent-worker.yml");
   const eligibility = worker.indexOf("- name: Verify provider eligibility before any inference");
   const route = worker.indexOf("- name: Route");
   const run = worker.indexOf("- name: Run agent with the selected free provider");
   assert.ok(eligibility >= 0 && eligibility < route && route < run, "eligibility must precede routing and model execution");
   assert.ok(worker.includes("AI_ORG_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}"));
-  assert.ok(worker.includes("steps.provider_eligibility.outputs.groq == 'true'"));
-  assert.ok(worker.includes("ENGINE_NVIDIA: false"));
+  assert.ok(worker.includes("steps.provider_eligibility.outputs.eligible == 'true'"));
+  assert.ok(worker.includes("AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}"));
   assert.ok(!worker.includes("NVIDIA_NIM_API_KEY"));
   assert.ok(!worker.includes("integrate.api.nvidia.com"));
   assert.ok(!worker.includes("nvidia_nim/"));
   assert.ok(worker.includes("No valid AI_ORG_PROVIDER_ELIGIBILITY receipt"));
-  assert.ok(worker.includes("api.groq.com"));
+  assert.ok(worker.includes("prepare-worker-provider.mjs"));
+  assert.ok(worker.includes("Actual FCC provider tool-call preflight: PASS"));
+  assert.ok(worker.includes("free_claude_code-6.19.56-*.whl"));
+  assert.ok(worker.includes("aa8f616be3fa899eb2bb3fb7413921194c07cdf0f5601145381b3b3afe3b791f"));
+  const credentialUnset = worker.indexOf("unset AI_ORG_PROVIDER_CREDENTIALS GROQ_API_KEY API_KEY");
+  const fccStart = worker.indexOf("nohup fcc-server");
+  assert.ok(credentialUnset >= 0 && fccStart > credentialUnset, "FCC server must not inherit the full provider credential map");
+  assert.ok(worker.includes('rm -f "$CREDENTIALS_FILE"'));
+  assert.ok(worker.includes('nohup fcc-server >/dev/null 2>&1 &'));
   assert.ok(worker.includes('exec claude "$@"\' _ --bare -p'));
   assert.ok(worker.includes(".ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md /home/ai-org-readonly/system.md"));
   assert.ok(worker.includes("--system-prompt-file /home/ai-org-readonly/system.md"));
@@ -79,7 +87,7 @@ test("the canonical background worker requires provider-enforced zero-charge eli
   assert.ok(worker.includes('--max-turns "$STRATEGY_MAX_TURNS"'));
   assert.ok(worker.includes('timeout "$STRATEGY_WALL_SECONDS" sudo -u ai-org-readonly env -i'));
   assert.ok(worker.includes("Missing or invalid trusted strategy ceilings"));
-  assert.ok(worker.includes("unset GROQ_API_KEY API_KEY"));
+  assert.ok(worker.includes("unset AI_ORG_PROVIDER_CREDENTIALS GROQ_API_KEY API_KEY"));
   const systemPrompt = read("../governance/FREE_AGENT_SYSTEM_PROMPT.md");
   assert.ok(systemPrompt.includes("There is no provider allowlist or model allowlist"));
   assert.ok(systemPrompt.includes("Never call a paid model"));
@@ -245,7 +253,7 @@ touch() { :; }
   }
 });
 
-test("dashboard workflow checks AI_ORG_PROVIDER_ELIGIBILITY before claiming Groq free engine", () => {
+test("dashboard workflow checks provider-neutral eligibility before claiming free model routing", () => {
   const raw = read("../.github/workflows/dashboard.yml");
   const workflow = parseDocument(raw).toJS();
   const steps = workflow.jobs.build.steps;
@@ -254,7 +262,7 @@ test("dashboard workflow checks AI_ORG_PROVIDER_ELIGIBILITY before claiming Groq
   assert.ok(eligibilityIdx >= 0 && eligibilityIdx < buildIdx);
   assert.equal(steps[eligibilityIdx].env.AI_ORG_PROVIDER_ELIGIBILITY, "${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}");
   assert.ok(steps[eligibilityIdx].run.includes("scripts/course-pilot/eligibility.mjs"));
-  assert.equal(steps[buildIdx].env.ENGINE_FREE, "${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' }}");
+  assert.equal(steps[buildIdx].env.ENGINE_FREE, "${{ steps.provider_eligibility.outputs.eligible == 'true' }}");
   assert.ok(!raw.includes("NVIDIA_NIM_API_KEY"));
   const dashboardScript = read("../scripts/build-dashboard.mjs");
   assert.ok(dashboardScript.includes("not verified / paused"));
@@ -358,8 +366,8 @@ test("canonical worker installs pinned client before credential use, verifies ex
   assert.match(install.run,/@anthropic-ai\/claude-code@2\.1\.332/);
   assert.doesNotMatch(run.run,/npm install -g|astral\.sh\/uv\/install/);
   assert.match(run.run,/\.model == \$model/);
-  assert.match(run.run,/\.function\.name == "report_ready"/);
-  assert.match(run.run,/fromjson \| \. == \{"ready":true\}/);
+  assert.match(run.run,/\.name=="report_ready"/);
+  assert.match(run.run,/\.input==\{"ready":true\}/);
   assert.match(run.run,/sudo -u ai-org-readonly env -i/);
   assert.match(run.run,/--system-prompt-file \/home\/ai-org-readonly\/system\.md --tools "" --allowedTools ""/);
   assert.match(run.run,/trap 'rm -f "\$HOME\/\.fcc\/\.env"/);
@@ -378,12 +386,12 @@ test("standard worker cannot infer or expose controller credentials without an i
   assert.equal(steps[0].with["persist-credentials"],false);
   assert.match(boundary.run,/\[ "\$TOOL_MODE" = "readonly" \]/);
   assert.match(boundary.run,/admitted=false/);
-  assert.match(route.env.ENGINE_GROQ,/execution_boundary.outputs.admitted == 'true'/);
+  assert.match(route.env.ENGINE_FREE,/execution_boundary.outputs.admitted == 'true'/);
   assert.match(execution.if,/execution_boundary.outputs.admitted == 'true'/);
   assert.equal(execution.env.GH_TOKEN,"");
   assert.equal(execution.env.GITHUB_TOKEN,"");
   assert.doesNotMatch(execution.run,/--tools "\$TOOLS"|--allowedTools "\$ALLOWED_TOOLS"/);
-  assert.match(execution.run,/ENABLE_WEB_SERVER_TOOLS=false/);
+  assert.match(read("../scripts/provider-adapter.mjs"),/ENABLE_WEB_SERVER_TOOLS: "false"/);
   const report=steps.find(s=>s.name==="Report a failed run");
   assert.doesNotMatch(report.run,/agent\.jsonl|tail -c|\/tmp\/agent-logs\/\*\.txt/);
   assert.match(report.run,/Raw model text and diagnostics withheld/);
@@ -525,33 +533,20 @@ ${step.run.slice(step.run.indexOf('if [ "$verified" != true ]; then'),step.run.i
   }finally{rmSync(root,{recursive:true,force:true});}
 });
 
-test("free-worker model preflight switches on capacity failure and stops on invalid evidence", () => {
-  const worker = read("../.github/workflows/agent-worker.yml");
-  const step = worker.slice(worker.indexOf("          mapfile -t candidates"), worker.indexOf('          FREE_MODEL="$MODEL_ROUTE"'));
-  assert.ok(step.includes("probe_provider"));
-  const exercise = (firstStatus, allowBackup) => spawnSync("bash", ["-s"], {
-    input: `
-      set -euo pipefail
-      FREE_MODEL=groq/openai/gpt-oss-120b
-      MODEL_FALLBACK=false
-      jq() { printf '%s\\n' "$FREE_MODEL"; if [ "$BACKUP" = true ]; then printf '%s\\n' groq/openai/gpt-oss-20b; fi; }
-      configure_provider() { [ "$PROVIDER" = groq ]; }
-      probe_provider() {
-        echo "probe:$MODEL_ROUTE"
-        if [ "$MODEL_ROUTE" = "$FREE_MODEL" ]; then HTTP_STATUS="$FIRST_STATUS"; return 1; fi
-        HTTP_STATUS=200
-      }
-      ${step}
-      echo "selected:$MODEL_ROUTE fallback:$MODEL_FALLBACK"
-    `,
-    encoding: "utf8", env: { ...process.env, FIRST_STATUS: firstStatus, BACKUP: String(allowBackup) }
-  });
-  const fallback = exercise("429", true);
-  assert.equal(fallback.status, 0, fallback.stderr);
-  assert.match(fallback.stdout, /selected:groq\/openai\/gpt-oss-20b fallback:true/);
-  for (const [status, backup] of [["200", true], ["429", false]]) {
-    const hold = exercise(status, backup);
-    assert.equal(hold.status, 1);
-    assert.doesNotMatch(hold.stdout, /probe:.*gpt-oss-20b/);
-  }
+test("free-worker preflight resolves each qualified route through FCC and only admits a verified tool call",()=>{
+  const worker=read("../.github/workflows/agent-worker.yml");
+  const step=worker.slice(worker.indexOf("          mapfile -t candidates"),worker.indexOf('          FREE_MODEL="$MODEL_ROUTE"'));
+  assert.ok(step.includes('for candidate in "${candidates[@]}"'));
+  assert.ok(step.includes("prepare-worker-provider.mjs"));
+  assert.ok(step.includes("HTTP_STATUS"));
+  assert.ok(step.includes('.model == $model'));
+  assert.ok(step.includes('.type=="tool_use" and .name=="report_ready"'));
+  assert.ok(step.includes('.input=={"ready":true}'));
+  assert.ok(step.includes('kill "$FCC_PID"'));
+  assert.ok(step.includes('rm -f "$HOME/.fcc/.env"'));
+  assert.ok(step.includes("No qualified free provider passed the actual FCC adapter tool-call preflight"));
+  assert.doesNotMatch(step,/api\.groq\.com|NVIDIA_NIM_API_KEY/);
+  const adapter=read("../scripts/provider-adapter.mjs");
+  assert.match(adapter,/PROVIDER_MAX_ATTEMPTS: "1"/);
 });
+

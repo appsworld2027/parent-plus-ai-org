@@ -4,6 +4,8 @@ The manual FCC smoke workflow is diagnostic, not a provider eligibility receipt 
 an agent qualification. It never authorizes production, confidential source,
 customer/child data, or unattended dispatch.
 
+The `provider: "groq" or "nvidia"` schema below is a limitation of this legacy manual diagnostic workflow only. It is not a global provider allowlist and does not constrain the canonical worker, which now accepts any provider/model route with current evidence and a supported pinned adapter. A newly discovered provider may be qualified through its own native and actual-adapter evidence and then represented in the generic `AI_ORG_PROVIDER_ELIGIBILITY` receipt.
+
 ## Owner preflight (no inference until confirmed)
 
 The repository owner must independently verify the provider account is

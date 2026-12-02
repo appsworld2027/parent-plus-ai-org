@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Builds the founder dashboard (site/index.html) from GitHub issues, PRs, workflow runs
 // and orchestration/task-events.jsonl. Read-only: it never changes GitHub.
-// Env: GH_TOKEN (optional for public repos), AI_ORG_REPO, ENGINE_CLAUDE / ENGINE_CODEX ("true"/"false").
+// Env: GH_TOKEN (optional for public repos), AI_ORG_REPO, ENGINE_FREE ("true"/"false").
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 
 const TOKEN = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "";
 const ORG_REPO = process.env.AI_ORG_REPO || "appsworld2027/parent-plus-ai-org";
-const engines = { "Groq free tier (via FCC, owner receipt)": process.env.ENGINE_FREE === "true" };
+const engines = { "Qualified free model routing (via FCC, owner receipt)": process.env.ENGINE_FREE === "true" };
 const projects = JSON.parse(readFileSync("org/projects.json", "utf8")).projects;
 
 const STAGES = [
@@ -57,7 +57,7 @@ async function load(repo) {
       repo, stage: stage[0], owner: stage[2], number: it.number, title: it.title, url: it.html_url,
       kind: it.pull_request ? "PR" : "Issue", updated: it.updated_at,
       lane: names.includes("lane:a") ? "Lane A · Kiran" : names.includes("lane:b") ? "Lane B · Leela" : "",
-      engine: names.includes("engine:free") ? "Groq free" : "",
+      engine: names.includes("engine:free") ? "Qualified free model" : "",
     });
   }
   return { repo, cards, runs: runs.workflow_runs };

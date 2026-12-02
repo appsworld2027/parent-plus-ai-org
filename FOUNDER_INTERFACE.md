@@ -13,6 +13,7 @@ Studio is an optional control room. GitHub, terminals, CI and infrastructure con
 
 - Use the best authorized chat, coding or work agent and available MCP, API or CLI. Use browser control after suitable direct routes are unavailable or have failed.
 - No AI Org agent may use paid API inference, subscription-backed inference, paid fallback, automatic upgrades or unqualified providers.
+- There is no provider or model allowlist. Provider/model preferences are advisory; agents may discover and use any genuinely free model after the exact route passes current zero-charge, terms/data, identity, tool-call and adapter qualification.
 - A free-model label or API-key presence is not proof of zero-charge execution. The canonical AI_ORG_PROVIDER_ELIGIBILITY receipt must validate current provider-enforced zero-charge billing, terms/data permissions, exact model identity and adapter qualification before unattended inference. Missing, stale, invalid or unknown evidence means pause before inference.
 - GitHub Actions is the canonical unattended orchestration layer. Studio displays canonical state; it is not a competing worker engine. Garage stores curated, versioned knowledge and checkpoints.
 - Superpowers methods are applied at the relevant product/engineering stages and evidenced by their artifacts. Use Cezar for repeatable automation. Qualify a free-only live runner before enabling live execution.

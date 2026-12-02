@@ -66,11 +66,17 @@ if (modelFreedom?.providerSelection !== "provider-agnostic" ||
   fail("Founder model policy must remain provider/model agnostic and free-only");
 }
 const modelFreedomSpec = readFileSync(at("governance/MODEL_PROVIDER_AGNOSTIC_ROUTING.md"), "utf8");
+if (!existsSync(at("governance/PROVIDER_ELIGIBILITY_RECEIPT_SCHEMA.md"))) {
+  fail("Generic provider eligibility receipt schema is missing");
+}
 if (!existsSync(at("scripts/provider-adapter.mjs"))) {
   fail("Provider-neutral FCC adapter builder is missing");
 }
+if (!existsSync(at("scripts/prepare-worker-provider.mjs"))) {
+  fail("Dynamic provider credential preparation helper is missing");
+}
 if (!modelFreedomSpec.includes("There is no provider allowlist or model allowlist") ||
-    !modelFreedomSpec.includes("current unattended GitHub worker is still a legacy Groq-only runtime")) {
+    !modelFreedomSpec.includes("The canonical worker's read-only synthetic path is now provider-neutral")) {
   fail("Provider-agnostic model routing specification is missing or inconsistent");
 }
 if (providerPolicy?.eligibilityRequired !== true ||
@@ -82,10 +88,12 @@ if (providerPolicy?.eligibilityRequired !== true ||
 }
 const worker = readFileSync(at(".github/workflows/agent-worker.yml"), "utf8");
 if (!worker.includes("AI_ORG_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}") ||
-    !worker.includes("steps.provider_eligibility.outputs.groq == 'true'") ||
-    !worker.includes("ENGINE_NVIDIA: false") ||
-    worker.includes("NVIDIA_NIM_API_KEY")) {
-  fail("Canonical agent worker is missing its fail-closed Groq eligibility boundary");
+    !worker.includes("steps.provider_eligibility.outputs.eligible == 'true'") ||
+    !worker.includes("AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}") ||
+    !worker.includes("prepare-worker-provider.mjs") ||
+    !worker.includes("Actual FCC provider tool-call preflight: PASS") ||
+    worker.includes("Only the provider-eligible Groq") || worker.includes("Only the verified Groq route")) {
+  fail("Canonical agent worker is missing provider-neutral, receipt-gated FCC routing");
 }
 const charter = readFileSync(at("FOUNDER_OPERATING_CHARTER.md"), "utf8");
 const handbook = readFileSync(at("AGENTS.md"), "utf8");

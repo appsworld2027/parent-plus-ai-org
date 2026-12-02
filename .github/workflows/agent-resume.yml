@@ -12,6 +12,8 @@ on:
     secrets:
       GROQ_API_KEY:
         required: false
+      AI_ORG_PROVIDER_CREDENTIALS:
+        required: false
 
 jobs:
   resume:

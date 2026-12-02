@@ -6,6 +6,8 @@ const SHA256 = /^[a-f0-9]{64}$/;
 const PROVIDER_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/;
 const ADAPTER_PIN = /^[a-z0-9][a-z0-9._-]*@[0-9][A-Za-z0-9.+-]*$/;
+const FCC_ADAPTER_PIN = "free-claude-code@6.19.56";
+const FCC_ADAPTER_SHA256 = "aa8f616be3fa899eb2bb3fb7413921194c07cdf0f5601145381b3b3afe3b791f";
 
 function fail(message) {
   throw new Error(message);
@@ -43,8 +45,8 @@ export function validateProviderAdapterRoute(route) {
   if (id !== provider + "/" + modelId) fail("Provider route id must bind the exact provider and model id");
   const endpoint = publicHttpsBaseUrl(baseUrl);
   if (!API_FORMATS.has(apiFormat)) fail("Unsupported Free Claude Code custom-provider API format");
-  if (typeof adapter !== "string" || !ADAPTER_PIN.test(adapter)) fail("Adapter must be immutably version-pinned");
-  if (!SHA256.test(adapterArtifactSha256 ?? "")) fail("Adapter artifact SHA-256 is required");
+  if (typeof adapter !== "string" || !ADAPTER_PIN.test(adapter) || adapter !== FCC_ADAPTER_PIN) fail("Current worker supports only its independently qualified Free Claude Code adapter version");
+  if (!SHA256.test(adapterArtifactSha256 ?? "") || adapterArtifactSha256 !== FCC_ADAPTER_SHA256) fail("Adapter artifact SHA-256 does not match the independently pinned FCC wheel");
   if (billingGuard !== "provider-enforced-no-charge" || paidFallback !== false || zeroChargeVerified !== true) {
     fail("Provider route is not verified zero-charge or has a paid fallback");
   }

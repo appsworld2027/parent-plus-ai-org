@@ -74,7 +74,7 @@ slice. It must not edit the same paths concurrently.
 
 - Discovery and unattended implementation use only approved free-tier model providers.
 - No Codex, ChatGPT Work, paid API, subscription login or paid fallback is permitted.
-- Current routing preference: NVIDIA NIM free endpoint for builder work, Groq free-tier builder fallback and independent review.
+- Current routing preference: provider/model preferences are advisory only. AI Org may use any qualified zero-charge model from any provider, with a different model family for independent review where available.
 - Free-tier quota exhaustion pauses work; resume only after quota recovery or an approved free fallback.
 - Incremental paid spend: zero.
 - Required record: attempts, available token counts, missing measurements,

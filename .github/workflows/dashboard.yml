@@ -35,15 +35,15 @@ jobs:
         run: |
           set -euo pipefail
           if node scripts/course-pilot/eligibility.mjs /tmp/provider-eligibility.json >/dev/null 2>&1; then
-            echo "groq=true" >> "$GITHUB_OUTPUT"
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
           else
-            echo "groq=false" >> "$GITHUB_OUTPUT"
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Build dashboard
         env:
           GH_TOKEN: ${{ github.token }}
           AI_ORG_REPO: ${{ github.repository }}
-          ENGINE_FREE: ${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' }}
+          ENGINE_FREE: ${{ steps.provider_eligibility.outputs.eligible == 'true' }}
         run: node scripts/build-dashboard.mjs
       - name: Upload founder dashboard
         uses: actions/upload-artifact@v4
