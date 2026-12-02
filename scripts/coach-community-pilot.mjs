@@ -34,7 +34,8 @@ const put = (name,data) => writeFileSync(join(artifacts,name),typeof data === 's
 const brief = 'BRIEF.md';
 writeFileSync(join(workspace,brief),readFileSync(join(root,'trial/coach-community',brief)),{mode:0o444});
 const record = {ideaId:'IDEA-20261202-ce18fc98',source:expected,aiOrgCommit:env.GITHUB_SHA,scope:'synthetic community domain pilot',status:'HOLD',requests:0,stages:[]};
-const reviewOnly=env.COACH_COMMUNITY_RESUME_REVIEW==='true';
+const verifyOnly=env.COACH_COMMUNITY_VERIFY_ONLY==='true';
+const reviewOnly=verifyOnly || env.COACH_COMMUNITY_RESUME_REVIEW==='true';
 const docs = ['PRD.md','USER_JOURNEYS.md','ACCEPTANCE.md','QA_SCENARIOS.md','DECISIONS.md'];
 const helper = join(env.RUNNER_TEMP,'coach-community-bounded-tool.mjs');
 const lockedTests = join(env.RUNNER_TEMP,'coach-community-acceptance.mjs');
@@ -69,17 +70,26 @@ function acceptance() {
   return {exitCode:result.status,log:(result.stdout||'')+'\n'+(result.stderr||'')};
 }
 
-try {
-  const modelIds=reviewOnly?[reviewer]:[builder,reviewer];
+async function qualify(modelIds) {
+  phase = 'free-model qualification';
   const smoke = await runProviderSmoke({provider:'kilo',modelIds,sourceSha:env.GITHUB_SHA});
   put('PROVIDER_SMOKE.json',smoke);
-  if(!smoke.allPassed || smoke.results.length!==modelIds.length) throw Error('Every selected exact zero-price model probe must pass');
+  if(!smoke.allPassed || smoke.results.length!==modelIds.length) {
+    const limited=smoke.results.find(result=>result.httpStatus===429);
+    if(limited) throw Object.assign(Error('Free-model qualification was rate-limited'),{
+      code:'PROVIDER_RATE_LIMITED',status:429,details:{retryAfterSeconds:limited.retryAfterSeconds}
+    });
+    throw Error('Every selected exact zero-price model probe must pass');
+  }
   const native = createNativeKiloTransport({qualifiedModels:modelIds});
   transport = body => {
     if(++record.requests>25) throw Error('Pilot request budget exhausted');
     return native(body);
   };
 
+}
+try {
+  if (!reviewOnly) await qualify([builder,reviewer]);
   phase = 'Maya discovery';
   const documentTasks = {
     'PRD.md':'Describe the problem, users, outcomes, alternatives, scoped MVP, non-goals, privacy, moderation, and production readiness gaps.',
@@ -166,18 +176,23 @@ try {
   const green=acceptance();
   put('ACCEPTANCE_GREEN.log',green.log);
   if(green.exitCode!==0 || !/^# pass 3$/m.test(green.log)) throw Error('Locked acceptance failed');
-  const reviewPacket = 'REVIEW_PACKET.md';
-  writeFileSync(join(workspace,reviewPacket),readFileSync(join(workspace,brief),'utf8')+'\n\n'+
-    'Three locked synthetic acceptance checks passed. Candidate SHA256: '+candidateHash+'\n\n'+code,{mode:0o444});
-  phase = 'independent review';
-  const review = await session('rex-reviewer','ai:review',reviewer,
-    'Read REVIEW_PACKET.md once before issuing a verdict. Check private access, moderation, state leakage, authorization and test limits. End with exactly one verdict line: VERDICT: APPROVE or VERDICT: HOLD. Review only the synthetic scope.',
-    [reviewPacket]);
-  put('INDEPENDENT_REVIEW.md',review);
-  const reviewStage = record.stages.at(-1);
-  if(!reviewStage.readPaths.includes(reviewPacket) || !/^VERDICT: APPROVE\s*$/m.test(review) || /^VERDICT: HOLD\s*$/m.test(review) ||
-     digest(readFileSync(join(workspace,'community.mjs')))!==candidateHash) throw Error('Independent review did not approve the unchanged candidate');
-  record.status='PASS';
+  if (verifyOnly) {
+    record.status='CHECKPOINT_VERIFIED';
+  } else {
+    if (reviewOnly) await qualify([reviewer]);
+    const reviewPacket = 'REVIEW_PACKET.md';
+    writeFileSync(join(workspace,reviewPacket),readFileSync(join(workspace,brief),'utf8')+'\n\n'+
+      'Three locked synthetic acceptance checks passed. Candidate SHA256: '+candidateHash+'\n\n'+code,{mode:0o444});
+    phase = 'independent review';
+    const review = await session('rex-reviewer','ai:review',reviewer,
+      'Read REVIEW_PACKET.md once before issuing a verdict. Check private access, moderation, state leakage, authorization and test limits. End with exactly one verdict line: VERDICT: APPROVE or VERDICT: HOLD. Review only the synthetic scope.',
+      [reviewPacket]);
+    put('INDEPENDENT_REVIEW.md',review);
+    const reviewStage = record.stages.at(-1);
+    if(!reviewStage.readPaths.includes(reviewPacket) || !/^VERDICT: APPROVE\s*$/m.test(review) || /^VERDICT: HOLD\s*$/m.test(review) ||
+       digest(readFileSync(join(workspace,'community.mjs')))!==candidateHash) throw Error('Independent review did not approve the unchanged candidate');
+    record.status='PASS';
+  }
 } catch(error) {
   record.failure={phase,code:typeof error?.code==='string'?error.code:'PILOT_STAGE_FAILED',httpStatus:error?.status??error?.details?.httpStatus??null};
   for (const key of ['finishReason','toolCallCount','maxToolCallsPerRound','roundLimitReached','sessionTokens','tokenBudget','round','retryAfterSeconds']) {

@@ -31,3 +31,5 @@ These IDs are illustrative preferences, not approved or exclusive routes. A pref
 - The provider credential map is written to a mode-0600 controller-only file, read only by the trusted adapter configurator, then removed. The full map is unset before FCC starts; FCC receives only the selected provider credential in its private configuration. The agent process receives no provider credentials.
 - The actual worker path currently supports read-only synthetic execution. Standard tool-enabled execution remains held until controller and write-credential isolation is independently verified. A provider preflight is not proof of autonomous Parent Plus feature delivery.
 - Paid API inference, paid subscriptions, paid credits, automatic upgrades and paid fallback are prohibited.
+
+The variable also accepts the literal JSON values `false` (disable switching) and `true` (automatic switching with no explicit model preferences).
