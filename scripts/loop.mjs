@@ -219,6 +219,20 @@ export function reviewRepairProgress(comments, {policy,role="rex",head,contractS
   return {ok:true,previousHead,currentHead:head,resolved:before.filter(id=>!after.includes(id)),remaining:after,
     contractSha256,acceptanceTreeSha};
 }
+// The worker is dispatched by labels as well as the controller; no label alone
+// can authorize a beyond-target review repair.
+export function workerReviewRepairAdmission(comments, {policy,head,base,authorId,maxFixRounds}={}) {
+  if (!Array.isArray(comments) || !/^[a-f0-9]{40}$/.test(head||"") || !/^[a-f0-9]{40}$/.test(base||"") ||
+      !Number.isSafeInteger(maxFixRounds)||maxFixRounds<1 || !Number.isSafeInteger(authorId) ||
+      !Number.isSafeInteger(policy?.rex) || policy.rex<1 || policy.rex===authorId || Object.values(policy).filter(v=>v===policy.rex).length!==1) return false;
+  if (reviewerFailureRounds(comments,policy,"rex") < maxFixRounds) return true;
+  const current = latestVerdict(verdictEvidence(comments,policy,"rex",head,[authorId]),"Rex","");
+  if (current === "approve") return true; // CI/contract correction rather than reviewer repair
+  if (current !== "changes") return false;
+  const marker = `<!-- ai-org:review-progress-admitted ${head} ${base} -->`;
+  return comments.filter(c=>isWorkflowBot(c)&&c.body?.split(/\r?\n/)[0]===marker).length===1;
+}
+
 // required: job names that must exist and succeed. Others only must not fail.
 export function checksState(runs, required = ["foundation"], requiredApp) {
   if (runs.some((r) => r.status !== "completed")) return "pending";
@@ -480,7 +494,8 @@ function buildReviewProgress(pr, slug, prComments, policy) {
     const contract = execFileSync("git", ["show", `origin/${pr.baseRefName}:${contractPath}`], {encoding:"buffer",maxBuffer:64<<20});
     const contractSha256 = createHash("sha256").update(contract).digest("hex");
     const acceptanceTreeSha = run("git", ["rev-parse", `origin/${pr.baseRefName}:${cfg().loop.lockedPaths}`]);
-    return reviewRepairProgress(prComments, {
+    const baseSha = run("git", ["rev-parse", `origin/${pr.baseRefName}`]);
+    const progress = reviewRepairProgress(prComments, {
       policy, role:"rex", head:pr.headRefOid, contractSha256, acceptanceTreeSha,
       changedBetween:(before,after)=>{
         run("git", ["merge-base", "--is-ancestor", before, after]);
@@ -488,6 +503,7 @@ function buildReviewProgress(pr, slug, prComments, policy) {
         return paths.some(path=>!path.startsWith(`${cfg().docsFolder}/${slug}/handoffs/`));
       }
     });
+    return {...progress,baseSha};
   } catch (error) {
     return {ok:false,reason:`source fingerprints unavailable (${String(error?.message||"git verification failed").split("\n")[0]})`};
   }
@@ -509,9 +525,10 @@ function advanceBuildPR(pr) {
       label(pr.number, ["ai:blocked"], ["ai:fix","ai:review"]);
       return comment(pr.number, `${blockedMarker}\n<!-- ${MARK.blocked} -->\n**[Kiran — Project Manager]** Repair paused after ${rounds} independent review findings rounds: ${progress.reason}. No further automatic repair is admitted without a new diagnosis. The locked contract, tests and independent review remain unchanged.`);
     }
-    const admitted = `<!-- ai-org:review-progress-admitted ${pr.headRefOid} -->`;
+    const admitted = `<!-- ai-org:review-progress-admitted ${pr.headRefOid} ${progress.baseSha} -->`;
     if (!prComments.some(c=>isWorkflowBot(c)&&(c.body||"").startsWith(admitted))) {
       comment(pr.number, `${admitted}\n**[Kiran — Project Manager]** Verified reviewer progress permits another repair beyond the ordinary target. Previous revision: ${progress.previousHead}. Resolved findings: ${progress.resolved.join(", ")}. Remaining findings: ${progress.remaining.join(", ")}. Contract SHA-256: ${progress.contractSha256}. Acceptance-test tree: ${progress.acceptanceTreeSha}. This checkpoint is durable; no acceptance criteria or locked tests changed.`);
+      return wake(pr.number); // event-triggered worker may already have paused before admission
     }
   }
   if (L.some((l) => INNER.includes(l))) return log(`#${pr.number}: inner loop still running (${L.join(",") || "no label"})`);

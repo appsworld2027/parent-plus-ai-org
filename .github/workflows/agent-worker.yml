@@ -181,6 +181,28 @@ jobs:
           echo "stage=$STAGE" >> "$GITHUB_OUTPUT"
           echo "feature_slug=$FEATURE_SLUG" >> "$GITHUB_OUTPUT"
 
+      - name: Verify review-repair admission before routing
+        id: review_repair_admission
+        if: steps.item.outputs.is_pr == 'true' && steps.item.outputs.stage == 'ai:fix' && inputs.tool_mode == 'standard'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" > /tmp/repair-pr.json
+          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/repair-comments.json
+          node --input-type=module <<'NODE'
+          import {readFileSync,appendFileSync} from "node:fs";
+          import {workerReviewRepairAdmission} from "./.ai-org-handbook/scripts/loop.mjs";
+          import {selectExecutionStrategy,resolveFeatureLoop} from "./.ai-org-handbook/scripts/execution-strategy.mjs";
+          const pr=JSON.parse(readFileSync("/tmp/repair-pr.json","utf8"));
+          const comments=JSON.parse(readFileSync("/tmp/repair-comments.json","utf8"));
+          const manifest=JSON.parse(readFileSync(".ai-org/manifest.json","utf8"));
+          const limits=resolveFeatureLoop(selectExecutionStrategy({engine:"free",stage:"ai:build"}),manifest.loop||{});
+          const ok=!pr.base.ref.startsWith("ai/contract-")||workerReviewRepairAdmission(comments,{policy:manifest.loop?.aiVerdictReviewerIds,head:pr.head.sha,base:pr.base.sha,authorId:pr.user.id,maxFixRounds:limits.maxFixRounds});
+          appendFileSync(process.env.GITHUB_OUTPUT,"admitted="+ok+"\n");
+          if(!ok) console.log("Repair held pending exact-head controller admission.");
+          NODE
+
       - name: Verify provider eligibility before any inference
         id: provider_eligibility
         env:
@@ -204,8 +226,13 @@ jobs:
         env:
           STAGE_OVERRIDE: ${{ inputs.stage_override }}
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
+          REPAIR_ADMISSION: ${{ steps.review_repair_admission.outputs.admitted }}
         run: |
           set -euo pipefail
+          if [ "$REPAIR_ADMISSION" = "false" ]; then
+            echo "admitted=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # The ordinary tool-enabled client currently shares the controller's
           # write identity and workspace. Do not make that an admitted route
           # simply because the provider has a valid billing receipt.

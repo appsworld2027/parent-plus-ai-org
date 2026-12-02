@@ -399,3 +399,20 @@ test("review repair continuation requires exact reviewer identity, immutable con
  assert.equal(reviewRepairProgress([before,{...after,body:after.body.replace("<!-- ai-org:reviewed-commit "+b+" -->","")}],opts).ok,false);
  assert.equal(reviewRepairProgress([before,after,after],opts).ok,false);
 });
+
+test("review fix worker cannot race ahead of controller admission at the repair target", async()=>{
+ const {workerReviewRepairAdmission}=await import("../scripts/loop.mjs");
+ const a="a".repeat(40), b="b".repeat(40), base="c".repeat(40), reviewer={id:12,type:"User",login:"rex"};
+ const comment=(head,verdict,date)=>({user:reviewer,created_at:date,body:`[Rex — Code Reviewer] Verdict: ${verdict}\n<!-- ai-org:reviewed-commit ${head} -->`});
+ const first=comment(a,"CHANGES","2026-12-01T00:00:00Z"),second=comment(b,"CHANGES","2026-12-02T00:00:00Z");
+ const opts={head:b,base,authorId:99,maxFixRounds:2,policy:{rex:12}};
+ const admission={user:{login:"github-actions[bot]",type:"Bot"},body:`<!-- ai-org:review-progress-admitted ${b} ${base} -->`};
+ assert.equal(workerReviewRepairAdmission([first],opts),true);
+ assert.equal(workerReviewRepairAdmission([first,second],opts),false);
+ assert.equal(workerReviewRepairAdmission([first,second,admission],opts),true);
+ assert.equal(workerReviewRepairAdmission([first,second,admission],{...opts,base:a}),false);
+ assert.equal(workerReviewRepairAdmission([first,second,admission,admission],opts),false);
+ assert.equal(workerReviewRepairAdmission([first,second,{...admission,user:reviewer}],opts),false);
+ assert.equal(workerReviewRepairAdmission([first,second],{...opts,policy:{}}),false);
+ assert.equal(workerReviewRepairAdmission([first,second],{...opts,authorId:12}),false);
+});
