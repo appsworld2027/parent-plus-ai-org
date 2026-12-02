@@ -385,6 +385,9 @@ test("review repair continuation requires exact reviewer identity, immutable con
  assert.deepEqual(parseReviewProgress(after),{head:b,contractSha256:contract,acceptanceTreeSha:tree,openFindingIds:["R-001","R-003"]});
  assert.deepEqual(reviewRepairProgress([before,after],opts),{ok:true,previousHead:a,currentHead:b,resolved:["R-002"],remaining:["R-001","R-003"],contractSha256:contract,acceptanceTreeSha:tree});
  assert.equal(reviewerFailureRounds([before,after],{rex:12}),2);
+ const approvedSameHead={...after,created_at:"2026-12-02T11:00:00Z",body:"[Rex — Code Reviewer] Verdict: APPROVE\\n<!-- ai-org:reviewed-commit "+b+" -->"};
+ assert.equal(reviewerFailureRounds([before,after,approvedSameHead],{rex:12}),1);
+ assert.equal(parseReviewProgress({...after,body:after.body.replace("- R-003:", "- R-009:")}),null);
  assert.equal(reviewRepairProgress([before,after],{...opts,acceptanceTreeSha:"e".repeat(40)}).ok,false);
  assert.equal(reviewRepairProgress([before,after],{...opts,changedBetween:()=>false}).ok,false);
  assert.equal(reviewRepairProgress([before,make(b,["R-001","R-002","R-003"])],opts).ok,false);
