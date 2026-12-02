@@ -78,15 +78,23 @@ try {
   };
 
   phase = 'Maya discovery';
-  const discovery = await session('maya-ai-pm','ai:discovery',builder,
-    'Use Read on BRIEF.md, then return five concise sections in this exact order: '+docs.join(', ')+'. Start each section with a plain line exactly === filename ===, substituting the file name. Include specific testable requirements, assumptions and production gaps. No code or implementation claims.',
-    [brief]);
-  const markers=[...discovery.matchAll(/^=== ([A-Z_.]+) ===\s*$/gm)];
-  if(markers.length!==docs.length || markers.some((marker,index)=>marker[1]!==docs[index])) throw Error('Discovery output did not contain the five required sections');
-  const documents = docs.map((path,index)=>[path,discovery.slice(markers[index].index+markers[index][0].length,markers[index+1]?.index).trim()]);
-  if(documents.some(([,body])=>!body)) throw Error('Discovery returned an empty document');
-  for(const [path,body] of documents) put(path,body+'\n');
-  record.availableDocuments=Object.fromEntries(documents.map(([path,body])=>[path,digest(body+'\n')]));
+  const documentTasks = {
+    'PRD.md':'Describe the problem, users, outcomes, alternatives, scoped MVP, non-goals, privacy, moderation, and production readiness gaps.',
+    'USER_JOURNEYS.md':'Describe coach onboarding, posting, replying, reporting, moderation, and denied or hidden-content journeys.',
+    'ACCEPTANCE.md':'Give testable positive and negative acceptance criteria. Keep the locked interface and fixture restrictions in BRIEF.md.',
+    'QA_SCENARIOS.md':'Provide a table of scenario IDs, scenario setup, steps, expected outcomes and status Not Run.',
+    'DECISIONS.md':'Record design assumptions, decisions, tradeoffs, and open decisions requiring evidence.'
+  };
+  record.availableDocuments={};
+  for (const path of docs) {
+    phase = 'Maya discovery: '+path;
+    const body = (await session('maya-ai-pm','ai:discovery',builder,
+      'Use Read on BRIEF.md. Then return the complete Markdown document '+path+' in your final message, without a wrapping code fence. '+documentTasks[path]+' Use fictional examples and clearly distinguish proposal from evidence.',
+      [brief])).trim();
+    if(body.length<100) throw Error('Discovery document was too short');
+    put(path,body+'\n');
+    record.availableDocuments[path]=digest(body+'\n');
+  }
   phase = 'locked acceptance red';
   const red=acceptance();
   put('ACCEPTANCE_RED.log',red.log);
@@ -97,7 +105,7 @@ try {
   const implementation = await session('dev-coder','ai:build',builder,
     'Read BRIEF.md and ACCEPTANCE.md. The locked test is red because the module does not exist. Return one fenced javascript code block containing the complete community.mjs module for the exact API in BRIEF.md. No I/O or dependencies. Return only the code block.',
     [brief,'ACCEPTANCE.md']);
-  const code = implementation.trim().match(/^```(?:javascript|js|mjs)?\s*\n([\s\S]+?)\n```$/i)?.[1];
+  const code = implementation.trim().match(/```(?:javascript|js|mjs)?\s*\n([\s\S]+?)\n```/i)?.[1];
   if(!code?.trim()) throw Error('Builder did not return a complete JavaScript module');
   writeFileSync(join(workspace,'community.mjs'),code+'\n',{mode:0o444,flag:'wx'});
   put('community.mjs',code+'\n');
