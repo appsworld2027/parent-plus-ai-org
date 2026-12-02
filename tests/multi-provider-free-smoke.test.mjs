@@ -13,6 +13,7 @@ import {
 const catalog = {
   data: [
     { id: "nvidia/nemotron-3.5-super-vl:free", pricing: { prompt: "0", completion: "0" }, supported_parameters: ["tools", "tool_choice"] },
+    { id: "recursive/flint-v1.0:free", name:"Recursive: Flint (free)", context_length:262144, top_provider:{max_completion_tokens:235929}, pricing:{prompt:"0",completion:"0"}, supported_parameters:["tools","tool_choice"] },
     { id: "google/gemma-4-31b-it:free", pricing: { prompt: "0", completion: "0" }, supported_parameters: ["tools", "tool_choice"] },
     { id: "baidu/ernie-5.5-flash-preview:free", pricing: { prompt: 0, completion: 0 }, supported_parameters: ["tools", "tool_choice"] },
     { id: "anthropic/claude-opus-4", pricing: { prompt: "0", completion: "0" }, supported_parameters: ["tools", "tool_choice"] },
@@ -46,28 +47,31 @@ test("provider registry uses exact pinned endpoints and no dynamic free routers"
   assert.equal(PROVIDERS.kilo.baseURL, "https://ai-gateway.kilo.ai/api/v1");
   assert.equal(PROVIDERS.openrouter.baseURL, "https://openrouter.ai/api/v1");
   assert.equal(PROVIDERS.nvidia.baseURL, "https://integrate.api.nvidia.com/v1");
-  assert.ok(PROVIDERS.kilo.models.every(id => id.endsWith(":free")));
-  assert.ok(PROVIDERS.openrouter.models.every(id => id.endsWith(":free")));
-  assert.ok(!PROVIDERS.kilo.models.some(id => /auto/i.test(id)));
-  assert.ok(PROVIDERS.kilo.models.every(id => id.endsWith(":free")));
+  assert.deepEqual(PROVIDERS.kilo.models, []);
+  assert.deepEqual(PROVIDERS.openrouter.models, []);
+  assert.equal(PROVIDERS.kilo.anonymousFreeOnly, true);
   assert.ok(!PROVIDERS.openrouter.models.includes("openrouter/free"));
   assert.equal(PROVIDERS.kilo.authEnv, "");
   assert.equal(PROVIDERS.nvidia.authEnv, "NVIDIA_API_KEY");
   assert.equal(PROVIDERS.openrouter.authEnv, "OPENROUTER_API_KEY");
 });
 
-test("catalog selection admits only exact allowlisted :free models with zero input and output price and tool support", () => {
-  const selected = selectCatalogModels("kilo", catalog);
-  assert.deepEqual(selected.map(item => item.id), [
-    "nvidia/nemotron-3.5-super-vl:free",
-    "baidu/ernie-5.5-flash-preview:free",
-  ]);
-  const openrouter = selectCatalogModels("openrouter", catalog);
-  assert.deepEqual(openrouter.map(item => item.id), [
-    "google/gemma-4-31b-it:free",
-    "baidu/ernie-5.5-flash-preview:free",
-  ]);
-  assert.throws(() => selectCatalogModels("nvidia", catalog), /does not use a catalog-price gate/);
+test("catalog selection admits one exact caller-selected :free model only when live price and tool capabilities qualify", () => {
+  const flint = "recursive/flint-v1.0:free";
+  const selected = selectCatalogModels("kilo", catalog, [flint]);
+  assert.equal(selected[0].id, flint);
+  assert.equal(selected[0].pricing.prompt, "0");
+  assert.equal(selected[0].toolsListed, true);
+  assert.equal(selected[0].contextLength, 262144);
+  assert.equal(selected[0].maxCompletionTokens, 235929);
+  const openrouter = selectCatalogModels("openrouter", catalog, ["google/gemma-4-31b-it:free"]);
+  assert.deepEqual(openrouter.map(item => item.id), ["google/gemma-4-31b-it:free"]);
+  assert.throws(() => selectCatalogModels("kilo", catalog, ["anthropic/claude-opus-4"]), /zero input and output price/);
+  assert.throws(() => selectCatalogModels("kilo", catalog, ["z-ai/glm-5:free"]), /tool calling/);
+  assert.throws(() => selectCatalogModels("kilo", catalog, ["not-in-catalog/model:free"]), /absent/);
+  assert.throws(() => selectCatalogModels("kilo", catalog, ["recursive/flint-v1.0"]), /explicit.*:free/);
+  assert.throws(() => selectCatalogModels("kilo", catalog, ["recursive/flint-v1.0:free","nvidia/nemotron-3.5-super-vl:free"]), /exactly one/);
+  assert.throws(() => selectCatalogModels("nvidia", catalog, ["nvidia/nemotron-3.5-super-vl:free"]), /does not use a catalog-price gate/);
 });
 
 test("tool-call proof requires exact model identity, exact tool name/arguments and token usage", () => {
@@ -90,12 +94,16 @@ test("Kilo smoke makes only exact zero-price requests and sends no credential", 
     const payload = JSON.parse(init.body);
     return new Response(toolResponse(payload.model), { status: 200 });
   };
-  const report = await runProviderSmoke({ provider: "kilo", fetchImpl, sourceSha: "a".repeat(40) });
+  const flint = "recursive/flint-v1.0:free";
+  const report = await runProviderSmoke({ provider: "kilo", modelIds:[flint], fetchImpl, sourceSha: "a".repeat(40) });
   assert.equal(report.allPassed, true);
-  assert.equal(report.results.length, 2);
+  assert.equal(report.results.length, 1);
+  assert.equal(report.results[0].requestedModel, flint);
+  assert.equal(report.results[0].toolSupportVerified, true);
+  assert.equal(report.results[0].catalogContextLength, 262144);
   assert.equal(report.adapterQualification, false);
   assert.equal(report.roleAdmission, false);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 2);
   assert.ok(calls.every(call => !Object.hasOwn(call.init.headers, "Authorization")));
   assert.ok(calls.slice(1).every(call => JSON.parse(call.init.body).model.endsWith(":free")));
 });
@@ -129,6 +137,8 @@ test("manual smoke workflow is owner-only, main-only, read-only and credential-i
   const workflow = parseDocument(raw).toJS();
   assert.deepEqual(workflow.permissions, { contents: "read" });
   assert.deepEqual(workflow.on.workflow_dispatch.inputs.provider.options, ["kilo", "nvidia", "openrouter"]);
+  assert.equal(workflow.on.workflow_dispatch.inputs.model_id.default, "recursive/flint-v1.0:free");
+  assert.equal(workflow.on.workflow_dispatch.inputs.model_id.type, "string");
   assert.equal(workflow.on.schedule, undefined);
   assert.match(raw, /github\.repository == 'appsworld2027\/parent-plus-ai-org'/);
   assert.match(raw, /github\.ref == 'refs\/heads\/main'/);
@@ -141,6 +151,7 @@ test("manual smoke workflow is owner-only, main-only, read-only and credential-i
   assert.equal(kilo.env.NVIDIA_API_KEY, undefined);
   assert.equal(kilo.env.OPENROUTER_API_KEY, undefined);
   assert.equal(kilo.env.PROVIDER, "kilo");
+  assert.equal(kilo.env.MODEL_ID, "${{ inputs.model_id }}");
   assert.equal(nvidia.env.NVIDIA_API_KEY, "${{ secrets.NVIDIA_NIM_API_KEY }}");
   assert.equal(openrouter.env.OPENROUTER_API_KEY, "${{ secrets.OPEN_ROUTER_KEY }}");
 });
@@ -157,9 +168,9 @@ test("large provider catalogues are accepted within the 10 MiB cap and still fil
     const payload = JSON.parse(init.body);
     return new Response(toolResponse(payload.model), { status: 200 });
   };
-  const report = await runProviderSmoke({ provider: "kilo", fetchImpl });
+  const report = await runProviderSmoke({ provider: "kilo", modelIds:["nvidia/nemotron-3.5-super-vl:free"], fetchImpl });
   assert.equal(report.allPassed, true);
-  assert.equal(report.results.length, 2);
+  assert.equal(report.results.length, 1);
 });
 
 test("tool-call diagnostics expose only safe structural failure details", () => {
@@ -182,9 +193,9 @@ test("Kilo FCC adapter workflow is owner-only, main-only, synthetic-only and use
   const raw = readFileSync(new URL("../.github/workflows/kilo-fcc-smoke.yml", import.meta.url), "utf8");
   const workflow = parseDocument(raw).toJS();
   assert.deepEqual(workflow.permissions, { contents: "read" });
-  assert.deepEqual(workflow.on.workflow_dispatch.inputs.model.options, [
-    "nvidia/nemotron-3.5-super-vl:free", "baidu/ernie-5.5-flash-preview:free",
-  ]);
+  assert.equal(workflow.on.workflow_dispatch.inputs.model.type, "string");
+  assert.equal(workflow.on.workflow_dispatch.inputs.model.default, "recursive/flint-v1.0:free");
+  assert.equal(workflow.on.workflow_dispatch.inputs.model.options, undefined);
   assert.equal(workflow.on.schedule, undefined);
   assert.match(raw, /github\.repository == 'appsworld2027\/parent-plus-ai-org'/);
   assert.match(raw, /github\.ref == 'refs\/heads\/main'/);
