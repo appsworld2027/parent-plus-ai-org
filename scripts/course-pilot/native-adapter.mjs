@@ -2,6 +2,7 @@
 // No arbitrary shell or model-controlled argv. Secrets remain in the controller.
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {isIP} from 'node:net';
 import {selectCatalogModels} from '../free-provider-smoke.mjs';
 import {isAbsolute} from 'node:path';
 export const GROQ_DIRECT_MODELS=Object.freeze(['openai/gpt-oss-120b','qwen/qwen3.8-27b']);
@@ -82,10 +83,72 @@ export function createNativeKiloTransport({fetchImpl=fetch,now=()=>new Date().to
   return {body:payload,rate:{provider:'kilo',model:body.model,pricing:admitted.pricing,catalogCheckedAt:now(),catalogModelSha256:createHash('sha256').update(JSON.stringify(admitted)).digest('hex'),retryAfter:response.headers.get('retry-after'),remaining:response.headers.get('x-ratelimit-remaining')}};
  };
 }
+export function validateNativeProviderRoute(route,now=Date.now()){
+ if(!route||typeof route!=="object"||Array.isArray(route))throw Error("Provider route must be an object");
+ const {provider,modelId,id,baseUrl,apiFormat="openai_chat",apiKeyRequired,billingGuard,paidFallback,zeroChargeVerified,termsVerified,billingEvidence,termsEvidence,modelFamily,verifiedAt,expiresAt,authHeader,authScheme}=route;
+ if(typeof provider!=="string"||!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(provider))throw Error("Invalid provider ID");
+ if(typeof modelId!=="string"||!/^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(modelId)||modelId.trim()!==modelId)throw Error("Invalid exact model ID");
+ if(id!==provider+"/"+modelId)throw Error("Provider route ID must bind exact provider/model identity");
+ let url;try{url=new URL(baseUrl)}catch{throw Error("Provider base URL is invalid")}
+ const host=url.hostname.toLowerCase().replace(/^\[|\]$/g,"");
+ if(url.protocol!=="https:"||url.username||url.password||url.search||url.hash||!host||host==="localhost"||host.endsWith(".localhost")||host.endsWith(".local")||isIP(host)!==0)throw Error("Provider base URL must be public HTTPS without credentials/query/fragment");
+ if(!url.pathname.endsWith("/v1"))throw Error("Provider base URL must identify a versioned API root ending in /v1");
+ if(apiFormat!=="openai_chat")throw Error("Parent Plus direct pilot adapter currently supports OpenAI Chat Completions only");
+ if(typeof apiKeyRequired!=="boolean")throw Error("Provider auth requirement must be explicit");
+ if(billingGuard!=="provider-enforced-no-charge"||paidFallback!==false||zeroChargeVerified!==true||termsVerified!==true)throw Error("Provider route lacks verified zero-charge and terms/data evidence");
+ for(const [label,value] of [["billing",billingEvidence],["terms",termsEvidence]]){
+  let evidence;try{evidence=new URL(value)}catch{throw Error("Provider "+label+" evidence URL is invalid")}
+  if(evidence.protocol!=="https:"||evidence.username||evidence.password||evidence.search||evidence.hash)throw Error("Provider "+label+" evidence URL must be public HTTPS");
+ }
+ if(typeof modelFamily!=="string"||!modelFamily.trim())throw Error("Provider route needs an explicit model family");
+ const verified=Date.parse(verifiedAt),expiry=Date.parse(expiresAt);
+ if(!Number.isFinite(verified)||verified>now+300000||!Number.isFinite(expiry)||expiry<=now||expiry-verified>14*86400000)throw Error("Provider route verification window is invalid or expired");
+ if(authHeader!==undefined&&!["authorization","x-api-key"].includes(authHeader))throw Error("Unsupported provider auth header");
+ if(authScheme!==undefined&&typeof authScheme!=="string")throw Error("Provider auth scheme must be a string");
+ return Object.freeze({...route,baseUrl:url.toString().replace(/\/$/,""),apiFormat});
+}
+
+export function createNativeProviderTransport({route,apiKey="",fetchImpl=fetch,now=()=>Date.now()}={}){
+ const checked=validateNativeProviderRoute(route,now());
+ if(checked.apiKeyRequired&&(typeof apiKey!=="string"||!apiKey.trim()))throw Error("Required provider credential is missing");
+ if(!checked.apiKeyRequired&&apiKey!=="")throw Error("Credential supplied to a no-auth provider route");
+ return async function nativeProviderTransport(body){
+  if(!body||typeof body!=="object"||body.model!==checked.modelId)throw Error("Provider request model does not match the qualified route");
+  if(body.stream)throw Error("Provider transport is non-streaming only");
+  if(!Number.isSafeInteger(body.max_completion_tokens)||body.max_completion_tokens<1||body.max_completion_tokens>8192)throw Error("Invalid bounded completion limit");
+  const headers={"Content-Type":"application/json",Accept:"application/json"};
+  if(checked.apiKeyRequired){
+   const authHeader=checked.authHeader||"authorization";
+   const scheme=checked.authScheme??(authHeader==="authorization"?"Bearer ":"");
+   headers[authHeader]=scheme+apiKey;
+  }
+  const outbound={...body,max_tokens:body.max_completion_tokens};delete outbound.max_completion_tokens;
+  let response;
+  try{
+   response=await fetchImpl(checked.baseUrl+"/chat/completions",{method:"POST",headers,body:JSON.stringify(outbound),redirect:"error",signal:AbortSignal.timeout(90000)});
+  }catch{
+   const error=Error("Provider transport failed; no retry or fallback");error.code="PROVIDER_TRANSPORT_FAILED";error.details={provider:checked.provider,model:checked.modelId};throw error;
+  }
+  const retryAfter=response.headers?.get?.("retry-after")||null;
+  if(!response.ok){
+   const error=Error("Provider "+checked.provider+" HTTP "+response.status+"; no retry or fallback");
+   error.code=response.status===429?"PROVIDER_RATE_LIMITED":"PROVIDER_HTTP_ERROR";
+   error.status=response.status;
+   error.details={provider:checked.provider,model:checked.modelId,retryAfter};
+   throw error;
+  }
+  let raw;try{raw=await response.text()}catch{throw Error("Provider response read failed")}
+  if(Buffer.byteLength(raw,"utf8")>262144)throw Error("Provider response exceeded the bounded size");
+  let payload;try{payload=JSON.parse(raw)}catch{throw Error("Provider returned invalid JSON")}
+  if(!obj(payload)||payload.model!==checked.modelId||!Array.isArray(payload.choices)||payload.choices.length!==1||
+     !Number.isSafeInteger(payload.usage?.total_tokens)||payload.usage.total_tokens<1)throw Error("Provider response identity, choice count or usage was invalid");
+  return {body:payload,rate:{provider:checked.provider,model:checked.modelId,retryAfter,remaining:response.headers?.get?.("x-ratelimit-remaining")||null}};
+ };
+}
 export const nativeKiloTransport=createNativeKiloTransport();
 
 export async function runDirectSession({model,prompt,policy,transport,execute,allowWrite=false,maxRounds=5,completionLimit=1800,tokenBudget=18000,requireRead=true,initialReadHashes={},maxToolCallsPerRound=4,onEvent=()=>{}}){
- if(!DIRECT_MODELS.includes(model)||typeof prompt!=='string'||Buffer.byteLength(prompt)>32*1024||!obj(policy)||!Array.isArray(policy.read)||!Array.isArray(policy.write)||!obj(initialReadHashes)||typeof execute!=='function'||typeof transport!=='function'||typeof onEvent!=='function')throw Error('Invalid trusted session configuration');
+ if(typeof model!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(model)||typeof prompt!=='string'||Buffer.byteLength(prompt)>32*1024||!obj(policy)||!Array.isArray(policy.read)||!Array.isArray(policy.write)||!obj(initialReadHashes)||typeof execute!=='function'||typeof transport!=='function'||typeof onEvent!=='function')throw Error('Invalid trusted session configuration');
  if(!Number.isInteger(maxRounds)||maxRounds<2||maxRounds>8||!Number.isInteger(completionLimit)||completionLimit<200||completionLimit>5000||!Number.isInteger(tokenBudget)||tokenBudget<completionLimit||tokenBudget>30000||!Number.isInteger(maxToolCallsPerRound)||maxToolCallsPerRound<1||maxToolCallsPerRound>4)throw Error('Invalid trusted limits');
  const writes=allowWrite===true?policy.write:[], effective={root:policy.root,read:[...policy.read],write:[...writes],preloadedRead:Object.keys(initialReadHashes)};
  if(Object.entries(initialReadHashes).some(([path,hash])=>!writes.includes(path)||typeof hash!=='string'||!(/^[a-f0-9]{64}$/).test(hash)))throw Error('Invalid controller-preloaded read receipts');
