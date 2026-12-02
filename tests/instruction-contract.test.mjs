@@ -70,7 +70,10 @@ test("the scheduled GitHub path loads the canonical handbook with compact task-s
   assert.ok(worker.includes("description: Branch/tag of the AI Org handbook to use"));
   assert.ok(worker.includes("default: main"));
   assert.ok(worker.includes("path: .ai-org-handbook"));
-  assert.ok(worker.includes(".ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md /home/ai-org-readonly/system.md"));
+  assert.ok(worker.includes("SYSTEM_PROMPT=.ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md"));
+  assert.ok(worker.includes('"$SYSTEM_PROMPT" /home/ai-org-readonly/system.md'));
+  assert.match(worker,/if \[ -n "\$QUALIFICATION_ROUTE" \]; then\n\s+# Trial-only routes must not receive the private onboarding pack,/);
+  assert.ok(worker.includes("SYSTEM_PROMPT=/tmp/agent-logs/qualification-system.md"));
   assert.ok(worker.includes("--system-prompt-file /home/ai-org-readonly/system.md"));
   assert.ok(worker.includes('exec claude "$@"\' _ --bare -p'));
   assert.ok(worker.includes("Publish and verify read-only completion report"));

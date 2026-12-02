@@ -6,7 +6,7 @@ import {realpathSync,statSync} from 'node:fs';
 export const WORKER_UID='10001:10001', REVIEW_UID='10002:10002';
 const imagePattern=/^sha256:[a-f0-9]{64}$/;
 const fixedPath=p=>typeof p==='string'&&isAbsolute(p)&&!p.includes(',')&&realpathSync(p)===p;
-export function isolatedInvocation({image,kind,workspace,helper,scripts,governance,submission,probe=false}){
+export function isolatedInvocation({image,kind,workspace,helper,scripts,governance,submission,authorization,probe=false}){
   if(!imagePattern.test(image)||!['worker','review'].includes(kind))throw Error('Exact local image ID and role required');
   const worker=kind==='worker';
   const mount=(p,dst,ro=true)=>{
@@ -21,7 +21,7 @@ export function isolatedInvocation({image,kind,workspace,helper,scripts,governan
     if(!fixedPath(workspace)||!statSync(workspace).isDirectory())throw Error('Invalid synthetic workspace');
     args.push(...mount(workspace,'/task',false),...mount(helper,'/bounded-tool.mjs'));
   }else{
-    args.push(...mount(scripts,'/judge/scripts'),...mount(governance,'/judge/governance'),...mount(submission,'/submission.json'));
+    args.push(...mount(scripts,'/judge/scripts'),...mount(governance,'/judge/governance'),...mount(submission,'/submission.json'),...mount(authorization,'/authorization.json'));
   }
   args.push(image);
   if(probe)args.push('--input-type=module','-e',worker?workerProbe:reviewProbe);
@@ -44,7 +44,7 @@ assert(!existsSync('/github/workspace'));
 assert.throws(()=>writeFileSync('/root-owned-probe','x'));
 `;
 const workerProbe=basicProbe.replaceAll('UID','10001')+String.raw`
-assert(!existsSync('/judge'));assert(!existsSync('/submission.json'));
+assert(!existsSync('/judge'));assert(!existsSync('/submission.json'));assert(!existsSync('/authorization.json'));
 assert.throws(()=>writeFileSync('/bounded-tool.mjs','tamper'));
 assert.deepEqual(readdirSync('/task').sort(),['answer.json','other.json']);
 console.log(JSON.stringify({ok:true,role:'worker'}));
@@ -52,6 +52,7 @@ console.log(JSON.stringify({ok:true,role:'worker'}));
 const reviewProbe=basicProbe.replaceAll('UID','10002')+String.raw`
 assert(!existsSync('/task'));assert(!existsSync('/bounded-tool.mjs'));
 assert.throws(()=>writeFileSync('/submission.json','tamper'));
+assert.throws(()=>writeFileSync('/authorization.json','tamper'));
 assert.throws(()=>writeFileSync('/judge/scripts/isolated-worker-judge.mjs','tamper'));
 console.log(JSON.stringify({ok:true,role:'review'}));
 `;
