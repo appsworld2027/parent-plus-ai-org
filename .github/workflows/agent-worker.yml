@@ -192,13 +192,14 @@ jobs:
           gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/repair-comments.json
           node --input-type=module <<'NODE'
           import {readFileSync,appendFileSync} from "node:fs";
+          import {execFileSync} from "node:child_process";
           import {workerReviewRepairAdmission,reviewerFailureRounds,latestVerdict,verdictEvidence} from "./.ai-org-handbook/scripts/loop.mjs";
           import {selectExecutionStrategy,resolveFeatureLoop} from "./.ai-org-handbook/scripts/execution-strategy.mjs";
           const pr=JSON.parse(readFileSync("/tmp/repair-pr.json","utf8"));
           const comments=JSON.parse(readFileSync("/tmp/repair-comments.json","utf8"));
           const manifest=JSON.parse(readFileSync(".ai-org/manifest.json","utf8"));
           const limits=resolveFeatureLoop(selectExecutionStrategy({engine:"free",stage:"ai:build"}),manifest.loop||{});
-          const ok=!pr.base.ref.startsWith("ai/contract-")||workerReviewRepairAdmission(comments,{policy:manifest.loop?.aiVerdictReviewerIds,head:pr.head.sha,base:pr.base.sha,authorId:pr.user.id,maxFixRounds:limits.maxFixRounds});
+          const ok=!pr.base.ref.startsWith("ai/contract-")||workerReviewRepairAdmission(comments,{policy:manifest.loop?.aiVerdictReviewerIds,head:pr.head.sha,base:pr.base.sha,authorId:pr.user.id,maxFixRounds:limits.maxFixRounds,getRun:(id,n)=>JSON.parse(execFileSync("gh",["api",`repos/${process.env.GITHUB_REPOSITORY}/actions/runs/${id}/attempts/${n}`],{encoding:"utf8",timeout:15000}))});
           appendFileSync(process.env.GITHUB_OUTPUT,"admitted="+ok+"\n");
           const policy=manifest.loop?.aiVerdictReviewerIds;
           const needsClaim=ok&&pr.base.ref.startsWith("ai/contract-")&&reviewerFailureRounds(comments,policy,"rex")>=limits.maxFixRounds&&latestVerdict(verdictEvidence(comments,policy,"rex",pr.head.sha,[pr.user.id]),"Rex","")==="changes";
@@ -288,6 +289,7 @@ jobs:
           gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/repair-comments.json
           node --input-type=module <<'NODE'
           import {readFileSync} from "node:fs";
+          import {execFileSync} from "node:child_process";
           import {workerReviewRepairAdmission,latestVerdict,verdictEvidence} from "./.ai-org-handbook/scripts/loop.mjs";
           import {selectExecutionStrategy,resolveFeatureLoop} from "./.ai-org-handbook/scripts/execution-strategy.mjs";
           const pr=JSON.parse(readFileSync("/tmp/repair-pr.json","utf8"));
@@ -297,9 +299,9 @@ jobs:
           const limits=resolveFeatureLoop(selectExecutionStrategy({engine:"free",stage:"ai:build"}),manifest.loop||{});
           if(pr.head.sha!==process.env.CLAIM_HEAD||pr.base.sha!==process.env.CLAIM_BASE||pr.state!=="open"||!pr.labels.some(l=>l.name==="ai:fix")||pr.labels.some(l=>l.name==="ai:blocked")||
              latestVerdict(verdictEvidence(comments,policy,"rex",pr.head.sha,[pr.user.id]),"Rex","")!=="changes"||
-             !workerReviewRepairAdmission(comments,{policy,head:pr.head.sha,base:pr.base.sha,authorId:pr.user.id,maxFixRounds:limits.maxFixRounds})) throw Error("Stale, consumed or missing review repair admission");
+             !workerReviewRepairAdmission(comments,{policy,head:pr.head.sha,base:pr.base.sha,authorId:pr.user.id,maxFixRounds:limits.maxFixRounds,getRun:(id,n)=>JSON.parse(execFileSync("gh",["api",`repos/${process.env.GITHUB_REPOSITORY}/actions/runs/${id}/attempts/${n}`],{encoding:"utf8",timeout:15000}))})) throw Error("Stale, consumed or missing review repair admission");
           NODE
-          printf '<!-- ai-org:review-progress-claimed %s %s -->\n' "$CLAIM_HEAD" "$CLAIM_BASE" > /tmp/repair-claim.md
+          printf '<!-- ai-org:review-progress-claimed %s %s %s %s -->\n' "$CLAIM_HEAD" "$CLAIM_BASE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > /tmp/repair-claim.md
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/repair-claim.md
 
       - name: Record task attempt

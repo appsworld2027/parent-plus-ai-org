@@ -180,6 +180,26 @@ export function parseReviewProgress(comment) {
   return {head:value.head,contractSha256:value.contractSha256,acceptanceTreeSha:value.acceptanceTreeSha,openFindingIds:receiptIds};
 }
 
+// Select exact authenticated verdicts before parsing their progress. Never fall
+// back to an older valid receipt when the latest verdict is malformed.
+export function reviewReceiptPair(comments,policy,head){
+ const id=policy?.rex;
+ const candidates=comments.filter(c=>c.user?.type==="User"&&c.user.id===id&&/^\s*\**\[Rex(\b|\])/i.test(c.body??""))
+  .sort((a,b)=>String(a.created_at??"").localeCompare(String(b.created_at??""))||((a.id??0)-(b.id??0)));
+ const parse=c=>{
+  const markers=String(c.body??"").split(/\r?\n/).filter(l=>l.startsWith("<!-- ai-org:reviewed-commit"));
+  if(markers.length!==1||!Number.isSafeInteger(c.id)||c.id<1)return null;
+  const p=parseReviewProgress(c);
+  return p&&markers[0]===`<!-- ai-org:reviewed-commit ${p.head} -->`&&latestVerdict([c],"Rex","")==="changes"?{comment:c,progress:p}:null;
+ };
+ const current=parse(candidates.at(-1)??{});
+ if(!current||current.progress.head!==head)return null;
+ const previous=parse(candidates.at(-2)??{});
+ if(!previous||previous.progress.head===head)return null;
+ const digest=createHash("sha256").update(JSON.stringify([previous.comment.id,previous.comment.body,current.comment.id,current.comment.body])).digest("hex");
+ return {current,previous,digest};
+}
+
 // Beyond the ordinary repair target, continue only when the same independent reviewer
 // confirms a strict reduction in stable open findings on a descendant implementation
 // commit, while the approved contract and locked acceptance-test tree are unchanged.
@@ -190,49 +210,297 @@ export function reviewRepairProgress(comments, {policy,role="rex",head,contractS
       !/^[a-f0-9]{64}$/.test(contractSha256 || "") ||
       !/^[a-f0-9]{40}$/.test(acceptanceTreeSha || "") ||
       typeof changedBetween !== "function") return {ok:false,reason:"missing trusted reviewer or source fingerprints"};
-  const reports = comments
-    .filter(c => c.user?.type === "User" && c.user?.id === reviewerId)
-    .map(comment => ({comment,progress:parseReviewProgress(comment)}))
-    .filter(x => x.progress &&
-      x.comment.body.split(/\r?\n/).includes(`<!-- ai-org:reviewed-commit ${x.progress.head} -->`) &&
-      latestVerdict([x.comment],"Rex","")==="changes");
-  const current = reports.filter(x => x.progress.head === head);
-  if (current.length !== 1) return {ok:false,reason:"current exact-head reviewer progress receipt is missing or ambiguous"};
-  const now = current[0].progress;
-  if (now.contractSha256 !== contractSha256 || now.acceptanceTreeSha !== acceptanceTreeSha)
+  const pair = reviewReceiptPair(comments,policy,head);
+  if (!pair) return {ok:false,reason:"missing, superseded, or ambiguous reviewer receipt"};
+  const {current,previous}=pair;
+  const now=current.progress;
+  if (now.contractSha256!==contractSha256||now.acceptanceTreeSha!==acceptanceTreeSha||
+      previous.progress.contractSha256!==contractSha256||previous.progress.acceptanceTreeSha!==acceptanceTreeSha)
     return {ok:false,reason:"approved contract or locked acceptance-test tree changed"};
-  const prior = reports.filter(x => x.progress.head !== head &&
-    x.progress.contractSha256 === contractSha256 && x.progress.acceptanceTreeSha === acceptanceTreeSha)
-    .sort((a,b)=>String(a.comment.created_at||"").localeCompare(String(b.comment.created_at||"")));
-  if (!prior.length) return {ok:false,reason:"no comparable prior reviewer receipt"};
-  const previousHead = prior.at(-1).progress.head;
-  const sameHead = prior.filter(x=>x.progress.head===previousHead);
-  if (sameHead.length !== 1) return {ok:false,reason:"prior reviewer receipt is ambiguous"};
+  const previousHead=previous.progress.head;
   let changed = false;
   try { changed = changedBetween(previousHead,head) === true; } catch { changed = false; }
   if (!changed) return {ok:false,reason:"no verified implementation change between reviewed revisions"};
-  const before = sameHead[0].progress.openFindingIds;
+  const before = previous.progress.openFindingIds;
   const after = now.openFindingIds;
   const priorSet = new Set(before);
   if (after.length >= before.length || !after.every(id=>priorSet.has(id)))
     return {ok:false,reason:"review findings did not strictly decrease without introducing new findings"};
   return {ok:true,previousHead,currentHead:head,resolved:before.filter(id=>!after.includes(id)),remaining:after,
-    contractSha256,acceptanceTreeSha};
+    contractSha256,acceptanceTreeSha,receiptDigest:pair.digest};
 }
 // The worker is dispatched by labels as well as the controller; no label alone
 // can authorize a beyond-target review repair.
-export function workerReviewRepairAdmission(comments, {policy,head,base,authorId,maxFixRounds}={}) {
+export function workerReviewRepairAdmission(comments, {policy,head,base,authorId,maxFixRounds,getRun=()=>null}={}) {
   if (!Array.isArray(comments) || !/^[a-f0-9]{40}$/.test(head||"") || !/^[a-f0-9]{40}$/.test(base||"") ||
       !Number.isSafeInteger(maxFixRounds)||maxFixRounds<1 || !Number.isSafeInteger(authorId) ||
       !Number.isSafeInteger(policy?.rex) || policy.rex<1 || policy.rex===authorId || Object.values(policy).filter(v=>v===policy.rex).length!==1) return false;
-  if (reviewerFailureRounds(comments,policy,"rex") < maxFixRounds) return true;
   const current = latestVerdict(verdictEvidence(comments,policy,"rex",head,[authorId]),"Rex","");
-  if (current === "approve") return true; // CI/contract correction rather than reviewer repair
-  if (current !== "changes") return false;
-  const marker = `<!-- ai-org:review-progress-admitted ${head} ${base} -->`;
-  const claim = `<!-- ai-org:review-progress-claimed ${head} ${base} -->`;
-  return comments.filter(c=>isWorkflowBot(c)&&c.body?.split(/\r?\n/)[0]===marker).length===1 &&
-    !comments.some(c=>isWorkflowBot(c)&&c.body?.split(/\r?\n/)[0]===claim);
+  const reason = `<!-- ai-org:controller-fix ${head} ${base} -->`;
+  if (comments.some(c=>isWorkflowBot(c)&&c.body?.split(/\r?\n/)[0]===reason)) return true;
+  const qa=latestVerdict(verdictEvidence(comments,policy,"quinn",head,[authorId]),"Quinn","");
+  if (current !== "changes") return qa==="changes";
+  if (reviewerFailureRounds(comments,policy,"rex") < maxFixRounds) return true;
+  const pair=reviewReceiptPair(comments,policy,head);
+  if(!pair)return false;
+  const marker = `<!-- ai-org:review-progress-admitted ${head} ${base} ${pair.digest} -->`;
+  if(comments.filter(c=>isWorkflowBot(c)&&c.body?.split(/\r?\n/)[0]===marker).length!==1)return false;
+  const prefix=`<!-- ai-org:review-progress-claimed ${head} ${base}`;
+  const claims=comments.filter(c=>isWorkflowBot(c)&&c.body?.split(/\r?\n/)[0].startsWith(prefix));
+  for(const c of claims){
+   const m=c.body.split(/\r?\n/)[0].match(/^<!-- ai-org:review-progress-claimed [a-f0-9]{40} [a-f0-9]{40} ([1-9]\d*) ([1-9]\d*) -->$/);
+   if(!m)return false;
+   let r;try{r=getRun(m[1],Number(m[2]));}catch{return false;}
+   if(!r||String(r.id)!==m[1]||r.run_attempt!==Number(m[2])||r.status!=="completed"||!["cancelled","timed_out"].includes(r.conclusion))return false;
+   if(comments.some(x=>isWorkflowBot(x)&&new RegExp(`^<!-- ai-org:runtime:v1 state=(executing|failed|completed) stage=ai:fix run=${m[1]} attempt=${m[2]} mode=standard -->#!/usr/bin/env node
+// AI Org outer-loop controller (deterministic, no model calls). Runs in the PRODUCT repo checkout,
+// with the handbook at .ai-org-handbook/. Modes:
+//   advance  - move every open loop item one step when its gate is met (scheduled + after each agent run)
+//   command  - handle a founder command comment: /approve  /changes <text>  /next  /stop
+//   next     - start eligible backlog items under the delivery lane policy
+// Founder touches only two gates: approve the Feature Contract, and approve the Demo Pack (ship to main).
+// Everything else (contract tests, build, QA, review, merge into the feature branch, release checks) is automatic.
+import { DEFAULT_PRODUCT_DOCS_FOLDER, normalizeProductDocsFolder, resolveProductDocsFolder } from "./product-docs.mjs";
+import { discoveryFeatureSlug, isWorkflowBot, verifiedContractReady } from "./verify-discovery-output.mjs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { selectDeliveryItems, verifyScopedChanges } from "./delivery-lanes.mjs";
+import {selectExecutionStrategy,resolveFeatureLoop} from "./execution-strategy.mjs";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { realpathSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+// True when this file is the program being run (also through symlinked paths such as a mounted handbook).
+function isMain(url) { try { return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(url)); } catch { return false; } }
+
+export const MARK = {
+  contractReady: "ai-org:contract-ready", buildFor: "ai-org:build-for", fixFor: "ai-org:fix-for",
+  demo: "ai-org:demo-pack", shipped: "ai-org:shipped", ciFix: "ai-org:ci-fix", blocked: "ai-org:blocked", gateFail: "ai-org:gate-fail", qaFix: "ai-org:qa-fix", qaReq: "ai-org:qa-request",
+};
+// Acceptance-test gate (scripts/grade-acceptance.mjs, run by the agent worker after Quinn): the build may only start
+// when the locked tests are red for the right reason on the contract PR's head commit.
+// A continuation is justified only by a strict reduction of failures in trusted,
+// exact-revision grader reports. A changed commit alone is not evidence of improvement.
+export function acceptanceFailureEvidence(comments, sha) {
+  if (!/^[a-f0-9]{40}$/.test(sha)) return null;
+  const marker = `<!-- ai-org:gate ${sha} -->`;
+  const candidates = comments.filter(c => isWorkflowBot(c) && typeof c.body === "string" && c.body.split(/\r?\n/)[0] === marker);
+  if (candidates.length !== 1) return null; // ambiguous/replayed report: fail closed
+  const lines = candidates[0].body.split(/\r?\n/);
+  const header = lines.find(l => l.startsWith("### Acceptance-test gate:"));
+  const m = header?.match(/^### Acceptance-test gate: FAIL — (\d+)\/(\d+) tests red \(or guarded\) for the right reason, (\d+) ACs in the contract$/);
+  if (!m) return null;
+  const [ok,total,contract] = m.slice(1).map(Number);
+  if (!Number.isSafeInteger(total) || total < 1 || ok > total || contract < 1) return null;
+  const rows = lines.map(l => l.match(/^\| (AC-\d+) \| [^|]+ \| (✅|❌) \| /)).filter(Boolean);
+  const ids = rows.map(r => r[1]);
+  if (rows.length !== total || new Set(ids).size !== total || rows.filter(r=>r[2]==="✅").length !== ok) return null;
+  const failures = [...rows.filter(r=>r[2]==="❌").map(r=>"test:"+r[1]), ...lines.filter(l=>l.startsWith("- ❌ ")).map(l=>"problem:"+l.slice(4))];
+  if (!failures.length) return null;
+  return {sha, contract, ids:ids.sort(), failures:[...new Set(failures)].sort()};
+}
+export function gateRepairProgress(comments, head, sameContract) {
+  const attempts = comments.filter(c=>isWorkflowBot(c)).map(c=>c.body?.match(/^<!-- ai-org:gate-fail ([a-f0-9]{40}) -->/)).filter(Boolean).map(m=>m[1]);
+  const previous = attempts.filter(sha=>sha!==head).at(-1);
+  if (!previous || !sameContract(previous,head)) return false;
+  const before=acceptanceFailureEvidence(comments,previous), after=acceptanceFailureEvidence(comments,head);
+  return Boolean(before && after && before.contract===after.contract && JSON.stringify(before.ids)===JSON.stringify(after.ids) && after.failures.length<before.failures.length && after.failures.every(f=>before.failures.includes(f)));
+}
+export function gateDecision(statuses = [], priorFails = 0, maxRetries = 2, verifiedProgress = false) {
+  const s = statuses.find((x) => x.context === "acceptance-gate");
+  if (!s || s.state === "pending") return "wait";
+  if (s.state === "success") return "build";
+  return verifiedProgress || priorFails < maxRetries ? "retry" : "block";
+}
+// AI Org v3 QA chain (RACI in .ai-org/manifest.json raci["ai:tests"]): after the gate passes, a challenger on a
+// different model reviews, the author gets ONE fix round, then the accountable seat (Arjun, AI CPTO) signs off.
+// verdicts.challenger = latest challenger verdict ever (it reviews once); verdicts.signoff = latest CPTO verdict
+// posted after the last fix round started. At most two fix rounds (one from the challenger, one from the CPTO).
+export function qaChainStep({ raci, verdicts = {}, fixRounds = 0 }) {
+  if (!raci) return "build"; // single-agent stage (pre-v3 behaviour)
+  if (raci.reviewer && !verdicts.challenger) return "challenge";
+  if (verdicts.challenger === "changes" && fixRounds === 0) return "fix";
+  if (raci.accountable && !verdicts.signoff) return "signoff";
+  if (verdicts.signoff === "approve" || !raci.accountable) return "build";
+  if (verdicts.signoff === "changes") return fixRounds < 2 ? "fix" : "block";
+  return "wait";
+}
+// A handover-only commit can inherit the preceding gate. Changes to the
+// contract, application, configuration or tests require a fresh result.
+export function gateStatusSince(commitsNewestFirst, statusesOf, pathsChanged, handoffPrefix) {
+  for (const [index, sha] of commitsNewestFirst.entries()) {
+    if (index > 0) {
+      const paths = pathsChanged(sha, commitsNewestFirst[index - 1]);
+      if (!paths.every(path => path.startsWith(handoffPrefix))) return [];
+    }
+    const statuses = statusesOf(sha);
+    if (statuses.some(status => status.context === "acceptance-gate")) return statuses;
+  }
+  return [];
+}
+const IN_FLIGHT = ["ai:discovery", "ai:tests", "ai:tests-review", "ai:tests-signoff", "ai:contract", "ai:delivery", "ai:release", "ai:founder-test", "ai:build", "ai:fix", "ai:qa", "ai:review"];
+const INNER = ["ai:build", "ai:fix", "ai:qa", "ai:review", "ai:blocked"];
+const BAD = ["failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale"];
+
+// ---------- pure logic (unit-tested) ----------
+export function parseCommand(body = "") {
+  const line = body.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length) || "";
+  const m = line.match(/^\/(approve|changes|next|stop)\b[:\s]*(.*)$/i);
+  if (!m) return null;
+  const cmd = m[1].toLowerCase();
+  const rest = body.slice(body.indexOf(m[0]) + m[0].length).split(/\r?\n(?:On .+wrote:|>)/)[0];
+  return { cmd, text: (m[2] + rest).trim() };
+}
+export function isFounder(author, association, founders = []) {
+  return founders.map((f) => f.toLowerCase()).includes(String(author).toLowerCase()) && ["OWNER", "MEMBER", "COLLABORATOR"].includes(association);
+}
+// Latest verdict by an agent (e.g. "Rex") posted after `since` (ISO). Returns "approve" | "changes" | null.
+export function latestVerdict(comments, agent, since) {
+  const who = agent.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const mine = comments.filter((c) => (c.created_at || "") > (since || "") && new RegExp(`^\\s*\\**\\[${who}(\\b|\\])`, "i").test(c.body || ""))
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const last = mine.at(-1); if (!last) return null;
+  const head = last.body.slice(0, 600);
+  if (/Verdict:\s*\**\s*(CHANGES|FAIL|REQUEST)/i.test(head)) return "changes";
+  if (/Verdict:\s*\**\s*(APPROVE|PASS)/i.test(head)) return "approve";
+  return null;
+}
+// GitHub supplies the account ID. The comment binds that account's verdict to a reviewed revision.
+export function verdictEvidence(comments, policy, role, sha, excludedIds = []) {
+  const id = policy?.[role];
+  if (!Number.isSafeInteger(id) || id <= 0 || excludedIds.includes(id) ||
+      Object.values(policy).filter((value) => value === id).length !== 1 ||
+      !/^[a-f0-9]{40}$/.test(sha)) return [];
+  const marker = `<!-- ai-org:reviewed-commit ${sha} -->`;
+  return comments.filter((comment) => comment.user?.type === "User" && comment.user?.id === id &&
+    comment.body?.split(/\r?\n/).some((line) => line.trim() === marker));
+}
+export function hasIndependentApproval(reviews, { head, authorLogin, reviewerIds }) {
+  if (!head || !authorLogin || !Array.isArray(reviewerIds) || !reviewerIds.length) return false;
+  const approvals = new Map();
+  for (const review of [...reviews].sort((a, b) => a.id - b.id)) {
+    const user = review.user;
+    if (!user || user.type !== "User" ||
+        user.login?.toLowerCase() === authorLogin.toLowerCase() || !reviewerIds.includes(user.id)) continue;
+    if (!["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].includes(review.state)) continue;
+    approvals.set(user.id, review);
+  }
+  const latest = [...approvals.values()];
+  return !latest.some((review) => review.state === "CHANGES_REQUESTED") &&
+    latest.some((review) => review.state === "APPROVED" && review.commit_id === head);
+}
+export function failRounds(comments) {
+  return comments.filter((c) => /^\s*\[(Quinn|Rex)\b/i.test(c.body || "") && /Verdict:\s*\**\s*(CHANGES|FAIL)/i.test((c.body || "").slice(0, 600))).length;
+}
+
+// Count only exact-head verdicts from the configured independent reviewer account.
+export function reviewerFailureRounds(comments, policy, role = "rex") {
+  const reviewerId = policy?.[role];
+  if (!Number.isSafeInteger(reviewerId) || reviewerId <= 0) return 0;
+  const latestByHead = new Map();
+  for (const comment of [...comments].sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||"")))) {
+    if (comment.user?.type !== "User" || comment.user?.id !== reviewerId) continue;
+    const head = (comment.body || "").match(/^<!-- ai-org:reviewed-commit ([a-f0-9]{40}) -->$/m)?.[1];
+    if (head && /^\s*\**\[Rex(\b|\])/i.test(comment.body || "")) latestByHead.set(head,comment);
+  }
+  return [...latestByHead.values()].filter(comment=>latestVerdict([comment],"Rex","")==="changes").length;
+}
+
+const REVIEW_PROGRESS_PREFIX = "<!-- ai-org:review-progress:v1 ";
+export function parseReviewProgress(comment) {
+  if (typeof comment?.body !== "string") return null;
+  const lines = comment.body.split(/\r?\n/);
+  const markers = lines.filter(line => line.startsWith(REVIEW_PROGRESS_PREFIX) && line.endsWith(" -->"));
+  if (markers.length !== 1) return null;
+  const raw = markers[0].slice(REVIEW_PROGRESS_PREFIX.length, -4);
+  let value;
+  try { value = JSON.parse(raw); } catch { return null; }
+  if (!value || value.schema !== "ai-org-review-progress/v1" ||
+      !/^[a-f0-9]{40}$/.test(value.head || "") ||
+      !/^[a-f0-9]{64}$/.test(value.contractSha256 || "") ||
+      !/^[a-f0-9]{40}$/.test(value.acceptanceTreeSha || "") ||
+      !Array.isArray(value.openFindingIds) ||
+      value.openFindingIds.length === 0 ||
+      value.openFindingIds.some(id => typeof id !== "string" || !/^R-[0-9]{3,}$/.test(id)) ||
+      new Set(value.openFindingIds).size !== value.openFindingIds.length) return null;
+  const registerStart = lines.findIndex(line => line.trim() === "## Open finding register");
+  if (registerStart < 0) return null;
+  const registerLines = lines.slice(registerStart + 1).filter((line,index,all) =>
+    !all.slice(0,index).some(previous => /^##\s/.test(previous)) && !/^##\s/.test(line));
+  const listedIds = registerLines.map(line => line.match(/^\s*[-*]\s*(R-[0-9]{3,})\b/)?.[1]).filter(Boolean).sort();
+  const receiptIds = [...value.openFindingIds].sort();
+  if (JSON.stringify(listedIds) !== JSON.stringify(receiptIds)) return null;
+  return {head:value.head,contractSha256:value.contractSha256,acceptanceTreeSha:value.acceptanceTreeSha,openFindingIds:receiptIds};
+}
+
+// Select exact authenticated verdicts before parsing their progress. Never fall
+// back to an older valid receipt when the latest verdict is malformed.
+export function reviewReceiptPair(comments,policy,head){
+ const id=policy?.rex;
+ const candidates=comments.filter(c=>c.user?.type==="User"&&c.user.id===id&&/^\s*\**\[Rex(\b|\])/i.test(c.body??""))
+  .sort((a,b)=>String(a.created_at??"").localeCompare(String(b.created_at??""))||((a.id??0)-(b.id??0)));
+ const parse=c=>{
+  const markers=String(c.body??"").split(/\r?\n/).filter(l=>l.startsWith("<!-- ai-org:reviewed-commit"));
+  if(markers.length!==1||!Number.isSafeInteger(c.id)||c.id<1)return null;
+  const p=parseReviewProgress(c);
+  return p&&markers[0]===`<!-- ai-org:reviewed-commit ${p.head} -->`&&latestVerdict([c],"Rex","")==="changes"?{comment:c,progress:p}:null;
+ };
+ const current=parse(candidates.at(-1)??{});
+ if(!current||current.progress.head!==head)return null;
+ const previous=parse(candidates.at(-2)??{});
+ if(!previous||previous.progress.head===head)return null;
+ const digest=createHash("sha256").update(JSON.stringify([previous.comment.id,previous.comment.body,current.comment.id,current.comment.body])).digest("hex");
+ return {current,previous,digest};
+}
+
+// Beyond the ordinary repair target, continue only when the same independent reviewer
+// confirms a strict reduction in stable open findings on a descendant implementation
+// commit, while the approved contract and locked acceptance-test tree are unchanged.
+export function reviewRepairProgress(comments, {policy,role="rex",head,contractSha256,acceptanceTreeSha,changedBetween}={}) {
+  const reviewerId = policy?.[role];
+  if (!Number.isSafeInteger(reviewerId) || reviewerId <= 0 || Object.values(policy || {}).filter(value=>value===reviewerId).length !== 1 ||
+      !/^[a-f0-9]{40}$/.test(head || "") ||
+      !/^[a-f0-9]{64}$/.test(contractSha256 || "") ||
+      !/^[a-f0-9]{40}$/.test(acceptanceTreeSha || "") ||
+      typeof changedBetween !== "function") return {ok:false,reason:"missing trusted reviewer or source fingerprints"};
+  const pair = reviewReceiptPair(comments,policy,head);
+  if (!pair) return {ok:false,reason:"missing, superseded, or ambiguous reviewer receipt"};
+  const {current,previous}=pair;
+  const now=current.progress;
+  if (now.contractSha256!==contractSha256||now.acceptanceTreeSha!==acceptanceTreeSha||
+      previous.progress.contractSha256!==contractSha256||previous.progress.acceptanceTreeSha!==acceptanceTreeSha)
+    return {ok:false,reason:"approved contract or locked acceptance-test tree changed"};
+  const previousHead=previous.progress.head;
+  let changed = false;
+  try { changed = changedBetween(previousHead,head) === true; } catch { changed = false; }
+  if (!changed) return {ok:false,reason:"no verified implementation change between reviewed revisions"};
+  const before = previous.progress.openFindingIds;
+  const after = now.openFindingIds;
+  const priorSet = new Set(before);
+  if (after.length >= before.length || !after.every(id=>priorSet.has(id)))
+    return {ok:false,reason:"review findings did not strictly decrease without introducing new findings"};
+  return {ok:true,previousHead,currentHead:head,resolved:before.filter(id=>!after.includes(id)),remaining:after,
+    contractSha256,acceptanceTreeSha,receiptDigest:pair.digest};
+}
+// The worker is dispatched by labels as well as the controller; no label alone
+// can authorize a beyond-target review repair.
+export function workerReviewRepairAdmission(comments, {policy,head,base,authorId,maxFixRounds,getRun=()=>null}={}) {
+  if (!Array.isArray(comments) || !/^[a-f0-9]{40}$/.test(head||"") || !/^[a-f0-9]{40}$/.test(base||"") ||
+      !Number.isSafeInteger(maxFixRounds)||maxFixRounds<1 || !Number.isSafeInteger(authorId) ||
+      !Number.isSafeInteger(policy?.rex) || policy.rex<1 || policy.rex===authorId || Object.values(policy).filter(v=>v===policy.rex).length!==1) return false;
+  const current = latestVerdict(verdictEvidence(comments,policy,"rex",head,[authorId]),"Rex","");
+  const reason = `<!-- ai-org:controller-fix ${head} ${base} -->`;
+  if (comments.some(c=>isWorkflowBot(c)&&c.body?.split(/\r?\n/)[0]===reason)) return true;
+  const qa=latestVerdict(verdictEvidence(comments,policy,"quinn",head,[authorId]),"Quinn","");
+  if (current !== "changes") return qa==="changes";
+  if (reviewerFailureRounds(comments,policy,"rex") < maxFixRounds) return true;
+  const pair=reviewReceiptPair(comments,policy,head);
+  if(!pair)return false;
+  const marker = `<!-- ai-org:review-progress-admitted ${head} ${base} ${pair.digest} -->`;
+).test(x.body?.split(/\r?\n/)[0])))return false;
+  }
+  return true;
 }
 
 // required: job names that must exist and succeed. Others only must not fail.
@@ -496,13 +764,16 @@ function buildReviewProgress(pr, slug, prComments, policy) {
     const contract = execFileSync("git", ["show", `origin/${pr.baseRefName}:${contractPath}`], {encoding:"buffer",maxBuffer:64<<20});
     const contractSha256 = createHash("sha256").update(contract).digest("hex");
     const acceptanceTreeSha = run("git", ["rev-parse", `origin/${pr.baseRefName}:${cfg().loop.lockedPaths}`]);
+    if(run("git",["rev-parse",`${pr.headRefOid}:${cfg().loop.lockedPaths}`])!==acceptanceTreeSha)return {ok:false,reason:"candidate locked acceptance tree differs"};
+    const scope=deliveryScopes()[slug];
+    if(!scope||!deliveryScopeGate(pr,slug).ok)return {ok:false,reason:"declared implementation scope unavailable"};
     const baseSha = run("git", ["rev-parse", `origin/${pr.baseRefName}`]);
     const progress = reviewRepairProgress(prComments, {
       policy, role:"rex", head:pr.headRefOid, contractSha256, acceptanceTreeSha,
       changedBetween:(before,after)=>{
         run("git", ["merge-base", "--is-ancestor", before, after]);
         const paths=run("git", ["diff", "--name-only", "-z", before, after]).split("\0").filter(Boolean);
-        return paths.some(path=>!path.startsWith(`${cfg().docsFolder}/${slug}/handoffs/`));
+        return paths.length>0 && paths.every(path=>scope.files.some(p=>path===p||path.startsWith(p+"/"))) && paths.some(path=>!/(^|\/)(docs?|handoffs|tests?|e2e)(\/|$)|\.(md|txt|rst)$/i.test(path));
       }
     });
     return {...progress,baseSha};
@@ -527,21 +798,27 @@ function advanceBuildPR(pr) {
       label(pr.number, ["ai:blocked"], ["ai:fix","ai:review"]);
       return comment(pr.number, `${blockedMarker}\n<!-- ${MARK.blocked} -->\n**[Kiran — Project Manager]** Repair paused after ${rounds} independent review findings rounds: ${progress.reason}. No further automatic repair is admitted without a new diagnosis. The locked contract, tests and independent review remain unchanged.`);
     }
-    const admitted = `<!-- ai-org:review-progress-admitted ${pr.headRefOid} ${progress.baseSha} -->`;
+    const admitted = `<!-- ai-org:review-progress-admitted ${pr.headRefOid} ${progress.baseSha} ${progress.receiptDigest} -->`;
     if (!prComments.some(c=>isWorkflowBot(c)&&(c.body||"").startsWith(admitted))) {
       comment(pr.number, `${admitted}\n**[Kiran — Project Manager]** Verified reviewer progress permits another repair beyond the ordinary target. Previous revision: ${progress.previousHead}. Resolved findings: ${progress.resolved.join(", ")}. Remaining findings: ${progress.remaining.join(", ")}. Contract SHA-256: ${progress.contractSha256}. Acceptance-test tree: ${progress.acceptanceTreeSha}. This checkpoint is durable; no acceptance criteria or locked tests changed.`);
       return wake(pr.number); // event-triggered worker may already have paused before admission
     }
+    // An existing admission with no confirmed dispatch is not a replay grant.
+    // The next controller sweep exposes the exact head for reconciliation.
+    const holdMarker=`<!-- ai-org:review-dispatch-reconcile ${pr.headRefOid} ${progress.baseSha} ${progress.receiptDigest} -->`;
+    if(!prComments.some(c=>isWorkflowBot(c)&&c.body?.split(/\r?\n/)[0]===holdMarker))comment(pr.number,`${holdMarker}\nAdmission persisted; reconcile matching worker dispatch or claim before retrying. No blind replay.`);
+    return log(`#${pr.number}: admitted review repair awaits claim or explicit dispatch reconciliation`);
   }
   if (L.some((l) => INNER.includes(l))) return log(`#${pr.number}: inner loop still running (${L.join(",") || "no label"})`);
   if (verdict !== "approve") return log(`#${pr.number}: waiting for Rex on ${pr.headRefOid.slice(0, 7)}`);
   const g = gate(pr.headRefName, pr.headRefOid);
   if (g === "pending") return log(`#${pr.number}: checks pending`);
-  if (g === "fail") { label(pr.number, ["ai:fix"]); comment(pr.number, `**[Sam — Release]** CI failed on ${pr.headRefOid.slice(0, 7)} after review. Back to Dev for a fix.`); return wake(pr.number); }
-  if (!lock(pr.baseRefName, pr.headRefName, pr.headRefOid, L).ok) { label(pr.number, ["ai:fix"]); comment(pr.number, "**[Sam — Release]** contract-lock failed: this PR touched locked acceptance tests. Revert those changes (`ai:fix`)."); return wake(pr.number); }
+  const markControllerFix=()=>{const meta=api(`pulls/${pr.number}`);if(meta.head.sha!==pr.headRefOid)throw Error("PR moved before correction admission");comment(pr.number,`<!-- ai-org:controller-fix ${meta.head.sha} ${meta.base.sha} -->`);};
+  if (g === "fail") { markControllerFix(); label(pr.number, ["ai:fix"]); comment(pr.number, `**[Sam — Release]** CI failed on ${pr.headRefOid.slice(0, 7)} after review. Back to Dev for a fix.`); return wake(pr.number); }
+  if (!lock(pr.baseRefName, pr.headRefName, pr.headRefOid, L).ok) { markControllerFix(); label(pr.number, ["ai:fix"]); comment(pr.number, "**[Sam — Release]** contract-lock failed: this PR touched locked acceptance tests. Revert those changes (`ai:fix`)."); return wake(pr.number); }
   const scope = deliveryScopeGate(pr, slug);
   if (!scope.ok) {
-    if (scope.outside?.length) { label(pr.number, ["ai:fix"]); comment(pr.number, `**[Kiran — Project Manager]** File scope violation: ${scope.outside.slice(0, 20).join(", ")}. Keep changes within the declared delivery scope; do not widen it from this PR.`); return wake(pr.number); }
+    if (scope.outside?.length) { markControllerFix(); label(pr.number, ["ai:fix"]); comment(pr.number, `**[Kiran — Project Manager]** File scope violation: ${scope.outside.slice(0, 20).join(", ")}. Keep changes within the declared delivery scope; do not widen it from this PR.`); return wake(pr.number); }
     return log(`#${pr.number}: scope gate blocked merge: ${scope.reason}`);
   }
   act(`merge #${pr.number} into ${pr.baseRefName}`, () => gh("pr", "merge", String(pr.number), "--repo", REPO, "--merge", "--match-head-commit", pr.headRefOid));
