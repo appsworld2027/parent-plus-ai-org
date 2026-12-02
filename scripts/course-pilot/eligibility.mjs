@@ -11,6 +11,8 @@ const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/;
 const ADAPTER_PIN = /^[a-z0-9][a-z0-9._-]*@[0-9][A-Za-z0-9.+-]*$/;
 const API_FORMATS = new Set(["openai_chat", "openai_responses", "anthropic_messages"]);
 const LEGACY_GROQ_ADAPTER_SHA256 = "aa8f616be3fa899eb2bb3fb7413921194c07cdf0f5601145381b3b3afe3b791f";
+const WORKER_ADAPTER_PIN = "free-claude-code@6.19.56";
+const WORKER_ADAPTER_SHA256 = LEGACY_GROQ_ADAPTER_SHA256;
 
 function requirePublicHttps(value, label) {
   let url;
@@ -87,8 +89,10 @@ function validateProviderEntry(entry, now, seenProviders, seenModels) {
       entry.dataClass !== "public-source-and-synthetic-only" || entry.privateOrCustomerData !== false) {
     throw new Error("Provider " + provider + " failed billing, terms, fallback or data guard");
   }
-  if (typeof entry.adapter !== "string" || !ADAPTER_PIN.test(entry.adapter) ||
-      !SHA.test(entry.adapterArtifactSha256 ?? "")) throw new Error("Provider " + provider + " requires an immutable adapter version and artifact digest");
+  if (typeof entry.adapter !== "string" || !ADAPTER_PIN.test(entry.adapter) || entry.adapter !== WORKER_ADAPTER_PIN ||
+      !SHA.test(entry.adapterArtifactSha256 ?? "") || entry.adapterArtifactSha256 !== WORKER_ADAPTER_SHA256) {
+    throw new Error("Provider " + provider + " requires the exact independently qualified FCC adapter version and artifact digest");
+  }
   if (!API_FORMATS.has(entry.apiFormat)) throw new Error("Unsupported adapter API format for " + provider);
   const baseUrl = requirePublicHttps(entry.baseUrl, provider + " adapter endpoint");
   if (typeof entry.apiKeyRequired !== "boolean") throw new Error("Provider " + provider + " must explicitly declare apiKeyRequired");
