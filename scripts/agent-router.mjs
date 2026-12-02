@@ -206,7 +206,7 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
     if (workerRouting) {
       const { candidates,overrideRejected }=workerModelCandidates({
         stage,role,reviewerSeat,requestedModel:freeModel,settings:workerRouting.settings,
-        eligibleModels:workerRouting.eligibleModels,eligibleRoutes:workerRouting.eligibleRoutes
+        eligibleModels:workerRouting.eligibleModels,eligibleRoutes:workerRouting.eligibleRoutes,builderModel:builderModel||workerRouting.settings?.builderModel||""
       });
       const availableCandidates=candidates.filter(candidate=>freeProviders[candidate.split("@")[0].split("/")[0]]===true);
       const selectedProvider=availableCandidates[0]?.split("@")[0].split("/")[0]||"";
