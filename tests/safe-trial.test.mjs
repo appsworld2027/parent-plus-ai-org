@@ -171,14 +171,14 @@ test("gate forwards model calls only", () => {
   for (const [m, u] of [["GET", "/admin"], ["GET", "/v1/../admin"], ["POST", "/admin?x=/v1/messages"], ["DELETE", "/v1/messages"]]) assert.equal(allowed(m, u), false, u);
 });
 
-test("hourly standard resume is held until isolation; retained repo restrictions and role coverage are unchanged", () => {
+test("hourly standard resume is held until isolation and provider-neutral eligibility; retained repo restrictions and role coverage are unchanged", () => {
   const resume = read(".github/workflows/agent-resume.yml");
   assert.ok(resume.includes("if: false && vars.UNATTENDED_AGENTS"));
   assert.ok(resume.includes("github.repository == 'appsworld2027/parent-plus-ai-org'"));
   assert.ok(resume.includes("github.event.repository.private == true"));
   assert.ok(resume.includes("vars.UNATTENDED_AGENTS == 'on'"));
   for (const label of ["ai:lane-a", "ai:lane-b", "ai:design", "ai:database", "ai:integration", "ai:release-ops"]) assert.ok(resume.includes(label), `resume covers ${label}`);
-  assert.match(resume, /GROQ_API_KEY/);
+  assert.doesNotMatch(resume, /GROQ_API_KEY|HAS_GROQ|hasGroq/);
   assert.doesNotMatch(resume, /NVIDIA_NIM_API_KEY/);
   assert.match(resume, /AI_ORG_PROVIDER_ELIGIBILITY/);
   assert.doesNotMatch(resume, /CLAUDE_CODE_OAUTH_TOKEN|CODEX_AUTH_JSON/);
