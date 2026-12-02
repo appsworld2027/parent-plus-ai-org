@@ -47,6 +47,9 @@ jobs:
           [[ "$PRODUCT_BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
           [[ "$PILOT_MODE" == "full" || "$PILOT_MODE" == "discovery-diagnostic" ]]
           PILOT_REF="pilot/parent-inbox-unread-20261201"
+          registered="$(node scripts/synthetic-pilot-source.mjs parent-inbox "$PRODUCT_BASE_SHA")"
+          test "$(jq -er '.branch' <<< "$registered")" = "$PILOT_REF"
+          test "$(jq -er '.repository' <<< "$registered")" = "appsworld2027/Parent-plus-"
           git clone --no-tags --branch "$PILOT_REF" https://github.com/appsworld2027/Parent-plus-.git "$RUNNER_TEMP/parent-plus"
           test "$(git -C "$RUNNER_TEMP/parent-plus" remote get-url origin | tr '[:upper:]' '[:lower:]')" = "https://github.com/appsworld2027/parent-plus-.git"
           git -C "$RUNNER_TEMP/parent-plus" fetch --no-tags origin "refs/heads/$PILOT_REF:refs/remotes/origin/$PILOT_REF"
