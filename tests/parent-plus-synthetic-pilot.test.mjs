@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {route} from '../scripts/agent-router.mjs';
 import {KILO_DIRECT_MODELS,GROQ_DIRECT_MODELS} from '../scripts/course-pilot/native-adapter.mjs';
 import {assertPilotBaseline} from '../scripts/pilot-baseline.mjs';
+import {captureStageLock,assertStageLock,exactPilotVerdict} from '../scripts/pilot-stage-contract.mjs';
 
 const root=new URL('../',import.meta.url);
 const policy=JSON.parse(readFileSync(new URL('governance/PARENT_PLUS_SYNTHETIC_PILOT.json',root),'utf8'));
@@ -67,7 +68,7 @@ test('pilot agents receive role-scoped context instead of the full product read 
  assert.ok(runner.includes("read:ROLE_READS.independentReview"));
  assert.doesNotMatch(runner,/read:CONFIG\.(?:readPaths|reviewPaths)/);
  assert.match(runner,/read=\[\]/);
- assert.ok(runner.includes("design:['src/ui/prototypeTheme.ts','src/ui/Typography.tsx']"));
+ assert.ok(runner.includes("design:['src/ui/prototypeTheme.ts','src/ui/Typography.tsx',DOC_WRITE[0]]"));
 });
  
 test('pilot journals bounded stage and model progress without exposing prompts or file contents',()=>{
@@ -153,9 +154,67 @@ test('discovery uses four single-document preloaded sessions and validates exact
 });
 
 test('specialist artifacts are passed downstream and hash-bound, not merely stored',()=>{
- assert.ok(runner.includes("predecessors:{design,database,integration}"));
- assert.ok(runner.includes("predecessors:{design,database,integration,plan}"));
- assert.ok(runner.includes("predecessors:{design,database,integration,plan,tests,challenge,signoff}"));
+ assert.ok(runner.includes("predecessors:{discovery,design,database,integration}"));
+ assert.ok(runner.includes("predecessors:{discovery,design,database,integration,plan}"));
+ assert.ok(runner.includes("predecessors:{discovery,design,database,integration,plan,tests,expectedRed,challenge,signoff}"));
  assert.ok(runner.includes("predecessorHashes"));
  assert.ok(!runner.includes(".slice(0,6500)"));
+});
+
+test('pilot stages pass discovery and exact red evidence to the challenge and signoff roles',()=>{
+ assert.ok(runner.includes("stage:'ai:design',predecessors:{discovery}"));
+ assert.ok(runner.includes("stage:'ai:database',predecessors:{discovery}"));
+ assert.ok(runner.includes("stage:'ai:integration',predecessors:{discovery}"));
+ assert.ok(runner.includes("stage:'ai:tests-review',predecessors:{discovery,plan,tests,expectedRed}"));
+ assert.ok(runner.includes("predecessors:{discovery,plan,tests,expectedRed,challenge}"));
+ assert.ok(!runner.includes('summary.slice(-7000)'));
+});
+
+test('locked acceptance and test bytes cannot be replaced, deleted or omitted during repair',()=>{
+ const files={'docs/acceptance.md':'AC-01 exact contract','tests/acceptance.test.ts':Buffer.from('test exact red')};
+ const paths=Object.keys(files), read=path=>files[path], lock=captureStageLock(paths,read);
+ assert.equal(assertStageLock(lock,paths,read),true);
+ files[paths[1]]=Buffer.from('weakened test');
+ assert.throws(()=>assertStageLock(lock,paths,read),/Locked artifact changed/);
+ files[paths[1]]=Buffer.from('test exact red');
+ files[paths[0]]='changed condition';
+ assert.throws(()=>assertStageLock(lock,paths,read),/Locked artifact changed/);
+ delete files[paths[0]];
+ assert.throws(()=>assertStageLock(lock,paths,read),/Missing or empty/);
+ assert.throws(()=>captureStageLock([paths[1],paths[1]],read),/Invalid stage-lock paths/);
+ assert.throws(()=>assertStageLock({},[paths[1]],read),/inventory mismatch/);
+ assert.ok(runner.indexOf('const stageLock=captureStageLock')<runner.indexOf("const red=command('red-acceptance'"));
+ assert.match(runner,/post=postTestSuite\('post-repair'\);verifyLocked\(stageLock\)/);
+ assert.match(runner,/const reviewResult=await reviews\(reviewEvidence\);\s*verifyLocked\(stageLock\)/);
+ assert.ok(runner.includes('lockedContractAndTests:stageLock'));
+});
+
+test('pilot verdict protocol rejects quoted, contradictory, repeated or evidence-free approvals',()=>{
+ for(const [marker,pass,fail] of [['TESTS_VERDICT','APPROVE','CHANGES'],['TESTS_SIGNOFF','APPROVE','BLOCKED'],['QA_RESULT','PASS','FAIL'],['VERDICT','APPROVE','CHANGES'],['CPTO_DECISION','READY_FOR_CONTROLLER_APPLY','BLOCKED']]){
+  const ok=marker+': '+pass;
+  assert.equal(exactPilotVerdict(ok+'\nSource lines and test evidence verified.',marker,pass),true);
+  assert.equal(exactPilotVerdict(ok,marker,pass),false);
+  assert.equal(exactPilotVerdict('> '+ok+'\nNo valid approval.',marker,pass),false);
+  assert.equal(exactPilotVerdict(marker+': '+fail+'\nPrevious '+ok,marker,pass),false);
+  assert.equal(exactPilotVerdict(ok+'\nLater '+marker+': '+fail,marker,pass),false);
+  assert.equal(exactPilotVerdict(ok+'\n'+marker.toLowerCase()+': '+fail,marker,pass),false);
+  assert.equal(exactPilotVerdict(ok+'\n'+ok,marker,pass),false);
+  assert.equal(exactPilotVerdict(ok+'ED\nSource evidence.',marker,pass),false);
+ }
+});
+
+test('full pipeline preserves the successful exact-source baseline beyond the mode branch',()=>{
+ const main=runner.slice(runner.indexOf('async function main()'));
+ assert.match(main,/let baseline=null;\s*if\(mode==='full'\)\{\s*baseline=runCommands\('baseline'/);
+ assert.doesNotMatch(main,/const baseline=runCommands\('baseline'/);
+ assert.match(main,/if\(!baseline\?\.ok\)fail\('Full pilot requires a successful exact-source baseline'\)/);
+ assert.ok(main.indexOf("console.log('PARENT_PLUS_DISCOVERY_DIAGNOSTIC_COMPLETE');return;")<main.indexOf("if(!baseline?.ok)"));
+ assert.ok(main.includes('baseline:baseline.results.map(commandReceipt)'));
+});
+test('independent reviewer gets a full structured command receipt inventory without repeated log excerpts',()=>{
+ assert.ok(runner.includes('baseline:baseline.results.map(commandReceipt),expectedRed:{...commandReceipt(red),expectedMissingComponent:true},postBuild:firstPost.results.map(commandReceipt),postRepair:repairUsed?post.results.map(commandReceipt):null,workbook:commandReceipt(workbook),docs:docs.results.map(commandReceipt)'));
+ assert.ok(runner.includes("artifact('PILOT_REVIEW_EVIDENCE.json'"));
+ assert.ok(runner.includes('logArtifact:label.replace'));
+ assert.ok(runner.includes('const reviewResult=await reviews(reviewEvidence)'));
+ assert.ok(runner.includes('the receipt is not a claim that you read their bytes'));
 });
