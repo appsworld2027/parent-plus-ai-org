@@ -59,7 +59,11 @@ def make_sse(model):
         {**common,"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":4,"total_tokens":16}}]
     return b"".join(b"data: "+encode(x)+b"\n\n" for x in chunks)+b"data: [DONE]\n\n"
 def duplicate_terminal_delta_ok(delta,ids,names):
-    if not isinstance(delta,dict) or set(delta)-{"role","tool_calls"}:return False
+    # Some providers repeat the terminal marker with empty ancillary metadata.
+    # Only inert values are tolerated; substantive or unknown fields remain rejected.
+    if not isinstance(delta,dict) or set(delta)-{"role","tool_calls","content","reasoning","reasoning_details"}:return False
+    if any(delta.get(k) not in (None,"") for k in ("content","reasoning")):return False
+    if delta.get("reasoning_details") not in (None,[]):return False
     if "role" in delta and delta["role"] not in (None,"assistant"):return False
     calls=delta.get("tool_calls",[])
     if not isinstance(calls,list):return False
@@ -308,6 +312,22 @@ def negative_controls(provider_name="groq"):
     good={"model":model,"messages":[{"role":"user","content":PROMPT}],"stream":True,"max_tokens":512,"tools":[TOOL]}
     validate_request(encode(good),model,provider_name)
     verify_sse(make_sse(model),model)
+    # Synthetic replay of repeated terminal shape; never a claimed live receipt.
+    chunks=[exact_json(line[5:].strip()) for line in make_sse(model).decode().splitlines()
+            if line.startswith("data:") and line[5:].strip()!="[DONE]"]
+    terminal={"role":"assistant","content":None,"reasoning":None,"reasoning_details":[]}
+    repeated={**chunks[2],"choices":[{"index":0,"delta":terminal,"finish_reason":"tool_calls"}]}
+    def replay(delta):
+        modified={**repeated,"choices":[{"index":0,"delta":delta,"finish_reason":"tool_calls"}]}
+        return b"".join(b"data: "+encode(c)+b"\n\n" for c in [*chunks[:3],modified,chunks[3]])+b"data: [DONE]\n\n"
+    verify_sse(replay(terminal),model)
+    terminal_defects=[
+        {"content":"unexpected"},{"reasoning":"unexpected"},{"reasoning_details":[{}]},
+        {"role":"user"},{"unknown":None},{"tool_calls":[{"index":1}]},
+        {"tool_calls":[{"index":0,"id":"new"}]},
+        {"tool_calls":[{"index":0,"function":{"arguments":"extra"}}]},
+        {"tool_calls":[{"index":0,"function":{"name":"wrong"}}]},
+    ]
     defects=[
         lambda:validate_request(encode({**good,"model":wrong_model}),model,provider_name),
         lambda:validate_request(encode({**good,"messages":[{"role":"user","content":"not approved"}]}),model,provider_name),
@@ -318,6 +338,7 @@ def negative_controls(provider_name="groq"):
         lambda:verify_sse(make_sse(model).replace(b"SYNTHETIC_OK",b"BAD"),model),
         lambda:verify_sse(make_sse(model).replace(b"data: [DONE]",b""),model),
     ]
+    defects.extend(lambda delta=delta:verify_sse(replay({**terminal,**delta}),model) for delta in terminal_defects)
     for check in defects:
         try:check()
         except ValueError:continue
