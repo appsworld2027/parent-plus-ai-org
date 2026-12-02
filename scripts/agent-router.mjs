@@ -134,6 +134,7 @@ const REVIEW_ROLES = ["quinn-qa", "rex-reviewer"];
 
 export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,settings,eligibleModels,eligibleRoutes=[],builderModel=""}) {
   const catalogue=resolveMultiProviderFallbackCatalog();
+  if(typeof settings==="boolean") settings={enabled:settings};
   if(settings&&(typeof settings!=="object"||Array.isArray(settings)||Object.keys(settings).some(key=>!["enabled","models","builderModel"].includes(key))))
     throw Error("Invalid AI_ORG_FREE_MODEL_ROUTING settings");
   const {enabled=true,models={},builderModel:configuredBuilderModel=""}=settings||{};
