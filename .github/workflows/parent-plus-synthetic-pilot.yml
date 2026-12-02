@@ -8,13 +8,14 @@ on:
         required: true
         default: 836e32660ba33c8431d5227cc39436a12dc67005
       mode:
-        description: Full feature pilot or focused Maya discovery diagnostic
+        description: Full feature pilot, Maya discovery diagnostic, or isolated ERNIE reviewer qualification
         type: choice
         required: true
         default: discovery-diagnostic
         options:
           - full
           - discovery-diagnostic
+          - reviewer-qualification
       confirm:
         description: Type PARENT PLUS SYNTHETIC PILOT ONLY
         type: string
@@ -26,7 +27,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   pilot:
-    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'appsworld2027/parent-plus-ai-org' && github.ref == 'refs/heads/main' && github.actor == 'appsworld2027' && github.triggering_actor == 'appsworld2027' && inputs.confirm == 'PARENT PLUS SYNTHETIC PILOT ONLY' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'appsworld2027/parent-plus-ai-org' && github.ref == 'refs/heads/main' && github.actor == 'appsworld2027' && github.triggering_actor == 'appsworld2027' && inputs.confirm == 'PARENT PLUS SYNTHETIC PILOT ONLY' && inputs.mode != 'reviewer-qualification' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -108,4 +109,35 @@ jobs:
           name: parent-plus-synthetic-pilot-${{ github.run_id }}
           path: ${{ runner.temp }}/parent-plus-pilot-artifacts/
           if-no-files-found: warn
+          retention-days: 7
+  reviewer-qualification:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'appsworld2027/parent-plus-ai-org' && github.ref == 'refs/heads/main' && github.actor == 'appsworld2027' && github.triggering_actor == 'appsworld2027' && inputs.confirm == 'PARENT PLUS SYNTHETIC PILOT ONLY' && inputs.mode == 'reviewer-qualification' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Pin isolated worker image
+        run: |
+          set -euo pipefail
+          docker pull node:22-alpine
+          IMAGE_ID="$(docker image inspect --format '{{.Id}}' node:22-alpine)"
+          [[ "$IMAGE_ID" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "AI_ORG_ISOLATION_IMAGE=$IMAGE_ID" >> "$GITHUB_ENV"
+      - name: Run one isolated native ERNIE reviewer qualification
+        env:
+          PARENT_PLUS_CONFIRM: ${{ inputs.confirm }}
+          PILOT_MODE: ${{ inputs.mode }}
+        run: node scripts/ernie-reviewer-qualification.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ernie-native-reviewer-${{ github.run_id }}
+          path: ${{ runner.temp }}/ernie-native-reviewer.json
+          if-no-files-found: error
           retention-days: 7
