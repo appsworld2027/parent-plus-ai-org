@@ -135,7 +135,7 @@ export function checkEligibility(raw, now = Date.now()) {
         route.syntheticQualificationPassed !== true || !SHA.test(route.receiptSha256 ?? "") ||
         route.adapterQualificationPassed !== true || route.adapterObservedIdentity !== modelId ||
         !SHA.test(route.adapterReceiptSha256 ?? "") || route.adapterReceiptSha256 === route.receiptSha256) {
-      throw new Error("Missing observed identity/tool/qualification evidence for " + id);
+      throw new Error("Missing observed identity/tool/adapter qualification evidence for " + id);
     }
     requireEvidence(route.run, "native synthetic qualification run");
     requireEvidence(route.adapterRun, "actual adapter qualification run");
