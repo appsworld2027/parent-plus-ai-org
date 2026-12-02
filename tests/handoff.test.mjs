@@ -88,3 +88,38 @@ test("review and sign-off seats find the ai:tests RACI row", () => {
   assert.equal(raciFor(m, "ai:tests-signoff").reviewer, "quinn-qa@challenger");
   assert.equal(raciFor(m, "ai:build"), null);
 });
+
+test("comment-only handoff cannot manufacture evidence or satisfy sections", () => {
+ const commented = "# Handover — ai:tests — quinn-qa\n" + SECTIONS.map(([name]) => "## " + name + "\n" +
+  (name==="Understanding" ? "<!-- goal -->\n<!-- constraints -->\n<!-- traps -->\n<!-- boundaries -->\n<!-- proof -->" :
+   name==="Done" ? "<!-- PASS on 1a2b3c4 -->" : name==="Assumptions" ? "<!-- VERIFIED -->" :
+   name==="Session lifecycle" ? "<!-- CONTINUE -->" : name==="Persistence" ? "<!-- VERIFIED 1a2b3c4 -->" :
+   name==="Resources and next action" ? "<!-- unavailable. Next action: test -->" : "<!-- placeholder -->")).join("\n");
+ assert.equal(validatePacket(commented).ok,false);
+ assert.ok(validatePacket(commented).problems.some(p=>p.includes("section '## Done' is empty")));
+ const fake=good.replace("gate PASS on 1a2b3c4","implemented changes <!-- gate PASS on 1a2b3c4 -->");
+ assert.ok(validatePacket(fake).problems.some(p=>p.includes("no evidence")));
+ assert.ok(validatePacket(good.replace("gate PASS on 1a2b3c4","bypass for now")).problems.some(p=>p.includes("no evidence")));
+});
+test("duplicate headings and headings hidden inside fences cannot replace a predecessor section",()=>{
+ const duplicate=good+"\n## dOnE\nGate PASS on 2a3b4c5.\n";
+ assert.ok(validatePacket(duplicate).problems.some(p=>p.includes("duplicate section '## Done'")));
+ const fenced=good.replace("Spec written, gate PASS on 1a2b3c4", "Command log:\n```text\n## Traps\nGate PASS on 1a2b3c4\n```");
+ assert.equal(validatePacket(fenced).ok,true,validatePacket(fenced).problems.join("; "));
+ assert.match(validatePacket(fenced).packet.Done,/Gate PASS on 1a2b3c4/);
+ assert.match(validatePacket(fenced).packet.Traps,/Client retries/);
+ assert.ok(validatePacket("Unrelated preface\n"+good).problems.some(p=>p.includes("first heading")));
+ const hidden=good.replace("## Traps\nClient retries failed reads for ~7 s","<!--\n## Traps\nClient retries failed reads for ~7 s\n-->");
+ assert.ok(validatePacket(hidden).problems.some(p=>p.includes("missing section '## Traps'")));
+});
+
+
+test("empty fences cannot satisfy required sections or understanding",()=>{
+ const empty=good.replace(/(## Traps\n)[^\n]*/,"$1```text\n```" );
+ assert.ok(validatePacket(empty).problems.some(p=>p.includes("section '## Traps' is empty")));
+});
+
+test("fence language labels are not evidence",()=>{
+ const fake=good.replace("gate PASS on 1a2b3c4", "changes made\n```PASS\nimplemented without evidence\n```");
+ assert.ok(validatePacket(fake).problems.some(p=>p.includes("no evidence")));
+});
