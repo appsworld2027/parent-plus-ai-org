@@ -12,6 +12,11 @@ on:
           - kilo
           - nvidia
           - openrouter
+      model_id:
+        description: Exact model ID. Kilo/OpenRouter require live zero-price catalogue and tool support.
+        required: true
+        default: recursive/flint-v1.0:free
+        type: string
 
 permissions:
   contents: read
@@ -36,6 +41,7 @@ jobs:
       - name: Run anonymous exact :free Kilo tool-call probes
         env:
           PROVIDER: kilo
+          MODEL_ID: ${{ inputs.model_id }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF: ${{ github.ref }}
@@ -109,6 +115,7 @@ jobs:
       - name: Run exact zero-price OpenRouter tool-call probes
         env:
           PROVIDER: openrouter
+          MODEL_ID: ${{ inputs.model_id }}
           OPENROUTER_API_KEY: ${{ secrets.OPEN_ROUTER_KEY }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
