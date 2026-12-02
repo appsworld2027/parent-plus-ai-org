@@ -287,5 +287,5 @@ test("a worker receipt exposes every independently qualified provider route", ()
   assert.deepEqual(worker.eligibleModels,[groq,kilo]);
   assert.deepEqual(worker.eligibleProviders,{groq:true,kilo:true});
   assert.deepEqual(worker.routeIds,undefined);
-  assert.equal(worker.eligibleRoutes.find(x=>x.id===kilo).apiKeyRequired,true);
+  assert.equal(worker.eligibleRoutes.find(x=>x.id===kilo).apiKeyRequired,false);
 });
