@@ -136,8 +136,8 @@ export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,se
   const catalogue=resolveMultiProviderFallbackCatalog();
   if(settings&&(typeof settings!=="object"||Array.isArray(settings)||Object.keys(settings).some(key=>!["enabled","models","builderModel"].includes(key))))
     throw Error("Invalid AI_ORG_FREE_MODEL_ROUTING settings");
-  const {enabled=true,models={},builderModel=""}=settings||{};
-  if(typeof enabled!=="boolean"||!models||typeof models!=="object"||Array.isArray(models)||(builderModel&&typeof builderModel!=="string"))
+  const {enabled=true,models={},builderModel:configuredBuilderModel=""}=settings||{};
+  if(typeof enabled!=="boolean"||!models||typeof models!=="object"||Array.isArray(models)||(configuredBuilderModel&&typeof configuredBuilderModel!=="string"))
     throw Error("Invalid AI_ORG_FREE_MODEL_ROUTING settings");
   const validKeys=new Set([...Object.keys(STAGE_ROLE),...Object.values(STAGE_ROLE)]);
   const validRoute=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
@@ -153,7 +153,8 @@ export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,se
   const [base,effort,extra]=preferred.split("@");
   const validEffort=effort===undefined||(extra===undefined&&["off","low","medium","high","xhigh","max"].includes(effort));
   const validPreferred=validRoute(base)&&validEffort,requestedQualified=validPreferred&&eligible.has(base);
-  const builderBase=(builderModel||settings?.builderModel||catalogue.builderFallbackChain.find(id=>eligible.has(id))||catalogue.builderFallbackChain[0]).split("@")[0];
+  const actualBuilderModel=builderModel||configuredBuilderModel;
+  const builderBase=actualBuilderModel?actualBuilderModel.split("@")[0]:"";
   const builderFamily=families[builderBase]||"";
   const candidates=[...new Set([base,...chain,...orderedRoutes])].filter(Boolean).filter(id=>eligible.has(id))
     .filter(id=>!reviewerSeat||(builderFamily&&id!==builderBase&&families[id]&&families[id]!==builderFamily));
