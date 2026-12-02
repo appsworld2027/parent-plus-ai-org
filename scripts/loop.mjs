@@ -9,6 +9,7 @@
 import { DEFAULT_PRODUCT_DOCS_FOLDER, normalizeProductDocsFolder, resolveProductDocsFolder } from "./product-docs.mjs";
 import { discoveryFeatureSlug, isWorkflowBot, verifiedContractReady } from "./verify-discovery-output.mjs";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { selectDeliveryItems, verifyScopedChanges } from "./delivery-lanes.mjs";
 import {selectExecutionStrategy,resolveFeatureLoop} from "./execution-strategy.mjs";
 import { existsSync, readFileSync } from "node:fs";
@@ -137,6 +138,79 @@ export function hasIndependentApproval(reviews, { head, authorLogin, reviewerIds
 }
 export function failRounds(comments) {
   return comments.filter((c) => /^\s*\[(Quinn|Rex)\b/i.test(c.body || "") && /Verdict:\s*\**\s*(CHANGES|FAIL)/i.test((c.body || "").slice(0, 600))).length;
+}
+
+// Count only exact-head verdicts from the configured independent reviewer account.
+export function reviewerFailureRounds(comments, policy, role = "rex") {
+  const reviewerId = policy?.[role];
+  if (!Number.isSafeInteger(reviewerId) || reviewerId <= 0) return 0;
+  const reviewedHeads = new Set();
+  for (const comment of comments) {
+    if (comment.user?.type !== "User" || comment.user?.id !== reviewerId) continue;
+    const head = (comment.body || "").match(/^<!-- ai-org:reviewed-commit ([a-f0-9]{40}) -->$/m)?.[1];
+    if (head && latestVerdict([comment], "Rex", "") === "changes") reviewedHeads.add(head);
+  }
+  return reviewedHeads.size;
+}
+
+const REVIEW_PROGRESS_PREFIX = "<!-- ai-org:review-progress:v1 ";
+export function parseReviewProgress(comment) {
+  if (typeof comment?.body !== "string") return null;
+  const lines = comment.body.split(/\r?\n/);
+  const markers = lines.filter(line => line.startsWith(REVIEW_PROGRESS_PREFIX) && line.endsWith(" -->"));
+  if (markers.length !== 1) return null;
+  const raw = markers[0].slice(REVIEW_PROGRESS_PREFIX.length, -4);
+  let value;
+  try { value = JSON.parse(raw); } catch { return null; }
+  if (!value || value.schema !== "ai-org-review-progress/v1" ||
+      !/^[a-f0-9]{40}$/.test(value.head || "") ||
+      !/^[a-f0-9]{64}$/.test(value.contractSha256 || "") ||
+      !/^[a-f0-9]{40}$/.test(value.acceptanceTreeSha || "") ||
+      !Array.isArray(value.openFindingIds) ||
+      value.openFindingIds.length === 0 ||
+      value.openFindingIds.some(id => typeof id !== "string" || !/^R-[0-9]{3,}$/.test(id)) ||
+      new Set(value.openFindingIds).size !== value.openFindingIds.length) return null;
+  return {head:value.head,contractSha256:value.contractSha256,acceptanceTreeSha:value.acceptanceTreeSha,openFindingIds:[...value.openFindingIds].sort()};
+}
+
+// Beyond the ordinary repair target, continue only when the same independent reviewer
+// confirms a strict reduction in stable open findings on a descendant implementation
+// commit, while the approved contract and locked acceptance-test tree are unchanged.
+export function reviewRepairProgress(comments, {policy,role="rex",head,contractSha256,acceptanceTreeSha,changedBetween}={}) {
+  const reviewerId = policy?.[role];
+  if (!Number.isSafeInteger(reviewerId) || reviewerId <= 0 ||
+      !/^[a-f0-9]{40}$/.test(head || "") ||
+      !/^[a-f0-9]{64}$/.test(contractSha256 || "") ||
+      !/^[a-f0-9]{40}$/.test(acceptanceTreeSha || "") ||
+      typeof changedBetween !== "function") return {ok:false,reason:"missing trusted reviewer or source fingerprints"};
+  const reports = comments
+    .filter(c => c.user?.type === "User" && c.user?.id === reviewerId)
+    .map(comment => ({comment,progress:parseReviewProgress(comment)}))
+    .filter(x => x.progress &&
+      x.comment.body.split(/\r?\n/).includes(`<!-- ai-org:reviewed-commit ${x.progress.head} -->`) &&
+      latestVerdict([x.comment],"Rex","")==="changes");
+  const current = reports.filter(x => x.progress.head === head);
+  if (current.length !== 1) return {ok:false,reason:"current exact-head reviewer progress receipt is missing or ambiguous"};
+  const now = current[0].progress;
+  if (now.contractSha256 !== contractSha256 || now.acceptanceTreeSha !== acceptanceTreeSha)
+    return {ok:false,reason:"approved contract or locked acceptance-test tree changed"};
+  const prior = reports.filter(x => x.progress.head !== head &&
+    x.progress.contractSha256 === contractSha256 && x.progress.acceptanceTreeSha === acceptanceTreeSha)
+    .sort((a,b)=>String(a.comment.created_at||"").localeCompare(String(b.comment.created_at||"")));
+  if (!prior.length) return {ok:false,reason:"no comparable prior reviewer receipt"};
+  const previousHead = prior.at(-1).progress.head;
+  const sameHead = prior.filter(x=>x.progress.head===previousHead);
+  if (sameHead.length !== 1) return {ok:false,reason:"prior reviewer receipt is ambiguous"};
+  let changed = false;
+  try { changed = changedBetween(previousHead,head) === true; } catch { changed = false; }
+  if (!changed) return {ok:false,reason:"no verified implementation change between reviewed revisions"};
+  const before = sameHead[0].progress.openFindingIds;
+  const after = now.openFindingIds;
+  const priorSet = new Set(before);
+  if (after.length >= before.length || !after.every(id=>priorSet.has(id)))
+    return {ok:false,reason:"review findings did not strictly decrease without introducing new findings"};
+  return {ok:true,previousHead,currentHead:head,resolved:before.filter(id=>!after.includes(id)),remaining:after,
+    contractSha256,acceptanceTreeSha};
 }
 // required: job names that must exist and succeed. Others only must not fail.
 export function checksState(runs, required = ["foundation"], requiredApp) {
@@ -388,17 +462,50 @@ function deliveryScopeGate(pr, slug) {
     return verifyScopedChanges(scopes[slug], files, before, after, pr.headRefOid, pr.baseRefName);
   } catch { return { ok: false, reason: "could not verify PR scope inventory" }; }
 }
+function buildReviewProgress(pr, slug, prComments, policy) {
+  try {
+    run("git", ["fetch", "-q", "origin", pr.baseRefName, pr.headRefName]);
+    if (run("git", ["rev-parse", `origin/${pr.headRefName}`]) !== pr.headRefOid)
+      return {ok:false,reason:"PR head moved during progress verification"};
+    const contractPath = `${cfg().docsFolder}/${slug}/ACCEPTANCE.md`;
+    const contract = run("git", ["show", `origin/${pr.baseRefName}:${contractPath}`]);
+    const contractSha256 = createHash("sha256").update(contract).digest("hex");
+    const acceptanceTreeSha = run("git", ["rev-parse", `origin/${pr.baseRefName}:${cfg().loop.lockedPaths}`]);
+    return reviewRepairProgress(prComments, {
+      policy, role:"rex", head:pr.headRefOid, contractSha256, acceptanceTreeSha,
+      changedBetween:(before,after)=>{
+        run("git", ["merge-base", "--is-ancestor", before, after]);
+        const paths=run("git", ["diff", "--name-only", "-z", before, after]).split("\\0").filter(Boolean);
+        return paths.some(path=>!path.startsWith(`${cfg().docsFolder}/${slug}/handoffs/`));
+      }
+    });
+  } catch (error) {
+    return {ok:false,reason:`source fingerprints unavailable (${String(error?.message||"git verification failed").split("\\n")[0]})`};
+  }
+}
 function advanceBuildPR(pr) {
   const L = labelsOf(pr), slug = slugOfBranch(pr.baseRefName);
-  if (!slug || L.some((l) => INNER.includes(l))) return log(`#${pr.number}: inner loop still running (${L.join(",") || "no label"})`);
+  if (!slug) return;
   const prComments = comments(pr.number);
   const all = [...prComments, ...referencedIssues(pr.body).flatMap((n) => { try { return comments(n); } catch { return []; } })];
   const policy = cfg().loop.aiVerdictReviewerIds;
   const eligible = verdictEvidence(prComments, policy, "rex", pr.headRefOid, [prAuthorId(pr.number)]);
-  if (failRounds(eligible) >= cfg().loop.maxFixRounds && !all.some((c) => (c.body || "").includes(MARK.blocked))) {
-    label(pr.number, ["ai:blocked"]); return comment(pr.number, `<!-- ${MARK.blocked} -->\n**[Kiran — Project Manager]** ${cfg().loop.maxFixRounds}+ fix rounds without approval. Paused for Arjun/founder: reply \`/changes <direction>\` or \`/stop\`.`);
-  }
   const verdict = latestVerdict(eligible, "Rex", headDate(pr.headRefOid));
+  const rounds = reviewerFailureRounds(prComments, policy, "rex");
+  if (L.includes("ai:fix") && verdict === "changes" && rounds >= cfg().loop.maxFixRounds &&
+      !all.some((c) => (c.body || "").includes(MARK.blocked))) {
+    const progress = buildReviewProgress(pr, slug, prComments, policy);
+    if (!progress.ok) {
+      label(pr.number, ["ai:blocked"], ["ai:fix","ai:review"]);
+      return comment(pr.number, `<!-- ${MARK.blocked} -->\n**[Kiran — Project Manager]** Repair paused after ${rounds} independent review findings rounds: ${progress.reason}. No further automatic repair is admitted without a new diagnosis. The locked contract, tests and independent review remain unchanged.`);
+    }
+    const admitted = `<!-- ai-org:review-progress-admitted ${pr.headRefOid} -->`;
+    if (!prComments.some(c=>isWorkflowBot(c)&&(c.body||"").startsWith(admitted))) {
+      comment(pr.number, `${admitted}\n**[Kiran — Project Manager]** Verified reviewer progress permits another repair beyond the ordinary target. Previous revision: ${progress.previousHead}. Resolved findings: ${progress.resolved.join(", ")}. Remaining findings: ${progress.remaining.join(", ")}. Contract SHA-256: ${progress.contractSha256}. Acceptance-test tree: ${progress.acceptanceTreeSha}. This checkpoint is durable; no acceptance criteria or locked tests changed.`);
+    }
+  }
+  if (L.some((l) => INNER.includes(l))) return log(`#${pr.number}: inner loop still running (${L.join(",") || "no label"})`);
+  if (all.some((c) => (c.body || "").includes(MARK.blocked))) return log(`#${pr.number}: previously blocked; diagnosis required before resuming`);
   if (verdict !== "approve") return log(`#${pr.number}: waiting for Rex on ${pr.headRefOid.slice(0, 7)}`);
   const g = gate(pr.headRefName, pr.headRefOid);
   if (g === "pending") return log(`#${pr.number}: checks pending`);
