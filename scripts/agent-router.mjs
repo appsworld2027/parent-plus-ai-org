@@ -158,8 +158,17 @@ export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,se
   const orderedRoutes=(eligibleRoutes||[]).slice().sort((a,b)=>(a.preferenceRank??1000)-(b.preferenceRank??1000)).map(x=>x.id);
   const configured=asList(models[stage]??models[role]),taskClass=STAGE_TASK_CLASS[stage]||"general",taskPreferences=asList(taskClasses[taskClass]);
   const requested=typeof requestedModel==="string"&&requestedModel?[requestedModel]:[];
-  const preferenceOrder=[...configured,...requested,...taskPreferences,...orderedRoutes,...chain];
-  const parsed=preferenceOrder.filter(validPreference).map(value=>{const [base,effort]=value.split("@");return {base,effort:effort||""};});
+  const preferenceEntries=[
+    ...configured.map(value=>({value,source:"user-role-stage-preference"})),
+    ...requested.map(value=>({value,source:"product-manifest-preference"})),
+    ...taskPreferences.map(value=>({value,source:"user-task-class-preference"})),
+    ...orderedRoutes.map(value=>({value,source:"eligible-route-preference-rank"})),
+    ...chain.map(value=>({value,source:"legacy-bootstrap-preference"}))
+  ];
+  const parsed=preferenceEntries.filter(entry=>validPreference(entry.value)).map(entry=>{
+    const [base,effort]=entry.value.split("@");
+    return {base,effort:effort||"",source:entry.source};
+  });
   const unique=new Map();for(const item of parsed)if(!unique.has(item.base))unique.set(item.base,item);
   const builderPreference=builderModel||configuredBuilderModel,builderBase=builderPreference?builderPreference.split("@")[0]:"",builderFamily=families[builderBase]||"";
   if(reviewerSeat&&(!builderBase||!eligible.has(builderBase)||!builderFamily))return {candidates:[],overrideRejected:Boolean(requested.length),taskClass,selectionSource:"blocked",reason:"Independent review requires the exact actual builder route in AI_ORG_FREE_MODEL_ROUTING.builderModel or the authenticated builder receipt; a default preference is not sufficient."};
@@ -167,7 +176,7 @@ export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,se
   const primary=configured[0]||requested[0]||taskPreferences[0]||orderedRoutes[0]||chain[0]||"",primaryBase=primary.split("@")[0];
   const result=enabled?candidates:candidates.filter(item=>item.base===primaryBase).slice(0,1);
   const requestedBase=requested[0]?.split("@")[0]||"",overrideRejected=Boolean(requestedBase&&!eligible.has(requestedBase));
-  const selectionSource=configured.length?"user-role-stage-preference":requested.length?"product-manifest-preference":taskPreferences.length?"user-task-class-preference":orderedRoutes.length?"eligible-route-preference-rank":"legacy-bootstrap-preference";
+  const selectionSource=result[0]?.source||"no-eligible-route";
   return {candidates:result.map(item=>item.effort?item.base+"@"+item.effort:item.base),overrideRejected,taskClass,selectionSource,reason:result.length?"":"No eligible route satisfies the requested preference and reviewer-family constraints."};
 }
 
