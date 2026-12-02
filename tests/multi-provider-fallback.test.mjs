@@ -6,8 +6,9 @@ import {
   STAGE_ROLE,
   resolveMultiProviderFallbackCatalog,
   chooseMultiProviderFreeRoute,
+  workerModelCandidates,
 } from "../scripts/agent-router.mjs";
-import { checkMultiProviderEligibility } from "../scripts/course-pilot/eligibility.mjs";
+import { checkMultiProviderEligibility, checkWorkerEligibility } from "../scripts/course-pilot/eligibility.mjs";
 import { fixtures, scoreFixture } from "../scripts/role-qualification.mjs";
 
 const policy = JSON.parse(readFileSync(new URL("../governance/AUTONOMY_POLICY.json", import.meta.url), "utf8"));
@@ -256,4 +257,22 @@ test("receipts reject unpinned adapters, unknown exact models and duplicate mode
   assert.throws(()=>checkMultiProviderEligibility(wrap(makeProviderEntry("groq",["groq/unapproved"])),now),/Unknown or duplicate/);
   assert.throws(()=>checkMultiProviderEligibility(wrap({...p,routes:[p.routes[0],p.routes[0]]}),now),/Unknown or duplicate/);
   assert.throws(()=>checkMultiProviderEligibility(wrap({...makeProviderEntry("opencode",["opencode/deepseek-v4.1-flash-free"]),adapter:"free-claude-code@6.19.56"}),now),/guard/);
+});
+
+test("worker settings order qualified fallbacks, honour stage precedence and support disabling failover", () => {
+  const primary="groq/openai/gpt-oss-120b", backup="groq/openai/gpt-oss-20b";
+  const params={stage:"ai:build",role:"dev-coder",eligibleModels:[primary,backup]};
+  assert.deepEqual(workerModelCandidates(params).candidates,[primary,backup]);
+  assert.deepEqual(workerModelCandidates({...params,settings:{models:{"dev-coder":primary,"ai:build":backup}}}).candidates,[backup,primary]);
+  assert.deepEqual(workerModelCandidates({...params,settings:{enabled:false}}).candidates,[primary]);
+  assert.deepEqual(workerModelCandidates({...params,eligibleModels:[backup],settings:{enabled:false}}).candidates,[]);
+  assert.throws(()=>workerModelCandidates({...params,settings:{models:{"ai:build":"kilo/nvidia/nemotron-3.5-super-vl:free"}}}),/Unknown/);
+  assert.throws(()=>workerModelCandidates({...params,reviewerSeat:true,settings:{models:{"ai:build":backup}}}),/incompatible/);
+});
+
+test("a worker receipt exposes only qualified routes its current Groq adapter supports", () => {
+  const groq="groq/openai/gpt-oss-20b", kilo="kilo/nvidia/nemotron-3.5-super-vl:free";
+  const raw=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,
+    providers:[makeProviderEntry("groq",[groq]),makeProviderEntry("kilo",[kilo])]});
+  assert.deepEqual(checkWorkerEligibility(raw,now).routeIds,[groq]);
 });

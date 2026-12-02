@@ -201,6 +201,36 @@ export function choosePolicyModel({ policy = FREE_ROUTING, reviewerSeat = false,
 }
 const REVIEW_ROLES = ["quinn-qa", "rex-reviewer"];
 
+export function workerModelCandidates({ stage, role, reviewerSeat, requestedModel, settings, eligibleModels }) {
+  const catalogue=resolveMultiProviderFallbackCatalog();
+  if(settings && (typeof settings!=="object" || Array.isArray(settings) ||
+      Object.keys(settings).some(key=>!["enabled","models"].includes(key)))) {
+    throw Error("Invalid AI_ORG_FREE_MODEL_ROUTING settings");
+  }
+  const { enabled=true, models={} }=settings || {};
+  if (typeof enabled!=="boolean" || !models || typeof models!=="object" || Array.isArray(models)) {
+    throw Error("Invalid AI_ORG_FREE_MODEL_ROUTING settings");
+  }
+  const validKeys=new Set([...Object.keys(STAGE_ROLE),...Object.values(STAGE_ROLE)]);
+  const knownModels=new Set([...catalogue.builderFallbackChain,...catalogue.reviewerFallbackChain].filter(id=>id.startsWith("groq/")));
+  if (Object.entries(models).some(([key,value])=>!validKeys.has(key) || !knownModels.has(value))) {
+    throw Error("Unknown role, stage or worker model in AI_ORG_FREE_MODEL_ROUTING");
+  }
+  const builderFamilies=new Set(catalogue.builderFallbackChain.filter(id=>id.startsWith("groq/")).map(id=>catalogue.modelFamilies[id]));
+  const chain=(reviewerSeat ? catalogue.reviewerFallbackChain : catalogue.builderFallbackChain)
+    .filter(id=>id.startsWith("groq/") && (!reviewerSeat || !builderFamilies.has(catalogue.modelFamilies[id])));
+  const configured=models[stage] || models[role];
+  const preferred=configured || requestedModel || chain[0];
+  const [base,effort,extra]=preferred.split("@");
+  const valid=chain.includes(base) && (effort===undefined || (extra===undefined &&
+    ["off","low","medium","high","xhigh","max"].includes(effort)));
+  if (configured && !valid) throw Error("Configured stage or role model is incompatible with the agent seat");
+  const primary=valid ? preferred : chain[0];
+  const ordered=enabled ? [primary,...chain.filter(id=>id!==primary.split("@")[0])] : [primary];
+  const eligible=new Set(eligibleModels);
+  return {candidates:ordered.filter(id=>eligible.has(id.split("@")[0])),overrideRejected:!!requestedModel&&!configured&&!valid};
+}
+
 export function agentInfo(slug, dir = AGENTS_DIR) {
   const raw = readFileSync(`${dir}${slug}.md`, "utf8");
   const meta = Object.fromEntries(raw.split("\n---")[0].split("\n").filter((l) => l.includes(":")).map((l) => {
@@ -209,7 +239,7 @@ export function agentInfo(slug, dir = AGENTS_DIR) {
   return { slug, name: meta.name, role: meta.role, model: meta.model };
 }
 
-export function route({ labels = [], body = "", isPR = false, engines = { free: false }, freeModel = "", allowed = ALLOWED_ENGINES, supervisedTrial = false, syntheticSmoke = false, syntheticQualification = false, freeProviders = { groq: true, nvidia: false }, multiProviderFallback = false, builderModel = "", eligibleModels = null } = {}) {
+export function route({ labels = [], body = "", isPR = false, engines = { free: false }, freeModel = "", allowed = ALLOWED_ENGINES, supervisedTrial = false, syntheticSmoke = false, syntheticQualification = false, freeProviders = { groq: true, nvidia: false }, multiProviderFallback = false, builderModel = "", eligibleModels = null, workerRouting = null } = {}) {
   const policyAllowed = new Set(ALLOWED_ENGINES);
   engines = Object.fromEntries(ENGINES.map((e) => [e, policyAllowed.has(e) && allowed.includes(e) && !!engines[e]]));
   freeProviders = {
@@ -248,7 +278,19 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
   // made 52 tool calls in 50 minutes and timed out on #42; the builder model averaged ~10 s per call on #37.)
   if (engine === "free") {
     const reviewerSeat = REVIEW_ROLES.includes(role) && stage !== "ai:tests";
-    if (multiProviderFallback === true) {
+    if (workerRouting) {
+      const { candidates,overrideRejected }=workerModelCandidates({
+        stage,role,reviewerSeat,requestedModel:freeModel,settings:workerRouting.settings,eligibleModels:workerRouting.eligibleModels
+      });
+      if(!candidates.length || !freeProviders.groq) {
+        return {action:"pause",stage,role,reason:"No qualified free model is available for the selected worker policy."};
+      }
+      out.free_model=candidates[0];
+      out.free_provider="groq";
+      out.free_model_role=reviewerSeat ? "independent-reviewer" : "builder";
+      out.free_model_override_rejected=overrideRejected;
+      out.free_worker_candidates=candidates;
+    } else if (multiProviderFallback === true) {
       const mp = chooseMultiProviderFreeRoute({
         reviewerSeat,
         builderModel,
@@ -456,9 +498,14 @@ if (isMain(import.meta.url)) {
   const isPR = process.argv.includes("--pr");
   const toolMode = arg("tool-mode") || "standard";
   const qualificationFixture = process.env.QUALIFICATION_FIXTURE || "";
+  const workerEligibilityFile=process.env.AI_ORG_WORKER_ELIGIBILITY_FILE;
+  const workerRouting=workerEligibilityFile && existsSync(workerEligibilityFile)
+    ? {eligibleModels:JSON.parse(readFileSync(workerEligibilityFile,"utf8")).routeIds,
+       settings:qualificationFixture ? {enabled:false} : JSON.parse(process.env.AI_ORG_FREE_MODEL_ROUTING || "{}")}
+    : null;
   const r = route({
-    labels, isPR, body: bodyFile && existsSync(bodyFile) ? readFileSync(bodyFile, "utf8") : "",
-    freeModel: process.env.FREE_MODEL_OVERRIDE || "", supervisedTrial: process.env.SUPERVISED_SYNTHETIC_TRIAL === "1",
+    workerRouting,labels, isPR, body: bodyFile && existsSync(bodyFile) ? readFileSync(bodyFile, "utf8") : "",
+    freeModel: qualificationFixture && workerRouting ? "" : (process.env.FREE_MODEL_OVERRIDE || ""), supervisedTrial: process.env.SUPERVISED_SYNTHETIC_TRIAL === "1",
     // The dedicated manual smoke workflow validates the issue title and read-only stage before routing.
     // An ordinary labelled issue, even read-only, is not a supervised NVIDIA evaluation.
     syntheticSmoke: toolMode === "readonly" && arg("repo") === "appsworld2027/parent-plus-ai-org" &&

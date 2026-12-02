@@ -524,3 +524,34 @@ ${step.run.slice(step.run.indexOf('if [ "$verified" != true ]; then'),step.run.i
     assert.match(diagResult.stdout,/::error::Workflow could not verify its read-only report comment\./);
   }finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test("free-worker model preflight switches on capacity failure and stops on invalid evidence", () => {
+  const worker = read("../.github/workflows/agent-worker.yml");
+  const step = worker.slice(worker.indexOf("          mapfile -t candidates"), worker.indexOf('          FREE_MODEL="$MODEL_ROUTE"'));
+  assert.ok(step.includes("probe_provider"));
+  const exercise = (firstStatus, allowBackup) => spawnSync("bash", ["-s"], {
+    input: `
+      set -euo pipefail
+      FREE_MODEL=groq/openai/gpt-oss-120b
+      MODEL_FALLBACK=false
+      jq() { printf '%s\\n' "$FREE_MODEL"; if [ "$BACKUP" = true ]; then printf '%s\\n' groq/openai/gpt-oss-20b; fi; }
+      configure_provider() { [ "$PROVIDER" = groq ]; }
+      probe_provider() {
+        echo "probe:$MODEL_ROUTE"
+        if [ "$MODEL_ROUTE" = "$FREE_MODEL" ]; then HTTP_STATUS="$FIRST_STATUS"; return 1; fi
+        HTTP_STATUS=200
+      }
+      ${step}
+      echo "selected:$MODEL_ROUTE fallback:$MODEL_FALLBACK"
+    `,
+    encoding: "utf8", env: { ...process.env, FIRST_STATUS: firstStatus, BACKUP: String(allowBackup) }
+  });
+  const fallback = exercise("429", true);
+  assert.equal(fallback.status, 0, fallback.stderr);
+  assert.match(fallback.stdout, /selected:groq\/openai\/gpt-oss-20b fallback:true/);
+  for (const [status, backup] of [["200", true], ["429", false]]) {
+    const hold = exercise(status, backup);
+    assert.equal(hold.status, 1);
+    assert.doesNotMatch(hold.stdout, /probe:.*gpt-oss-20b/);
+  }
+});
