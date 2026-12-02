@@ -61,7 +61,8 @@ if (modelFreedom?.providerSelection !== "provider-agnostic" ||
     !Array.isArray(modelFreedom.modelAllowlist) || modelFreedom.modelAllowlist.length !== 0 ||
     modelFreedom.discoverProviders !== true || modelFreedom.discoverModels !== true ||
     modelFreedom.preferencesAreAdvisory !== true ||
-    modelFreedom.paidInferenceAllowed !== false || modelFreedom.paidFallbackAllowed !== false) {
+    modelFreedom.paidInferenceAllowed !== false || modelFreedom.paidFallbackAllowed !== false ||
+    autonomy.execution.legacyModelPreferencesOnly !== true || autonomy.execution.providerPolicy?.legacyBootstrapPreferencesOnly !== true) {
   fail("Founder model policy must remain provider/model agnostic and free-only");
 }
 const modelFreedomSpec = readFileSync(at("governance/MODEL_PROVIDER_AGNOSTIC_ROUTING.md"), "utf8");
