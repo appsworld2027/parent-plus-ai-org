@@ -159,7 +159,7 @@ test("manual smoke workflow is owner-only, main-only, read-only and credential-i
 test("large provider catalogues are accepted within the 10 MiB cap and still filter exact free models", async () => {
   const largeCatalog = {
     data: [
-      { id: "nvidia/nemotron-3.5-super-vl:free", pricing: { prompt: "0", completion: "0" }, description: "x".repeat(300000) },
+      { id: "nvidia/nemotron-3.5-super-vl:free", pricing: { prompt: "0", completion: "0" }, supported_parameters:["tools","tool_choice"], description: "x".repeat(300000) },
       { id: "baidu/ernie-5.5-flash-preview:free", pricing: { prompt: "0", completion: "0" } },
     ],
   };
