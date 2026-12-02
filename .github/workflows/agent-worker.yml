@@ -308,11 +308,11 @@ jobs:
             exit 1
           fi
           rm -rf .ai-org-handbook/trial
-          SINCE=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
           if [ "$TOOL_MODE" = "readonly" ]; then
             : > /tmp/attempt.md
           else
-            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" --jq "[.[] | select(.created_at > \"$SINCE\") | select(.body | contains(\"ai-org:failed\"))] | last | .body // \"\"" > /tmp/attempt.md 2>/dev/null || true
+            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/attempt-history.json || { echo "::error::Recovery history unavailable; refusing to assume a fresh attempt."; exit 1; }
+            node .ai-org-handbook/scripts/select-prior-attempt.mjs /tmp/attempt-history.json "$STAGE" "$TOOL_MODE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > /tmp/attempt.md || { echo "::error::Recovery evidence could not be validated."; exit 1; }
           fi
           sed -i -E '/^[[:space:]]*total[[:space:]]+used[[:space:]]/d; /^Mem:/d; /^Swap:/d' /tmp/attempt.md
           printf 'Item #%s, stage %s, seat %s. Start by inspecting issue metadata and body: gh issue view %s --json title,body,labels,assignees. Then follow the role and mode: standard must execute and persist its assigned stage deliverables using authorized tools; readonly returns only the requested report.\n' "$NUMBER" "$STAGE" "${SEAT:-none}" "$NUMBER" > /tmp/task.md
@@ -870,7 +870,7 @@ jobs:
             SUMMARY="The agent did not produce verifiable stage deliverables. Reconcile partial writes and missing evidence; no automatic replay or ready receipt."
           elif [ -f /tmp/agent-logs/output-limit ]; then
             MARKER="ai-org:failed"; STATE="blocked"
-            SUMMARY="The free-model output ceiling was exhausted. Reconcile the attempt and reduce report scope before retrying. No paid fallback was attempted."
+            SUMMARY="The free-model output ceiling was exhausted. Reconcile the exact attempt; preserve required scope, partition remaining deliverables into coherent sections, checkpoint verified completed sections and resume only after evidence and permissions are reconciled. No paid fallback was attempted."
           elif [ -f /tmp/agent-logs/request-too-large ]; then
             MARKER="ai-org:failed"; STATE="blocked"
             SUMMARY="The approved free model rejected the request size. Reduce context and reconcile the exact attempt before retrying. No paid fallback was attempted."
