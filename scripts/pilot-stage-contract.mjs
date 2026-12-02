@@ -33,7 +33,7 @@ export function exactPilotVerdict(report, marker, expected) {
  if (typeof report !== 'string' || !/^[A-Z_]+$/.test(marker) || !/^[A-Z_]+$/.test(expected)) return false;
  const lines = report.trim().split(/\r?\n/);
  if (lines[0] !== marker + ': ' + expected) return false;
- const otherMarker = new RegExp('(?:^|[^A-Z_])' + marker + '\\s*:');
+ const otherMarker = new RegExp('(?:^|[^A-Z_])' + marker + '\\s*:', 'i');
  if (lines.slice(1).some(line => otherMarker.test(line))) return false;
  return lines.slice(1).some(line => /[a-zA-Z0-9]/.test(line));
 }
