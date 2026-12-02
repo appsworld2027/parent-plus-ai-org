@@ -48,14 +48,14 @@ export const ALLOWED_ENGINES = Object.freeze([...AUTONOMY_POLICY.execution.allow
 // Free engine = Claude Code CLI through the pinned Free Claude Code adapter, backed by Groq's free tier.
 // Builder and reviewer are distinct Groq free-tier model families; model quality is tracked by regression evidence.
 export function resolveFreeRoutePolicy(policy) {
-  const e = policy?.execution, p = e?.providerPolicy, freedom = e?.modelFreedom;
-  if (!e || !p || p.mode !== "free-only" || p.paidFallback !== false || p.subscriptionAuthentication !== false ||
-      p.reviewerModelFamilyMustDifferFromBuilder !== true || !Array.isArray(e.allowedEngines) ||
-      e.allowedEngines.length !== 1 || e.allowedEngines[0] !== "free" ||
-      freedom?.providerSelection !== "provider-agnostic" || freedom?.paidInferenceAllowed !== false ||
-      freedom?.paidFallbackAllowed !== false) throw new Error("Unsupported model policy: provider-agnostic free-only routing and no paid fallback are required.");
-  if (p.eligibilityRequired !== true || p.eligibilityVariable !== "AI_ORG_PROVIDER_ELIGIBILITY" ||
-      p.billingGuard !== "provider-enforced-no-charge" || p.unverifiedAction !== "pause" || p.receiptMaxAgeDays !== 30)
+  const e=policy?.execution,p=e?.providerPolicy,freedom=e?.modelFreedom;
+  if(!e||!p||p.mode!=="free-only"||p.paidFallback!==false||p.subscriptionAuthentication!==false||
+     p.reviewerModelFamilyMustDifferFromBuilder!==true||!Array.isArray(e.allowedEngines)||
+     e.allowedEngines.length!==1||e.allowedEngines[0]!=="free"||
+     freedom?.providerSelection!=="provider-agnostic"||freedom?.paidInferenceAllowed!==false||
+     freedom?.paidFallbackAllowed!==false)throw new Error("Unsupported model policy: provider-agnostic free-only routing and no paid fallback are required.");
+  if(p.eligibilityRequired!==true||p.eligibilityVariable!=="AI_ORG_PROVIDER_ELIGIBILITY"||
+     p.billingGuard!=="provider-enforced-no-charge"||p.unverifiedAction!=="pause"||p.receiptMaxAgeDays!==30)
     throw new Error("Free inference requires a current provider-enforced zero-charge eligibility receipt.");
   const ordinary=p.builderPreference,evaluation=p.evaluationBuilderPreference,reviewer=p.independentReviewer;
   const validRoute=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
@@ -69,7 +69,7 @@ export function resolveFreeRoutePolicy(policy) {
     independentReviewer:reviewer,nvidiaEvaluationBuilder:e.freeModels?.nvidiaEvaluationBuilder||""});
 }
 
-const ALLOWED_FALLBACK_PROVIDERSconst ALLOWED_FALLBACK_PROVIDERS = new Set(["groq", "nvidia", "opencode", "openrouter", "kilo"]);
+const ALLOWED_FALLBACK_PROVIDERS = new Set(["groq", "nvidia", "opencode", "openrouter", "kilo"]);
 
 export function resolveMultiProviderFallbackCatalog(policy = AUTONOMY_POLICY) {
   const e=policy?.execution,p=e?.providerPolicy,cat=p?.freeFallbackCatalog;
@@ -88,7 +88,7 @@ export function resolveMultiProviderFallbackCatalog(policy = AUTONOMY_POLICY) {
     reviewerFallbackChain:Object.freeze([...reviewers]),modelFamilies:Object.freeze({...families})});
 }
 
-export function chooseMultiProviderFreeRoute(export function chooseMultiProviderFreeRoute({
+export function chooseMultiProviderFreeRoute({
   catalog=resolveMultiProviderFallbackCatalog(AUTONOMY_POLICY),reviewerSeat=false,builderModel="",
   eligibleProviders={},eligibleModels=null,eligibleRoutes=[],requestedModel=""
 }={}) {
@@ -113,7 +113,7 @@ export function chooseMultiProviderFreeRoute(export function chooseMultiProvider
     fallbackChain:candidates,fallbackUsed:Boolean(selected&&selectedBase!==preferences[0]),overrideRejected:Boolean(requested&&!override),skippedReasons:[]};
 }
 
-const FREE_ROUTING =const FREE_ROUTING = resolveFreeRoutePolicy(AUTONOMY_POLICY);
+const FREE_ROUTING = resolveFreeRoutePolicy(AUTONOMY_POLICY);
 export const FREE_MODELS = Object.freeze({
   builder: FREE_ROUTING.builderPreference[0],
   nvidiaBuilder: FREE_ROUTING.nvidiaEvaluationBuilder,
@@ -164,7 +164,7 @@ export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,se
   return {candidates:result.map(id=>id===base&&effort?id+"@"+effort:id),overrideRejected:Boolean(requested&&!requestedQualified)};
 }
 
-export function agentInfo(export function agentInfo(slug, dir = AGENTS_DIR) {
+export function agentInfo(slug, dir = AGENTS_DIR) {
   const raw = readFileSync(`${dir}${slug}.md`, "utf8");
   const meta = Object.fromEntries(raw.split("\n---")[0].split("\n").filter((l) => l.includes(":")).map((l) => {
     const i = l.indexOf(":"); return [l.slice(0, i).trim(), l.slice(i + 1).trim()];
