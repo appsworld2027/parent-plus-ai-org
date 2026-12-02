@@ -30,21 +30,21 @@ export function prepareWorkerProvider({ route, credentials = {}, legacyGroqKey =
       fccModel: env.MODEL, zeroChargeVerified: route.zeroChargeVerified === true },
   };
 }
-export function prepareWorkerProviderFromFiles(routeId, eligibilityPath, outputPath, env = process.env) {
+export function prepareWorkerProviderFromFiles(routeId, eligibilityPath, outputPath, env = process.env, credentialsPath = "") {
   const eligibility = JSON.parse(readFileSync(eligibilityPath, "utf8"));
   const route = (eligibility.eligibleRoutes || []).find(item => item.id === routeId);
   if (!route) throw new Error("Selected route is absent from the current eligibility receipt");
-  const credentials = parseCredentials(env.AI_ORG_PROVIDER_CREDENTIALS);
-  const prepared = prepareWorkerProvider({ route, credentials, legacyGroqKey: env.GROQ_API_KEY || "" });
+  const credentials = credentialsPath ? parseCredentials(readFileSync(credentialsPath, "utf8")) : parseCredentials(env.AI_ORG_PROVIDER_CREDENTIALS);
+  const prepared = prepareWorkerProvider({ route, credentials, legacyGroqKey: credentialsPath ? "" : (env.GROQ_API_KEY || "") });
   writeFileSync(outputPath, prepared.contents, { mode: 0o600, flag: "w" });
   chmodSync(outputPath, 0o600);
   return prepared.metadata;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const [routeId, eligibilityPath, outputPath] = process.argv.slice(2);
-    if (!routeId || !eligibilityPath || !outputPath) throw new Error("Usage: prepare-worker-provider.mjs <provider/model> <eligibility.json> <private-env-file>");
-    const metadata = prepareWorkerProviderFromFiles(routeId, eligibilityPath, outputPath);
+    const [routeId, eligibilityPath, outputPath, credentialsPath] = process.argv.slice(2);
+    if (!routeId || !eligibilityPath || !outputPath) throw new Error("Usage: prepare-worker-provider.mjs <provider/model> <eligibility.json> <private-env-file> [private-credentials.json]");
+    const metadata = prepareWorkerProviderFromFiles(routeId, eligibilityPath, outputPath, process.env, credentialsPath || "");
     process.stdout.write(JSON.stringify(metadata) + "\n");
   } catch (error) {
     process.stderr.write("::error::" + error.message + "\n");
