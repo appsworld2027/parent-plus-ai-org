@@ -1,0 +1,55 @@
+name: Founder idea intake
+
+on:
+  workflow_dispatch:
+    inputs:
+      idea:
+        description: Product idea to record. Use public or synthetic information only.
+        required: true
+        type: string
+      product_repo:
+        description: Optional product repository name for the intake summary.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  intake:
+    if: >-
+      github.repository == 'appsworld2027/parent-plus-ai-org' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Record founder idea
+        env:
+          IDEA: ${{ inputs.idea }}
+          PRODUCT_REPO: ${{ inputs.product_repo }}
+        run: |
+          set -euo pipefail
+          intake_script="$GITHUB_WORKSPACE/scripts/intake-idea.mjs"
+          cd "$RUNNER_TEMP"
+          node "$intake_script" > founder-idea.json
+          jq --arg product "$PRODUCT_REPO" '. + {productRepository: (if $product == "" then null else $product end)}' founder-idea.json > founder-intake.json
+          idea_id="$(jq -er '.ideaId | select(test("^IDEA-[0-9]{8}-[a-f0-9]{8}$"))' founder-intake.json)"
+          {
+            printf '## Founder idea recorded\n\n'
+            printf 'Idea ID: `%s`\n\n' "$idea_id"
+            printf 'Discovery is pending. Intake did not execute models or modify a product repository.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: founder-intake-${{ github.run_id }}
+          path: ${{ runner.temp }}/founder-intake.json
+          if-no-files-found: error
+          retention-days: 30
