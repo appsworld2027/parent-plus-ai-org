@@ -79,7 +79,7 @@ Never put credentials in issues, pull requests, artifacts or chat. Store them on
 | OpenRouter / `google/gemma-4-31b-it:free`; `baidu/ernie-5.5-flash-preview:free` | BLOCKED | Both exact candidates passed live zero-price catalogue checks | Both inference requests returned HTTP 429; no tool-call evidence. No retry or credit purchase was attempted |
 | Kilo / `nvidia/nemotron-3.5-super-vl:free` | PASS | Exact model identity; zero input/output price in the live Kilo catalogue; one required tool call; 407 tokens | FCC/OpenCode adapter, role quality or unattended admission |
 
-The later bounded Course Pilot #8 also recorded successful Kilo native and FCC adapter qualification, but its full pilot did not complete: Iris exceeded the session context budget. Preserve that run as evidence of provider/adapter progress, not a successful feature delivery.
+The later bounded Course Pilot #8 recorded successful Kilo native smoke and direct Kilo transport tool probes; these were not Free Claude Code (FCC) adapter qualification. Its full pilot did not complete: Iris exceeded the session context budget. Pilot #9 repeated native/direct Kilo probes; the ERNIE reviewer route returned HTTP 429 before feature work. Preserve both runs as Kilo-specific transport evidence, not FCC qualification or successful feature delivery.
 
 ## Historical provider evidence references
 
