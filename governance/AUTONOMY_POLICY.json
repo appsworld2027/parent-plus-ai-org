@@ -114,7 +114,8 @@
       "paidInferenceAllowed": false,
       "paidFallbackAllowed": false,
       "runtimeMigration": "provider-neutral-adapter-pending"
-    }
+    },
+    "legacyModelPreferencesOnly": true
   },
   "release": {
     "founderOnlyDeploymentMayBeAutonomousAfterVerification": true,
