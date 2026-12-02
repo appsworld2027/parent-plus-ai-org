@@ -419,7 +419,7 @@ jobs:
           mkdir -p /tmp/agent-logs
           chmod 700 /tmp/agent-logs
           [ "$EXECUTION_STRATEGY" = "free-packeted" ] || { echo "::error::Invalid execution strategy for free worker."; exit 1; }
-          [[ "$STRATEGY_MAX_TURNS" =~ ^[1-9][0-9]{0,2}$ && "$STRATEGY_WALL_SECONDS" =~ ^[1-9][0-9]{0,3}$ && "$STRATEGY_OUTPUT_CAP" =~ ^[1-9][0-9]{0,2}$ && "$STRATEGY_REVIEW_OUTPUT_CAP" =~ ^[1-9][0-9]{0,2}$ ]] || { echo "::error::Missing or invalid trusted strategy ceilings."; exit 1; }
+          [[ "$STRATEGY_MAX_TURNS" =~ ^[1-9][0-9]{0,2}$ && "$STRATEGY_WALL_SECONDS" =~ ^[1-9][0-9]{0,3}$ && "$STRATEGY_OUTPUT_CAP" =~ ^[1-9][0-9]{0,4}$ && "$STRATEGY_REVIEW_OUTPUT_CAP" =~ ^[1-9][0-9]{0,4}$ ]] || { echo "::error::Missing or invalid trusted strategy ceilings."; exit 1; }
           [ "$STRATEGY_MAX_TURNS" -le 150 ] && [ "$STRATEGY_WALL_SECONDS" -le 5400 ] || { echo "::error::Strategy bounds exceeded."; exit 1; }
           MODEL_FALLBACK=false
           umask 077
@@ -561,9 +561,11 @@ jobs:
           if [ "$TOOL_MODE" = "readonly" ] && { [[ "$STAGE_OVERRIDE" =~ ^ai:(discovery|review)$ ]] || [ -n "$QUALIFICATION_FIXTURE" ]; }; then
             # The authoritative synthetic issue body is already embedded.
             TOOLS=""; ALLOWED_TOOLS=""
+            # Preserve measured no-tools smoke capacity independently of full-delivery targets.
+            OUTPUT_TOKEN_CAP=512
             if [ "$STAGE_OVERRIDE" = "ai:review" ] || [ -n "$QUALIFICATION_FIXTURE" ]; then
               # Measured 512 output-token exhaustion; remain below the observed 1000-token allowance.
-              OUTPUT_TOKEN_CAP="$STRATEGY_REVIEW_OUTPUT_CAP"
+              OUTPUT_TOKEN_CAP=768
             fi
             if [ -n "$QUALIFICATION_FIXTURE" ]; then
               PROMPT="$PROMPT

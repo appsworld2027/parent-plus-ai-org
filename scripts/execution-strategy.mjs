@@ -28,7 +28,7 @@ export function validateExecutionStrategies(config){
   checkModelTuning(p.modelAdjustments);
   for(const [task,adjustments] of Object.entries(p.taskModelAdjustments??{})){if(!['planning','authoring','review','integration'].includes(task)||!adjustments||typeof adjustments!=='object'||Array.isArray(adjustments))throw Error('Invalid task/model tuning');checkModelTuning(adjustments);}
  }
- if(F.worker.outputTokenCap>=1000||F.worker.embeddedReviewOutputTokenCap>=1000||F.packet.inputTokenTarget>8000||F.packet.completionTokenLimit>3000||F.quota.maxTransientRetries>1||F.featureLoop.maxFixRounds>5||F.featureLoop.maxAcceptanceGateRetries>2)throw Error('Free limits exceed bounded policy');
+ if(F.quota.maxTransientRetries>1)throw Error('Provider transient retry policy exceeded');
  if(!config.stageClasses||Object.values(config.stageClasses).some(v=>!['planning','authoring','review','integration'].includes(v)))throw Error('Unknown stage class');
  return true;
 }
@@ -48,14 +48,13 @@ export function selectExecutionStrategy({engine,stage,model='',config=EXECUTION_
  const modelKey=typeof model==='string'?model.split('@')[0]:'';
  const packet={...profile.packet,...(profile.taskOverrides?.[taskClass]??{}),...(profile.modelAdjustments?.[modelKey]??{}),...(profile.taskModelAdjustments?.[taskClass]?.[modelKey]??{})};
  validateNums(packet,packetKeys,'effective packet');
- if(engine==='free'&&(packet.inputTokenTarget>8000||packet.completionTokenLimit>3000))throw Error('Free effective packet exceeds bounds');
  return {id,engine,taskClass,mode:profile.mode,contextMode:profile.contextMode,progressMode:profile.progressMode,packet,worker:{...profile.worker},quota:{...profile.quota},featureLoop:{...profile.featureLoop},quality:{...config.sharedQuality},requiresExplicitSpendApproval:profile.requiresExplicitSpendApproval};
 }
 export function strategyPrompt(s){
  if(!s)throw Error('Missing strategy');
  const p=s.packet;
  const method=s.mode==='bounded-packets'
-  ? 'Work one dependency-ready packet at a time. Load only the exact source excerpts and acceptance obligations needed; start a fresh context for each packet when the controller supports it. Preserve verified evidence hashes; resume without recomputing accepted work. Stop when blocked; never bypass a locked quality check.'
+  ? 'Work one dependency-ready packet at a time. Load complete relevant requirements, predecessor artifacts and source; start a fresh context for each packet when the controller supports it. The targets are per-attempt capacity, not limits on required deliverables. Checkpoint unfinished obligations and resume rather than shortening work. Preserve verified evidence hashes; resume without recomputing accepted work. Stop when blocked; never bypass a locked quality check.'
   : 'Use an iterative feature loop: inspect source and requirements, implement a coherent increment, execute acceptance checks, get independent critique, repair only failed requirements, checkpoint and compact context before proceeding.';
  return ['## Selected execution strategy: '+s.id+' ('+s.taskClass+')',method,
  'Packet targets (not measured usage): '+p.inputTokenTarget+' input tokens; '+p.completionTokenLimit+' completion tokens; '+p.maxFiles+' relevant files; '+p.maxToolCalls+' tool calls; '+p.maxWallSeconds+' seconds; '+p.repairRounds+' bounded repair rounds.',
