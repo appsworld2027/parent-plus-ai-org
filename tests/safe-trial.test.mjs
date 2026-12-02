@@ -171,9 +171,10 @@ test("gate forwards model calls only", () => {
   for (const [m, u] of [["GET", "/admin"], ["GET", "/v1/../admin"], ["POST", "/admin?x=/v1/messages"], ["DELETE", "/v1/messages"]]) assert.equal(allowed(m, u), false, u);
 });
 
-test("hourly standard resume is held until isolation; retained repo restrictions and role coverage are unchanged", () => {
+test("hourly standard resume is enabled under isolation guards; retained repo restrictions and role coverage are unchanged", () => {
   const resume = read(".github/workflows/agent-resume.yml");
-  assert.ok(resume.includes("if: false && vars.UNATTENDED_AGENTS"));
+  assert.doesNotMatch(resume, /^\s*if:\s*false\b/m);
+  assert.ok(resume.includes("if: vars.UNATTENDED_AGENTS == 'on'"));
   assert.ok(resume.includes("github.repository == 'appsworld2027/parent-plus-ai-org'"));
   assert.ok(resume.includes("github.event.repository.private == true"));
   assert.ok(resume.includes("vars.UNATTENDED_AGENTS == 'on'"));

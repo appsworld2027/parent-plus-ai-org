@@ -410,11 +410,12 @@ test("launch-critical changes get automatic exact-main quality verification",()=
   assert.equal(d.jobs.quality.steps[0].with.ref,"${{ github.event.pull_request.head.sha || github.sha }}");
 });
 
-test("execute the real worker boundary shell without any provider call; standard and arbitrary external tasks fail closed",()=>{
+test("execute the real worker boundary shell without any provider call; standard requires isolation and external/fixture tasks fail closed",()=>{
   const doc=parseDocument(read("../.github/workflows/agent-worker.yml")).toJS();
   const step=doc.jobs.agent.steps.find(s=>s.id==="execution_boundary");
   const root=mkdtempSync(join(tmpdir(),"worker-boundary-"));
   try{
+    // Without isolated standard-worker + tool-broker scripts, standard fails closed
     for(const [repo,mode,fixture,override,expected] of [
       ["appsworld2027/parent-plus-ai-org","standard","","","false"],
       ["appsworld2027/parent-plus-ai-org","standard","dev-v1","","false"],
@@ -426,7 +427,23 @@ test("execute the real worker boundary shell without any provider call; standard
       ["appsworld2027/other","readonly","dev-v1","","false"]
     ]){
       const out=join(root,Math.random().toString(36).slice(2));
-      const result=spawnSync("bash",["-c",step.run],{encoding:"utf8",env:{PATH:process.env.PATH,GITHUB_REPOSITORY:repo,TOOL_MODE:mode,QUALIFICATION_FIXTURE:fixture,STAGE_OVERRIDE:override,GITHUB_OUTPUT:out}});
+      const result=spawnSync("bash",["-c",step.run],{cwd:root,encoding:"utf8",env:{PATH:process.env.PATH,GITHUB_REPOSITORY:repo,TOOL_MODE:mode,QUALIFICATION_FIXTURE:fixture,STAGE_OVERRIDE:override,GITHUB_OUTPUT:out}});
+      assert.equal(result.status,0,result.stderr);
+      assert.equal(readFileSync(out,"utf8").trim(),"admitted="+expected);
+    }
+    // With isolated standard-worker + tool-broker scripts, trusted standard runs are admitted while fixtures/external repos stay denied
+    mkdirSync(join(root,".ai-org-handbook/scripts"),{recursive:true});
+    writeFileSync(join(root,".ai-org-handbook/scripts/standard-worker.mjs"),"// isolated\n");
+    writeFileSync(join(root,".ai-org-handbook/scripts/tool-broker.mjs"),"// broker\n");
+    for(const [repo,mode,fixture,override,priv,expected] of [
+      ["appsworld2027/parent-plus-ai-org","standard","","","false","true"],
+      ["appsworld2027/parent-plus-ai-org","standard","dev-v1","","false","false"],
+      ["appsworld2027/parent-plus-ai-org","standard","","ai:build","false","false"],
+      ["appsworld2027/other","standard","","","false","false"],
+      ["appsworld2027/private-product","standard","","","true","true"]
+    ]){
+      const out=join(root,Math.random().toString(36).slice(2));
+      const result=spawnSync("bash",["-c",step.run],{cwd:root,encoding:"utf8",env:{PATH:process.env.PATH,GITHUB_REPOSITORY:repo,TOOL_MODE:mode,QUALIFICATION_FIXTURE:fixture,STAGE_OVERRIDE:override,PRIVATE_REPO:priv,GITHUB_OUTPUT:out}});
       assert.equal(result.status,0,result.stderr);
       assert.equal(readFileSync(out,"utf8").trim(),"admitted="+expected);
     }
@@ -463,7 +480,8 @@ test("unsafe historical manual inference routes fail at no-secret admission befo
   assert.match(smoke.jobs.smoke.if,/inputs\.handbook_ref == github\.sha/);
   assert.equal(smoke.jobs.smoke.with.handbook_ref,"${{ github.sha }}");
   const resume=parseDocument(read("../.github/workflows/agent-resume.yml")).toJS();
-  assert.match(resume.jobs.resume.if,/^false && vars\.UNATTENDED_AGENTS/);
+  assert.match(resume.jobs.resume.if,/^vars\.UNATTENDED_AGENTS == 'on'/);
+  assert.doesNotMatch(resume.jobs.resume.if,/^false &&/);
 });
 
 test("canonical delivery controller never falls back to unauthenticated verdicts or deletes a branch on merge",()=>{

@@ -16,3 +16,7 @@ Work to the standard of the best product and engineering teams (Google, Meta, Op
 **Outputs:** `docs/product/<slug>/DESIGN.md` — screen list, each screen's purpose, components reused from the existing app, empty / loading / error / offline states, copy, accessibility notes. Mermaid or ASCII wireframes where useful.
 **Rules:** reuse existing components and the saved prototype style before inventing new ones · mobile-first · plain-language copy for parents.
 **Done when:** Arjun links DESIGN.md from the Epic.
+
+## Specialist Capability Packs & Collective Intelligence
+- **UX & Browser Validation (`scripts/design-intelligence.mjs`):** deliver complete user journeys, information architecture, wireframes, high-fidelity prototype, design system tokens/components, responsive breakpoints, WCAG accessibility, motion/interaction specs, and all 6 states (`loading`, `empty`, `error`, `offline`, `permissionDenied`, `success`). Validate the actual browser-rendered UI across viewports, console errors, accessibility, and visual regression.
+- **Capability packs:** invoke `ux-research`, `accessibility-visual`, and `product-analytics`.

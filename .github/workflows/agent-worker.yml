@@ -270,16 +270,18 @@ jobs:
           STAGE_OVERRIDE: ${{ inputs.stage_override }}
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
           REPAIR_ADMISSION: ${{ steps.review_repair_admission.outputs.admitted }}
+          PRIVATE_REPO: ${{ github.event.repository.private == true }}
         run: |
           set -euo pipefail
           if [ "${REPAIR_ADMISSION:-}" = "false" ]; then
             echo "admitted=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # The ordinary tool-enabled client currently shares the controller's
-          # write identity and workspace. Do not make that an admitted route
-          # simply because the provider has a valid billing receipt.
+          # Admit read-only synthetic qualification/smoke OR standard execution when
+          # controller-isolated standard-worker + tool-broker are present.
           if [ "$GITHUB_REPOSITORY" = "appsworld2027/parent-plus-ai-org" ] && [ "$TOOL_MODE" = "readonly" ] && { [ -n "$QUALIFICATION_FIXTURE" ] || [[ "$STAGE_OVERRIDE" =~ ^ai:(discovery|review)$ ]]; }; then
+            echo "admitted=true" >> "$GITHUB_OUTPUT"
+          elif [ "$TOOL_MODE" = "standard" ] && [ -z "$QUALIFICATION_FIXTURE" ] && [ -z "$STAGE_OVERRIDE" ] && { [ "$GITHUB_REPOSITORY" = "appsworld2027/parent-plus-ai-org" ] || [ "${PRIVATE_REPO:-false}" = "true" ]; } && [ -f ".ai-org-handbook/scripts/standard-worker.mjs" ] && [ -f ".ai-org-handbook/scripts/tool-broker.mjs" ]; then
             echo "admitted=true" >> "$GITHUB_OUTPUT"
           else
             echo "admitted=false" >> "$GITHUB_OUTPUT"
@@ -512,7 +514,13 @@ jobs:
         run: |
           set -uo pipefail
           cd "$GITHUB_WORKSPACE"
-          [ "$TOOL_MODE" = "readonly" ] && { [ -n "$QUALIFICATION_FIXTURE" ] || [[ "$STAGE_OVERRIDE" =~ ^ai:(discovery|review)$ ]]; } || { echo "::error::Unisolated worker execution denied before credentials or provider request."; exit 1; }
+          if [ "$TOOL_MODE" = "readonly" ]; then
+            { [ -n "$QUALIFICATION_FIXTURE" ] || [[ "$STAGE_OVERRIDE" =~ ^ai:(discovery|review)$ ]]; } || { echo "::error::Unisolated worker execution denied before credentials or provider request."; exit 1; }
+          elif [ "$TOOL_MODE" = "standard" ]; then
+            [ -z "$QUALIFICATION_FIXTURE" ] && [ -z "$STAGE_OVERRIDE" ] && [ -f ".ai-org-handbook/scripts/standard-worker.mjs" ] && [ -f ".ai-org-handbook/scripts/tool-broker.mjs" ] || { echo "::error::Unisolated worker execution denied before credentials or provider request."; exit 1; }
+          else
+            echo "::error::Unisolated worker execution denied before credentials or provider request."; exit 1
+          fi
           test -s .ai-org-runtime/onboarding.md || { echo "::error::Workspace onboarding pack is missing; refusing to start the model."; exit 1; }
           umask 077
           mkdir -p /tmp/agent-logs
@@ -608,8 +616,10 @@ jobs:
           mv /tmp/route.json.tmp /tmp/route.json
           echo "Actual FCC provider tool-call preflight: PASS ($PROVIDER/$MODEL_ID)"
           echo '{"includeCoAuthoredBy": false}' > "$HOME/.claude/settings.json"
-          # Provider credentials have been removed from the worker shell; only the selected key remains in FCC memory/config.
-          rm -f "$CREDENTIALS_FILE"
+          if [ "$TOOL_MODE" = "readonly" ]; then
+            # Provider credentials have been removed from the worker shell; only the selected key remains in FCC memory/config.
+            rm -f "$CREDENTIALS_FILE"
+          fi
           git config user.name "$AGENT_NAME (AppsWorld AI Org)"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Load only the pinned stage-specific Superpowers excerpt and bounded adaptation.
@@ -717,6 +727,15 @@ jobs:
               --system-prompt-file /home/ai-org-readonly/system.md --tools "" --allowedTools "" \
               --max-turns "$STRATEGY_MAX_TURNS" --output-format stream-json --verbose \
               > /tmp/agent-logs/agent.jsonl 2> /tmp/agent-logs/agent.stderr || rc=$?
+          elif [ "$TOOL_MODE" = "standard" ] && [ -z "$QUALIFICATION_FIXTURE" ] && [ -z "$STAGE_OVERRIDE" ] && [ -f ".ai-org-handbook/scripts/standard-worker.mjs" ]; then
+            printf '%s\n' "$PROMPT" > /tmp/agent-logs/standard-prompt.md
+            chmod 600 /tmp/agent-logs/standard-prompt.md
+            NUMBER="$NUMBER" GITHUB_SHA="$GITHUB_SHA" GITHUB_RUN_ID="$GITHUB_RUN_ID" GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" \
+              AI_ORG_ARTIFACT_DIR=/tmp/agent-logs \
+              timeout "$STRATEGY_WALL_SECONDS" node .ai-org-handbook/scripts/standard-worker.mjs \
+              /tmp/route.json /tmp/provider-eligibility.json "$CREDENTIALS_FILE" /tmp/agent-logs/standard-prompt.md \
+              > /tmp/agent-logs/standard-worker.out 2> /tmp/agent-logs/agent.stderr || rc=$?
+            rm -f "$CREDENTIALS_FILE" /tmp/agent-logs/standard-prompt.md
           else
             echo "::error::Tool-enabled client is not admitted until controller isolation is proven."
             exit 1
@@ -843,6 +862,14 @@ jobs:
         with:
           name: ai-org-usage-${{ github.run_attempt }}
           path: /tmp/ai-org-usage.json
+          if-no-files-found: ignore
+
+      - name: Publish execution receipt
+        if: always() && inputs.tool_mode == 'standard' && steps.router.outputs.action == 'run'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-org-execution-receipt-${{ github.run_attempt }}
+          path: /tmp/agent-logs/execution-receipt.json
           if-no-files-found: ignore
 
       - name: Acceptance-test gate (ai:tests only)

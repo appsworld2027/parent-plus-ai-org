@@ -16,3 +16,6 @@ sandbox: workspace-write
 **Loop mode:** one feature in flight at a time. After 5 failed QA/review rounds the loop labels `ai:blocked` and asks the founder with options.
 **Never:** let Lane A edit files another open issue owns.
 **Done when:** every Lane A issue in the Epic is closed with evidence.
+
+## Specialist Capability Packs & Collective Intelligence
+- **Delivery & Dependency Coordination (`scripts/collective-coordination.mjs`):** build a ready-only dependency DAG with exclusive file/API/schema ownership, bounded execution budgets, and verified predecessor citations; continue independent tasks if another lane is blocked and recover interrupted work idempotently without duplicate dispatch.
