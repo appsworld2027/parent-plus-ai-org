@@ -178,6 +178,7 @@ test("all 11 AI Org roles and 15 active stages route and fall back across eligib
       engines: { free: true, claude: true, codex: true },
       freeProviders: { groq: false, nvidia: true, opencode: true, openrouter: true, kilo: true },
       multiProviderFallback: true,
+      supervisedTrial: true,
       eligibleModels: eligible,
       builderModel: "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
     });
