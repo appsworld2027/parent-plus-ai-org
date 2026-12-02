@@ -1,7 +1,7 @@
 """Controlled FCC probe. Host owns provider credential; FCC has only a Unix relay.
 Default mode is offline, with synthetic provider responses. Never admits roles.
 """
-import hashlib, http.client, json, os, pathlib, socket, socketserver, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+import hashlib, http.client, json, os, pathlib, re, socket, socketserver, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROUTES={
@@ -34,7 +34,7 @@ def exact_json(raw):
         return out
     return json.loads(raw,object_pairs_hook=unique)
 def is_kilo_free_model(model):
-    return isinstance(model,str) and len(model)<=200 and __import__("re").fullmatch(r"[a-z0-9][a-z0-9._/-]{1,180}:free",model) is not None
+    return isinstance(model,str) and len(model)<=200 and re.fullmatch(r"[a-z0-9][a-z0-9._/-]{1,180}:free",model) is not None
 def model_is_valid(provider_name,model):
     if provider_name=="groq":return model in ROUTES["groq"]
     if provider_name=="kilo":return is_kilo_free_model(model)
