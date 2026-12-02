@@ -90,6 +90,7 @@ export function validateNativeProviderRoute(route,now=Date.now()){
  if(typeof modelId!=="string"||!/^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(modelId)||modelId.trim()!==modelId)throw Error("Invalid exact model ID");
  if(id!==provider+"/"+modelId)throw Error("Provider route ID must bind exact provider/model identity");
  let url;try{url=new URL(baseUrl)}catch{throw Error("Provider base URL is invalid")}
+ url.pathname=url.pathname.replace(/\/+$/,"");
  const host=url.hostname.toLowerCase().replace(/^\[|\]$/g,"");
  if(url.protocol!=="https:"||url.username||url.password||url.search||url.hash||!host||host==="localhost"||host.endsWith(".localhost")||host.endsWith(".local")||isIP(host)!==0)throw Error("Provider base URL must be public HTTPS without credentials/query/fragment");
  if(!url.pathname.endsWith("/v1"))throw Error("Provider base URL must identify a versioned API root ending in /v1");
