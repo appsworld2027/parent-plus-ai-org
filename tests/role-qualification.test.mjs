@@ -70,7 +70,7 @@ test("qualification worker is restricted to pinned synthetic issue, read-only, n
 });
 
 test("only explicit synthetic qualification can evaluate author seats on NVIDIA; review remains independent",()=>{
-  const base={engines:{free:true},freeProviders:{groq:true,nvidia:true},labels:["ai:build"]};
+  const base={engines:{free:true},freeProviders:{groq:true,nvidia:true},legacyPolicyRouting:true,labels:["ai:build"]};
   assert.equal(route(base).free_model,FREE_MODELS.builder);
   assert.equal(route({...base,syntheticQualification:true}).free_model,FREE_MODELS.nvidiaBuilder);
   assert.equal(route({...base,labels:["ai:review"],syntheticQualification:true}).free_model,FREE_MODELS.reviewer);
