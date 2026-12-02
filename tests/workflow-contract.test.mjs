@@ -62,6 +62,11 @@ test("the canonical background worker routes any qualified zero-charge provider 
   assert.ok(worker.includes("Actual FCC provider tool-call preflight: PASS"));
   assert.ok(worker.includes("free_claude_code-6.19.56-*.whl"));
   assert.ok(worker.includes("aa8f616be3fa899eb2bb3fb7413921194c07cdf0f5601145381b3b3afe3b791f"));
+  const credentialUnset = worker.indexOf("unset AI_ORG_PROVIDER_CREDENTIALS GROQ_API_KEY API_KEY");
+  const fccStart = worker.indexOf("nohup fcc-server");
+  assert.ok(credentialUnset >= 0 && fccStart > credentialUnset, "FCC server must not inherit the full provider credential map");
+  assert.ok(worker.includes('rm -f "$CREDENTIALS_FILE"'));
+  assert.ok(worker.includes('nohup fcc-server >/dev/null 2>&1 &'));
   assert.ok(worker.includes('exec claude "$@"\' _ --bare -p'));
   assert.ok(worker.includes(".ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md /home/ai-org-readonly/system.md"));
   assert.ok(worker.includes("--system-prompt-file /home/ai-org-readonly/system.md"));
