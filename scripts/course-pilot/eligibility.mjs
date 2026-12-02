@@ -48,7 +48,7 @@ function validateRouteEvidence(provider, route, providerEntry) {
   if (!MODEL_ID.test(modelId) || modelId.trim() !== modelId ||
       route.observedIdentity !== modelId || route.toolArtifactVerified !== true ||
       route.syntheticQualificationPassed !== true || !SHA.test(route.receiptSha256 ?? "")) {
-    throw new Error("Missing observed identity/tool/qualification evidence for " + route.id);
+    throw new Error("Missing observed identity/tool/adapter qualification evidence for " + route.id);
   }
   requireEvidence(route.run, "native synthetic qualification run");
   if (route.adapterQualificationPassed !== true || route.adapterObservedIdentity !== modelId ||
