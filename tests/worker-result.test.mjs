@@ -5,7 +5,7 @@ import { classifyWorkerResult } from "../scripts/classify-worker-result.mjs";
 const result = (is_error, text, subtype="success") => JSON.stringify({type:"result",subtype,is_error,result:text});
 test("actual structured Groq 413 is blocked even with process exit zero or subtype success", () => {
   const raw = result(true, "API Error: 400 Upstream provider GROQ returned HTTP 413.\nRequest too large for model on input tokens per minute (ITPM): Limit 7000, Requested 7038");
-  for(const processCode of [0,1]) assert.deepEqual(classifyWorkerResult({processCode,jsonl:raw}), {exitCode:1,kind:"request-too-large"});
+  for(const processCode of [0,1]) assert.deepEqual(classifyWorkerResult({processCode,jsonl:raw}), {exitCode:1,kind:"request-too-large",failureReason:"request-too-large",failureSource:"result"});
 });
 test("429 is distinguished from permanent oversize; report prose cannot fabricate error", () => {
   assert.equal(classifyWorkerResult({processCode:1,jsonl:result(true,"HTTP 429 rate_limit_exceeded")}).kind,"transient-quota");
@@ -13,8 +13,8 @@ test("429 is distinguished from permanent oversize; report prose cannot fabricat
   assert.equal(classifyWorkerResult({processCode:1,jsonl:result(false,"Consider handling HTTP 413.")}).kind,"failed");
 });
 test("missing or malformed final evidence is never successful", () => {
-  for (const jsonl of ["", "bad json", result(true,"unknown error"),result(false,"not done","error")]) {
-    assert.deepEqual(classifyWorkerResult({processCode:0,jsonl}), {exitCode:1,kind:"failed"});
+  for (const [jsonl,reason,source] of [["","missing-final-result","jsonl"],["bad json","malformed-jsonl","jsonl"],[result(true,"unknown error"),"explicit-error-unclassified","result"],[result(false,"not done","error"),"unexpected-final-state","result"]]) {
+    assert.deepEqual(classifyWorkerResult({processCode:0,jsonl}), {exitCode:1,kind:"failed",failureReason:reason,failureSource:source});
   }
 });
 test("worker preserves process failure and hard-limit evidence, no replay after possible writes", () => {
@@ -23,5 +23,21 @@ test("worker preserves process failure and hard-limit evidence, no replay after 
 });
 
 test("actual CLI output ceiling exhaustion is blocked rather than transient", () => {
-  assert.deepEqual(classifyWorkerResult({processCode:1,jsonl:result(true,"API Error: Claude's response exceeded the 512 output token maximum.")}), {exitCode:1,kind:"output-limit"});
+  assert.deepEqual(classifyWorkerResult({processCode:1,jsonl:result(true,"API Error: Claude's response exceeded the 512 output token maximum.")}), {exitCode:1,kind:"output-limit",failureReason:"output-limit",failureSource:"result"});
+});
+
+test("failure telemetry contains only fixed reason/source enums, never raw text or assumed cause",()=>{
+  const raw="private-provider-data-do-not-publish";
+  const cases=[
+    [{processCode:1,jsonl:result(true,raw)},"failed","explicit-error-unclassified","result"],
+    [{processCode:124,jsonl:""},"failed","exit-124","process"],
+    [{processCode:137,jsonl:""},"failed","exit-137","process"],
+    [{processCode:1,jsonl:result(false,raw)},"failed","process-nonzero","process"],
+    [{processCode:1,jsonl:"",stderr:"HTTP 429 "+raw},"transient-quota","transient-quota","stderr"]
+  ];
+  for(const [input,kind,failureReason,failureSource] of cases){
+    const classified=classifyWorkerResult(input);
+    assert.deepEqual(classified,{exitCode:input.processCode,kind,failureReason,failureSource});
+    assert.ok(!JSON.stringify(classified).includes(raw));
+  }
 });
