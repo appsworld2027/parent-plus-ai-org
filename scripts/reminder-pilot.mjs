@@ -5,6 +5,9 @@ import { runProviderSmoke } from "./free-provider-smoke.mjs";
 import { createNativeKiloTransport } from "./course-pilot/native-adapter.mjs";
 
 const product = "appsworld2027/disposable-pilot-repo";
+// The founder authorized this exact reminder-filter preset for the hosted
+// pilot. Arbitrary requests remain at intake until separately approved.
+const approvedIdeaSha256 = "0262b430e43b55961424e65fab61c16cba22fbedf03477298cfbc09ef7679cbb";
 const builder = "nvidia/nemotron-3.5-super-vl:free";
 const reviewer = "baidu/ernie-5.5-flash-preview:free";
 const digest = value => createHash("sha256").update(value).digest("hex");
@@ -14,14 +17,13 @@ if (!intakePath || !outputPath) throw Error("Supply a verified founder intake ar
 const intakeBytes = await readFile(intakePath);
 const intake = JSON.parse(intakeBytes);
 if (intake.productRepository !== product || !/^IDEA-\d{8}-[a-f0-9]{8}$/.test(intake.ideaId) ||
-    typeof intake.founderIdea !== "string" || intake.founderIdea.length > 2000 ||
-    !["filter", "pending", "completed"].every(term => new RegExp(`\\b${term}\\b`, "i").test(intake.founderIdea))) {
+    typeof intake.founderIdea !== "string" || digest(intake.founderIdea) !== approvedIdeaSha256) {
   throw Error("Intake is outside the bounded synthetic reminder-filter assignment.");
 }
 
 await mkdir(outputPath, { recursive: false, mode: 0o700 });
 const save = (name, value) => writeFile(join(outputPath, name), value, { flag: "wx" });
-const models = [builder, reviewer];
+const models = checkpointPath ? [reviewer] : [builder, reviewer];
 const smoke = smokePath ? JSON.parse(await readFile(smokePath)) :
   await runProviderSmoke({ provider: "kilo", modelIds: models });
 if (smoke.schema !== "ai-org-free-provider-native-smoke/v1" || smoke.provider !== "kilo" ||
@@ -33,7 +35,7 @@ if (smoke.schema !== "ai-org-free-provider-native-smoke/v1" || smoke.provider !=
   throw Error("An exact pinned zero-price tool probe failed.");
 }
 await save("native-tool-probes.json", JSON.stringify(smoke, null, 2) + "\n");
-const transport = createNativeKiloTransport({ qualifiedModels: [builder, reviewer] });
+const transport = createNativeKiloTransport({ qualifiedModels: models });
 const usage = [];
 async function ask(model, system, user) {
   const { body, rate } = await transport({ model, max_completion_tokens: 3000, temperature: 0, messages: [
@@ -49,7 +51,7 @@ async function ask(model, system, user) {
 const contract = "A reminder has title and a boolean completed. All shows both statuses, Pending shows false, Completed shows true. Default view is All. Each empty filter has a meaningful message. Listing and toggling reminders remain available.";
 const checkpoint = checkpointPath && JSON.parse(await readFile(join(checkpointPath, "candidate-checkpoint.json")));
 if (checkpoint && (checkpoint.ideaId !== intake.ideaId || checkpoint.intakeSha256 !== digest(intakeBytes) ||
-    checkpoint.contractSha256 !== digest(contract))) throw Error("Candidate checkpoint does not match the intake or contract.");
+    checkpoint.contractSha256 !== digest(contract) || checkpoint.builder !== builder || !Array.isArray(checkpoint.usage))) throw Error("Candidate checkpoint does not match the intake or contract.");
 const candidate = checkpoint ? JSON.parse(await readFile(join(checkpointPath, "candidate.json"))) : await ask(builder,
   "You implement the reminder filter using declarative rules. Return a JSON object with only defaultFilter and filters. filters is an object with keys all, pending, completed, each mapping to exactly label, completed, emptyMessage. completed is null for no restriction, otherwise boolean. Use plain text. No HTML or instructions.",
   `Immutable synthetic acceptance contract: ${contract}`);
