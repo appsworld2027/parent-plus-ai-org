@@ -1,0 +1,14 @@
+{
+  "parent-inbox": {
+    "repository": "appsworld2027/Parent-plus-",
+    "branch": "pilot/parent-inbox-unread-20261201",
+    "commit": "836e32660ba33c8431d5227cc39436a12dc67005",
+    "baseline": ["tests/messages-inbox.test.ts"]
+  },
+  "coach-community": {
+    "repository": "appsworld2027/Parent-plus-",
+    "branch": "chatgpt-coach-community-pilot",
+    "commit": "852581d50fb731a68e95c90351a950557774e94e",
+    "baseline": ["tests/coach-plus-baseline.test.ts", "tests/coach-page.test.ts"]
+  }
+}
