@@ -274,7 +274,7 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
 export function testsBrief(number) {
   return [
     "## This run: write the locked acceptance tests (stage `ai:tests`) — work in this order",
-    "a. Read ONLY: the approved contract (`docs/product/<slug>/ACCEPTANCE.md` on branch `ai/contract-<slug>`), ONE existing spec in the locked folder (`.ai-org/manifest.json` → `loop.lockedPaths`) as your pattern, and the test-support files that spec imports. Do not read dependency source code (`node_modules`), other PRs or unrelated app screens.",
+    "a. Read the approved contract (`docs/product/<slug>/ACCEPTANCE.md` on branch `ai/contract-<slug>`), relevant existing specs in the locked folder (`.ai-org/manifest.json` → `loop.lockedPaths`) as your pattern, and the test-support files that spec imports. Do not read dependency source code (`node_modules`), other PRs or unrelated app screens.",
     "b. Write a first version of `<locked folder>/<slug>.spec.ts` early and push it so nothing is lost: one test per AC ID, title starting with the ID. Speed never beats correctness: the run is only done when the gate in step d passes. Set up data through the test fixtures' existing in-page state exactly as the pattern spec does. Change NOTHING outside the locked folder — contract-lock rejects a contract PR that touches other files; if a fixture lacks something, list it in the PR body for Dev.",
     "c. Type-check (`npx tsc --noEmit`), then commit and push to the contract branch at once. Never push to `main`.",
     "   Before writing, learn the fixture's DEFAULT state: open the fixture file and note what data exists before any test changes it (for example a sample record that already triggers the feature or blocks an 'empty' state). Every test must start from a state the contract describes, so neutralise defaults the test does not want.",
@@ -306,14 +306,14 @@ export function onboardingRules(number, { toolMode = "standard", featureSlug = "
   const suppressVerdict = toolMode === "readonly" && qualificationMode;
   const rules = [
     "## Onboarding and handover (every run)",
-    "- Read the onboarding pack first; it already contains your role card, RACI, role lessons, relevant product memory, current feature context and task. Do not reread those files or load unrelated handovers.",
+    "- Read the onboarding pack first; it already contains your role card, RACI, role lessons, relevant product memory, current feature context and task. Read the exact relevant sources whenever the pack is incomplete, excerpted or ambiguous; avoid unrelated handovers.",
     "- For large handbooks and policy files, use targeted grep/sed excerpts; do not load entire files unless the task explicitly requires a full audit. Consult only the relevant section of the AI Org Founder Operating Charter when a policy decision requires it.",
     "- Use .ai-org-handbook/standards/FOUNDER_RESPONSE.md only when writing a founder-facing report; do not load it for routine engineering work.",
     "- If a required role or policy source is absent, stop and report the exact missing path; do not invent or silently substitute.",
     "- Use the Founder Dashboard standard only for substantive operating reviews, scheduled reports, milestone summaries and readiness assessments.",
     "- Founder-facing reports must use plain English for technical explanations or evidence-led blocker reports. Do not claim delivery to a founder conversation unless the actual artifact or link is verified.",
     "- At onboarding, meaningful milestones, repeated failures, environment or model changes, and before ending, assess context only from available measurements, progress, repeated work, decisions, dependencies, and risks. Record CONTINUE / COMPACT / SWITCH / ESCALATE; never claim unsupported context metrics or actions.",
-    "- The compact onboarding pack is embedded below in this initial prompt. Read it completely; it contains the current task context and at most the two latest handovers for this feature. Do not attempt to access `/tmp/onboarding.md` or reread sources it already summarises.",
+    "- The compact onboarding pack is embedded below in this initial prompt. Read it completely; it contains the current task context and the latest handovers and an index of all feature handovers. Do not attempt to access `/tmp/onboarding.md`; open relevant canonical sources when necessary.",
     toolMode === "readonly"
       ? (suppressVerdict ? "- Keep intermediate analysis private; return only the single required QUALIFICATION_JSON line." : "- Keep intermediate analysis private; provide only the concise report (verdict first for review).")
       : "- Plan silently: goal, constraints, known traps, boundaries and proof. Then execute the required tools and persist your stage deliverables in the same invocation. Do not end with an Understanding recap, plan or promise. Report only completed evidence or a specific blocker after acting.",
@@ -383,7 +383,7 @@ export function buildPrompt({ agent, number, isPR, repo, stage = "", toolMode = 
   return [
     `You are ${agent.name}, the ${agent.role} of the AppsWorld AI Organization, running as a background worker in GitHub Actions on ${repo}.`,
     `Product contract root for this run: docs/product. Use this root for contract documents and handovers; shared handbook example paths are defaults.`,
-    `1. Read the onboarding pack first. It contains your role card and RACI. Consult only relevant sections of the canonical role file .ai-org-handbook/org/agents/${agent.slug}.md${extra} and the Founder Operating Charter when needed; do not load entire handbooks or reread the role card.`,
+    `1. Read the onboarding pack first. It contains your role card and RACI. Consult only relevant sections of the canonical role file .ai-org-handbook/org/agents/${agent.slug}.md${extra} and the Founder Operating Charter when needed; do not load unrelated handbooks; read the complete role card when necessary.`,
     `1a. Feature slug: ${featureSlug || "not assigned"}. Never use literal "_none_". If no valid feature slug is assigned, do not create a handoff or write under docs/product/_none_.`,
     ...(suppressVerdict ? [] : [`2. Read ${kind} #${number} metadata and body only using ${cli} view ${number} --json title,body,labels,assignees. Read comments only when a retry or explicit task requires history.`]),
     `3. Do your role's job for this ${kind} only. Keep changes small and reversible. Run the repo's checks before claiming anything.`,

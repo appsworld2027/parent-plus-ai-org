@@ -37,7 +37,7 @@ test("discovery without a feature slug never hydrates the _none_ handover folder
   assert.ok(!pack.includes("UNRELATED_NONE_HANDOVER_SENTINEL"));
 });
 
-test("feature onboarding includes only the latest two handovers for that feature", (t) => {
+test("feature onboarding excerpts latest two and indexes all handovers for that feature", (t) => {
   const f = fixture(t);
   const feature = join(f.product, "docs", "product", "feature-a");
   const handoffs = join(feature, "handoffs");
@@ -54,6 +54,7 @@ test("feature onboarding includes only the latest two handovers for that feature
   assert.ok(pack.includes("RECENT_FEATURE_HANDOVER_SENTINEL"));
   assert.ok(pack.includes("LATEST_FEATURE_HANDOVER_SENTINEL"));
   assert.ok(!pack.includes("OLD_FEATURE_HANDOVER_SENTINEL"));
+  assert.ok(pack.includes("01-old.md"));
   assert.ok(!pack.includes("UNRELATED_NONE_HANDOVER_SENTINEL"));
 });
 
@@ -65,7 +66,7 @@ test("product memory is indexed without loading full memory contents", (t) => {
   assert.match(pack, /Open only the relevant file/);
   assert.doesNotMatch(pack, /PRIVATE-MEMORY-CONTENT-SENTINEL/);
 });
-test("bounded onboarding puts the current task first and stays within the 5000-character budget", (t) => {
+test("onboarding puts the current task first and preserves the full source index", (t) => {
   const f = fixture(t);
   writeFileSync(join(f.handbook, "org", "agents", "maya-ai-pm.md"), "R".repeat(10000));
   writeFileSync(join(f.handbook, "org", "lessons", "maya-ai-pm.md"), "L".repeat(10000));
@@ -73,7 +74,7 @@ test("bounded onboarding puts the current task first and stays within the 5000-c
 
   const pack = buildPack({ role: "maya-ai-pm", stage: "ai:discovery", product: f.product, handbook: f.handbook, task: f.task, max: 5000 });
 
-  assert.ok(pack.length <= 5000);
+  assert.ok(pack.includes('Complete source index'));
   assert.ok(pack.includes("CURRENT_TASK_SENTINEL"));
   assert.ok(pack.indexOf("CURRENT_TASK_SENTINEL") < pack.indexOf("Your role and RACI"));
 });

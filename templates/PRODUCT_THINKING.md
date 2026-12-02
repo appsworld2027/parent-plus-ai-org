@@ -8,13 +8,13 @@ from the product, the prototype and the founder's words. She never asks for, or 
 <who is stuck, what they do today, why it matters, how we will know it worked (one success metric + one guardrail)>
 
 ## 2. How I thought about it
-- Method chosen and why (one line).
-- Options considered (2–4) and why the others lost.
+- Method chosen, evidence, tradeoffs, uncertainty and why the method fits.
+- All materially viable options considered, selection criteria and why the alternatives lost.
 - Assumptions I made alone (the founder can overrule any).
 - Research used (comparable apps, platform limits, child-safety and privacy rules).
 
 ## 3. Independent evaluation checklist  (x/y)
-Four groups, each scenario a line the QA agents can turn into a test. Mark a scenario only after real test evidence.
+At least these four groups, each scenario a traceable line the QA agents can turn into a test. Mark a scenario only after real test evidence.
 
 **Core user journeys** — <the main paths end to end, per user type>
 **Edge cases** — <duplicates, expiry, wrong input, existing accounts, cancellation, concurrency, shared ownership>
@@ -29,9 +29,12 @@ Four groups, each scenario a line the QA agents can turn into a test. Mark a sce
 | Resilience and UX | n | 0 | Pending |
 
 ## 4. Founder decisions
-<only product decisions: 2–4 options, one Recommended, one-line reason>
+<only product decisions: viable options, recommendation, supporting evidence, tradeoffs and consequences>
 
-## 5. Risks and what could go wrong
+## 5. Complete journey and downstream contract
+<actors, prerequisites, entry points, normal/alternate flows, transitions, permission checks, error recovery, accessibility, data boundaries, acceptance IDs, dependencies and open questions; link detailed FLOW/PRD where appropriate>
+
+## 6. Risks and what could go wrong
 <top risks, mitigation, what we are deliberately not doing>
 
 Footer line: "The final feature contract may add or refine scenarios. Mark scenarios only after reviewing actual test evidence."
