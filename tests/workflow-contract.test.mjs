@@ -366,8 +366,8 @@ test("canonical worker installs pinned client before credential use, verifies ex
   assert.match(install.run,/@anthropic-ai\/claude-code@2\.1\.332/);
   assert.doesNotMatch(run.run,/npm install -g|astral\.sh\/uv\/install/);
   assert.match(run.run,/\.model == \$model/);
-  assert.match(run.run,/\.function\.name == "report_ready"/);
-  assert.match(run.run,/fromjson \| \. == \{"ready":true\}/);
+  assert.match(run.run,/\.name=="report_ready"/);
+  assert.match(run.run,/\.input==\{"ready":true\}/);
   assert.match(run.run,/sudo -u ai-org-readonly env -i/);
   assert.match(run.run,/--system-prompt-file \/home\/ai-org-readonly\/system\.md --tools "" --allowedTools ""/);
   assert.match(run.run,/trap 'rm -f "\$HOME\/\.fcc\/\.env"/);
@@ -386,7 +386,7 @@ test("standard worker cannot infer or expose controller credentials without an i
   assert.equal(steps[0].with["persist-credentials"],false);
   assert.match(boundary.run,/\[ "\$TOOL_MODE" = "readonly" \]/);
   assert.match(boundary.run,/admitted=false/);
-  assert.match(route.env.ENGINE_GROQ,/execution_boundary.outputs.admitted == 'true'/);
+  assert.match(route.env.ENGINE_FREE,/execution_boundary.outputs.admitted == 'true'/);
   assert.match(execution.if,/execution_boundary.outputs.admitted == 'true'/);
   assert.equal(execution.env.GH_TOKEN,"");
   assert.equal(execution.env.GITHUB_TOKEN,"");
@@ -533,33 +533,20 @@ ${step.run.slice(step.run.indexOf('if [ "$verified" != true ]; then'),step.run.i
   }finally{rmSync(root,{recursive:true,force:true});}
 });
 
-test("free-worker model preflight switches on capacity failure and stops on invalid evidence", () => {
-  const worker = read("../.github/workflows/agent-worker.yml");
-  const step = worker.slice(worker.indexOf("          mapfile -t candidates"), worker.indexOf('          FREE_MODEL="$MODEL_ROUTE"'));
-  assert.ok(step.includes("probe_provider"));
-  const exercise = (firstStatus, allowBackup) => spawnSync("bash", ["-s"], {
-    input: `
-      set -euo pipefail
-      FREE_MODEL=groq/openai/gpt-oss-120b
-      MODEL_FALLBACK=false
-      jq() { printf '%s\\n' "$FREE_MODEL"; if [ "$BACKUP" = true ]; then printf '%s\\n' groq/openai/gpt-oss-20b; fi; }
-      configure_provider() { [ "$PROVIDER" = groq ]; }
-      probe_provider() {
-        echo "probe:$MODEL_ROUTE"
-        if [ "$MODEL_ROUTE" = "$FREE_MODEL" ]; then HTTP_STATUS="$FIRST_STATUS"; return 1; fi
-        HTTP_STATUS=200
-      }
-      ${step}
-      echo "selected:$MODEL_ROUTE fallback:$MODEL_FALLBACK"
-    `,
-    encoding: "utf8", env: { ...process.env, FIRST_STATUS: firstStatus, BACKUP: String(allowBackup) }
-  });
-  const fallback = exercise("429", true);
-  assert.equal(fallback.status, 0, fallback.stderr);
-  assert.match(fallback.stdout, /selected:groq\/openai\/gpt-oss-20b fallback:true/);
-  for (const [status, backup] of [["200", true], ["429", false]]) {
-    const hold = exercise(status, backup);
-    assert.equal(hold.status, 1);
-    assert.doesNotMatch(hold.stdout, /probe:.*gpt-oss-20b/);
-  }
+test("free-worker preflight resolves each qualified route through FCC and only admits a verified tool call",()=>{
+  const worker=read("../.github/workflows/agent-worker.yml");
+  const step=worker.slice(worker.indexOf("          mapfile -t candidates"),worker.indexOf('          FREE_MODEL="$MODEL_ROUTE"'));
+  assert.ok(step.includes('for candidate in "${candidates[@]}"'));
+  assert.ok(step.includes("prepare-worker-provider.mjs"));
+  assert.ok(step.includes("HTTP_STATUS"));
+  assert.ok(step.includes('.model == $model'));
+  assert.ok(step.includes('.type=="tool_use" and .name=="report_ready"'));
+  assert.ok(step.includes('.input=={"ready":true}'));
+  assert.ok(step.includes('kill "$FCC_PID"'));
+  assert.ok(step.includes('rm -f "$HOME/.fcc/.env"'));
+  assert.ok(step.includes("No qualified free provider passed the actual FCC adapter tool-call preflight"));
+  assert.doesNotMatch(step,/api\.groq\.com|NVIDIA_NIM_API_KEY/);
+  const adapter=read("../scripts/provider-adapter.mjs");
+  assert.match(adapter,/PROVIDER_MAX_ATTEMPTS: "1"/);
 });
+
