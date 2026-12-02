@@ -114,6 +114,7 @@ export function checkEligibility(raw, now = Date.now()) {
   if (typeof raw !== "string" || !raw.trim()) throw new Error("No current free-model eligibility receipt; inference blocked");
   let x;
   try { x = JSON.parse(raw); } catch { throw new Error("Malformed model eligibility receipt"); }
+  if (x?.schema === "ai-org-multi-provider-eligibility/v1") return checkMultiProviderEligibility(raw, now);
   if (!x || typeof x !== "object" || Array.isArray(x) || x.schema !== "course-provider-eligibility/v1" ||
       x.provider !== "groq" || x.adapter !== "free-claude-code@6.19.56") {
     throw new Error("Wrong legacy course receipt schema/provider/adapter");
@@ -166,7 +167,7 @@ export function checkMultiProviderEligibility(raw, now = Date.now()) {
       eligibleRoutes.push(route);
     }
   }
-  return { schema: x.schema, eligibleProviders, eligibleModels, eligibleRoutes,
+  return { schema: x.schema, eligibleProviders, eligibleModels, routeIds: eligibleModels, eligibleRoutes,
     receiptSha256: createHash("sha256").update(raw).digest("hex") };
 }
 
