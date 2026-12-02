@@ -241,6 +241,8 @@ function docsSuite(prefix){return runCommands(prefix,[
 ]);}
 async function repair(failures){return session({role:'dev-coder',stage:'ai:fix',read:ROLE_READS.build,write:CODE_WRITE,maxRounds:6,completionLimit:3000,tokenBudget:22000,task:'One bounded repair only. Fix only feature defects demonstrated by these failures in src/parent/ParentApp.tsx and src/messages/ParentMessageInbox.tsx. Do not edit or weaken tests, docs, dependencies, database, workflows or any other path. If environmental or unrelated, do not speculate; report blocked.\n\n'+failures});}
 async function reviews(summary){
+ const receiptNote='Controller-observed command receipts below provide the complete command inventory, outcome and full-log SHA256. Full logs are persisted in the named run artifacts; the receipt is not a claim that you read their bytes. Review relevant source through bounded Read. If available evidence is insufficient, return a blocking verdict; never fabricate an observation. First line must be exactly one decision marker followed by the selected value; explain evidence separately without repeating the marker.\\n\\n';
+ summary=receiptNote+summary;
  const qa=await session({role:'quinn-qa',stage:'ai:qa',read:ROLE_READS.independentReview,write:[],maxRounds:6,completionLimit:2400,tokenBudget:70000,task:'Independently verify MS-20..24 and SC-026..30 against source, tests and evidence. Check Home load never mounts MessageThread or marks read; explicit open mounts only selected thread; close refreshes; multiple children/academies stay isolated; ended threads expose no content; errors never become false zero; retry/empty states accessible; no receipts, push, direct table access or schema changes. Output QA_RESULT: PASS or FAIL first, with evidence.\n\n'+summary});
  artifact('QUINN_QA.md',qa);if(!exactPilotVerdict(qa,'QA_RESULT','PASS'))fail('Quinn QA blocked: '+qa.slice(0,2500));
  const rex=await session({role:'rex-reviewer',stage:'ai:review',read:ROLE_READS.independentReview,write:[],maxRounds:6,completionLimit:2400,tokenBudget:18000,task:'Independently review exact feature patch for privacy, authorization, server-side per-side filtering, child/academy mapping, lifecycle, loading/error/empty, accessibility, React Native compatibility, test quality and scope. Confirm no DB/schema/migration, dependency, credential, receipt, push, workflow or deployment changes. Output VERDICT: APPROVE or CHANGES first with evidence.\n\n'+summary});
@@ -314,8 +316,9 @@ async function main(){
  mkdirSync(ARTIFACTS,{recursive:true});assertInvocation();
  const sourceSha=git(['rev-parse','HEAD']);event('pilot_started',{sourceSha,productRepository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,pilotRef:CONFIG.product.pilotRef,sourceRef:CONFIG.product.pilotRef,workerImage:IMAGE});jsonArtifact('PILOT_SOURCE.json',{repository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,pilotRef:CONFIG.product.pilotRef,sourceRef:CONFIG.product.pilotRef,baseSha:sourceSha});
  const mode=process.env.PILOT_MODE||'full';
+ let baseline=null;
  if(mode==='full'){
-  const baseline=runCommands('baseline',[
+  baseline=runCommands('baseline',[
    ['report','npm',['run','test:report']],['e2e','npm',['run','test:e2e']],['baseline-gate','npm',['run','check:baseline']],
    ['prototype-gate','npm',['run','check:prototype']],['feature-docs','npm',['run','check:features']],['doc-links','npm',['run','check:links']]
   ]);
@@ -332,6 +335,7 @@ async function main(){
   event('pilot_discovery_diagnostic_completed',{sourceSha,changedFiles:changed,patchProduced:false,productRepositoryWrites:false});
   console.log('PARENT_PLUS_DISCOVERY_DIAGNOSTIC_COMPLETE');return;
  }
+ if(!baseline?.ok)fail('Full pilot requires a successful exact-source baseline');
  const design=await session({role:'iris-design',stage:'ai:design',predecessors:{discovery},read:ROLE_READS.design,write:[],maxRounds:6,completionLimit:2400,tokenBudget:60000,task:'Review Parent Plus design tokens and typography. Specify parent inbox card, row, unread badge, loading/error/retry/empty/ended/opened states and accessible labels. Preserve parent visual language; no edits.'});
  artifact('IRIS_DESIGN_REVIEW.md',design);
  const database=await session({role:'tara-database',stage:'ai:database',predecessors:{discovery},read:ROLE_READS.database,write:[],maxRounds:6,completionLimit:2400,tokenBudget:16000,task:'Verify use of existing list_message_inbox and mark_family_thread_read RPC only. Check per-side filtering, link isolation, active/ended rules and mark-read semantics. No direct tables, DB access, SQL, schema or migration. Return invariants; no edits.'});
@@ -360,7 +364,7 @@ async function main(){
  const build=await session({role:'dev-coder',stage:'ai:build',predecessors:{discovery,design,database,integration,plan,tests,expectedRed,challenge,signoff},read:ROLE_READS.build,write:CODE_WRITE,maxRounds:8,completionLimit:3800,tokenBudget:120000,task:'Implement the locked parent-side inbox feature. Change only src/parent/ParentApp.tsx and create src/messages/ParentMessageInbox.tsx. Preserve loadInbox(client,parent) and MessageThread. Parent Home must never mount all MessageThreads; show total unread and one row per active family CoachLink with correct child and academy names; include zero-unread rows so parents can still open conversations; ended threads expose no body and cannot open; explicit Open mounts only that thread; close unmounts and refreshes inbox. Handle loading/error/retry/empty without false zero. Use Parent Plus design tokens, typography and accessible labels. No DB/schema/migration/direct table/dependency/receipt/push/email/SMS/workflow changes. Test file is locked; do not edit it.'});
  artifact('DEV_IMPLEMENTATION_SUMMARY.md',build);verifyLocked(stageLock);assertDiff();assertShape();
 
- let post=postTestSuite('post-build');verifyLocked(stageLock);
+ let post=postTestSuite('post-build');const firstPost=post;verifyLocked(stageLock);
  if(!post.ok){
   const failing=post.results.filter(x=>!x.ok);
   const repairable=failing.length>0&&failing.every(x=>['post-build-report','post-build-e2e','post-build-export-web','post-build-export-android'].includes(x.label));
@@ -386,7 +390,10 @@ async function main(){
  artifact('PILOT_TEST_REPORT.md',summary);
  const fullReport=join(WORKSPACE,'reports/test-report.md');if(existsSync(fullReport)){copyFileSync(fullReport,join(ARTIFACTS,'PARENT_PLUS_FULL_TEST_REPORT.md'));rmSync(fullReport,{force:true});}
  verifyLocked(stageLock);
- const reviewResult=await reviews(summary);
+ const commandReceipt=({label,ok,outputSha256})=>({label,ok,outputSha256,logArtifact:label.replace(/[^a-z0-9-]/gi,'-')+'.log'});
+ const reviewEvidence=JSON.stringify({sourceSha,lockedContractAndTests:stageLock,baseline:baseline.results.map(commandReceipt),expectedRed:{...commandReceipt(red),expectedMissingComponent:true},postBuild:firstPost.results.map(commandReceipt),postRepair:repairUsed?post.results.map(commandReceipt):null,workbook:commandReceipt(workbook),docs:docs.results.map(commandReceipt),repairUsed},null,2);
+ artifact('PILOT_REVIEW_EVIDENCE.json',reviewEvidence+'\n');
+ const reviewResult=await reviews(reviewEvidence);
  verifyLocked(stageLock);
 
  const changed=assertDiff();execFileSync('git',['add','-f','--',...changed],{cwd:WORKSPACE,env:safeEnv(),encoding:'utf8',timeout:30000});
