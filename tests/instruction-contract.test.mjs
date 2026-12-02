@@ -110,8 +110,10 @@ test("reusable agent workflows enforce receipt-gated free-only unattended execut
   assert.doesNotMatch(route, /ENGINE_(?:CLAUDE|CODEX)|CLAUDE_CODE_OAUTH_TOKEN|CODEX_AUTH_JSON/);
   assert.ok(worker.includes('GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}'));
   assert.doesNotMatch(worker, /NVIDIA_NIM_API_KEY|integrate\.api\.nvidia\.com/);
-  assert.ok(worker.includes('uv tool install "free-claude-code==6.19.56"'));
-  assert.ok(worker.includes("MODEL=%s"));
+  assert.ok(worker.includes("sha256sum -c -"));
+  assert.ok(worker.includes("free_claude_code-6.19.56-*.whl"));
+  assert.ok(worker.includes("prepare-worker-provider.mjs"));
+  assert.ok(worker.includes("FCC_MODEL"));
   assert.ok(worker.includes("Actual FCC provider tool-call preflight: PASS"));
   assert.ok(worker.includes("prepare-worker-provider.mjs"));
   assert.ok(worker.includes('MARKER="ai-org:paused"'));
