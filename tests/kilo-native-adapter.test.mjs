@@ -469,7 +469,7 @@ test('runDirectSession accepts a newly discovered model ID when its injected pro
  const result=await runDirectSession({
   model:modelId,prompt:'Read probe.txt and finish with DYNAMIC_MODEL_OK.',policy:{root:'/task',read:['probe.txt'],write:[]},
   execute:async()=>({ok:true,result:{path:'probe.txt',content:'synthetic',sha256:sha('synthetic')}}),
-  transport:async request=>({body:{model:modelId,choices:[{message:{content:'DYNAMIC_MODEL_OK'},finish_reason:'stop'}],usage:{total_tokens:3}}}),
+  transport:createNativeProviderTransport({route:genericRoute(),apiKey:'synthetic-test-key',now:()=>Date.parse('2026-12-03T00:00:00.000Z'),fetchImpl:async()=>response({model:modelId,choices:[{message:{content:'DYNAMIC_MODEL_OK'},finish_reason:'stop'}],usage:{total_tokens:3}})}),
   onEvent:event=>events.push(event),maxRounds:2,completionLimit:200,tokenBudget:300,requireRead:false
  });
  assert.equal(result.final,'DYNAMIC_MODEL_OK');
@@ -478,3 +478,5 @@ test('runDirectSession accepts a newly discovered model ID when its injected pro
 
 
 test('generic adapter cannot initiate a live request without a trusted registry',()=>{assert.throws(()=>createNativeProviderTransport({route:genericRoute(),apiKey:'key',now:()=>Date.parse('2026-12-03T00:00:00.000Z')}),/synthetic test transport/);});
+
+test('arbitrary injected transport cannot authorize an unknown model',async()=>{let calls=0;await assert.rejects(runDirectSession({model:'vendor/unknown',prompt:'synthetic',policy:{root:'/task',read:['probe.txt'],write:[]},execute:()=>{},transport:async()=>{calls++},requireRead:false}),/Invalid trusted/);assert.equal(calls,0);});

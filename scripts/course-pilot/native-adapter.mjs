@@ -109,12 +109,13 @@ export function validateNativeProviderRoute(route,now=Date.now()){
  return Object.freeze({...route,baseUrl:url.toString().replace(/\/$/,""),apiFormat});
 }
 
+const syntheticTransportModels=new WeakMap();
 export function createNativeProviderTransport({route,apiKey="",fetchImpl,now=()=>Date.now()}={}){
  const checked=validateNativeProviderRoute(route,now());
  if(checked.apiKeyRequired&&(typeof apiKey!=="string"||!apiKey.trim()))throw Error("Required provider credential is missing");
  if(!checked.apiKeyRequired&&apiKey!=="")throw Error("Credential supplied to a no-auth provider route");
  if(typeof fetchImpl!=="function")throw Error("Provider-neutral transport requires an explicitly injected synthetic test transport; live registry authorization is not implemented");
- return async function nativeProviderTransport(body){
+ const nativeProviderTransport=async function(body){
   if(!body||typeof body!=="object"||body.model!==checked.modelId)throw Error("Provider request model does not match the qualified route");
   if(body.stream)throw Error("Provider transport is non-streaming only");
   if(!Number.isSafeInteger(body.max_completion_tokens)||body.max_completion_tokens<1||body.max_completion_tokens>8192)throw Error("Invalid bounded completion limit");
@@ -146,11 +147,13 @@ export function createNativeProviderTransport({route,apiKey="",fetchImpl,now=()=
      !Number.isSafeInteger(payload.usage?.total_tokens)||payload.usage.total_tokens<1)throw Error("Provider response identity, choice count or usage was invalid");
   return {body:payload,rate:{provider:checked.provider,model:checked.modelId,retryAfter,remaining:response.headers?.get?.("x-ratelimit-remaining")||null}};
  };
+ syntheticTransportModels.set(nativeProviderTransport,checked.modelId);
+ return nativeProviderTransport;
 }
 export const nativeKiloTransport=createNativeKiloTransport();
 
 export async function runDirectSession({model,prompt,policy,transport,execute,allowWrite=false,maxRounds=5,completionLimit=1800,tokenBudget=18000,requireRead=true,initialReadHashes={},maxToolCallsPerRound=4,onEvent=()=>{}}){
- if(typeof model!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(model)||typeof prompt!=='string'||Buffer.byteLength(prompt)>64*1024||!obj(policy)||!Array.isArray(policy.read)||!Array.isArray(policy.write)||!obj(initialReadHashes)||typeof execute!=='function'||typeof transport!=='function'||typeof onEvent!=='function')throw Error('Invalid trusted session configuration');
+ if((!DIRECT_MODELS.includes(model)&&syntheticTransportModels.get(transport)!==model)||typeof model!=='string'||typeof prompt!=='string'||Buffer.byteLength(prompt)>64*1024||!obj(policy)||!Array.isArray(policy.read)||!Array.isArray(policy.write)||!obj(initialReadHashes)||typeof execute!=='function'||typeof transport!=='function'||typeof onEvent!=='function')throw Error('Invalid trusted session configuration');
  if(!Number.isInteger(maxRounds)||maxRounds<2||maxRounds>8||!Number.isInteger(completionLimit)||completionLimit<200||completionLimit>8192||!Number.isInteger(tokenBudget)||tokenBudget<completionLimit||tokenBudget>120000||!Number.isInteger(maxToolCallsPerRound)||maxToolCallsPerRound<1||maxToolCallsPerRound>4)throw Error('Invalid trusted limits');
  const writes=allowWrite===true?policy.write:[], effective={root:policy.root,read:[...policy.read],write:[...writes],preloadedRead:Object.keys(initialReadHashes)};
  if(Object.entries(initialReadHashes).some(([path,hash])=>!writes.includes(path)||typeof hash!=='string'||!(/^[a-f0-9]{64}$/).test(hash)))throw Error('Invalid controller-preloaded read receipts');
