@@ -102,24 +102,29 @@ test("missing, malformed or unfamiliar run evidence closes the gate",()=>{
   assert.equal(recoveryCapacity({hasGroq:true,runs:[],currentRunId:"not-a-run"}).allow,false);
 });
 
-test("onboarding recovers authenticated stage-specific history without age or page cutoffs", async()=>{
-  const {selectPriorAttempt}=await import("../scripts/select-prior-attempt.mjs");
-  const opts={stage:"ai:build",mode:"standard",run:"999",attempt:"1"};
-  const old=receipt("blocked",1);
-  const filler=Array.from({length:101},(_,i)=>({id:i+2,user:{login:"founder",type:"User"},body:"unrelated"}));
-  const current=receipt("started",104,{run:"999"});
-  const previous=receipt("failed",103,{run:"456"});
-  const history=[old,...filler,previous,current,receipt("failed",105,{stage:"ai:review"}),receipt("blocked",106,{mode:"readonly"})];
-  assert.equal(selectPriorAttempt(history,opts),previous.body);
-  assert.equal(selectPriorAttempt([old,current],opts),old.body);
-  assert.equal(selectPriorAttempt([...history,receipt("completed",107,{run:"456"})],opts),"");
-  assert.equal(selectPriorAttempt([old,{...previous,user:{login:"founder",type:"User"}}],opts),old.body);
-  assert.equal(selectPriorAttempt([old,receipt("executing",110,{run:"456"})],opts),receipt("executing",110,{run:"456"}).body);
-  assert.throws(()=>selectPriorAttempt(null,opts));
-  const worker=parseDocument(readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8")).toJS();
-  const pack=worker.jobs.agent.steps.find(s=>s.name==="Onboarding pack").run;
-  assert.ok(pack.includes("gh api --paginate"));
-  assert.ok(pack.includes("select-prior-attempt.mjs"));
-  assert.equal(pack.includes("24 hours ago"),false);
-  assert.equal(worker.jobs.agent.steps.find(s=>s.name==="Report a failed run").run.includes("reduce report scope"),false);
+
+test("prior history groups attempts and never erases unresolved possible writes",async()=>{
+ const {selectPriorAttempt,parseReceipt:workerParse}=await import("../scripts/select-prior-attempt.mjs");
+ const opts={stage:"ai:build",mode:"standard",run:"999",attempt:"1"};
+ const a=receipt("executing",1),b=receipt("started",104,{run:"456"}),done=receipt("completed",105,{run:"456"});
+ const filler=Array.from({length:101},(_,i)=>({id:i+2,user:{login:"founder",type:"User"},body:"unrelated"}));
+ const terminal=(id,attempt)=>({id:Number(id),run_attempt:attempt,status:"completed",conclusion:id==="456"?"success":"cancelled"});
+ const result=selectPriorAttempt([a,...filler,b,done],opts,terminal);
+ assert.equal(result.disposition,"HOLD");assert.match(result.evidence,/Receipt 1/);assert.match(result.evidence,/Receipt 105/);
+ assert.equal(selectPriorAttempt([receipt("started",1)],opts,terminal).disposition,"RESUME");
+ assert.equal(selectPriorAttempt([receipt("started",1)],opts).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([receipt("executing",1),receipt("completed",2)],opts,(id,attempt)=>({id:Number(id),run_attempt:attempt,status:"completed",conclusion:"success"})).disposition,"RESUME");
+ assert.equal(selectPriorAttempt([receipt("claimed",2,{source:1}),receipt("paused",1)],opts,terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([receipt("claimed",2)],opts,terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([],opts).disposition,"FRESH");
+ for(const c of [receipt("started",1,{run:"0"}),receipt("claimed",2),receipt("completed",3,{source:1}),receipt("failed",4,{stage:"ai:invalid"})]){
+  assert.equal(workerParse(c),null);assert.equal(parseReceipt(c),null);assert.equal(selectPriorAttempt([c],opts).disposition,"HOLD");
+ }
+ assert.equal(selectPriorAttempt([{...a,user:{login:"founder",type:"User"}}],opts).disposition,"FRESH");
+ const steps=parseDocument(readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8")).toJS().jobs.agent.steps;
+ const pos=name=>steps.findIndex(s=>s.name===name);
+ const gate=steps[pos("Reconcile prior runtime attempts before routing")].run;
+ assert.ok(gate.includes("gh api --paginate"));assert.ok(gate.includes("select-prior-attempt.mjs"));assert.ok(gate.includes("exit 1"));
+ assert.ok(pos("Reconcile prior runtime attempts before routing")<pos("Route"));
+ assert.equal(steps[pos("Report a failed run")].run.includes("reduce report scope"),false);
 });

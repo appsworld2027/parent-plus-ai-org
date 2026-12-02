@@ -181,6 +181,16 @@ jobs:
           echo "stage=$STAGE" >> "$GITHUB_OUTPUT"
           echo "feature_slug=$FEATURE_SLUG" >> "$GITHUB_OUTPUT"
 
+      - name: Reconcile prior runtime attempts before routing
+        if: inputs.tool_mode == 'standard'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ steps.item.outputs.stage }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/attempt-history.json || { echo "::error::Recovery history unavailable; refusing to assume a fresh attempt."; exit 1; }
+          node .ai-org-handbook/scripts/select-prior-attempt.mjs /tmp/attempt-history.json "$STAGE" "$TOOL_MODE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > /tmp/attempt.md || { echo "::error::Recovery HOLD; reconcile exact prior execution effects before retrying."; exit 1; }
+
       - name: Verify provider eligibility before any inference
         id: provider_eligibility
         env:
@@ -308,12 +318,7 @@ jobs:
             exit 1
           fi
           rm -rf .ai-org-handbook/trial
-          if [ "$TOOL_MODE" = "readonly" ]; then
-            : > /tmp/attempt.md
-          else
-            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/attempt-history.json || { echo "::error::Recovery history unavailable; refusing to assume a fresh attempt."; exit 1; }
-            node .ai-org-handbook/scripts/select-prior-attempt.mjs /tmp/attempt-history.json "$STAGE" "$TOOL_MODE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > /tmp/attempt.md || { echo "::error::Recovery evidence could not be validated."; exit 1; }
-          fi
+          [ -f /tmp/attempt.md ] || : > /tmp/attempt.md
           sed -i -E '/^[[:space:]]*total[[:space:]]+used[[:space:]]/d; /^Mem:/d; /^Swap:/d' /tmp/attempt.md
           printf 'Item #%s, stage %s, seat %s. Start by inspecting issue metadata and body: gh issue view %s --json title,body,labels,assignees. Then follow the role and mode: standard must execute and persist its assigned stage deliverables using authorized tools; readonly returns only the requested report.\n' "$NUMBER" "$STAGE" "${SEAT:-none}" "$NUMBER" > /tmp/task.md
           READONLY_FLAG=""; [ "$TOOL_MODE" = "readonly" ] && READONLY_FLAG="--read-only"
