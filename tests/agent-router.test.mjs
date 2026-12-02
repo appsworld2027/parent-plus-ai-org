@@ -181,16 +181,16 @@ test("policy: paid engines never run, even when connected or labelled", () => {
     assert.equal(policyRoute({ labels, isPR: true, engines: both }).action, "pause");
   }
 });
-test("policy: model overrides are restricted to the approved free-provider allowlist", () => {
+test("legacy policy model preferences require explicit opt-in and are not the canonical router", () => {
   assert.equal(policyRoute({ legacyPolicyRouting: true, labels: ["ai:tests"], engines: freeOnly, freeModel: "groq/openai/gpt-oss-120b@medium" }).free_model, "groq/openai/gpt-oss-120b@medium");
-  assert.equal(policyRoute({ labels: ["ai:build"], engines: freeOnly, freeProviders: { groq: true, nvidia: true }, supervisedTrial: true, freeModel: FREE_MODELS.nvidiaBuilder }).free_model, FREE_MODELS.nvidiaBuilder);
+  assert.equal(policyRoute({ legacyPolicyRouting: true, labels: ["ai:build"], engines: freeOnly, freeProviders: { groq: true, nvidia: true }, supervisedTrial: true, freeModel: FREE_MODELS.nvidiaBuilder }).free_model, FREE_MODELS.nvidiaBuilder);
   for (const freeModel of ["openrouter/vendor/paid-model", "nvidia_nim/a/b", "deepseek/deepseek-chat", "groq/openai/paid-model", "groq/qwen/qwen3.8-27b MODEL=other"])
-    assert.equal(policyRoute({ labels: ["ai:build"], engines: freeOnly, freeModel }).free_model, FREE_MODELS.builder);
+    assert.equal(policyRoute({ legacyPolicyRouting: true, labels: ["ai:build"], engines: freeOnly, freeProviders: { groq: true }, freeModel }).free_model, FREE_MODELS.builder);
 });
 
 test("policy: enabled background stages run only on the approved free engine", () => {
   for (const s of ["ai:discovery", "ai:plan", "ai:tests", "ai:tests-review", "ai:tests-signoff", "ai:build", "ai:qa", "ai:review", "ai:fix"]) {
-    const r = policyRoute({ labels: [s], engines: all });
+    const r = policyRoute({ legacyPolicyRouting: true, labels: [s], engines: all, freeProviders: { groq: true } });
     assert.equal(r.action, "run", s);
     assert.equal(r.engine, "free", s);
     assert.ok(r.free_model === FREE_MODELS.builder || r.free_model === FREE_MODELS.reviewer, s);
