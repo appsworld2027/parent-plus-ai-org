@@ -25,8 +25,10 @@ export function classifyWorkerResult({ processCode, jsonl, stderr = "", toolMode
   const resultDetail=final?.is_error === true && typeof final.result === "string" ? final.result : "";
   const known=[
     ["output-limit",/response exceeded the \d+ output token maximum|output token ceiling exhausted/i],
-    ["request-too-large",/\bHTTP\s+413\b|request too large for model|input tokens per minute.*limit/i],
-    ["transient-quota",/\bHTTP\s+429\b|rate_limit_exceeded|too many requests|rate limit|tokens per minute/i]
+    ["request-too-large",/\bHTTP\s+413\b/i],
+    ["transient-quota",/\bHTTP\s+429\b/i],
+    ["request-too-large",/request too large for model|input tokens per minute.*limit/i],
+    ["transient-quota",/rate_limit_exceeded|too many requests|rate limit|tokens per minute/i]
   ];
   for(const [kind,pattern] of known){
     if(pattern.test(resultDetail))return failure(exitCode,kind,kind,"result");

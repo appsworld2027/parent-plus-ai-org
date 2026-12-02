@@ -8,7 +8,9 @@ test("actual structured Groq 413 is blocked even with process exit zero or subty
   for(const processCode of [0,1]) assert.deepEqual(classifyWorkerResult({processCode,jsonl:raw}), {exitCode:1,kind:"request-too-large",failureReason:"request-too-large",failureSource:"result"});
 });
 test("429 is distinguished from permanent oversize; report prose cannot fabricate error", () => {
-  assert.equal(classifyWorkerResult({processCode:1,jsonl:result(true,"HTTP 429 rate_limit_exceeded")}).kind,"transient-quota");
+  for (const message of ["HTTP 429 rate_limit_exceeded", "HTTP 429: input tokens per minute limit exceeded"]) {
+    assert.equal(classifyWorkerResult({processCode:1,jsonl:result(true,message)}).kind,"transient-quota");
+  }
   assert.equal(classifyWorkerResult({processCode:0,jsonl:result(false,"Consider handling HTTP 413 and rate limits.")}).kind,"completed");
   assert.equal(classifyWorkerResult({processCode:1,jsonl:result(false,"Consider handling HTTP 413.")}).kind,"failed");
 });
