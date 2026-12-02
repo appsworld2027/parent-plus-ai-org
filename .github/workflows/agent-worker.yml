@@ -50,7 +50,6 @@ on:
         type: string
         default: ""
     secrets:
-      GROQ_API_KEY:
         required: false
       AI_ORG_PROVIDER_CREDENTIALS:
         required: false
@@ -298,7 +297,6 @@ jobs:
           TOOL_MODE: ${{ inputs.tool_mode }}
           AI_ORG_FREE_MODEL_ROUTING: ${{ vars.AI_ORG_FREE_MODEL_ROUTING }}
           AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -euo pipefail
           PRFLAG=""; [ "$IS_PR" = "true" ] && PRFLAG="--pr"
@@ -458,7 +456,6 @@ jobs:
         env:
           GH_TOKEN: ''
           GITHUB_TOKEN: ''
-          GROQ_API_KEY: ''
         run: |
           set -euo pipefail
           curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null
@@ -492,7 +489,6 @@ jobs:
           GH_TOKEN: ''
           GITHUB_TOKEN: ''
           AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           FREE_MODEL: ${{ steps.router.outputs.free_model }}
           PROMPT: ${{ steps.router.outputs.prompt }}
           EXECUTION_STRATEGY: ${{ steps.router.outputs.execution_strategy }}
@@ -533,11 +529,9 @@ jobs:
               Object.entries(credentials).some(([provider,key]) => !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(provider) || typeof key !== "string")) {
             throw new Error("Provider credential map must contain provider IDs and string values only");
           }
-          if (process.env.GROQ_API_KEY) credentials.groq = process.env.GROQ_API_KEY;
           writeFileSync(process.env.RUNNER_TEMP + "/ai-org-provider-credentials.json", JSON.stringify(credentials), { mode: 0o600 });
           CREDENTIALS
           chmod 600 "$CREDENTIALS_FILE"
-          unset AI_ORG_PROVIDER_CREDENTIALS GROQ_API_KEY API_KEY
           trap 'rm -f "$HOME/.fcc/.env" "$CREDENTIALS_FILE"; if [ -n "${FCC_PID:-}" ]; then kill "$FCC_PID" 2>/dev/null || true; fi' EXIT
           mapfile -t candidates < <(jq -r --arg initial "$FREE_MODEL" '(.free_worker_candidates // [$initial])[]' /tmp/route.json)
           [ "${#candidates[@]}" -gt 0 ] || { echo "::error::No qualified provider candidates were routed."; exit 1; }
