@@ -68,7 +68,8 @@ test("the canonical background worker routes any qualified zero-charge provider 
   assert.ok(worker.includes('rm -f "$CREDENTIALS_FILE"'));
   assert.ok(worker.includes('nohup fcc-server >/dev/null 2>&1 &'));
   assert.ok(worker.includes('exec claude "$@"\' _ --bare -p'));
-  assert.ok(worker.includes(".ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md /home/ai-org-readonly/system.md"));
+  assert.ok(worker.includes("SYSTEM_PROMPT=.ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md"));
+  assert.ok(worker.includes('"$SYSTEM_PROMPT" /home/ai-org-readonly/system.md'));
   assert.ok(worker.includes("--system-prompt-file /home/ai-org-readonly/system.md"));
   assert.ok(worker.includes("TOOL_MODE: ${{ inputs.tool_mode }}"));
   assert.ok(worker.includes("STAGE_OVERRIDE: ${{ inputs.stage_override }}"));
@@ -554,3 +555,72 @@ test("free-worker preflight resolves each qualified route through FCC and only a
   assert.match(adapter,/PROVIDER_MAX_ATTEMPTS: "1"/);
 });
 
+
+
+// Explicit alternate qualification routes may transmit only the fixed synthetic fixture.
+test("trial-only qualification routing is exact, synthetic and no-fallback", () => {
+  const doc = parseDocument(read("../.github/workflows/agent-worker.yml")).toJS();
+  const input=doc.on.workflow_call.inputs.qualification_route;
+  const wrapper=parseDocument(read("../.github/workflows/role-qualification.yml")).toJS();
+  assert.equal(wrapper.on.workflow_dispatch.inputs.qualification_route.default,"");
+  assert.equal(wrapper.jobs.qualify.with.qualification_route,"${{ inputs.qualification_route }}");
+  assert.equal(input.type,"string"); assert.equal(input.default,"");
+  const step=name=>doc.jobs.agent.steps.find(x=>x.name===name);
+  const readItem=step("Read item");
+  assert.match(readItem.run,/Explicit qualification route requires a canonical fixture and no recovery claim/);
+  assert.match(readItem.run,/Qualification requires the dedicated synthetic issue in read-only AI Org, without stage or feature override/);
+  assert.match(readItem.run,/jq -er '\.prompt' \/tmp\/qualification-input\.json > \/tmp\/body\.md/);
+  const eligibility=step("Verify provider eligibility before any inference");
+  assert.equal(eligibility.env.QUALIFICATION_ROUTE,"${{ inputs.qualification_route }}");
+  assert.equal(eligibility.env.QUALIFICATION_FIXTURE,"${{ inputs.qualification_fixture }}");
+  assert.equal(eligibility.env.TOOL_MODE,"${{ inputs.tool_mode }}");
+  assert.equal(eligibility.env.AI_ORG_QUALIFICATION_PROVIDER_ELIGIBILITY,"${{ vars.AI_ORG_QUALIFICATION_PROVIDER_ELIGIBILITY }}");
+  const route=step("Route"); assert.equal(route.env.QUALIFICATION_ROUTE,"${{ inputs.qualification_route }}");
+  const run=doc.jobs.agent.steps.find(x=>x.name?.startsWith("Run agent with the selected free provider"));
+  assert.equal(run.env.QUALIFICATION_ROUTE,"${{ inputs.qualification_route }}");
+  assert.match(run.run,/Explicit qualification route requires one exact candidate; fallback is forbidden/);
+  assert.ok(run.run.indexOf("verify-qualification-route-now.mjs")<run.run.indexOf("nohup fcc-server"));
+  assert.match(run.run,/Current exact-route eligibility or zero-price verification failed; no provider inference attempted/);
+  const override=run.run.indexOf('PROMPT=$(jq -er');
+  const invoke=run.run.indexOf('timeout "$STRATEGY_WALL_SECONDS" sudo -u ai-org-readonly');
+  assert.ok(override>run.run.lastIndexOf('PROMPT="$PROMPT')&&invoke>override);
+  assert.match(run.run,/SYSTEM_PROMPT=\/tmp\/agent-logs\/qualification-system\.md/);
+  assert.match(run.run,/You are a synthetic role benchmark participant/);
+  assert.match(run.run,/--tools "" --allowedTools ""/);
+  assert.match(run.run,/Tool-enabled client is not admitted until controller isolation is proven/);
+});
+
+test("qualification route shell gates reject fallback, non-fixture scope and stale catalogue before FCC",()=>{
+  const doc=parseDocument(read("../.github/workflows/agent-worker.yml")).toJS();
+  const steps=doc.jobs.agent.steps;
+  const readItem=steps.find(x=>x.name==="Read item").run;
+  const start=readItem.indexOf('if [ -n "$QUALIFICATION_ROUTE" ]');
+  const scope=readItem.slice(start,readItem.indexOf('if [ -n "$QUALIFICATION_FIXTURE" ]; then',start));
+  assert.ok(scope.includes("no recovery claim"));
+  const env={PATH:process.env.PATH,QUALIFICATION_ROUTE:"kilo/example:free",QUALIFICATION_FIXTURE:"kiran-v1",RECOVERY_CLAIM:""};
+  for(const [overrides,ok] of [[{},true],[{QUALIFICATION_FIXTURE:""},false],[{RECOVERY_CLAIM:"123"},false],[{QUALIFICATION_ROUTE:"",QUALIFICATION_FIXTURE:""},true]]){
+    const r=spawnSync("bash",["-c","set -euo pipefail\n"+scope],{encoding:"utf8",env:{...env,...overrides}});
+    assert.equal(r.status===0,ok,r.stderr||r.stdout);
+  }
+  const run=steps.find(x=>x.name?.startsWith("Run agent with the selected free provider")).run;
+  const begin=run.indexOf('if [ -n "$QUALIFICATION_ROUTE" ]; then');
+  const guard=run.slice(begin,run.indexOf("admitted=false",begin));
+  assert.ok(guard.includes("verify-qualification-route-now.mjs"));
+  const prelude='set -euo pipefail\nread -r -a candidates <<< "$CANDIDATES"\nnode() { printf "catalogue check\\n"; return "$VERIFY_STATUS"; }\n';
+  const base={...env,TOOL_MODE:"readonly",FREE_MODEL:"kilo/example:free",CANDIDATES:"kilo/example:free",VERIFY_STATUS:"0"};
+  const cases=[
+    [{},true,true],
+    [{TOOL_MODE:"standard"},false,false],
+    [{QUALIFICATION_FIXTURE:""},false,false],
+    [{CANDIDATES:"kilo/example:free groq/other"},false,false],
+    [{CANDIDATES:"groq/other"},false,false],
+    [{FREE_MODEL:"groq/other"},false,false],
+    [{VERIFY_STATUS:"1"},false,true],
+    [{QUALIFICATION_ROUTE:""},true,false]
+  ];
+  for(const [overrides,ok,verify] of cases){
+    const r=spawnSync("bash",["-c",prelude+guard],{encoding:"utf8",env:{...base,...overrides}});
+    assert.equal(r.status===0,ok,r.stderr||r.stdout);
+    assert.equal(r.stdout.includes("catalogue check"),verify,r.stdout);
+  }
+});

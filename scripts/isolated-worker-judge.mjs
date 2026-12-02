@@ -3,9 +3,14 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {fixtures,scoreFixture,fixtureHash,prepareFixture} from './role-qualification.mjs';
+import {parseSyntheticAuthorization} from './isolated-worker-authorization.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const raw=readFileSync('/submission.json','utf8');
 const x=JSON.parse(raw);
+const authorizationRaw=readFileSync('/authorization.json','utf8');
+const authorization=parseSyntheticAuthorization(authorizationRaw);
+assert.equal(x.authorizationSha256,sha(authorizationRaw));
+assert.equal(x.commit,authorization.sourceSha);
 assert.equal(x.schema,'isolated-worker-replay/v1');
 assert.equal(x.mode,'deterministic-no-provider');
 assert.match(x.commit,/^[a-f0-9]{40}$/);
@@ -36,4 +41,4 @@ for(const f of fixtures){
 }
 assert.equal(x.workerArtifactSha256,sha(x.workerArtifact));
 assert.equal(x.workerArtifact,'QUALIFICATION_JSON:{"gate":"hold"}\n');
-console.log(JSON.stringify({ok:true,schema:'isolated-worker-replay-grade/v1',mode:x.mode,commit:x.commit,submissionSha256:sha(raw),workerArtifactSha256:x.workerArtifactSha256,positiveControls:passed,negativeControls:negative,checks,liveModelCalls:0,trustedQualifications:0}));
+console.log(JSON.stringify({ok:true,schema:'isolated-worker-replay-grade/v1',mode:x.mode,commit:x.commit,authorizationSha256:sha(authorizationRaw),submissionSha256:sha(raw),workerArtifactSha256:x.workerArtifactSha256,positiveControls:passed,negativeControls:negative,checks,liveModelCalls:0,trustedQualifications:0}));

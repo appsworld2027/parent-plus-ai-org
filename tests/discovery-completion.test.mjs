@@ -4,7 +4,7 @@ import { classifyWorkerResult } from "../scripts/classify-worker-result.mjs";
 const success = JSON.stringify({type:"result",subtype:"success",is_error:false,result:"**Understanding:** I will deliver the contract.",num_turns:1});
 const use = JSON.stringify({type:"assistant",message:{content:[{type:"tool_use",name:"Bash",input:{command:"gh issue view 170"}}]}});
 test("standard acknowledgment without tools is incomplete, readonly reporting remains valid", () => {
-  assert.deepEqual(classifyWorkerResult({processCode:0,jsonl:success,toolMode:"standard"}),{exitCode:1,kind:"incomplete"});
+  assert.deepEqual(classifyWorkerResult({processCode:0,jsonl:success,toolMode:"standard"}),{exitCode:1,kind:"incomplete",failureReason:"tool-use-missing",failureSource:"result"});
   assert.deepEqual(classifyWorkerResult({processCode:0,jsonl:success,toolMode:"readonly"}),{exitCode:0,kind:"completed"});
 });
 test("standard tool execution still requires stage verification outside the transport classifier", () => {
