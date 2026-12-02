@@ -280,6 +280,14 @@ test("worker settings order qualified fallbacks, honour stage precedence and sup
   assert.deepEqual(workerModelCandidates({...params,reviewerSeat:true,settings:{models:{"ai:build":backup}}}).candidates,[]);
 });
 
+test("disabling fallback never lets an independent reviewer use the builder family", () => {
+  const reviewer = "groq/qwen/qwen3.8-27b";
+  const params = { stage:"ai:review", role:"rex-reviewer", reviewerSeat:true,
+    eligibleModels:[reviewer], settings:{enabled:false} };
+  assert.deepEqual(workerModelCandidates({...params,builderModel:reviewer}).candidates, []);
+  assert.deepEqual(workerModelCandidates({...params,builderModel:"groq/openai/gpt-oss-120b"}).candidates, [reviewer]);
+});
+
 test("router dynamically selects newly discovered providers and keeps reviewer families independent",()=>{
   const builder={id:"future-builder/vendor/model-a",provider:"future-builder",modelFamily:"family-a",preferenceRank:0};
   const reviewer={id:"future-reviewer/vendor/model-b",provider:"future-reviewer",modelFamily:"family-b",preferenceRank:1};
