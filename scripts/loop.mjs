@@ -171,7 +171,14 @@ export function parseReviewProgress(comment) {
       value.openFindingIds.length === 0 ||
       value.openFindingIds.some(id => typeof id !== "string" || !/^R-[0-9]{3,}$/.test(id)) ||
       new Set(value.openFindingIds).size !== value.openFindingIds.length) return null;
-  return {head:value.head,contractSha256:value.contractSha256,acceptanceTreeSha:value.acceptanceTreeSha,openFindingIds:[...value.openFindingIds].sort()};
+  const registerStart = lines.findIndex(line => line.trim() === "## Open finding register");
+  if (registerStart < 0) return null;
+  const registerLines = lines.slice(registerStart + 1).filter((line,index,all) =>
+    !all.slice(0,index).some(previous => /^##\s/.test(previous)) && !/^##\s/.test(line));
+  const listedIds = registerLines.map(line => line.match(/^\s*[-*]\s*(R-[0-9]{3,})\b/)?.[1]).filter(Boolean).sort();
+  const receiptIds = [...value.openFindingIds].sort();
+  if (JSON.stringify(listedIds) !== JSON.stringify(receiptIds)) return null;
+  return {head:value.head,contractSha256:value.contractSha256,acceptanceTreeSha:value.acceptanceTreeSha,openFindingIds:receiptIds};
 }
 
 // Beyond the ordinary repair target, continue only when the same independent reviewer
@@ -179,7 +186,7 @@ export function parseReviewProgress(comment) {
 // commit, while the approved contract and locked acceptance-test tree are unchanged.
 export function reviewRepairProgress(comments, {policy,role="rex",head,contractSha256,acceptanceTreeSha,changedBetween}={}) {
   const reviewerId = policy?.[role];
-  if (!Number.isSafeInteger(reviewerId) || reviewerId <= 0 ||
+  if (!Number.isSafeInteger(reviewerId) || reviewerId <= 0 || Object.values(policy || {}).filter(value=>value===reviewerId).length !== 1 ||
       !/^[a-f0-9]{40}$/.test(head || "") ||
       !/^[a-f0-9]{64}$/.test(contractSha256 || "") ||
       !/^[a-f0-9]{40}$/.test(acceptanceTreeSha || "") ||
@@ -466,6 +473,8 @@ function deliveryScopeGate(pr, slug) {
 function buildReviewProgress(pr, slug, prComments, policy) {
   try {
     run("git", ["fetch", "-q", "origin", pr.baseRefName, pr.headRefName]);
+    if (run("git", ["rev-parse", "--is-shallow-repository"]) === "true")
+      run("git", ["fetch", "-q", "--no-tags", "--deepen=100", "origin", pr.headRefName]);
     if (run("git", ["rev-parse", `origin/${pr.headRefName}`]) !== pr.headRefOid)
       return {ok:false,reason:"PR head moved during progress verification"};
     const contractPath = `${cfg().docsFolder}/${slug}/ACCEPTANCE.md`;
