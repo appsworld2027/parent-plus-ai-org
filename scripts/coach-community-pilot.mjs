@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync, realpathSync, statSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -41,39 +41,21 @@ for (const [src,dst] of [['scripts/course-pilot/bounded-tool.mjs',helper],['tria
   writeFileSync(dst,readFileSync(join(root,src)),{mode:0o444,flag:'wx'});
 }
 const execute = boundedWorker({image,workspace,helper});
-const placeholder = 'PILOT_PLACEHOLDER';
 let transport;
 let phase = 'free-model qualification';
-function copyArtifact(path) {
-  const filename = join(workspace,path);
-  if (!statSync(filename).isFile()) throw Error('Expected artifact is missing');
-  const content = readFileSync(filename);
-  if (!content.toString().trim() || content.toString() === placeholder) throw Error('Expected artifact is empty');
-  put(path,content.toString());
-  return digest(content);
-}
 
-async function session(role,stage,model,task,read,write,maxRounds=7) {
+async function session(role,stage,model,task,read) {
   const {prompt,receipt} = prepareStageMethod({stage,role});
-  const initialReadHashes = {};
-  for (const path of write) {
-    const file = join(workspace,path);
-    writeFileSync(file,placeholder,{flag:'wx',mode:0o666});
-    chmodSync(file,0o666);
-    initialReadHashes[path] = digest(placeholder);
-  }
-  const instructions = write.length
-    ? '\nUse Replace on each output, with old set to '+placeholder+' and these exact controller-read hashes: '+JSON.stringify(initialReadHashes)+'.'
-    : '';
   const result = await runDirectSession({
-    model,prompt:prompt+'\n'+task+instructions,policy:{root:'/task',read,write},execute,transport,initialReadHashes,
-    allowWrite:write.length>0,maxRounds,completionLimit:4500,tokenBudget:28000,maxToolCallsPerRound:1
+    model,prompt:prompt+'\n'+task,policy:{root:'/task',read,write:[]},execute,transport,
+    allowWrite:false,maxRounds:6,completionLimit:4500,tokenBudget:24000,maxToolCallsPerRound:1
   });
-  const artifacts = Object.fromEntries(write.map(path=>[path,copyArtifact(path)]));
   const readPaths = [...new Set(result.toolEvents.filter(event => event.ok && event.tool === 'Read').map(event => event.path))];
-  record.stages.push({role,stage,model,tokens:result.totalTokens,readPaths,writes:result.writeCount,artifacts,method:receipt});
+  if (!read.every(path=>readPaths.includes(path))) throw Error('Required artifact was not read');
+  record.stages.push({role,stage,model,tokens:result.totalTokens,readPaths,writes:result.writeCount,method:receipt});
   return result.final;
 }
+
 function acceptance() {
   const result = spawnSync('/usr/bin/docker',[
     'run','--rm','--pull=never','--network=none','--read-only','--cap-drop=ALL','--security-opt=no-new-privileges',
@@ -96,18 +78,29 @@ try {
   };
 
   phase = 'Maya discovery';
-  await session('maya-ai-pm','ai:discovery',builder,
-    'Read BRIEF.md. Fill in each of '+docs.join(', ')+'. Keep each document under 600 words. Make requirements specific and testable, state assumptions and production gaps. Do not claim implementation. Finish after all five files exist.',
-    [brief],docs,8);
+  const discovery = await session('maya-ai-pm','ai:discovery',builder,
+    'Use Read on BRIEF.md, then return five concise sections in this exact order: '+docs.join(', ')+'. Start each section with a plain line exactly === filename ===, substituting the file name. Include specific testable requirements, assumptions and production gaps. No code or implementation claims.',
+    [brief]);
+  const markers=[...discovery.matchAll(/^=== ([A-Z_.]+) ===\s*$/gm)];
+  if(markers.length!==docs.length || markers.some((marker,index)=>marker[1]!==docs[index])) throw Error('Discovery output did not contain the five required sections');
+  const documents = docs.map((path,index)=>[path,discovery.slice(markers[index].index+markers[index][0].length,markers[index+1]?.index).trim()]);
+  if(documents.some(([,body])=>!body)) throw Error('Discovery returned an empty document');
+  for(const [path,body] of documents) put(path,body+'\n');
+  record.availableDocuments=Object.fromEntries(documents.map(([path,body])=>[path,digest(body+'\n')]));
   phase = 'locked acceptance red';
   const red=acceptance();
   put('ACCEPTANCE_RED.log',red.log);
   if(red.exitCode!==1 || !red.log.includes('ERR_MODULE_NOT_FOUND') || !red.log.includes('/candidate/community.mjs')) throw Error('Acceptance did not fail for missing implementation');
 
   phase = 'builder';
-  await session('dev-coder','ai:build',builder,
-    'Read BRIEF.md then fill in community.mjs implementing the locked interface. The locked test is red because the module does not exist. Use exact API names and no I/O or dependencies. Finish after creating the module.',
-    [brief],['community.mjs'],5);
+  writeFileSync(join(workspace,'ACCEPTANCE.md'),readFileSync(join(artifacts,'ACCEPTANCE.md')),{mode:0o444,flag:'wx'});
+  const implementation = await session('dev-coder','ai:build',builder,
+    'Read BRIEF.md and ACCEPTANCE.md. The locked test is red because the module does not exist. Return one fenced javascript code block containing the complete community.mjs module for the exact API in BRIEF.md. No I/O or dependencies. Return only the code block.',
+    [brief,'ACCEPTANCE.md']);
+  const code = implementation.trim().match(/^```(?:javascript|js|mjs)?\s*\n([\s\S]+?)\n```$/i)?.[1];
+  if(!code?.trim()) throw Error('Builder did not return a complete JavaScript module');
+  writeFileSync(join(workspace,'community.mjs'),code+'\n',{mode:0o444,flag:'wx'});
+  put('community.mjs',code+'\n');
   const candidateHash=digest(readFileSync(join(workspace,'community.mjs')));
   phase = 'locked acceptance green';
   const green=acceptance();
@@ -117,7 +110,7 @@ try {
   phase = 'independent review';
   const review = await session('rex-reviewer','ai:review',reviewer,
     'Read BRIEF.md, community.mjs and ACCEPTANCE_RESULT.txt before issuing a verdict. Check private access, moderation, state leakage, authorization and test limits. End with exactly one verdict line: VERDICT: APPROVE or VERDICT: HOLD. Review only the synthetic scope.',
-    [brief,'community.mjs','ACCEPTANCE_RESULT.txt'],[],7);
+    [brief,'community.mjs','ACCEPTANCE_RESULT.txt']);
   put('INDEPENDENT_REVIEW.md',review);
   const reviewStage = record.stages.at(-1);
   if(![brief,'community.mjs','ACCEPTANCE_RESULT.txt'].every(path => reviewStage.readPaths.includes(path)) || !/^VERDICT: APPROVE\s*$/m.test(review) || /^VERDICT: HOLD\s*$/m.test(review) ||
@@ -127,8 +120,6 @@ try {
   record.failure={phase,code:typeof error?.code==='string'?error.code:'PILOT_STAGE_FAILED',httpStatus:error?.status??error?.details?.httpStatus??null};
   process.exitCode=1;
 } finally {
-  record.availableDocuments = docs.filter(path => existsSync(join(workspace,path)) && readFileSync(join(workspace,path),'utf8').trim() && readFileSync(join(workspace,path),'utf8') !== placeholder);
-  for (const path of record.availableDocuments) copyArtifact(path);
   put('PILOT_EVIDENCE.json',record);
   console.log(JSON.stringify({status:record.status,phase,requests:record.requests,stages:record.stages.map(({role,model})=>({role,model})),failure:record.failure}));
 }
