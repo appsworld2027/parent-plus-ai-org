@@ -129,7 +129,7 @@ export function checkEligibility(raw, now = Date.now()) {
   if (!Array.isArray(x.routes) || x.routes.length !== 2) throw new Error("Both exact legacy Groq routes require evidence");
   for (const id of ["groq/openai/gpt-oss-120b", "groq/qwen/qwen3.8-27b"]) {
     const route = x.routes.find(r => r?.id === id);
-    if (!route) throw new Error("Missing observed identity/tool/qualification evidence for " + id);
+    if (!route) throw new Error("Missing observed identity/tool/adapter qualification evidence for " + id);
     const modelId = id.slice("groq/".length);
     if (route.observedIdentity !== modelId || route.toolArtifactVerified !== true ||
         route.syntheticQualificationPassed !== true || !SHA.test(route.receiptSha256 ?? "") ||
