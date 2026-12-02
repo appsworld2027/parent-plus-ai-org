@@ -9,7 +9,6 @@ on:
         type: string
         default: ai-agents.yml
     secrets:
-        required: false
       AI_ORG_PROVIDER_CREDENTIALS:
         required: false
 
