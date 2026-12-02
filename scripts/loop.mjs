@@ -235,11 +235,18 @@ export function workerReviewRepairAdmission(comments, {policy,head,base,authorId
   if (!Array.isArray(comments) || !/^[a-f0-9]{40}$/.test(head||"") || !/^[a-f0-9]{40}$/.test(base||"") ||
       !Number.isSafeInteger(maxFixRounds)||maxFixRounds<1 || !Number.isSafeInteger(authorId) ||
       !Number.isSafeInteger(policy?.rex) || policy.rex<1 || policy.rex===authorId || Object.values(policy).filter(v=>v===policy.rex).length!==1) return false;
-  const current = latestVerdict(verdictEvidence(comments,policy,"rex",head,[authorId]),"Rex","");
-  const reason = `<!-- ai-org:controller-fix ${head} ${base} -->`;
-  if (comments.some(c=>isWorkflowBot(c)&&c.body?.split(/\r?\n/)[0]===reason)) return true;
-  const qa=latestVerdict(verdictEvidence(comments,policy,"quinn",head,[authorId]),"Quinn","");
-  if (current !== "changes") return qa==="changes";
+  const strictVerdict=(role,name)=>{
+   const matches=verdictEvidence(comments,policy,role,head,[authorId]);
+   if(!matches.length)return null;
+   const latest=[...matches].sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))||((a.id??0)-(b.id??0))).at(-1);
+   const markers=latest.body.split(/\r?\n/).filter(l=>l.startsWith("<!-- ai-org:reviewed-commit"));
+   if(markers.length!==1)return "invalid";
+   return latestVerdict([latest],name,"")??"invalid";
+  };
+  const current=strictVerdict("rex","Rex");
+  const reason=`<!-- ai-org:controller-fix ${head} ${base} -->`;
+  if(current==="invalid")return false;
+  if(current!=="changes")return comments.some(c=>isWorkflowBot(c)&&c.body?.split(/\r?\n/)[0]===reason)||strictVerdict("quinn","Quinn")==="changes";
   if (reviewerFailureRounds(comments,policy,"rex") < maxFixRounds) return true;
   const pair=reviewReceiptPair(comments,policy,head);
   if(!pair)return false;

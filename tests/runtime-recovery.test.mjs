@@ -101,3 +101,45 @@ test("missing, malformed or unfamiliar run evidence closes the gate",()=>{
   }
   assert.equal(recoveryCapacity({hasGroq:true,runs:[],currentRunId:"not-a-run"}).allow,false);
 });
+
+
+test("prior history groups attempts and never erases unresolved possible writes",async()=>{
+ const {selectPriorAttempt,parseReceipt:workerParse}=await import("../scripts/select-prior-attempt.mjs");
+ const opts={stage:"ai:build",mode:"standard",run:"999",attempt:"1"};
+ const a=receipt("executing",1),b=receipt("started",104,{run:"456"}),done=receipt("completed",105,{run:"456"});
+ const filler=Array.from({length:101},(_,i)=>({id:i+2,user:{login:"founder",type:"User"},body:"unrelated"}));
+ const terminal=(id,attempt)=>({id:Number(id),run_attempt:attempt,status:"completed",conclusion:id==="456"?"success":"cancelled"});
+ const result=selectPriorAttempt([a,...filler,b,done],opts,terminal);
+ assert.equal(result.disposition,"HOLD");assert.match(result.evidence,/Receipt 1/);assert.match(result.evidence,/Receipt 105/);
+ assert.equal(selectPriorAttempt([receipt("started",1)],opts,terminal).disposition,"RESUME");
+ assert.equal(selectPriorAttempt([receipt("started",1)],opts).disposition,"HOLD");
+ const completeRun=(id,attempt)=>({id:Number(id),run_attempt:attempt,status:"completed",conclusion:"success"});
+ const completed=receipt("completed",2),prior="a".repeat(40)+":"+"b".repeat(40),next="c".repeat(40)+":"+"b".repeat(40);
+ assert.equal(selectPriorAttempt([receipt("executing",1),completed],opts,completeRun).disposition,"HOLD");
+ const bound={...completed,body:completed.body+"\n<!-- ai-org:runtime-target "+prior+" -->"};
+ assert.equal(selectPriorAttempt([receipt("executing",1),bound],{...opts,target:next},completeRun).disposition,"RESUME");
+ assert.equal(selectPriorAttempt([receipt("executing",1),bound],{...opts,target:prior},completeRun).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([receipt("claimed",2,{source:1}),receipt("paused",1)],opts,terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([receipt("claimed",2)],opts,terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([],opts).disposition,"FRESH");
+ for(const c of [receipt("started",1,{run:"0"}),receipt("claimed",2),receipt("completed",3,{source:1}),receipt("failed",4,{stage:"ai:invalid"})]){
+  assert.equal(workerParse(c),null);assert.equal(parseReceipt(c),null);assert.equal(selectPriorAttempt([c],opts).disposition,"HOLD");
+ }
+ assert.equal(selectPriorAttempt([{...a,user:{login:"founder",type:"User"}}],opts).disposition,"FRESH");
+ const steps=parseDocument(readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8")).toJS().jobs.agent.steps;
+ const pos=name=>steps.findIndex(s=>s.name===name);
+ const gate=steps[pos("Reconcile prior runtime attempts before routing")].run;
+ assert.ok(gate.includes("gh api --paginate"));assert.ok(gate.includes("select-prior-attempt.mjs"));assert.ok(gate.includes("exit 1"));
+ assert.ok(pos("Reconcile prior runtime attempts before routing")<pos("Route"));
+ assert.equal(steps[pos("Report a failed run")].run.includes("reduce report scope"),false);
+});
+
+test("combined worker reconciles history before review admission, claim and routing",()=>{
+ const steps=parseDocument(readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8")).toJS().jobs.agent.steps;
+ const p=n=>steps.findIndex(s=>s.name===n);
+ assert.ok(p("Reconcile prior runtime attempts before routing")>=0);
+ assert.ok(p("Reconcile prior runtime attempts before routing")<p("Verify review-repair admission before routing"));
+ assert.ok(p("Verify review-repair admission before routing")<p("Route"));
+ assert.ok(p("Route")<p("Claim admitted review repair exactly once"));
+ assert.ok(p("Claim admitted review repair exactly once")<p("Record task attempt"));
+});

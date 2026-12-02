@@ -181,6 +181,23 @@ jobs:
           echo "stage=$STAGE" >> "$GITHUB_OUTPUT"
           echo "feature_slug=$FEATURE_SLUG" >> "$GITHUB_OUTPUT"
 
+      - name: Reconcile prior runtime attempts before routing
+        if: inputs.tool_mode == 'standard'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ steps.item.outputs.stage }}
+          IS_PR: ${{ steps.item.outputs.is_pr }}
+        run: |
+          set -euo pipefail
+          TARGET=""
+          if [ "$IS_PR" = "true" ]; then
+            TARGET=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.head.sha + ":" + .base.sha')
+            [[ "$TARGET" =~ ^[a-f0-9]{40}:[a-f0-9]{40}$ ]]
+          fi
+          printf "RUNTIME_TARGET=%s\n" "$TARGET" >> "$GITHUB_ENV"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/attempt-history.json || { echo "::error::Recovery history unavailable; refusing to assume a fresh attempt."; exit 1; }
+          node .ai-org-handbook/scripts/select-prior-attempt.mjs /tmp/attempt-history.json "$STAGE" "$TOOL_MODE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TARGET" > /tmp/attempt.md || { echo "::error::Recovery HOLD; reconcile exact prior execution effects before retrying."; exit 1; }
+
       - name: Verify review-repair admission before routing
         id: review_repair_admission
         if: steps.item.outputs.is_pr == 'true' && steps.item.outputs.stage == 'ai:fix' && inputs.tool_mode == 'standard'
@@ -367,12 +384,7 @@ jobs:
             exit 1
           fi
           rm -rf .ai-org-handbook/trial
-          SINCE=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
-          if [ "$TOOL_MODE" = "readonly" ]; then
-            : > /tmp/attempt.md
-          else
-            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" --jq "[.[] | select(.created_at > \"$SINCE\") | select(.body | contains(\"ai-org:failed\"))] | last | .body // \"\"" > /tmp/attempt.md 2>/dev/null || true
-          fi
+          [ -f /tmp/attempt.md ] || : > /tmp/attempt.md
           sed -i -E '/^[[:space:]]*total[[:space:]]+used[[:space:]]/d; /^Mem:/d; /^Swap:/d' /tmp/attempt.md
           printf 'Item #%s, stage %s, seat %s. Start by inspecting issue metadata and body: gh issue view %s --json title,body,labels,assignees. Then follow the role and mode: standard must execute and persist its assigned stage deliverables using authorized tools; readonly returns only the requested report.\n' "$NUMBER" "$STAGE" "${SEAT:-none}" "$NUMBER" > /tmp/task.md
           READONLY_FLAG=""; [ "$TOOL_MODE" = "readonly" ] && READONLY_FLAG="--read-only"
@@ -912,6 +924,7 @@ jobs:
           set -euo pipefail
           [[ "$STAGE" =~ ^ai:[a-z-]+$ && "$TOOL_MODE" =~ ^(standard|readonly)$ ]]
           printf '<!-- ai-org:runtime:v1 state=completed stage=%s run=%s attempt=%s mode=%s -->\n' "$STAGE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TOOL_MODE" > /tmp/runtime-receipt.md
+          if [[ "${RUNTIME_TARGET:-}" =~ ^[a-f0-9]{40}:[a-f0-9]{40}$ ]]; then printf '<!-- ai-org:runtime-target %s -->\n' "$RUNTIME_TARGET" >> /tmp/runtime-receipt.md; fi
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/runtime-receipt.md
       - name: Report a failed run
         if: failure() && steps.router.outputs.action == 'run'
