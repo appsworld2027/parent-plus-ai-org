@@ -1,0 +1,93 @@
+name: Synthetic feature pilot baselines
+on:
+  workflow_dispatch:
+    inputs:
+      feature:
+        description: Dedicated synthetic pilot source to verify
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - parent-inbox
+          - coach-community
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    if: >-
+      github.repository == 'appsworld2027/parent-plus-ai-org' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    outputs:
+      features: ${{ steps.features.outputs.features }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - id: features
+        env:
+          FEATURE: ${{ inputs.feature }}
+        run: |
+          set -euo pipefail
+          if [[ "$FEATURE" == all ]]; then
+            features="$(node scripts/synthetic-pilot-source.mjs all)"
+          else
+            node scripts/synthetic-pilot-source.mjs "$FEATURE" >/dev/null
+            features="$(jq -cn --arg feature "$FEATURE" '[$feature]')"
+          fi
+          printf 'features=%s\n' "$features" >> "$GITHUB_OUTPUT"
+
+  baseline:
+    needs: select
+    strategy:
+      fail-fast: false
+      matrix:
+        feature: ${{ fromJSON(needs.select.outputs.features) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: synthetic-baseline-${{ matrix.feature }}
+      cancel-in-progress: false
+    env:
+      FEATURE: ${{ matrix.feature }}
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_APP_ENV: test
+      EXPO_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_example_public_test_key
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Verify and check out the registered pilot source
+        run: |
+          set -euo pipefail
+          node scripts/synthetic-pilot-source.mjs "$FEATURE" > "$RUNNER_TEMP/pilot-source.json"
+          repository="$(jq -er '.repository' "$RUNNER_TEMP/pilot-source.json")"
+          branch="$(jq -er '.branch' "$RUNNER_TEMP/pilot-source.json")"
+          commit="$(jq -er '.commit' "$RUNNER_TEMP/pilot-source.json")"
+          git clone --depth 1 --no-tags --single-branch --branch "$branch" "https://github.com/$repository.git" "$RUNNER_TEMP/pilot-product"
+          test "$(git -C "$RUNNER_TEMP/pilot-product" rev-parse HEAD)" = "$commit"
+          git -C "$RUNNER_TEMP/pilot-product" checkout --detach "$commit"
+          test -z "$(git -C "$RUNNER_TEMP/pilot-product" status --porcelain)"
+          printf '## %s baseline\n\nSource: `%s` / `%s` at `%s`\n' "$FEATURE" "$repository" "$branch" "$commit" >> "$GITHUB_STEP_SUMMARY"
+      - name: Install dependencies and run the selected synthetic tests
+        working-directory: ${{ runner.temp }}/pilot-product
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          mapfile -t tests < <(jq -er '.baseline[]' "$RUNNER_TEMP/pilot-source.json")
+          test "${#tests[@]}" -gt 0
+          npm test -- "${tests[@]}"
