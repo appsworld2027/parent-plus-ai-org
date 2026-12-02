@@ -286,8 +286,8 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
           stage,
           role,
           reason: reviewerSeat
-            ? "Independent review requires an eligible distinct-family free model across Groq/NVIDIA/OpenRouter/Kilo."
-            : "No eligible free provider route is available across Groq/NVIDIA/OpenCode/OpenRouter/Kilo.",
+            ? "Independent review requires an eligible different-family free model from the current provider receipt."
+            : "No eligible zero-charge free provider route is available in the current provider receipt.",
         };
       }
       out.free_model = mp.selected;
@@ -306,7 +306,7 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
           stage,
           role,
           reason: reviewerSeat
-            ? "Independent review requires the approved Groq reviewer model; connect GROQ_API_KEY."
+            ? "Independent review requires an exact, qualified different-family free route and the actual builder model receipt."
             : "No approved free provider key is connected for the assigned agent seat."
         };
       }
