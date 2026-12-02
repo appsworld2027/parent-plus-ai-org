@@ -1,0 +1,7 @@
+# Coach Plus community synthetic pilot
+
+Founder idea IDEA-20261202-ce18fc98. Test the smallest useful private community for verified adult coaches to share professional practice and discuss posts. Use fictional examples. A coach can post, list, reply and report. A moderator can view reports and hide a post. A guest or unverified coach cannot read or write. A coach cannot moderate. Hiding removes the post and its replies from member views and prevents further replies. Reject blank or oversized content. Keep abuse reports private. No direct messages, child data, production service, persistence, migrations, or release.
+
+## Locked synthetic interface
+
+Implement an ES module named community.mjs exporting createCommunity(). It returns methods list(actor), post(actor, text), reply(actor, postId, text), report(actor, postId, reason), reports(actor), and hide(actor, postId). Actors are plain synthetic identities {id, role, verified}; role is coach or moderator. Each method rejects invalid, unauthorized or missing targets by throwing. post returns a post object with its id. list returns an array of visible posts {id, text, authorId, replies}, with replies that include text and authorId. reports returns an array containing {postId, reason, reporterId}. hide returns nothing. Trim input, reject whitespace-only text and cap each text or reason at 500 characters. Do not expose report metadata on posts. Use no dependencies or runtime I/O. Treat this as a synthetic feasibility slice and document what production authorization, durability and UX still require.
