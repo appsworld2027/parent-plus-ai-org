@@ -207,7 +207,7 @@ export async function runProviderSmoke({ provider, apiKey = "", fetchImpl = fetc
       tools: [TOOL],
       tool_choice: "required",
       temperature: 0,
-      max_tokens: 128,
+      max_tokens: provider === "kilo" && candidate.id === "baidu/ernie-5.5-flash-preview:free" ? 512 : 128,
     };
     const body = JSON.stringify(payload);
     const { status, raw, retryAfter } = await request(fetchImpl, config.baseURL + "/chat/completions", {
