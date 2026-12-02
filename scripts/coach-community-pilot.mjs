@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, readFileSync, writeFileSync, realpathSync, statSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync, realpathSync, statSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -54,7 +54,8 @@ async function session(role,stage,model,task,read,write,maxRounds=7) {
     allowWrite:write.length>0,maxRounds,completionLimit:4500,tokenBudget:28000,maxToolCallsPerRound:1
   });
   const artifacts = Object.fromEntries(write.map(path=>[path,copyArtifact(path)]));
-  record.stages.push({role,stage,model,tokens:result.totalTokens,reads:result.readCount,writes:result.writeCount,artifacts,method:receipt});
+  const readPaths = [...new Set(result.toolEvents.filter(event => event.ok && event.tool === 'Read').map(event => event.path))];
+  record.stages.push({role,stage,model,tokens:result.totalTokens,readPaths,writes:result.writeCount,artifacts,method:receipt});
   return result.final;
 }
 function acceptance() {
@@ -80,7 +81,7 @@ try {
 
   phase = 'Maya discovery';
   await session('maya-ai-pm','ai:discovery',builder,
-    'Read BRIEF.md. Create each of '+docs.join(', ')+'. Make requirements specific and testable, state assumptions and production gaps. Do not claim implementation. Finish after all five files exist.',
+    'Read BRIEF.md. Create each of '+docs.join(', ')+'. Keep each document under 600 words. Make requirements specific and testable, state assumptions and production gaps. Do not claim implementation. Finish after all five files exist.',
     [brief],docs,8);
   phase = 'locked acceptance red';
   const red=acceptance();
@@ -103,13 +104,15 @@ try {
     [brief,'community.mjs','ACCEPTANCE_RESULT.txt'],[],7);
   put('INDEPENDENT_REVIEW.md',review);
   const reviewStage = record.stages.at(-1);
-  if(reviewStage.reads!==3 || !/^VERDICT: APPROVE\s*$/m.test(review) || /^VERDICT: HOLD\s*$/m.test(review) ||
+  if(![brief,'community.mjs','ACCEPTANCE_RESULT.txt'].every(path => reviewStage.readPaths.includes(path)) || !/^VERDICT: APPROVE\s*$/m.test(review) || /^VERDICT: HOLD\s*$/m.test(review) ||
      digest(readFileSync(join(workspace,'community.mjs')))!==candidateHash) throw Error('Independent review did not approve the unchanged candidate');
   record.status='PASS';
 } catch(error) {
   record.failure={phase,code:typeof error?.code==='string'?error.code:'PILOT_STAGE_FAILED',httpStatus:error?.status??error?.details?.httpStatus??null};
   process.exitCode=1;
 } finally {
+  record.availableDocuments = docs.filter(path => existsSync(join(workspace,path)) && statSync(join(workspace,path)).size > 0);
+  for (const path of record.availableDocuments) copyArtifact(path);
   put('PILOT_EVIDENCE.json',record);
   console.log(JSON.stringify({status:record.status,phase,requests:record.requests,stages:record.stages.map(({role,model})=>({role,model})),failure:record.failure}));
 }
