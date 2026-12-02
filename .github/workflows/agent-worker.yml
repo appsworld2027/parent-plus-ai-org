@@ -183,6 +183,7 @@ jobs:
         id: provider_eligibility
         env:
           AI_ORG_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}
+          AI_ORG_ELIGIBILITY_MODE: worker
         run: |
           set -euo pipefail
           if node .ai-org-handbook/scripts/course-pilot/eligibility.mjs /tmp/provider-eligibility.json > /tmp/provider-eligibility.log 2>&1; then
@@ -224,11 +225,13 @@ jobs:
           ENGINE_GROQ: ${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' && steps.execution_boundary.outputs.admitted == 'true' }}
           ENGINE_NVIDIA: false
           TOOL_MODE: ${{ inputs.tool_mode }}
+          AI_ORG_FREE_MODEL_ROUTING: ${{ vars.AI_ORG_FREE_MODEL_ROUTING }}
         run: |
           set -euo pipefail
           PRFLAG=""; [ "$IS_PR" = "true" ] && PRFLAG="--pr"
           STAGE=$(printf '%s' "$LABELS" | tr ',' '\n' | grep -m1 '^ai:' || true)
           SEAT=$(case "$STAGE" in ai:tests) echo author;; ai:tests-review) echo challenger;; ai:tests-signoff) echo accountable;; *) echo "";; esac)
+          export AI_ORG_WORKER_ELIGIBILITY_FILE=/tmp/provider-eligibility.json
           FREE_MODEL_OVERRIDE=$(jq -r --arg s "$STAGE" --arg seat "$SEAT" '(.raci["ai:tests"].models[$seat] // .ai.freeModels[$s]) // ""' .ai-org/manifest.json 2>/dev/null || true)
           export FREE_MODEL_OVERRIDE
           docs_folder=$(node .ai-org-handbook/scripts/product-docs.mjs)
@@ -410,11 +413,6 @@ jobs:
           [ "$EXECUTION_STRATEGY" = "free-packeted" ] || { echo "::error::Invalid execution strategy for free worker."; exit 1; }
           [[ "$STRATEGY_MAX_TURNS" =~ ^[1-9][0-9]{0,2}$ && "$STRATEGY_WALL_SECONDS" =~ ^[1-9][0-9]{0,3}$ && "$STRATEGY_OUTPUT_CAP" =~ ^[1-9][0-9]{0,2}$ && "$STRATEGY_REVIEW_OUTPUT_CAP" =~ ^[1-9][0-9]{0,2}$ ]] || { echo "::error::Missing or invalid trusted strategy ceilings."; exit 1; }
           [ "$STRATEGY_MAX_TURNS" -le 150 ] && [ "$STRATEGY_WALL_SECONDS" -le 5400 ] || { echo "::error::Strategy bounds exceeded."; exit 1; }
-          MODEL_ROUTE="$FREE_MODEL"
-          EFFORT=""
-          case "$MODEL_ROUTE" in *@*) EFFORT="${MODEL_ROUTE##*@}"; MODEL_ROUTE="${MODEL_ROUTE%@*}";; esac
-          PROVIDER="${MODEL_ROUTE%%/*}"
-          MODEL_ID="${MODEL_ROUTE#*/}"
           MODEL_FALLBACK=false
           PROBE_REASON=""
           configure_provider() {
@@ -463,9 +461,28 @@ jobs:
             fi
             return 0
           }
-          configure_provider || exit 1
-          if ! probe_provider; then
-            echo "::error::Groq free-model preflight failed (HTTP ${HTTP_STATUS:-unknown}); no agent was started and no paid fallback was attempted."
+          mapfile -t candidates < <(jq -r --arg initial "$FREE_MODEL" '(.free_worker_candidates // [$initial])[]' /tmp/route.json)
+          [ "${#candidates[@]}" -gt 0 ] || exit 1
+          admitted=false
+          for candidate in "${candidates[@]}"; do
+            MODEL_ROUTE="$candidate"
+            EFFORT=""
+            case "$MODEL_ROUTE" in *@*) EFFORT="${MODEL_ROUTE##*@}"; MODEL_ROUTE="${MODEL_ROUTE%@*}";; esac
+            PROVIDER="${MODEL_ROUTE%%/*}"
+            MODEL_ID="${MODEL_ROUTE#*/}"
+            configure_provider || exit 1
+            HTTP_STATUS=""
+            if probe_provider; then
+              admitted=true
+              [ "$candidate" = "$FREE_MODEL" ] || MODEL_FALLBACK=true
+              break
+            fi
+            if [ "$HTTP_STATUS" != "429" ] && ! [[ "$HTTP_STATUS" =~ ^5[0-9]{2}$ ]]; then
+              break
+            fi
+          done
+          if [ "$admitted" != true ]; then
+            echo "::error::No qualified free route passed preflight (HTTP ${HTTP_STATUS:-unknown}); no agent was started."
             exit 1
           fi
           FREE_MODEL="$MODEL_ROUTE"

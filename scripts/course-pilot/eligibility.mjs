@@ -68,9 +68,20 @@ export function checkMultiProviderEligibility(raw, now=Date.now()) {
   }
   return {schema:x.schema,eligibleProviders,eligibleModels,receiptSha256:createHash('sha256').update(raw).digest('hex')};
 }
+// FCC worker currently supports Groq only. A qualified catalogue entry does not
+// by itself enable another provider's controller, credentials or adapter.
+export function checkWorkerEligibility(raw, now=Date.now()) {
+  const schema=JSON.parse(raw || 'null')?.schema;
+  if(schema!=='ai-org-multi-provider-eligibility/v1') return checkEligibility(raw,now);
+  const receipt=checkMultiProviderEligibility(raw,now);
+  const routeIds=receipt.eligibleModels.filter(id=>id.startsWith('groq/'));
+  if(!routeIds.length) throw Error('No eligible Groq route for the current worker');
+  return {...receipt,provider:'groq',routeIds};
+}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
   try {
-    const result=checkEligibility((process.env.AI_ORG_PROVIDER_ELIGIBILITY ?? process.env.COURSE_PILOT_PROVIDER_ELIGIBILITY));
+    const validate=process.env.AI_ORG_ELIGIBILITY_MODE==='worker'?checkWorkerEligibility:checkEligibility;
+    const result=validate(process.env.AI_ORG_PROVIDER_ELIGIBILITY ?? process.env.COURSE_PILOT_PROVIDER_ELIGIBILITY);
     if(process.argv[2]) writeFileSync(process.argv[2],JSON.stringify(result,null,2)+'\n',{mode:0o600});
     console.log('Current owner-supplied eligibility receipt validated; separate observed run receipts still required.');
   } catch(e) { console.error('::error::'+e.message); process.exitCode=1; }
