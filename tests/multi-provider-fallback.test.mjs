@@ -440,7 +440,7 @@ test("current anonymous Kilo catalog must contain one exact route at zero price,
   assert.equal((await verifyCurrentQualificationRoute(kilo,receipt,response([{...good,supported_parameters:["tools","tool_choice"]}]))).toolsListed,true);
 });
 
-test("reviewer seats route cleanly when AI_ORG_FREE_MODEL_ROUTING=false without explicit builderModel",()=>{
+test("reviewer seats fail closed without actual builderModel",()=>{
   const groqBuilder="groq/openai/gpt-oss-120b", groqReviewer="groq/qwen/qwen3.8-27b";
   const ernie="kilo/baidu/ernie-5.5-flash-preview:free", nemotron="kilo/nvidia/nemotron-3.5-super-vl:free";
   const raw=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers:[makeProviderEntry("groq",[groqBuilder,groqReviewer])]});
@@ -448,11 +448,9 @@ test("reviewer seats route cleanly when AI_ORG_FREE_MODEL_ROUTING=false without 
   const base=checkWorkerEligibility(raw,now);
   const withErnie=checkQualificationWorkerEligibility(raw,supplemental,ernie,now);
   const normalReview=route({labels:["ai:review"],engines:{free:true},freeProviders:{groq:true},workerRouting:{...base,settings:false}});
-  assert.equal(normalReview.action,"run");
-  assert.equal(normalReview.free_model,groqReviewer);
+  assert.equal(normalReview.action,"pause");
   const qualReview=route({labels:["ai:review"],engines:{free:true},freeProviders:{groq:true,kilo:true},workerRouting:{...withErnie,settings:false},syntheticQualification:true,qualificationRoute:ernie});
-  assert.equal(qualReview.action,"run");
-  assert.equal(qualReview.free_model,ernie);
+  assert.equal(qualReview.action,"pause");
 
   // When only Kilo Nemotron+ERNIE are present, Nemotron is inferred as builder and rejected as reviewer.
   const kiloOnlyRaw=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers:[makeProviderEntry("kilo",[nemotron,ernie])]});
@@ -460,8 +458,7 @@ test("reviewer seats route cleanly when AI_ORG_FREE_MODEL_ROUTING=false without 
   const sameFamilyReview=route({labels:["ai:review"],engines:{free:true},freeProviders:{kilo:true},workerRouting:{...kiloOnly,settings:false},syntheticQualification:true,qualificationRoute:nemotron});
   assert.equal(sameFamilyReview.action,"pause");
   const validKiloReview=route({labels:["ai:review"],engines:{free:true},freeProviders:{kilo:true},workerRouting:{...kiloOnly,settings:false},syntheticQualification:true,qualificationRoute:ernie});
-  assert.equal(validKiloReview.action,"run");
-  assert.equal(validKiloReview.free_model,ernie);
+  assert.equal(validKiloReview.action,"pause");
 
   // Reviewer-only eligibility receipts must fail closed rather than assuming a missing builder family.
   const reviewerOnlyRaw=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers:[makeProviderEntry("groq",[groqReviewer]),makeProviderEntry("kilo",[ernie])]});
@@ -513,4 +510,25 @@ test("trial-only and qualification routes enforce synthetic-only data class and 
   const forgedPrivateRoute={...receipt,eligibleRoutes:receipt.eligibleRoutes.map(r=>r.id===kilo?{...r,privateOrCustomerData:true}:r)};
   assert.equal(route({labels:["ai:build"],engines:{free:true},freeProviders:{groq:true,kilo:true},workerRouting:{...forgedPrivateRoute,settings:{}},syntheticQualification:true,qualificationRoute:kilo}).action,"pause");
   assert.equal(route({labels:["ai:build"],engines:{free:true},freeProviders:{kilo:true},workerRouting:{eligibleModels:[kilo],eligibleRoutes:[{...kiloRoute,qualificationOnly:false,privateOrCustomerData:true}],settings:{}}}).action,"pause");
+});
+
+test("OpenRouter explicit qualification rechecks the fixed public catalog and rejects priced, malformed or redirected routes", async ()=>{
+  const model="google/gemma-4-31b-it:free", routeId="openrouter/"+model;
+  const groq="groq/openai/gpt-oss-120b";
+  const raw=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers:[makeProviderEntry("groq",[groq])]});
+  const entry={...makeProviderEntry("openrouter",[routeId]),baseUrl:"https://openrouter.ai/api/v1"};
+  const scoped=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,scope:"synthetic-role-qualification-only",providers:[entry]});
+  const receipt=checkQualificationWorkerEligibility(raw,scoped,routeId,now);
+  const tokenless={id:model,pricing:{prompt:"0",completion:"0",request:"0"},supported_parameters:["tools","tool_choice"]};
+  const response=entries=>async(url,init)=>{
+    assert.equal(url,"https://openrouter.ai/api/v1/models");
+    assert.equal(init.method,"GET");assert.equal(init.headers.Authorization,undefined);assert.equal(init.redirect,"error");
+    return {ok:true,json:async()=>({data:entries})};
+  };
+  assert.equal((await verifyCurrentQualificationRoute(routeId,receipt,response([tokenless]))).currentCatalogZero,true);
+  for(const entries of [[],[tokenless,tokenless],[{...tokenless,pricing:{...tokenless.pricing,request:"0.05"}}],[{...tokenless,supported_parameters:["tools"]}]]) {
+    await assert.rejects(verifyCurrentQualificationRoute(routeId,receipt,response(entries)),/catalog/i);
+  }
+  const bad={...receipt,eligibleRoutes:receipt.eligibleRoutes.map(r=>r.id===routeId?{...r,baseUrl:"https://api.openrouter.example/v1"}:r)};
+  await assert.rejects(verifyCurrentQualificationRoute(routeId,bad,async()=>{throw Error("must not call")}),/fixed/);
 });

@@ -16,6 +16,26 @@
       "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578583639",
       "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578587451",
       "q001Outcome": "failed-3-of-5-objective-checks",
+      "subsequentKiloObjectiveEvidence": [
+        {
+          "caseId": "Q-001",
+          "run": 46871608690,
+          "outcome": "passed-5-of-5-objective-checks",
+          "trustedQualification": false
+        },
+        {
+          "caseId": "Q-002",
+          "run": 46878762705,
+          "outcome": "passed-5-of-5-objective-checks",
+          "trustedQualification": false
+        },
+        {
+          "caseId": "Q-003",
+          "run": 46879059332,
+          "outcome": "failed-objective-checks",
+          "trustedQualification": false
+        }
+      ],
       "discoverySmokeOutcome": "failed-exit-1-turns-3-output-1024"
     },
     "kiloExperimental": {

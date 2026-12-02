@@ -11,27 +11,27 @@ jobs:
     if: >-
       github.repository == 'appsworld2027/parent-plus-ai-org' &&
       github.actor == 'appsworld2027' &&
+      github.triggering_actor == 'appsworld2027' &&
       github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: integration/all-branches-20261130
+          ref: ${{ github.sha }}
           path: source
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
-      - name: Pin the exact integration source revision
+      - name: Verify the adopted main source revision
         run: |
           set -euo pipefail
           source_sha="$(git -C source rev-parse HEAD)"
-          remote_sha="$(git -C source rev-parse origin/integration/all-branches-20261130)"
-          test "$source_sha" = "$remote_sha"
+          test "$source_sha" = "$GITHUB_SHA"
           printf 'FRONTIER_SOURCE_SHA=%s\n' "$source_sha" >> "$GITHUB_ENV"
-          printf 'FRONTIER_SOURCE_REF=%s\n' 'refs/heads/integration/all-branches-20261130' >> "$GITHUB_ENV"
+          printf 'FRONTIER_SOURCE_REF=%s\n' 'refs/heads/main' >> "$GITHUB_ENV"
       - name: Create controller-owned 33-slot frozen-plan receipt
         run: node source/scripts/frontier-plan-producer.mjs "$RUNNER_TEMP/frontier-plan/receipt.json"
       - name: Upload exact receipt archive
@@ -49,4 +49,5 @@ jobs:
         run: |
           set -euo pipefail
           printf 'Frozen plan receipt created.\nRun ID: %s\nAttempt: %s\nArtifact ID: %s\nWorkflow SHA: %s\nSource SHA: %s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$ARTIFACT_ID" "$GITHUB_SHA" "$FRONTIER_SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
+
 

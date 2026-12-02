@@ -1,0 +1,86 @@
+name: Founder reminder feature pilot
+run-name: Reminder preview intake ${{ github.event.workflow_run.id || inputs.intake_run_id }}
+on:
+  workflow_run:
+    workflows: ["Founder idea intake"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      intake_run_id:
+        type: string
+        required: true
+        description: Successful owner-initiated founder intake run ID
+      checkpoint_run_id:
+        type: string
+        required: false
+        description: Optional prior reminder pilot run ID for the same intake
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: reminder-pilot-${{ github.event.workflow_run.id || inputs.intake_run_id }}
+  cancel-in-progress: false
+jobs:
+  build-and-review:
+    if: >-
+      github.repository == 'appsworld2027/parent-plus-ai-org' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_run' || github.actor == github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify the founder intake run
+        id: intake
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INTAKE_RUN_ID: ${{ github.event.workflow_run.id || inputs.intake_run_id }}
+          CHECKPOINT_RUN_ID: ${{ inputs.checkpoint_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$INTAKE_RUN_ID" =~ ^[1-9][0-9]{0,15}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$INTAKE_RUN_ID" |
+            jq -e '.path == ".github/workflows/founder-intake.yml" and
+                   .conclusion == "success" and .head_branch == "main" and
+                   .event == "workflow_dispatch" and .actor.id == 352282836' >/dev/null
+          echo "id=$INTAKE_RUN_ID" >> "$GITHUB_OUTPUT"
+          if [[ -n "$CHECKPOINT_RUN_ID" ]]; then
+            [[ "$CHECKPOINT_RUN_ID" =~ ^[1-9][0-9]{0,15}$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CHECKPOINT_RUN_ID" |
+              jq -e --arg title "Reminder preview intake $INTAKE_RUN_ID" '
+                .path == ".github/workflows/reminder-pilot.yml" and .head_branch == "main" and
+                .status == "completed" and .display_title == $title and .actor.id == 352282836' >/dev/null
+            echo "checkpoint=$CHECKPOINT_RUN_ID" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: founder-intake-${{ steps.intake.outputs.id }}
+          path: ${{ runner.temp }}/reminder-intake
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.intake.outputs.id }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: steps.intake.outputs.checkpoint != ''
+        with:
+          name: reminder-feature-${{ steps.intake.outputs.id }}
+          path: ${{ runner.temp }}/reminder-checkpoint
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.intake.outputs.checkpoint }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Build and independently review the synthetic reminder filter
+        env:
+          CHECKPOINT: ${{ steps.intake.outputs.checkpoint }}
+        run: |
+          args=("$RUNNER_TEMP/reminder-intake/founder-intake.json" "$RUNNER_TEMP/reminder-result")
+          if [[ -n "$CHECKPOINT" ]]; then args+=("" "$RUNNER_TEMP/reminder-checkpoint"); fi
+          node scripts/reminder-pilot.mjs "${args[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: reminder-feature-${{ steps.intake.outputs.id }}
+          path: ${{ runner.temp }}/reminder-result
+          if-no-files-found: ignore

@@ -5,7 +5,7 @@ import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {executeBoundedTool} from '../scripts/course-pilot/bounded-tool.mjs';
-import {createNativeKiloTransport,KILO_DIRECT_MODELS,GROQ_DIRECT_MODELS,runDirectSession} from '../scripts/course-pilot/native-adapter.mjs';
+import {createNativeKiloTransport,createNativeProviderTransport,validateNativeProviderRoute,KILO_DIRECT_MODELS,GROQ_DIRECT_MODELS,runDirectSession} from '../scripts/course-pilot/native-adapter.mjs';
 
 const model='nvidia/nemotron-3.5-super-vl:free';
 const sha=value=>createHash('sha256').update(value).digest('hex');
@@ -380,3 +380,101 @@ test('Kilo native failures expose only sanitized phase, status and bounded retry
   assert.equal(calls,expectedCalls);
  }
 });
+
+const genericRoute=(overrides={})=>({
+ provider:'future-provider',
+ modelId:'vendor/reasoner-v9',
+ id:'future-provider/vendor/reasoner-v9',
+ baseUrl:'https://api.future-provider.example/v1',
+ apiFormat:'openai_chat',
+ apiKeyRequired:true,
+ billingGuard:'provider-enforced-no-charge',
+ paidFallback:false,
+ zeroChargeVerified:true,
+ termsVerified:true,
+ billingEvidence:'https://future-provider.example/pricing',
+ termsEvidence:'https://future-provider.example/terms',
+ modelFamily:'reasoner-v9',
+ verifiedAt:'2026-12-02T00:00:00.000Z',
+ expiresAt:'2026-12-12T00:00:00.000Z',
+ ...overrides
+});
+const genericBody={model:'vendor/reasoner-v9',messages:[{role:'user',content:'synthetic'}],tools:[],tool_choice:'auto',max_completion_tokens:256,temperature:0};
+
+test('provider-neutral transport accepts arbitrary qualified provider and model IDs without a provider/model allowlist',()=>{
+ const route=genericRoute();
+ assert.equal(validateNativeProviderRoute(route,Date.parse('2026-12-03T00:00:00.000Z')).id,route.id);
+ const other=genericRoute({provider:'new-provider',modelId:'new-vendor/new-free-model',id:'new-provider/new-vendor/new-free-model',modelFamily:'new-family'});
+ assert.equal(validateNativeProviderRoute(other,Date.parse('2026-12-03T00:00:00.000Z')).provider,'new-provider');
+});
+
+test('provider-neutral transport sends only the selected route credential and preserves exact model identity',async()=>{
+ const calls=[];
+ const transport=createNativeProviderTransport({route:genericRoute(),apiKey:'secret-provider-key',now:()=>Date.parse('2026-12-03T00:00:00.000Z'),fetchImpl:async(url,options)=>{
+  calls.push({url,options});
+  return response({model:'vendor/reasoner-v9',choices:[{message:{content:'ok'},finish_reason:'stop'}],usage:{prompt_tokens:10,completion_tokens:5,total_tokens:15}});
+ }});
+ const result=await transport(genericBody);
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].url,'https://api.future-provider.example/v1/chat/completions');
+ assert.equal(calls[0].options.headers.authorization,'Bearer secret-provider-key');
+ const sent=JSON.parse(calls[0].options.body);
+ assert.equal(sent.model,'vendor/reasoner-v9');
+ assert.equal(sent.max_tokens,256);
+ assert.equal(sent.max_completion_tokens,undefined);
+ assert.equal(result.body.model,'vendor/reasoner-v9');
+ assert.equal(result.rate.provider,'future-provider');
+ assert.equal(result.rate.model,'vendor/reasoner-v9');
+});
+
+test('provider-neutral transport supports explicit alternate auth header and no-auth routes',async()=>{
+ const route=genericRoute({authHeader:'x-api-key',authScheme:'',apiKeyRequired:true});
+ let headers;
+ await createNativeProviderTransport({route,apiKey:'header-key',now:()=>Date.parse('2026-12-03T00:00:00.000Z'),fetchImpl:async(_url,options)=>{
+  headers=options.headers;
+  return response({model:route.modelId,choices:[{message:{content:'ok'},finish_reason:'stop'}],usage:{total_tokens:2}});
+ }})(genericBody);
+ assert.equal(headers['x-api-key'],'header-key');
+ const noAuth=genericRoute({provider:'kilo',modelId:'vendor/free-model:free',id:'kilo/vendor/free-model:free',apiKeyRequired:false,baseUrl:'https://ai-gateway.kilo.ai/api/v1',modelFamily:'vendor-free'});
+ let noAuthHeaders;
+ await createNativeProviderTransport({route:noAuth,now:()=>Date.parse('2026-12-03T00:00:00.000Z'),fetchImpl:async(_url,options)=>{
+  noAuthHeaders=options.headers;
+  return response({model:noAuth.modelId,choices:[{message:{content:'ok'},finish_reason:'stop'}],usage:{total_tokens:2}});
+ }})({...genericBody,model:noAuth.modelId});
+ assert.equal(noAuthHeaders.authorization,undefined);
+ assert.equal(noAuthHeaders['x-api-key'],undefined);
+});
+
+test('provider-neutral transport rejects missing credentials, paid routes, stale receipts and unsupported formats',()=>{
+ const now=Date.parse('2026-12-03T00:00:00.000Z');
+ assert.throws(()=>createNativeProviderTransport({route:genericRoute(),now:()=>now}),/credential is missing/);
+ assert.throws(()=>createNativeProviderTransport({route:genericRoute({paidFallback:true}),apiKey:'key',now:()=>now}),/zero-charge/);
+ assert.throws(()=>createNativeProviderTransport({route:genericRoute({expiresAt:'2026-12-02T00:00:00.000Z'}),apiKey:'key',now:()=>now}),/expired/);
+ assert.throws(()=>createNativeProviderTransport({route:genericRoute({apiFormat:'anthropic_messages'}),apiKey:'key',now:()=>now}),/OpenAI Chat Completions only/);
+ assert.throws(()=>createNativeProviderTransport({route:genericRoute({baseUrl:'http://api.future-provider.example/v1'}),apiKey:'key',now:()=>now}),/public HTTPS/);
+ assert.throws(()=>createNativeProviderTransport({route:genericRoute({baseUrl:'https://localhost/v1'}),apiKey:'key',now:()=>now}),/public HTTPS/);
+ assert.throws(()=>createNativeProviderTransport({route:genericRoute({zeroChargeVerified:false}),apiKey:'key',now:()=>now}),/zero-charge/);
+ assert.throws(()=>createNativeProviderTransport({route:genericRoute({id:'other/model'}),apiKey:'key',now:()=>now}),/bind exact/);
+});
+
+test('provider-neutral transport stops on HTTP 429 without retry',async()=>{
+ let calls=0;
+ const transport=createNativeProviderTransport({route:genericRoute(),apiKey:'key',now:()=>Date.parse('2026-12-03T00:00:00.000Z'),fetchImpl:async()=>{calls++;return response({error:'rate limited'},429)}});
+ await assert.rejects(()=>transport(genericBody),error=>error.status===429&&error.code==='PROVIDER_RATE_LIMITED');
+ assert.equal(calls,1);
+});
+
+test('runDirectSession accepts a newly discovered model ID when its injected provider adapter is qualified',async()=>{
+ const modelId='vendor/reasoner-v9',events=[];
+ const result=await runDirectSession({
+  model:modelId,prompt:'Read probe.txt and finish with DYNAMIC_MODEL_OK.',policy:{root:'/task',read:['probe.txt'],write:[]},
+  execute:async()=>({ok:true,result:{path:'probe.txt',content:'synthetic',sha256:sha('synthetic')}}),
+  transport:async request=>({body:{model:modelId,choices:[{message:{content:'DYNAMIC_MODEL_OK'},finish_reason:'stop'}],usage:{total_tokens:3}}}),
+  onEvent:event=>events.push(event),maxRounds:2,completionLimit:200,tokenBudget:300,requireRead:false
+ });
+ assert.equal(result.final,'DYNAMIC_MODEL_OK');
+ assert.ok(events.some(event=>event.type==='model_request_completed'&&event.model===modelId));
+});
+
+
+test('generic adapter cannot initiate a live request without a trusted registry',()=>{assert.throws(()=>createNativeProviderTransport({route:genericRoute(),apiKey:'key',now:()=>Date.parse('2026-12-03T00:00:00.000Z')}),/synthetic test transport/);});

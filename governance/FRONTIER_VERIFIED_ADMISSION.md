@@ -104,3 +104,10 @@ verified rather than assumed. Do not configure fake workflow IDs.
 Deterministic test suite builds real bounded ZIP artifacts and SHA-256 digests
 but uses synthetic GitHub transport metadata. It is not actual GitHub host
 or model evidence. No new protected workflows or runtime permission changes.
+
+
+## Protocol-v2 and canonical workflow staging (2 December 2026)
+
+The frozen-plan workflow now binds both source and workflow to exact adopted main, and the versioned casebook includes the relevant candidate protocol and exact supplemental fixture, so locked evaluator interfaces are not hidden from the agent. The previous mutable integration source is retired for new plans. Prior receipts remain historical, not rewritten.
+
+The three missing workflow identities have owner-only, main-only **staging preflights**, not live receipt producers. The controller retrieves authentic receipt payloads from authoritative GitHub metadata/digest-verified archives, verifies current run identity against controller-owned pins, regenerates the adopted versioned casebook, and for independent evaluation verifies the exact same-run companion evidence plus artifact manifest. Integrated staging binds all 33 selected authenticated execution/evaluation receipt pairs. See FRONTIER_PRODUCER_STAGING.md. No staging workflow uploads a receipt-named archive or invokes a model. Therefore all previous requirements for actual reviewed producer implementations, external billing/egress proof and integrated operational evidence still hold.

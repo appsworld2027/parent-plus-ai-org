@@ -37,3 +37,48 @@ export function exactPilotVerdict(report, marker, expected) {
  if (lines.slice(1).some(line => otherMarker.test(line))) return false;
  return lines.slice(1).some(line => /[a-zA-Z0-9]/.test(line));
 }
+
+// The Vitest JSON is controller-observed evidence, not a model verdict. A
+// substring match, duplicate case, skipped case or same ID in another file
+// must never satisfy an acceptance scenario.
+export function exactPassedScenarios(report, { expectedFile, ids }) {
+ if (!report || report.success !== true || !Array.isArray(report.testResults) ||
+     typeof expectedFile !== 'string' || !expectedFile.startsWith('/') ||
+     !Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length ||
+     ids.some(id=>typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id))) {
+  throw Error('Invalid passing component report or scenario inventory');
+ }
+ const files=report.testResults;
+ const target=files.filter(file=>file?.name===expectedFile);
+ if(target.length!==1 || target[0].status!=='passed' || !Array.isArray(target[0].assertionResults)){
+  throw Error('Exact passing component report file missing or duplicated');
+ }
+ const result={},used=new Set();
+ for(const id of ids){
+  const pattern=new RegExp('(?<![A-Za-z0-9_-])'+id+'(?![A-Za-z0-9_-])');
+  const matches=files.flatMap(file=>Array.isArray(file?.assertionResults)?
+   file.assertionResults.filter(test=>typeof test?.title==='string'&&pattern.test(test.title)).map(test=>({file,test})):[]);
+  if(matches.length!==1 || matches[0].file!==target[0] || matches[0].test.status!=='passed'){
+   throw Error('Scenario lacks one exact passing test in the locked component file: '+id);
+  }
+  if(used.has(matches[0].test))throw Error('One assertion cannot satisfy multiple acceptance scenarios: '+id);
+  used.add(matches[0].test);
+  result[id]=matches[0].test.title;
+ }
+ return Object.freeze(result);
+}
+
+// This operation is explicit about the difference between the supervised
+// controller-apply artifact and a launch-ready, all-role, founder-tested pilot.
+export function pilotRoleCoverage(agentRuns) {
+ const requiredRoles=['maya-ai-pm','arjun-cpto','iris-design','kiran-pjm-a','leela-pjm-b','dev-coder','tara-database','ravi-integration','quinn-qa','rex-reviewer','sam-release'];
+ const observed=new Set(agentRuns.map(run=>run.role));
+ return {
+  requiredRoles,
+  observedRoles:requiredRoles.filter(role=>observed.has(role)),
+  unobservedRoles:requiredRoles.filter(role=>!observed.has(role)),
+  fullAutonomousPilotProven:false,
+  founderPreviewVerified:false,
+  launchReady:false
+ };
+}

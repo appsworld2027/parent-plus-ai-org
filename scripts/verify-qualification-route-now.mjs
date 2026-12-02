@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { validateProviderAdapterRoute } from "./provider-adapter.mjs";
 import { verifyQualificationRouteScope } from "./course-pilot/eligibility.mjs";
 
-const zero = value => value === 0 || (typeof value === "string" && /^0(?:\.0+)?$/.test(value));
+import { inspectExactFreeCatalogModel } from "./free-model-catalog.mjs";
 
 export async function verifyCurrentQualificationRoute(routeId, eligibility, fetchImpl = globalThis.fetch) {
   const matches = (eligibility?.eligibleRoutes || []).filter(item=>item.id === routeId);
@@ -16,25 +16,24 @@ export async function verifyCurrentQualificationRoute(routeId, eligibility, fetc
   if (route.qualificationOnly === true && eligibility.qualificationRoute !== routeId) {
     throw new Error("Scoped receipt does not bind the exact qualification route");
   }
-  if (route.provider !== "kilo") {
-    return { routeId, currentCatalogZero: null, evidence:"current-owner-receipt-only" };
+  const catalogBase = route.provider === "kilo" ? "https://ai-gateway.kilo.ai/api/v1" :
+    route.provider === "openrouter" ? "https://openrouter.ai/api/v1" : null;
+  if (!catalogBase) return { routeId, currentCatalogZero: null, evidence:"current-owner-receipt-only" };
+  if (route.baseUrl !== catalogBase || route.apiFormat !== "openai_chat" || !route.modelId.endsWith(":free")) {
+    throw new Error("Exact " + route.provider + " qualification requires its fixed free-model catalog endpoint");
   }
   // Fixed, public, anonymous catalog GET only. No auth/BYOK or redirects.
-  const response = await fetchImpl("https://ai-gateway.kilo.ai/api/v1/models", {
+  const response = await fetchImpl(catalogBase + "/models", {
     method:"GET", headers:{Accept:"application/json"}, redirect:"error",
     signal:AbortSignal.timeout(10000),
   });
-  if (!response.ok) throw new Error("Kilo current catalog is unavailable");
+  if (!response.ok) throw new Error(route.provider + " current catalog is unavailable");
   const body = await response.json();
-  const found = Array.isArray(body?.data) ? body.data.filter(model=>model?.id === route.modelId) : [];
-  if (found.length !== 1 || !zero(found[0]?.pricing?.prompt) || !zero(found[0]?.pricing?.completion)) {
-    throw new Error("Kilo current catalog does not uniquely verify the exact model at zero input/output price");
+  const found = inspectExactFreeCatalogModel(body,route.modelId);
+  if (!found) {
+    throw new Error(route.provider + " current catalog does not uniquely verify the exact zero-price model and required tool calling support");
   }
-  const params = found[0]?.supported_parameters;
-  if (Array.isArray(params) && (!params.includes("tools") || !params.includes("tool_choice"))) {
-    throw new Error("Kilo current catalog does not advertise required tool calling support for the exact model");
-  }
-  return { routeId, currentCatalogZero:true, toolsListed:Array.isArray(params) ? true : null, evidence:"anonymous-exact-free-model-catalog" };
+  return { routeId, currentCatalogZero:true, toolsListed:found.toolsListed, evidence:"anonymous-exact-free-model-catalog" };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
