@@ -113,7 +113,7 @@
       "requireDistinctReviewerModelFamily": true,
       "paidInferenceAllowed": false,
       "paidFallbackAllowed": false,
-      "runtimeMigration": "provider-neutral-adapter-pending"
+      "runtimeMigration": "provider-neutral-readonly-worker-wired-standard-tool-isolation-pending"
     },
     "legacyModelPreferencesOnly": true
   },
