@@ -45,20 +45,23 @@ test("agent onboarding pack stays inside the workspace and is ignored by Git", (
   assert.ok(!router.includes("FIRST read `/tmp/onboarding.md`"));
 });
 
-test("the canonical background worker requires provider-enforced zero-charge eligibility before inference", () => {
+test("the canonical background worker routes any qualified zero-charge provider through the pinned FCC adapter", () => {
   const worker = read("../.github/workflows/agent-worker.yml");
   const eligibility = worker.indexOf("- name: Verify provider eligibility before any inference");
   const route = worker.indexOf("- name: Route");
   const run = worker.indexOf("- name: Run agent with the selected free provider");
   assert.ok(eligibility >= 0 && eligibility < route && route < run, "eligibility must precede routing and model execution");
   assert.ok(worker.includes("AI_ORG_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}"));
-  assert.ok(worker.includes("steps.provider_eligibility.outputs.groq == 'true'"));
-  assert.ok(worker.includes("ENGINE_NVIDIA: false"));
+  assert.ok(worker.includes("steps.provider_eligibility.outputs.eligible == 'true'"));
+  assert.ok(worker.includes("AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}"));
   assert.ok(!worker.includes("NVIDIA_NIM_API_KEY"));
   assert.ok(!worker.includes("integrate.api.nvidia.com"));
   assert.ok(!worker.includes("nvidia_nim/"));
   assert.ok(worker.includes("No valid AI_ORG_PROVIDER_ELIGIBILITY receipt"));
-  assert.ok(worker.includes("api.groq.com"));
+  assert.ok(worker.includes("prepare-worker-provider.mjs"));
+  assert.ok(worker.includes("Actual FCC provider tool-call preflight: PASS"));
+  assert.ok(worker.includes("free_claude_code-6.19.56-*.whl"));
+  assert.ok(worker.includes("aa8f616be3fa899eb2bb3fb7413921194c07cdf0f5601145381b3b3afe3b791f"));
   assert.ok(worker.includes('exec claude "$@"\' _ --bare -p'));
   assert.ok(worker.includes(".ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md /home/ai-org-readonly/system.md"));
   assert.ok(worker.includes("--system-prompt-file /home/ai-org-readonly/system.md"));
@@ -79,7 +82,7 @@ test("the canonical background worker requires provider-enforced zero-charge eli
   assert.ok(worker.includes('--max-turns "$STRATEGY_MAX_TURNS"'));
   assert.ok(worker.includes('timeout "$STRATEGY_WALL_SECONDS" sudo -u ai-org-readonly env -i'));
   assert.ok(worker.includes("Missing or invalid trusted strategy ceilings"));
-  assert.ok(worker.includes("unset GROQ_API_KEY API_KEY"));
+  assert.ok(worker.includes("unset AI_ORG_PROVIDER_CREDENTIALS GROQ_API_KEY API_KEY"));
   const systemPrompt = read("../governance/FREE_AGENT_SYSTEM_PROMPT.md");
   assert.ok(systemPrompt.includes("There is no provider allowlist or model allowlist"));
   assert.ok(systemPrompt.includes("Never call a paid model"));
