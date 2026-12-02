@@ -447,7 +447,21 @@ if (isMain(import.meta.url)) {
       process.env.GITHUB_WORKFLOW === "Role qualification (synthetic, read only)" && process.env.GITHUB_EVENT_NAME === "workflow_dispatch" &&
       /^[a-z]+-(?:(?:edge|adversarial)-)?v[1-9][0-9]*$/.test(qualificationFixture),
     engines: { free: process.env.ENGINE_FREE === "true" },
-    freeProviders: { groq: process.env.ENGINE_GROQ === "true", nvidia: process.env.ENGINE_NVIDIA === "true" },
+    freeProviders: (() => {
+      const eligibility=workerEligibilityFile&&existsSync(workerEligibilityFile)?JSON.parse(readFileSync(workerEligibilityFile,"utf8")):{};
+      const credentials=JSON.parse(process.env.AI_ORG_PROVIDER_CREDENTIALS||"{}");
+      if(!credentials||typeof credentials!=="object"||Array.isArray(credentials))throw Error("Invalid provider credential map");
+      const providers={};
+      for(const route of eligibility.eligibleRoutes||[]) {
+        const key=credentials[route.provider]||(route.provider==="groq"?process.env.GROQ_API_KEY:"");
+        if(route.apiKeyRequired===false||(typeof key==="string"&&key.length>0))providers[route.provider]=true;
+      }
+      if(!(eligibility.eligibleRoutes||[]).length) {
+        providers.groq=process.env.ENGINE_GROQ==="true";
+        providers.nvidia=process.env.ENGINE_NVIDIA==="true";
+      }
+      return providers;
+    })(),
   });
   const out = { ...r };
   if (r.role) {
