@@ -1,0 +1,38 @@
+# Canonical frontier producer staging — 2 December 2026
+
+**Status: authenticated input and workflow staging only. No live trusted qualification, billing proof, receipt emission, product execution or promotion.**
+
+## Before/after restriction register (W2)
+
+| Finding | Previous effective behavior | Classification | Current behavior and evidence |
+| --- | --- | --- | --- |
+| W2-01 Frozen evaluator inputs | Maya/Arjun and Kiran/Leela locked evaluator requires exact supplemental fixture hash and schema; original plan supplied neither | Unnecessary interface restriction, reproducibility defect | artifactProtocol:2 freezes exact supplemental inputs/hash and candidate-facing interface; independent answer keys remain outside. Casebook regression reconstructs all 33 exact unique slots and ensures no oracle code/answer key. |
+| W2-02 Mutable source | Frozen-plan workflow took the then-current integration branch, not dispatched adopted main | Obsolete source dependency | Exact same main SHA and trigger/actor ownership gates; plan producer tests reject wrong source, actor, branch, workflow and malformed IDs. Historical plans remain reproducible at their prior source. |
+| W2-03 Read-only receipt reconstruction | Controller had to receive exact payload claim for verifier; no producer loader authenticating payload bytes itself | Missing authenticated input path | Canonical receipt loader reconstructs from live verified run/artifact metadata and archive bytes; requires main and independent run/trigger actor; no trust from dispatch JSON. Forged archive/branch tests. |
+| W2-04 Artifact evidence | Receipt hash alone cannot recover/re-evaluate independently | Legitimate integrity requirement, missing companion transport | Same-run companion artifact separately checks exact hashes, installation, billing, egress/write isolation and one observed complete request. Unknown cost or missing/false evidence remains blocked. |
+| W2-05 Practical role screens | Objective decision-only Q001 benchmark 5/5, not a practical artifact | Legitimate diagnostic boundary | Preserve 0/33 trusted admissions and unchanged 90/100 each slot, 10 hard gates and 15 integrated gates. No objective-screen promotion. |
+| W2-06 Frozen task packet and per-file bounds | 12,000 role-definition bytes, 1,300 methodology bytes; synthetic fixture archive and 24,000 per-file bound | Bounded synthetic artifact safety, **not production documentation cap**; future split format needed if practical test complexity exceeds provider output | Preserved protocol limits to protect archive intake, exact fixture identity and evaluator controls. For substantive diversity beyond synthetic case scope, version a multipart artifact contract and test replay/order/truncation before expanding; do not truncate the deliverable or silently change scoring. |
+| W2-07 Independent evaluation and integration | Missing actual providers/independent runtime, no canonical workflow identities | Legitimate safety / external proof missing | Three distinct owner-only staging workflows, canonical trust policy and manual dispatch; no receipt publication on a preflight. Actual evidence producers still require verified model-family independence, billing, execution isolation, actual locked evaluation, and integration fault recovery. |
+
+## Exact identities and activation
+
+- .github/workflows/frontier-plan.yml — frozen plan, independently authenticate its new exact-main receipt.
+- .github/workflows/frontier-execution.yml — agent execution identity, preflight only, no model.
+- .github/workflows/frontier-independent-evaluation.yml — independent evaluation identity, preflight only, no model.
+- .github/workflows/frontier-integrated-evaluation.yml — integrated evaluation identity, preflight only, no operational pilot.
+
+Every staging job is main-only owner dispatch, first attempt, read-only repository/actions permissions, fixed checkout at reviewed exact SHA, no provider credentials or arbitrary executable inputs. Actual run metadata must be in_progress, workflow ID/path/branch/head/source and both owner actor IDs must match controller-owned adoption. The expected source and expected plan hash cannot come from an untrusted candidate. Repository variable AI_ORG_FRONTIER_CONTROLLER_ADOPTION is intentionally **not installed**: it requires owner-verified numeric IDs, exact four workflow paths and SHAs, adopted source/plan. If missing, stale, contradictory or invalid, preflight fails closed. Do not pin staging as a live qualifying producer.
+
+Inputs are receipt identifiers, role/variant and for integrated staging exactly 33 pairs of executionReceiptId/evaluationReceiptId; never a candidate-authored trust policy. Archive metadata and bytes are read through fixed GitHub API read-only capability. Independent staging additionally reads a companion archive named frontier-execution-evidence-<attempt>-<unique-tag>, same run/head/repo, containing exactly evidence.json with schema, routeEvidence, toolEvidence, attemptHistory and files. It must independently match the execution payload's four constituent hashes, provider/model family and observed model, cost 0, provider billing and adapter installation confirmed, isolated egress/write, one completed attempt and no failure. Candidate files are re-intaken against the exact frozen manifest and must match the artifact hash. Raw model reasoning, provider response and credentials are not required in this archive.
+
+The staging output is only preflight.json, artifact name frontier-preflight-<kind>-<attempt>-<runId>; existing trusted verifier cannot accept these names as qualifying receipt archives. Staging emits no verdict, provider call, qualifying receipt, release authorization or role admission.
+
+## Actual remaining milestones
+
+1. W1/W3 must establish independently observed, bounded provider-neutral upstream transport, real pinned adapter installation, exact observed model-family identity, zero-charge eligibility and actual execution isolation. Existing frontier-observed-execution remains a Groq-only, no-live-callback evidence contract; do not route trial-only Kilo through its unrestricted observer.
+2. Qualified free model emits actual candidate artifacts from each practical case. Then a distinct audited producer may publish authentic execution receipt and companion files, preserving all failed attempts separately.
+3. Integrate independently locked role evaluators and independent semantic quality review against exact authenticated artifact. Objective scores are not trusted role admission; unknown evidence cannot become PASS. Recreate producer workflow pin after actual implementation review.
+4. Run 33 practical role cases covering all 11 roles × normal/edge/adversarial, and 15 integrated operational gates including interruption, quota/recovery, two-lane overlap, Studio/Garage parity, rollback and absence of public release. Publish genuine independent and integrated receipts. Only then migrate the current 0/33 admission register and exact checkpoint.
+5. Remaining decision-only synthetic screens Q002–Q033 can be dispatched through the existing authorized role-qualification.yml exact fixture-only route with per-run current catalogue and eligibility; do not repeat Q001 merely for a green result or treat a passed screen as admission. Stop affected route on 429 or unavailable confirmation; preserve attempt evidence and continue other qualified alternatives when independently eligible.
+
+The role-specific rubric requires independent engineering judgment and verified actual behavior; passing the 90-point threshold on test doubles is a regression test of the gate, not evidence of model intelligence.

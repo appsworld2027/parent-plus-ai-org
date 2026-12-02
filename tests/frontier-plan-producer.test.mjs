@@ -9,14 +9,14 @@ import { canonicalHash, rubric } from "../scripts/frontier-admission.mjs";
 import { createFrontierPlanReceipt, validateFrontierPlanProducerContext } from "../scripts/frontier-plan-producer.mjs";
 
 const exec=promisify(execFile);
-const shaA="a".repeat(40),shaB="b".repeat(40);
+const shaA="a".repeat(40),shaB=shaA;
 const context=(overrides={})=>({repository:"appsworld2027/parent-plus-ai-org",eventName:"workflow_dispatch",
-  actor:"appsworld2027",ref:"refs/heads/main",workflow:"Frontier frozen plan producer",
-  workflowSha:shaB,sourceRef:"refs/heads/integration/all-branches-20261130",sourceSha:shaA,
+  actor:"appsworld2027",triggeringActor:"appsworld2027",ref:"refs/heads/main",workflow:"Frontier frozen plan producer",
+  workflowSha:shaB,sourceRef:"refs/heads/main",sourceSha:shaA,
   runId:"46362236234",attempt:"1",...overrides});
 const roles=()=>Object.fromEntries(rubric.roles.map(({role})=>[role,"Synthetic role definition for "+role]));
 
-test("frozen plan receipt binds separate workflow/source SHAs, unique run seed and all 33 slots",()=>{
+test("frozen plan receipt binds same adopted workflow/source SHA, unique run seed and all 33 slots",()=>{
   const result=createFrontierPlanReceipt({context:context(),roleDefinitions:roles()});
   const r=result.receipt;
   assert.deepEqual(Object.keys(r).sort(),["kind","payload","schema","source","subjectHash"].sort());
@@ -26,6 +26,7 @@ test("frozen plan receipt binds separate workflow/source SHAs, unique run seed a
   assert.equal(r.source.runId,46362236234);assert.equal(r.source.attempt,1);
   assert.equal(r.source.workflowSha,shaB);
   assert.equal(r.payload.sourceSha,shaA);assert.equal(r.payload.seed,"frontier-46362236234-1");
+  assert.equal(r.payload.artifactProtocol,2);
   assert.equal(r.subjectHash,canonicalHash(r.payload));assert.equal(result.planHash,r.subjectHash);
   assert.equal(result.slotCount,33);
   assert.equal(new Set(r.payload.slots.map(x=>x.fixtureHash)).size,33);
@@ -40,9 +41,9 @@ test("same run context is deterministic; a new run attempt creates a new seed an
 });
 test("producer fails closed for pull requests, unauthorized actors, refs, workflow or malformed identities",()=>{
   const invalid=[
-    {eventName:"pull_request"},{actor:"someone-else"},{repository:"other/repo"},
-    {ref:"refs/heads/feature"},{sourceRef:"refs/heads/main"},{workflow:"wrong workflow"},
-    {workflowSha:"bad"},{sourceSha:"bad"},{runId:"0"},{runId:"not-a-number"},{attempt:"0"},{attempt:"1.5"}
+    {eventName:"pull_request"},{actor:"someone-else"},{triggeringActor:"someone-else"},{repository:"other/repo"},
+    {ref:"refs/heads/feature"},{sourceRef:"refs/heads/integration/all-branches-20261130"},{workflow:"wrong workflow"},
+    {workflowSha:"bad"},{sourceSha:"bad"},{sourceSha:"c".repeat(40)},{runId:"0"},{runId:"not-a-number"},{attempt:"0"},{attempt:"1.5"}
   ];
   for(const change of invalid)assert.throws(()=>validateFrontierPlanProducerContext(context(change)),/untrusted frozen-plan producer context/);
 });
@@ -59,12 +60,12 @@ test("CLI writes exactly one canonical receipt from the checked-out source and n
     const sourceSha=sourceHead.trim();
     const {stdout}=await exec(process.execPath,["scripts/frontier-plan-producer.mjs",output],{
       env:{...process.env,GITHUB_REPOSITORY:"appsworld2027/parent-plus-ai-org",GITHUB_EVENT_NAME:"workflow_dispatch",
-        GITHUB_ACTOR:"appsworld2027",GITHUB_REF:"refs/heads/main",GITHUB_WORKFLOW:"Frontier frozen plan producer",
-        GITHUB_SHA:shaB,FRONTIER_SOURCE_REF:"refs/heads/integration/all-branches-20261130",
+        GITHUB_ACTOR:"appsworld2027",GITHUB_TRIGGERING_ACTOR:"appsworld2027",GITHUB_REF:"refs/heads/main",GITHUB_WORKFLOW:"Frontier frozen plan producer",
+        GITHUB_SHA:sourceSha,FRONTIER_SOURCE_REF:"refs/heads/main",
         FRONTIER_SOURCE_SHA:sourceSha,GITHUB_RUN_ID:"46362236234",GITHUB_RUN_ATTEMPT:"1"}
     });
     const receipt=JSON.parse(await readFile(output,"utf8"));
-    assert.equal(receipt.kind,"frozen-plan");assert.equal(receipt.source.workflowSha,shaB);
+    assert.equal(receipt.kind,"frozen-plan");assert.equal(receipt.source.workflowSha,sourceSha);
     assert.equal(receipt.payload.sourceSha,sourceSha);assert.equal(receipt.payload.slots.length,33);
     assert.match(stdout,/frozen-plan-created/);
   } finally {await rm(dir,{recursive:true,force:true});}
@@ -79,7 +80,9 @@ test("manual workflow is owner-only, main-only and uploads one receipt without s
   assert.ok(workflow.includes("github.repository == 'appsworld2027/parent-plus-ai-org'"));
   assert.ok(workflow.includes("github.actor == 'appsworld2027'"));
   assert.ok(workflow.includes("github.ref == 'refs/heads/main'"));
-  assert.ok(workflow.includes("integration/all-branches-20261130"));
+  assert.ok(workflow.includes("ref: ${{ github.sha }}"));
+  assert.ok(workflow.includes("github.triggering_actor == 'appsworld2027'"));
+  assert.equal(workflow.includes("integration/all-branches-20261130"),false);
   assert.ok(workflow.includes("frontier-frozen-plan-${{ github.run_attempt }}-${{ github.run_id }}"));
   assert.ok(workflow.includes("path: ${{ runner.temp }}/frontier-plan/receipt.json"));
   assert.ok(workflow.includes("actions/upload-artifact@v4"));
@@ -90,5 +93,6 @@ test("manual workflow is owner-only, main-only and uploads one receipt without s
   for(const forbidden of ["fetch(","GROQ_API_KEY","NVIDIA_NIM_API_KEY","OPENROUTER_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","codex"])
     assert.equal(producer.toLowerCase().includes(forbidden.toLowerCase()),false,forbidden);
 });
+
 
 

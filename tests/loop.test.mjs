@@ -438,3 +438,15 @@ test("worker gates review repair before routing and before any model execution",
  assert.ok(workflow.indexOf("Verify worker execution boundary before routing")<workflow.indexOf("      - name: Route"));
  assert.ok(workflow.includes("steps.review_repair_admission.outputs.admitted"));
 });
+
+test("reviewer-only QA chain cannot advance after outstanding changes", () => {
+  const raci = { responsible: "quinn-qa@author", reviewer: "quinn-qa@challenger" };
+  assert.equal(qaChainStep({raci, verdicts:{challenger:"changes"}, fixRounds:1}), "block");
+  assert.equal(qaChainStep({raci, verdicts:{challenger:"approve"}, fixRounds:1}), "build");
+});
+test("acceptance gate evidence remains recoverable after more than 30 handover-only revisions", () => {
+  const pass = [{context:"acceptance-gate",state:"success"}], prefix = "docs/product/course/handoffs/";
+  const commits = Array.from({length:42},(_,i)=>"head-"+i).concat("graded");
+  assert.deepEqual(gateStatusSince(commits, sha=>sha==="graded"?pass:[],()=>[prefix+"99-review.md"],prefix),pass);
+  assert.deepEqual(gateStatusSince(commits, sha=>sha==="graded"?pass:[], before=>before==="head-35"?["src/changed.js"]:[prefix+"99-review.md"],prefix),[]);
+});

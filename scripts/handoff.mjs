@@ -28,30 +28,56 @@ export const SECTIONS = [
   ["Resources and next action", "measured resources or unavailable, plus the exact next eligible task"],
 ];
 const EMPTY = /^(\s*(-\s*)?(tbd|todo|n\/a|\.\.\.|…)?\s*)$/i;
+const fenceMarker = line => /^ {0,3}(?:`{3,}|~{3,})[^\r\n]*$/.test(line);
+const substantiveLines = text => text.split("\n").filter(line => !fenceMarker(line) && !EMPTY.test(line));
 
-export function parsePacket(md = "") {
-  const out = {}; let cur = null;
-  for (const line of md.split("\n")) {
-    const h = line.match(/^##\s+(.+?)\s*$/);
-    if (h) { cur = SECTIONS.map(([n]) => n).find((n) => n.toLowerCase() === h[1].toLowerCase()) || null; if (cur) out[cur] = []; continue; }
+// HTML comments contain authoring hints, not handover evidence. Ignore Markdown
+// headings inside fenced code blocks while retaining their legitimate log contents.
+function visibleMarkdown(md) {
+  return md.replace(/<!--[\s\S]*?(?:-->|$)/g, m => m.split("\n").map(() => "").join("\n"));
+}
+function parseSections(md) {
+  const out = {}, duplicates = []; let cur = null, fence = null;
+  for (const line of visibleMarkdown(md).split(/\r?\n/)) {
+    const boundary = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (boundary) {
+      const token = boundary[1];
+      if (!fence) fence = token;
+      else if (token[0] === fence[0] && token.length >= fence.length && !boundary[2].trim()) fence = null;
+      if (cur) out[cur].push(line);
+      continue;
+    }
+    const h = !fence && line.match(/^##\s+(.+?)\s*$/);
+    if (h) {
+      cur = SECTIONS.map(([n]) => n).find(n => n.toLowerCase() === h[1].toLowerCase()) || null;
+      if (cur) {
+        if (Object.hasOwn(out, cur)) { duplicates.push(cur); cur = null; }
+        else out[cur] = [];
+      }
+      continue;
+    }
     if (cur) out[cur].push(line);
   }
-  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.join("\n").trim()]));
+  return {packet:Object.fromEntries(Object.entries(out).map(([k,v]) => [k, v.join("\n").trim()])),duplicates};
 }
+export function parsePacket(md = "") { return parseSections(md).packet; }
 export function validatePacket(md = "") {
-  const p = parsePacket(md), problems = [];
-  if (!/^#\s+Handover\b/m.test(md)) problems.push("first heading must be '# Handover — <stage> — <role>'");
+  const {packet:p, duplicates} = parseSections(md), problems = [];
+  const evidence = Object.fromEntries(Object.entries(p).map(([name, value]) => [name, substantiveLines(value).join("\n")]));
+  const first = visibleMarkdown(md).split(/\r?\n/).find(line => line.trim());
+  if (!/^#\s+Handover\b/.test(first || "")) problems.push("first heading must be '# Handover — <stage> — <role>'");
+  for (const name of duplicates) problems.push(`duplicate section '## ${name}'`);
   for (const [name] of SECTIONS) {
     if (!(name in p)) problems.push(`missing section '## ${name}'`);
-    else if (p[name].split("\n").every((l) => EMPTY.test(l))) problems.push(`section '## ${name}' is empty`);
+    else if (substantiveLines(p[name]).length === 0) problems.push(`section '## ${name}' is empty`);
   }
   const u = p.Understanding || "";
-  if (u && u.split("\n").filter((l) => l.trim()).length < 5) problems.push("'## Understanding' needs 5 lines (goal, constraints, traps, must not touch, proof)");
-  if (p.Done && !/[0-9a-f]{7,40}|PASS|passed|exit 0|https?:\/\//i.test(p.Done)) problems.push("'## Done' has no evidence (commit SHA, gate result, command result or link)");
-  if (p.Assumptions && !/\b(VERIFIED|UNVERIFIED|none)\b/.test(p.Assumptions)) problems.push("'## Assumptions' must mark each item VERIFIED or UNVERIFIED (or say none)");
-  if (p["Session lifecycle"] && !/\b(CONTINUE|COMPACT|SWITCH|ESCALATE)\b/.test(p["Session lifecycle"])) problems.push("'## Session lifecycle' must record CONTINUE, COMPACT, SWITCH, or ESCALATE");
-  if (p.Persistence && !((/\bVERIFIED\b/i.test(p.Persistence) && /[0-9a-f]{7,40}|https?:\/\/|refs\/heads\//i.test(p.Persistence)) || (/\bUNAVAILABLE\b/i.test(p.Persistence) && /portable handover/i.test(p.Persistence)))) problems.push("'## Persistence' must cite a durable checkpoint or state UNAVAILABLE and provide a portable handover");
-  if (p["Resources and next action"] && !(/\b(unavailable|not reported|measured)\b/i.test(p["Resources and next action"]) && /next action\s*:/i.test(p["Resources and next action"]))) problems.push("'## Resources and next action' must state resource measurement availability and an exact 'Next action:'");
+  if (u && substantiveLines(u).length < 5) problems.push("'## Understanding' needs 5 lines (goal, constraints, traps, must not touch, proof)");
+  if (evidence.Done && !/\b(?:[0-9a-f]{7,40}|PASS|passed|exit 0)\b|https?:\/\//i.test(evidence.Done)) problems.push("'## Done' has no evidence (commit SHA, gate result, command result or link)");
+  if (evidence.Assumptions && !/\b(VERIFIED|UNVERIFIED|none)\b/.test(evidence.Assumptions)) problems.push("'## Assumptions' must mark each item VERIFIED or UNVERIFIED (or say none)");
+  if (evidence["Session lifecycle"] && !/\b(CONTINUE|COMPACT|SWITCH|ESCALATE)\b/.test(evidence["Session lifecycle"])) problems.push("'## Session lifecycle' must record CONTINUE, COMPACT, SWITCH, or ESCALATE");
+  if (evidence.Persistence && !((/\bVERIFIED\b/i.test(evidence.Persistence) && /[0-9a-f]{7,40}|https?:\/\/|refs\/heads\//i.test(evidence.Persistence)) || (/\bUNAVAILABLE\b/i.test(evidence.Persistence) && /portable handover/i.test(evidence.Persistence)))) problems.push("'## Persistence' must cite a durable checkpoint or state UNAVAILABLE and provide a portable handover");
+  if (evidence["Resources and next action"] && !(/\b(unavailable|not reported|measured)\b/i.test(evidence["Resources and next action"]) && /next action\s*:/i.test(evidence["Resources and next action"]))) problems.push("'## Resources and next action' must state resource measurement availability and an exact 'Next action:'");
   return { ok: problems.length === 0, problems, packet: p };
 }
 export function template(stage, role) {
@@ -59,7 +85,15 @@ export function template(stage, role) {
 }
 export function packetsIn(dir) {
   if (!existsSync(dir)) return [];
-  return readdirSync(dir).filter((f) => /^\d{2}-.+\.md$/.test(f)).sort().map((f) => join(dir, f));
+  // Handovers can continue past an arbitrary two-digit ordinal. Sort by
+  // numeric sequence (not lexically, where 100 precedes 99) and ignore
+  // directories/symlinks rather than treating them as packets.
+  const ordinal = f => BigInt(f.split("-", 1)[0]);
+  return readdirSync(dir, {withFileTypes:true})
+    .filter(entry => entry.isFile() && /^\d{2,}-.+\.md$/.test(entry.name))
+    .map(entry => entry.name)
+    .sort((a,b) => ordinal(a) < ordinal(b) ? -1 : ordinal(a) > ordinal(b) ? 1 : a.localeCompare(b))
+    .map(f => join(dir, f));
 }
 
 if (isMain(import.meta.url)) {
@@ -72,3 +106,4 @@ if (isMain(import.meta.url)) {
   else if (cmd === "template") console.log(template(a, b));
   else { console.error("usage: handoff.mjs validate <file> | latest <dir> | template <stage> <role>"); process.exit(2); }
 }
+

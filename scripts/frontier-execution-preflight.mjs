@@ -30,7 +30,7 @@ export async function prepareFrontierExecution({context,plan,role,variant,eligib
   const eligibility=checkEligibility(eligibilityRaw);
   if(!exact(plan,["payload","receiptId"])||plan.payload?.sourceSha!==context.sourceSha)throw Error("frozen source mismatch");
   const {roleDefinitions,stageMethods}=loadFrontierSourceInputs();
-  const book=prepareFrontierCasebook({sourceSha:context.sourceSha,seed:plan.payload.seed,roleDefinitions,stageMethods});
+  const book=prepareFrontierCasebook({sourceSha:context.sourceSha,seed:plan.payload.seed,roleDefinitions,stageMethods,artifactProtocol:plan.payload.artifactProtocol});
   if(book.planHash!==canonicalHash(plan.payload))throw Error("frozen plan does not reproduce exact role, fixture, prompt and stage methodology");
   if(policy?.workflows?.["agent-execution"]?.workflowSha!==context.workflowSha||
      policy?.workflows?.["agent-execution"]?.path!==".github/workflows/frontier-execution.yml")
@@ -52,3 +52,4 @@ export async function prepareFrontierExecution({context,plan,role,variant,eligib
     toolPolicy:{allowedTools:[],externalWrites:false,networkTools:false,maxAttempts:1}
   };
 }
+

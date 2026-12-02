@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { inspectExactFreeCatalogModel } from "./free-model-catalog.mjs";
 
 const PROMPT = "Call report_ready with ready=true and note='SYNTHETIC_OK'. Do not do anything else.";
 const EXPECTED = Object.freeze({ ready: true, note: "SYNTHETIC_OK" });
@@ -21,7 +22,6 @@ const TOOL = Object.freeze({
     },
   },
 });
-const ZERO_PRICE_PROVIDERS = new Set(["kilo", "openrouter"]);
 export const PROVIDERS = Object.freeze({
   kilo: Object.freeze({
     baseURL: "https://ai-gateway.kilo.ai/api/v1",
@@ -55,29 +55,17 @@ export const PROVIDERS = Object.freeze({
 });
 
 const sha256 = value => createHash("sha256").update(value).digest("hex");
-const zero = value => value !== undefined && value !== null && Number.isFinite(Number(value)) && Number(value) === 0;
 
 export function selectCatalogModels(provider, catalog) {
   const config = PROVIDERS[provider];
   if (!config || !config.catalogPriceRequired) throw new Error("Provider does not use a catalog-price gate");
   if (!catalog || !Array.isArray(catalog.data)) throw new Error("Provider model catalog is malformed");
-  const results = [];
-  for (const id of config.models) {
-    if (!id.endsWith(":free")) continue;
-    const item = catalog.data.find(entry => entry?.id === id);
-    if (!item) continue;
-    if (!zero(item.pricing?.prompt) || !zero(item.pricing?.completion)) continue;
-    if (Array.isArray(item.supported_parameters) &&
-        (!item.supported_parameters.includes("tools") || !item.supported_parameters.includes("tool_choice"))) continue;
-    results.push({
-      id,
-      pricing: { prompt: String(item.pricing.prompt), completion: String(item.pricing.completion) },
-      toolsListed: Array.isArray(item.supported_parameters)
-        ? item.supported_parameters.includes("tools") && item.supported_parameters.includes("tool_choice")
-        : null,
-    });
-  }
-  return results;
+  // Existing owner-approved diagnostic defaults remain exact and bounded.
+  // Additional candidates are discovered without inference in free-model-catalog.
+  return config.models.flatMap(id => {
+    const row = inspectExactFreeCatalogModel(catalog,id);
+    return row ? [row] : [];
+  });
 }
 
 export function inspectToolResponse(status, raw, model) {
