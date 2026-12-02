@@ -2,29 +2,28 @@
 
 ## Current execution guard — 30 November 2026
 
-- The canonical unattended worker is Groq through the pinned Free Claude Code adapter, only after the `AI_ORG_PROVIDER_ELIGIBILITY` repository variable validates provider-enforced zero-charge billing, current terms/data permission, exact model identity and independent adapter qualification.
+- The canonical read-only synthetic worker can use any provider/model in a current `AI_ORG_PROVIDER_ELIGIBILITY` receipt after zero-charge billing, terms/data permission, exact model identity, native tool-call and independent actual-adapter qualification. Provider/model preferences are advisory, not allowlists.
 - API-key presence, a free-model label or a successful API probe is not proof of zero-charge billing. Missing, expired, invalid or unknown receipt means the worker pauses before inference.
 - Use authorized tools across chat, coding and work agents. AI Org inference uses qualified free routes. Use Cezar dry runs to validate workflows and qualify the live free route before enabling it. Superpowers stage methods are enforced for applicable stages.
-- NVIDIA NIM remains a separate supervised synthetic-evaluation candidate; it is not an unattended agent-worker route.
+- The current worker adapter is Free Claude Code 6.19.56 with a pinned wheel digest. It supports OpenAI Chat, OpenAI Responses and Anthropic Messages custom-provider formats. Other adapter types need their own independently pinned integration; that is an adapter capability boundary, not a provider/model ban.
 
 
 ## Mental model
 
 Founder or GitHub event → AI Org GitHub Actions orchestration → isolated worktree
-→ named role agent through FCC on the approved Groq free builder and distinct Groq free reviewer → deterministic checks
+→ named role agent through FCC on the best qualified zero-charge provider/model for its role → deterministic checks
 → independent QA on a different model family → pull request and verified release gate.
 
 ## Installation
 
-Requirements: Node 22+, Python 3.11+, Git, GitHub Actions access, a Groq API key and a valid `AI_ORG_PROVIDER_ELIGIBILITY` receipt. The authoritative route and exact model identifiers are defined in `governance/AUTONOMY_POLICY.json`. The receipt must prove provider-enforced zero-charge billing, current terms/data permission and actual adapter qualification. A missing/expired/invalid receipt, missing key or exhausted quota pauses work before inference. NVIDIA NIM is not admitted to unattended agent execution.
+Requirements: Node 22+, Python 3.11+, Git, GitHub Actions access and a current `AI_ORG_PROVIDER_ELIGIBILITY` receipt. If a route requires authentication, store provider credentials in the `AI_ORG_PROVIDER_CREDENTIALS` Actions secret as a JSON object mapping provider IDs to API keys. No-auth routes such as the Kilo free gateway need no key. The receipt must prove provider-enforced zero-charge billing, current terms/data permission, exact model identity, native tool calling and actual pinned-adapter qualification. Missing/expired/invalid evidence or missing required credentials pauses inference. Paid inference and paid fallback are prohibited.
 
 ```bash
 npm ci --ignore-scripts --no-audit --no-fund
 npm run ai:verify
 ```
 
-The free-model adapter is pinned to `free-claude-code==6.19.56` in the reusable
-agent worker. Superpowers is installed as 15 vendored
+The Free Claude Code adapter is pinned to `free-claude-code==6.19.56` and the workflow verifies its exact wheel SHA-256 before installation. Superpowers is installed as 15 vendored
 repository-local skills under `.ai/skills/superpowers`; its exact upstream version,
 commit and MIT license are under `third_party/superpowers`.
 
