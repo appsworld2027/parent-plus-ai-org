@@ -7,9 +7,14 @@ on:
         description: Type COACH COMMUNITY SYNTHETIC PILOT ONLY
         required: true
         type: string
+      resume_discovery:
+        description: Resume from the verified Maya discovery artifact for this pilot
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: coach-community-synthetic-pilot
@@ -49,9 +54,18 @@ jobs:
           image="$(docker image inspect --format '{{.Id}}' node:22-alpine)"
           [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
           printf 'AI_ORG_ISOLATION_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
+      - name: Recover verified Maya discovery checkpoint
+        if: inputs.resume_discovery
+        uses: actions/download-artifact@v4
+        with:
+          name: coach-community-pilot-46796617953
+          path: ${{ runner.temp }}/coach-community-discovery
+          github-token: ${{ github.token }}
+          run-id: 46796617953
       - name: Run Maya, bounded builder, locked tests and independent reviewer
         env:
           COACH_COMMUNITY_CONFIRM: ${{ inputs.confirm }}
+          COACH_COMMUNITY_RESUME: ${{ inputs.resume_discovery }}
         run: node scripts/coach-community-pilot.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
