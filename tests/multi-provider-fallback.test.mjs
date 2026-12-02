@@ -8,7 +8,7 @@ import {
   chooseMultiProviderFreeRoute,
   workerModelCandidates,
 } from "../scripts/agent-router.mjs";
-import { checkMultiProviderEligibility, checkWorkerEligibility } from "../scripts/course-pilot/eligibility.mjs";
+import { checkEligibility, checkMultiProviderEligibility, checkWorkerEligibility } from "../scripts/course-pilot/eligibility.mjs";
 import { fixtures, scoreFixture } from "../scripts/role-qualification.mjs";
 
 const policy = JSON.parse(readFileSync(new URL("../governance/AUTONOMY_POLICY.json", import.meta.url), "utf8"));
@@ -306,4 +306,5 @@ test("a worker receipt exposes every independently qualified provider route", ()
   assert.deepEqual(worker.eligibleProviders,{groq:true,kilo:true});
   assert.deepEqual(worker.routeIds,[groq,kilo]);
   assert.equal(worker.eligibleRoutes.find(x=>x.id===kilo).apiKeyRequired,false);
+  assert.deepEqual(checkEligibility(raw,now).routeIds,[groq,kilo]);
 });
