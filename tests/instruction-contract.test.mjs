@@ -27,7 +27,7 @@ test("founder model policy is provider-agnostic with paid inference as the only 
   assert.equal(modelPolicy.paidFallbackAllowed, false);
   assert.match(charter, /any free model from any provider/i);
   assert.match(agents, /There is no provider allowlist or model allowlist/i);
-  assert.match(agents, /legacy Groq-only implementation/i);
+  assert.match(agents, /provider-neutral FCC adapter/i);
   assert.match(read("governance/FREE_AGENT_SYSTEM_PROMPT.md"), /There is no provider allowlist or model allowlist/i);
   assert.match(modelFreedomSpec, /Any provider can be registered through an adapter contract/);
   assert.match(read("governance/FREE_MODEL_ROUTING.md"), /Provider allowlist \| none/);
@@ -95,6 +95,7 @@ test("reusable agent workflows enforce receipt-gated free-only unattended execut
   assert.ok(!caller.includes("secrets: inherit"));
   assert.doesNotMatch(caller, /(?:CLAUDE_CODE_OAUTH_TOKEN|CODEX_AUTH_JSON):/);
   assert.ok(caller.includes("GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}"));
+  assert.ok(caller.includes("AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}"));
   assert.ok(!caller.includes("NVIDIA_NIM_API_KEY"));
   assert.ok(worker.includes("AI_ORG_PROVIDER_ELIGIBILITY"));
   assert.ok(!caller.includes("id-token: write"));
@@ -103,16 +104,16 @@ test("reusable agent workflows enforce receipt-gated free-only unattended execut
   const prepareStart = worker.indexOf("      - name: Prepare the product workspace", routeStart);
   assert.ok(routeStart >= 0 && prepareStart > routeStart);
   const route = worker.slice(routeStart, prepareStart);
-  assert.ok(route.includes("ENGINE_FREE: ${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' && steps.execution_boundary.outputs.admitted == 'true' }}"));
-  assert.ok(route.includes("ENGINE_GROQ: ${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' && steps.execution_boundary.outputs.admitted == 'true' }}"));
-  assert.ok(route.includes("ENGINE_NVIDIA: false"));
+  assert.ok(route.includes("ENGINE_FREE: ${{ steps.provider_eligibility.outputs.eligible == 'true' && steps.execution_boundary.outputs.admitted == 'true' }}"));
+  assert.ok(route.includes("AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}"));
+  assert.doesNotMatch(route, /ENGINE_(?:GROQ|NVIDIA):/);
   assert.doesNotMatch(route, /ENGINE_(?:CLAUDE|CODEX)|CLAUDE_CODE_OAUTH_TOKEN|CODEX_AUTH_JSON/);
   assert.ok(worker.includes('GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}'));
   assert.doesNotMatch(worker, /NVIDIA_NIM_API_KEY|integrate\.api\.nvidia\.com/);
   assert.ok(worker.includes('uv tool install "free-claude-code==6.19.56"'));
   assert.ok(worker.includes("MODEL=%s"));
-  assert.ok(worker.includes("Free provider tool-call preflight: PASS"));
-  assert.ok(worker.includes("groq-probe-retryable"));
+  assert.ok(worker.includes("Actual FCC provider tool-call preflight: PASS"));
+  assert.ok(worker.includes("prepare-worker-provider.mjs"));
   assert.ok(worker.includes('MARKER="ai-org:paused"'));
   const resume = read(".github/workflows/agent-resume.yml");
   assert.ok(resume.includes("github.event.repository.private == true"));
