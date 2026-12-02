@@ -253,7 +253,7 @@ touch() { :; }
   }
 });
 
-test("dashboard workflow checks AI_ORG_PROVIDER_ELIGIBILITY before claiming Groq free engine", () => {
+test("dashboard workflow checks provider-neutral eligibility before claiming free model routing", () => {
   const raw = read("../.github/workflows/dashboard.yml");
   const workflow = parseDocument(raw).toJS();
   const steps = workflow.jobs.build.steps;
@@ -262,7 +262,7 @@ test("dashboard workflow checks AI_ORG_PROVIDER_ELIGIBILITY before claiming Groq
   assert.ok(eligibilityIdx >= 0 && eligibilityIdx < buildIdx);
   assert.equal(steps[eligibilityIdx].env.AI_ORG_PROVIDER_ELIGIBILITY, "${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}");
   assert.ok(steps[eligibilityIdx].run.includes("scripts/course-pilot/eligibility.mjs"));
-  assert.equal(steps[buildIdx].env.ENGINE_FREE, "${{ secrets.GROQ_API_KEY != '' && steps.provider_eligibility.outputs.groq == 'true' }}");
+  assert.equal(steps[buildIdx].env.ENGINE_FREE, "${{ steps.provider_eligibility.outputs.eligible == 'true' }}");
   assert.ok(!raw.includes("NVIDIA_NIM_API_KEY"));
   const dashboardScript = read("../scripts/build-dashboard.mjs");
   assert.ok(dashboardScript.includes("not verified / paused"));
