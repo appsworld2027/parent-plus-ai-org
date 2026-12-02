@@ -55,6 +55,21 @@ test('pilot policy and workflow are synthetic-only, owner-triggered and write-is
  assert.doesNotMatch(workflow,/secrets\.[A-Z0-9_]+|GITHUB_TOKEN:|git push|gh pr create/i);
 });
 
+test('pilot agents receive role-scoped context instead of the full product read set',()=>{
+ assert.match(runner,/const ROLE_READS=Object\.freeze/);
+ assert.ok(runner.includes("read:ROLE_READS.design"));
+ assert.ok(runner.includes("read:ROLE_READS.database"));
+ assert.ok(runner.includes("read:ROLE_READS.integration"));
+ assert.ok(runner.includes("read:ROLE_READS.plan"));
+ assert.ok(runner.includes("read:ROLE_READS.tests"));
+ assert.ok(runner.includes("read:ROLE_READS.testReview"));
+ assert.ok(runner.includes("read:ROLE_READS.build"));
+ assert.ok(runner.includes("read:ROLE_READS.independentReview"));
+ assert.doesNotMatch(runner,/read:CONFIG\.(?:readPaths|reviewPaths)/);
+ assert.match(runner,/read=\[\]/);
+ assert.ok(runner.includes("design:['src/ui/prototypeTheme.ts','src/ui/Typography.tsx']"));
+});
+ 
 test('pilot journals bounded stage and model progress without exposing prompts or file contents',()=>{
  assert.ok(runner.includes('PILOT_EXECUTION_JOURNAL.jsonl'));
  assert.match(runner,/model_request_heartbeat/);
