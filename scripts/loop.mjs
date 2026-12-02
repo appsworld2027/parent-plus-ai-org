@@ -10,7 +10,6 @@ import { DEFAULT_PRODUCT_DOCS_FOLDER, normalizeProductDocsFolder, resolveProduct
 import { discoveryFeatureSlug, isWorkflowBot, verifiedContractReady } from "./verify-discovery-output.mjs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createHash } from "node:crypto";
 import { selectDeliveryItems, verifyScopedChanges } from "./delivery-lanes.mjs";
 import {selectExecutionStrategy,resolveFeatureLoop} from "./execution-strategy.mjs";
 import { existsSync, readFileSync } from "node:fs";
