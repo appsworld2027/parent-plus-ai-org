@@ -121,9 +121,24 @@ try {
   if(red.exitCode!==1 || !red.log.includes('ERR_MODULE_NOT_FOUND') || !red.log.includes('/candidate/community.mjs')) throw Error('Acceptance did not fail for missing implementation');
 
   phase = 'builder';
-  const implementation = await session('dev-coder','ai:build',builder,
-    'Read BRIEF.md once. The locked tests are red because the module does not exist. Implement only the exact synthetic API in the brief in under 120 lines. Return exactly one fenced javascript code block containing the whole module. No I/O or dependencies.',
-    [brief]);
+  const method = prepareStageMethod({stage:'ai:build',role:'dev-coder'});
+  const buildContext = readFileSync(join(workspace,brief),'utf8');
+  const built = await transport({
+    model:builder,temperature:0,max_completion_tokens:3500,reasoning:{max_tokens:256},
+    messages:[
+      {role:'system',content:method.prompt},
+      {role:'user',content:buildContext+'\nThe locked acceptance is red because the module does not exist. Return the complete JavaScript ES module in a single fenced javascript block. Implement only the exact API in the brief. No I/O or dependencies.'}
+    ]
+  });
+  const choice=built.body.choices[0];
+  const implementation=choice?.message?.content;
+  if(choice?.finish_reason!=='stop' || typeof implementation!=='string' || !implementation.trim() ||
+     choice.message.tool_calls?.length || built.body.usage.total_tokens>12000) {
+    record.builderResponse={finishReason:choice?.finish_reason??null,contentPresent:typeof implementation==='string'&&!!implementation.trim(),tokens:built.body.usage.total_tokens};
+    throw Error('Builder response did not satisfy the artifact contract');
+  }
+  record.stages.push({role:'dev-coder',stage:'ai:build',model:builder,tokens:built.body.usage.total_tokens,
+    controllerContextSha256:digest(buildContext),method:method.receipt});
   const code = implementation.trim().match(/```(?:javascript|js|mjs)?\s*\n([\s\S]+?)\n```/i)?.[1];
   if(!code?.trim()) throw Error('Builder did not return a complete JavaScript module');
   writeFileSync(join(workspace,'community.mjs'),code+'\n',{mode:0o444,flag:'wx'});
