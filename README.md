@@ -18,7 +18,7 @@ See `MILESTONES.md` for milestone exit criteria and verifiable evidence.
 
 Legacy `org.py` is retained for offline demonstrations and tests, not approved live model execution.
 
-Unattended agent execution is free-provider-only: Groq free-tier builder and independent reviewer for normal work. NVIDIA NIM free developer endpoints are limited to validated supervised synthetic evaluations; the approved Groq builder is the only fallback. No Codex, ChatGPT Work, subscription login, paid inference API or paid fallback is used. Keep production credentials and customer data out of hosted model prompts. GitHub merge enforcement depends on the selected repository plan; a founder verifies current-commit evidence before production release.
+AI Org's model policy is provider-agnostic and free-only: agents may discover, evaluate and use any genuinely free model from any provider. Provider/model preferences are advisory, not allowlists. Paid inference, paid subscriptions, credits, automatic upgrades and paid fallback are prohibited. Each route needs current zero-charge, terms/data, exact-identity, tool-call and adapter qualification evidence. The current unattended worker remains a legacy Groq-only implementation pending provider-neutral adapter migration; this is an implementation gap, not a provider policy. Keep production credentials and customer data out of hosted model prompts. GitHub merge enforcement depends on the selected repository plan; a founder verifies current-commit evidence before production release.
 
 
 Run `python3 org.py gate demo/blocked.json` for an example decision from
