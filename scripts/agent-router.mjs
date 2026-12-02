@@ -175,7 +175,7 @@ export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,se
   const candidates=[...unique.values()].filter(item=>eligible.has(item.base)).filter(item=>!reviewerSeat||(item.base!==builderBase&&families[item.base]&&families[item.base]!==builderFamily));
   const primary=configured[0]||requested[0]||taskPreferences[0]||orderedRoutes[0]||chain[0]||"",primaryBase=primary.split("@")[0];
   const result=enabled?candidates:candidates.filter(item=>item.base===primaryBase).slice(0,1);
-  const requestedBase=requested[0]?.split("@")[0]||"",overrideRejected=Boolean(requestedBase&&!eligible.has(requestedBase));
+  const requestedBase=requested[0]?.split("@")[0]||"",resultBases=new Set(result.map(item=>item.base)),overrideRejected=Boolean(requestedBase&&!resultBases.has(requestedBase));
   const selectionSource=result[0]?.source||"no-eligible-route";
   return {candidates:result.map(item=>item.effort?item.base+"@"+item.effort:item.base),overrideRejected,taskClass,selectionSource,reason:result.length?"":"No eligible route satisfies the requested preference and reviewer-family constraints."};
 }
