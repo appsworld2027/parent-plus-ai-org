@@ -81,8 +81,8 @@ test("the canonical background worker requires provider-enforced zero-charge eli
   assert.ok(worker.includes("Missing or invalid trusted strategy ceilings"));
   assert.ok(worker.includes("unset GROQ_API_KEY API_KEY"));
   const systemPrompt = read("../governance/FREE_AGENT_SYSTEM_PROMPT.md");
-  assert.ok(systemPrompt.includes("approved free-only provider set"));
-  assert.ok(systemPrompt.includes("Never call an unapproved provider"));
+  assert.ok(systemPrompt.includes("There is no provider allowlist or model allowlist"));
+  assert.ok(systemPrompt.includes("Never call a paid model"));
   assert.ok(systemPrompt.includes("The workflow owns publication"));
   assert.ok(systemPrompt.includes("do not invoke a write tool"));
   assert.ok(worker.includes("Publish and verify read-only completion report"));
