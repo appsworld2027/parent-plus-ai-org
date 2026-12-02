@@ -26,20 +26,14 @@ export const PROVIDERS = Object.freeze({
   kilo: Object.freeze({
     baseURL: "https://ai-gateway.kilo.ai/api/v1",
     authEnv: "",
-    models: Object.freeze([
-      "nvidia/nemotron-3.5-super-vl:free",
-      "baidu/ernie-5.5-flash-preview:free",
-    ]),
+    models: Object.freeze([]), // exact model is supplied per run and verified against the live zero-price catalogue
     anonymousFreeOnly: true,
     catalogPriceRequired: true,
   }),
   openrouter: Object.freeze({
     baseURL: "https://openrouter.ai/api/v1",
     authEnv: "OPENROUTER_API_KEY",
-    models: Object.freeze([
-      "google/gemma-4-31b-it:free",
-      "baidu/ernie-5.5-flash-preview:free",
-    ]),
+    models: Object.freeze([]), // exact model is supplied per run and verified against the live zero-price catalogue
     anonymousFreeOnly: false,
     catalogPriceRequired: true,
   }),
@@ -56,16 +50,25 @@ export const PROVIDERS = Object.freeze({
 
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 
-export function selectCatalogModels(provider, catalog) {
+export function selectCatalogModels(provider, catalog, modelIds) {
   const config = PROVIDERS[provider];
   if (!config || !config.catalogPriceRequired) throw new Error("Provider does not use a catalog-price gate");
   if (!catalog || !Array.isArray(catalog.data)) throw new Error("Provider model catalog is malformed");
-  // Existing owner-approved diagnostic defaults remain exact and bounded.
-  // Additional candidates are discovered without inference in free-model-catalog.
-  return config.models.flatMap(id => {
-    const row = inspectExactFreeCatalogModel(catalog,id);
-    return row ? [row] : [];
-  });
+  if (modelIds === undefined) return []; // explicit synthetic candidate required
+  if (!Array.isArray(modelIds) || modelIds.length !== 1 || typeof modelIds[0] !== "string" ||
+      ! /^[A-Za-z0-9][A-Za-z0-9._+-]*(?:\/[A-Za-z0-9][A-Za-z0-9._+-]*)+:free$/.test(modelIds[0]))
+    throw new Error("Supply exactly one explicit, non-alias :free model ID");
+  const id = modelIds[0];
+  const matches = catalog.data.filter(entry => entry?.id === id);
+  if (matches.length !== 1) throw new Error("Exact model is absent or duplicated in the live provider catalogue");
+  const row = inspectExactFreeCatalogModel(catalog,id);
+  if (!row) throw new Error("Exact model does not have verified zero input and output price or required tool calling");
+  if (row.toolsListed !== true) throw new Error("Provider catalogue does not explicitly advertise required tool calling");
+  const item=matches[0];
+  return [{...row, name:typeof item.name==="string"?item.name:null,
+    contextLength:Number.isSafeInteger(item.context_length)?item.context_length:
+      (Number.isSafeInteger(item.top_provider?.context_length)?item.top_provider.context_length:null),
+    maxCompletionTokens:Number.isSafeInteger(item.top_provider?.max_completion_tokens)?item.top_provider.max_completion_tokens:null}];
 }
 
 export function inspectToolResponse(status, raw, model) {
@@ -172,20 +175,21 @@ export async function runProviderSmoke({ provider, apiKey = "", fetchImpl = fetc
   }
 
   const catalog = await catalogFor(provider, config, headers, fetchImpl);
-  let candidates = config.catalogPriceRequired
-    ? selectCatalogModels(provider, catalog)
-    : config.models.map(id => ({ id, pricing: null, toolsListed: null }));
-  if (modelIds !== undefined) {
-    if (!Array.isArray(modelIds) || modelIds.length === 0 || new Set(modelIds).size !== modelIds.length ||
-        modelIds.some(id => typeof id !== "string" || !config.models.includes(id))) {
-      throw new Error("Requested provider model subset is not an exact unique allowlisted model list");
-    }
-    candidates = candidates.filter(candidate => modelIds.includes(candidate.id));
-    if (candidates.length !== modelIds.length) {
-      throw new Error("Requested model is absent from the current exact allowlisted zero-price catalogue");
-    }
+  let candidates;
+  if (config.catalogPriceRequired) {
+    // The existing authorized Parent Plus synthetic pilot requires exactly the two
+    // pinned Kilo routes; new diagnostic candidates remain strictly single-model.
+    const pilotPair=["nvidia/nemotron-3.5-super-vl:free","baidu/ernie-5.5-flash-preview:free"];
+    const pinnedPair=provider==="kilo"&&Array.isArray(modelIds)&&modelIds.length===2&&pilotPair.every(id=>modelIds.includes(id));
+    candidates=pinnedPair?modelIds.flatMap(id=>selectCatalogModels(provider,catalog,[id])):selectCatalogModels(provider, catalog, modelIds);
+    if (!candidates.length) throw Error("No exact synthetic model selected");
+  } else {
+    const selected = modelIds === undefined ? config.models : modelIds;
+    if (!Array.isArray(selected) || selected.length !== 1 || !config.models.includes(selected[0]) || typeof selected[0] !== "string" ||
+        selected[0].length > 200 || /\s/.test(selected[0]))
+      throw new Error("Supply exactly one explicit provider model ID");
+    candidates = [{ id:selected[0], pricing:null, toolsListed:null }];
   }
-  if (candidates.length === 0) throw new Error(provider + " has no exact allowlisted :free model with verified zero input/output catalog price and tool support");
 
   const results = [];
   for (const candidate of candidates) {
@@ -221,6 +225,10 @@ export async function runProviderSmoke({ provider, apiKey = "", fetchImpl = fetc
       usage,
       catalogPricing: candidate.pricing,
       zeroPriceVerified: config.catalogPriceRequired,
+      catalogName: candidate.name || null,
+      catalogContextLength: candidate.contextLength || null,
+      catalogMaxCompletionTokens: candidate.maxCompletionTokens || null,
+      toolSupportVerified: candidate.toolsListed === true,
       responseSha256: sha256(raw),
       diagnostic,
       nativeSmokePassed: passed,
@@ -273,6 +281,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       apiKey: config.authEnv ? process.env[config.authEnv] || "" : "",
       sourceSha: process.env.GITHUB_SHA || "",
       runURL: process.env.RUN_URL || "",
+      modelIds: config.catalogPriceRequired ? [process.env.MODEL_ID || ""] : undefined,
     });
     writeFileSync(reportPath, JSON.stringify(report, null, 2) + "\n", { mode: 0o600 });
     for (const result of report.results) {

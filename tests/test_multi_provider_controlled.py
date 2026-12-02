@@ -9,6 +9,8 @@ import urllib.error
 import urllib.request
 from unittest import mock
 
+KILO_MODEL = "recursive/flint-v1.0:free"
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trial" / "frontier-fcc-offline" / "controlled.py"
 SPEC = importlib.util.spec_from_file_location("controlled_fcc_probe", SOURCE)
@@ -17,20 +19,19 @@ SPEC.loader.exec_module(controlled)
 
 
 class MultiProviderControlledTests(unittest.TestCase):
-    def test_kilo_route_is_exact_and_free_pinned(self):
-        self.assertEqual(
-            controlled.ROUTES["kilo"],
-            ("nvidia/nemotron-3.5-super-vl:free", "baidu/ernie-5.5-flash-preview:free"),
-        )
-        self.assertTrue(all(model.endswith(":free") for model in controlled.ROUTES["kilo"]))
-        self.assertEqual(
-            controlled.ENDPOINTS["kilo"],
-            "https://ai-gateway.kilo.ai/api/v1",
-        )
+    def test_kilo_route_is_provider_neutral_and_requires_exact_free_model(self):
+        self.assertEqual(controlled.ROUTES["kilo"], ())
+        self.assertEqual(controlled.ENDPOINTS["kilo"], "https://ai-gateway.kilo.ai/api/v1")
         self.assertIsNone(controlled.KEY_ENVS["kilo"])
+        self.assertEqual(controlled.selected_models("kilo", KILO_MODEL), (KILO_MODEL,))
+        self.assertEqual(controlled.selected_models("kilo", "new-lab/model-v3:free"), ("new-lab/model-v3:free",))
+        with self.assertRaises(ValueError):
+            controlled.selected_models("kilo", "recursive/flint-v1.0")
+        with self.assertRaises(ValueError):
+            controlled.selected_models("kilo", "kilo-auto/free")
 
     def test_kilo_catalog_requires_exact_model_and_zero_input_output_price(self):
-        model = controlled.ROUTES["kilo"][0]
+        model = KILO_MODEL
         catalog = {
             "data": [{
                 "id": model,
@@ -57,9 +58,14 @@ class MultiProviderControlledTests(unittest.TestCase):
                 {"data": [{"id": model, "pricing": {"prompt": "0", "completion": "0"}, "supported_parameters": ["chat"]}]},
                 model,
             )
+        with self.assertRaises(ValueError):
+            controlled.verify_zero_price_catalog(
+                {"data": [{"id": model, "pricing": {"prompt": "0", "completion": "0"}}]},
+                model,
+            )
 
     def test_kilo_request_is_reconstructed_and_uses_bounded_max_tokens(self):
-        model = controlled.ROUTES["kilo"][0]
+        model = KILO_MODEL
         request = {
             "model": model,
             "messages": [{"role": "user", "content": controlled.PROMPT}],
@@ -77,7 +83,7 @@ class MultiProviderControlledTests(unittest.TestCase):
         self.assertEqual(forwarded["messages"], [{"role": "user", "content": controlled.PROMPT}])
 
     def test_kilo_synthetic_controls_pass_without_network(self):
-        model = controlled.ROUTES["kilo"][0]
+        model = KILO_MODEL
         raw, billing = controlled.provider(
             {"model": model},
             None,
@@ -86,7 +92,7 @@ class MultiProviderControlledTests(unittest.TestCase):
         )
         self.assertIsNone(billing)
         self.assertTrue(controlled.verify_sse(raw, model)["toolVerified"])
-        self.assertEqual(controlled.negative_controls("kilo"), 17)
+        self.assertEqual(controlled.negative_controls("kilo", KILO_MODEL), 17)
         self.assertEqual(controlled.negative_controls("groq"), 17)
 
     def test_zero_price_rejects_boolean_and_nonzero_values(self):
@@ -95,9 +101,15 @@ class MultiProviderControlledTests(unittest.TestCase):
         self.assertTrue(controlled.zero_price("0"))
         self.assertTrue(controlled.zero_price(0))
         self.assertFalse(controlled.zero_price("0.000001"))
+        for value in (None,""," ","0e0",[],{}):
+            self.assertFalse(controlled.zero_price(value))
+        item={"id":KILO_MODEL,"pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools","tool_choice"]}
+        for rows in ([item,item],[{**item,"pricing":{**item["pricing"],"request":"0.01"}}]):
+            with self.assertRaises(ValueError):
+                controlled.verify_zero_price_catalog({"data":rows},KILO_MODEL)
 
     def test_sse_diagnostics_are_structural_and_never_include_raw_arguments(self):
-        model = controlled.ROUTES["kilo"][0]
+        model = KILO_MODEL
         raw = controlled.make_sse(model)
         diagnostic = controlled.inspect_sse(raw, model)
         self.assertTrue(diagnostic["done"])
@@ -113,7 +125,7 @@ class MultiProviderControlledTests(unittest.TestCase):
         self.assertEqual(diagnostic["usageOnlyChunks"], 1)
 
     def test_sse_accepts_only_a_duplicate_empty_terminal_tool_marker(self):
-        model = controlled.ROUTES["kilo"][0]
+        model = KILO_MODEL
         original = controlled.make_sse(model)
         chunks = []
         for line in original.splitlines():

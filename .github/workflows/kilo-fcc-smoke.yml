@@ -4,13 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       model:
-        description: "Exact Kilo free model to qualify in this run"
+        description: "Exact Kilo :free model ID. The controller verifies its live zero-price catalogue entry and tool support before inference."
         required: true
-        type: choice
-        options:
-          - nvidia/nemotron-3.5-super-vl:free
-          - baidu/ernie-5.5-flash-preview:free
-        default: nvidia/nemotron-3.5-super-vl:free
+        type: string
+        default: recursive/flint-v1.0:free
 
 permissions:
   contents: read
