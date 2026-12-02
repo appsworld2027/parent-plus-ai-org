@@ -13,6 +13,28 @@ const agents = read("AGENTS.md");
 const claude = read("CLAUDE.md");
 const worker = read(".github/workflows/agent-worker.yml");
 
+const modelPolicy = JSON.parse(read("governance/AUTONOMY_POLICY.json")).execution.modelFreedom;
+const modelFreedomSpec = read("governance/MODEL_PROVIDER_AGNOSTIC_ROUTING.md");
+
+test("founder model policy is provider-agnostic with paid inference as the only model-use prohibition", () => {
+  assert.equal(modelPolicy.providerSelection, "provider-agnostic");
+  assert.deepEqual(modelPolicy.providerAllowlist, []);
+  assert.deepEqual(modelPolicy.modelAllowlist, []);
+  assert.equal(modelPolicy.discoverProviders, true);
+  assert.equal(modelPolicy.discoverModels, true);
+  assert.equal(modelPolicy.preferencesAreAdvisory, true);
+  assert.equal(modelPolicy.paidInferenceAllowed, false);
+  assert.equal(modelPolicy.paidFallbackAllowed, false);
+  assert.match(charter, /any free model from any provider/i);
+  assert.match(agents, /There is no provider allowlist or model allowlist/i);
+  assert.match(agents, /legacy Groq-only implementation/i);
+  assert.match(read("governance/FREE_AGENT_SYSTEM_PROMPT.md"), /There is no provider allowlist or model allowlist/i);
+  assert.match(modelFreedomSpec, /Any provider can be registered through an adapter contract/);
+  assert.match(read("governance/FREE_MODEL_ROUTING.md"), /Provider allowlist \| none/);
+  assert.match(read("governance/FREE_MODEL_ROUTING.md"), /Runtime migration \| provider-neutral-adapter-pending/);
+});
+
+
 test("repository sources declare the governance and operating-standard precedence", () => {
   assert.match(charter, /authoritative governance source/);
   assert.match(charter, /higher-priority platform instructions/i);
