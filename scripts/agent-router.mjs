@@ -11,100 +11,106 @@ import { selectExecutionStrategy, strategyPrompt } from "./execution-strategy.mj
 
 const AUTONOMY_POLICY = JSON.parse(readFileSync(fileURLToPath(new URL("../governance/AUTONOMY_POLICY.json", import.meta.url)), "utf8"));
 
-// Legacy route preferences are advisory. The only enforced model rule is free-only.
+// True when this file is the program being run (also through symlinked paths such as a mounted handbook).
+function isMain(url) { try { return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(url)); } catch { return false; } }
+
+const AGENTS_DIR = fileURLToPath(new URL("../org/agents/", import.meta.url));
+
+export const STAGE_ROLE = {
+  "ai:discovery": "maya-ai-pm",
+  "ai:plan": "arjun-cpto",
+  "ai:lane-a": "kiran-pjm-a",
+  "ai:lane-b": "leela-pjm-b",
+  "ai:design": "iris-design",
+  "ai:database": "tara-database",
+  "ai:integration": "ravi-integration",
+  "ai:tests": "quinn-qa",
+  "ai:tests-review": "quinn-qa",
+  "ai:tests-signoff": "arjun-cpto",
+  "ai:build": "dev-coder",
+  "ai:qa": "quinn-qa",
+  "ai:review": "rex-reviewer",
+  "ai:fix": "dev-coder",
+  "ai:release-ops": "sam-release",
+};
+// Seat per stage (AI Org v3 RACI): the same role can sit in different seats on different models.
+export const STAGE_SEAT = { "ai:tests": "author", "ai:tests-review": "challenger", "ai:tests-signoff": "accountable" };
+// No agent: founder gates, blocked items, and loop-controller stages (scripts/loop.mjs drives them).
+const NO_AGENT = ["ai:founder-decision", "ai:founder-test", "ai:blocked", "ai:release", "ai:delivery", "ai:contract"];
+const STAGE_ORDER = [...NO_AGENT, ...Object.keys(STAGE_ROLE)];
+
+// Engine preference when no engine:* label is set, among the allowed engines.
+export const ENGINES = ["free"];
+// Canonical engine policy comes from governance/AUTONOMY_POLICY.json.
+// No paid fallback is permitted. Background execution remains separately gated below.
+export const ALLOWED_ENGINES = Object.freeze([...AUTONOMY_POLICY.execution.allowedEngines]);
+
+// Free engine = Claude Code CLI through the pinned Free Claude Code adapter, backed by Groq's free tier.
+// Builder and reviewer are distinct Groq free-tier model families; model quality is tracked by regression evidence.
 export function resolveFreeRoutePolicy(policy) {
   const e = policy?.execution, p = e?.providerPolicy, freedom = e?.modelFreedom;
-  if (!e || !p || p.mode !== "free-only" || p.paidFallback !== false ||
-      p.subscriptionAuthentication !== false || p.reviewerModelFamilyMustDifferFromBuilder !== true ||
-      !Array.isArray(e.allowedEngines) || e.allowedEngines.length !== 1 || e.allowedEngines[0] !== "free" ||
+  if (!e || !p || p.mode !== "free-only" || p.paidFallback !== false || p.subscriptionAuthentication !== false ||
+      p.reviewerModelFamilyMustDifferFromBuilder !== true || !Array.isArray(e.allowedEngines) ||
+      e.allowedEngines.length !== 1 || e.allowedEngines[0] !== "free" ||
       freedom?.providerSelection !== "provider-agnostic" || freedom?.paidInferenceAllowed !== false ||
-      freedom?.paidFallbackAllowed !== false) {
-    throw new Error("Unsupported model policy: provider-agnostic free-only routing and no paid fallback are required.");
-  }
+      freedom?.paidFallbackAllowed !== false) throw new Error("Unsupported model policy: provider-agnostic free-only routing and no paid fallback are required.");
   if (p.eligibilityRequired !== true || p.eligibilityVariable !== "AI_ORG_PROVIDER_ELIGIBILITY" ||
-      p.billingGuard !== "provider-enforced-no-charge" || p.unverifiedAction !== "pause" || p.receiptMaxAgeDays !== 30) {
+      p.billingGuard !== "provider-enforced-no-charge" || p.unverifiedAction !== "pause" || p.receiptMaxAgeDays !== 30)
     throw new Error("Free inference requires a current provider-enforced zero-charge eligibility receipt.");
-  }
-  const ordinary = p.builderPreference, evaluation = p.evaluationBuilderPreference, reviewer = p.independentReviewer;
-  const routeId = id => typeof id === "string" && /^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
-  const unique = values => Array.isArray(values) && values.length > 0 && new Set(values).size === values.length;
-  if (!unique(ordinary) || !ordinary.every(routeId) || !unique(evaluation) || !evaluation.every(routeId) ||
-      !routeId(reviewer) || ordinary.includes(reviewer) || evaluation.includes(reviewer) ||
-      !ordinary.every(model => evaluation.includes(model)) ||
-      e.freeModels?.builder !== ordinary[0] || e.freeModels?.builderPreferred !== ordinary[0] ||
-      e.freeModels?.reviewer !== reviewer) {
+  const ordinary=p.builderPreference,evaluation=p.evaluationBuilderPreference,reviewer=p.independentReviewer;
+  const validRoute=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
+  const unique=values=>Array.isArray(values)&&values.length>0&&new Set(values).size===values.length;
+  if(!unique(ordinary)||!ordinary.every(validRoute)||!unique(evaluation)||!evaluation.every(validRoute)||
+     !validRoute(reviewer)||ordinary.includes(reviewer)||evaluation.includes(reviewer)||
+     !ordinary.every(model=>evaluation.includes(model))||e.freeModels?.builder!==ordinary[0]||
+     e.freeModels?.builderPreferred!==ordinary[0]||e.freeModels?.reviewer!==reviewer)
     throw new Error("Inconsistent advisory model preferences; reconcile the authoritative policy before executing.");
-  }
-  return Object.freeze({
-    builderPreference: Object.freeze([...ordinary]),
-    evaluationBuilderPreference: Object.freeze([...evaluation]),
-    independentReviewer: reviewer,
-    nvidiaEvaluationBuilder: e.freeModels?.nvidiaEvaluationBuilder || "",
-  });
+  return Object.freeze({builderPreference:Object.freeze([...ordinary]),evaluationBuilderPreference:Object.freeze([...evaluation]),
+    independentReviewer:reviewer,nvidiaEvaluationBuilder:e.freeModels?.nvidiaEvaluationBuilder||""});
 }
+
+const ALLOWED_FALLBACK_PROVIDERSconst ALLOWED_FALLBACK_PROVIDERS = new Set(["groq", "nvidia", "opencode", "openrouter", "kilo"]);
 
 export function resolveMultiProviderFallbackCatalog(policy = AUTONOMY_POLICY) {
-  const e = policy?.execution, p = e?.providerPolicy, cat = p?.freeFallbackCatalog;
-  if (!e || !p || !cat || cat.enabled !== true || cat.paidFallback !== false ||
-      cat.requireProviderEligibility !== true || cat.requireDistinctReviewerFamily !== true ||
-      p.paidFallback !== false || e.allowPaidFallback !== false) {
+  const e=policy?.execution,p=e?.providerPolicy,cat=p?.freeFallbackCatalog;
+  if(!e||!p||!cat||cat.enabled!==true||cat.paidFallback!==false||cat.requireProviderEligibility!==true||
+     cat.requireDistinctReviewerFamily!==true||p.paidFallback!==false||e.allowPaidFallback!==false)
     throw new Error("Multi-provider free fallback preferences must remain enabled, zero-charge and family-independent.");
-  }
-  const validRoute = id => typeof id === "string" &&
-    /^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
-  const providers = Array.isArray(cat.providers) ? cat.providers.filter(x => typeof x === "string") : [];
-  const families = cat.modelFamilies && typeof cat.modelFamilies === "object" ? cat.modelFamilies : {};
-  const builders = cat.builderFallbackChain, reviewers = cat.reviewerFallbackChain;
-  if (!Array.isArray(builders) || builders.length === 0 || !Array.isArray(reviewers) || reviewers.length === 0 ||
-      !builders.every(validRoute) || !reviewers.every(validRoute) ||
-      [...builders, ...reviewers].some(id => typeof families[id] !== "string" || !families[id].trim())) {
+  const validRoute=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
+  const providers=Array.isArray(cat.providers)?cat.providers.filter(x=>typeof x==="string"):[];
+  const families=cat.modelFamilies&&typeof cat.modelFamilies==="object"?cat.modelFamilies:{};
+  const builders=cat.builderFallbackChain,reviewers=cat.reviewerFallbackChain;
+  if(!Array.isArray(builders)||!builders.length||!Array.isArray(reviewers)||!reviewers.length||
+     !builders.every(validRoute)||!reviewers.every(validRoute)||
+     [...builders,...reviewers].some(id=>typeof families[id]!=="string"||!families[id].trim()))
     throw new Error("Invalid advisory model preferences in freeFallbackCatalog.");
-  }
-  return Object.freeze({
-    providers: Object.freeze([...providers]),
-    builderFallbackChain: Object.freeze([...builders]),
-    reviewerFallbackChain: Object.freeze([...reviewers]),
-    modelFamilies: Object.freeze({ ...families }),
-  });
+  return Object.freeze({providers:Object.freeze([...providers]),builderFallbackChain:Object.freeze([...builders]),
+    reviewerFallbackChain:Object.freeze([...reviewers]),modelFamilies:Object.freeze({...families})});
 }
 
-export function chooseMultiProviderFreeRoute({
-  catalog = resolveMultiProviderFallbackCatalog(AUTONOMY_POLICY),
-  reviewerSeat = false,
-  builderModel = "",
-  eligibleProviders = {},
-  eligibleModels = null,
-  eligibleRoutes = [],
-  requestedModel = "",
-} = {}) {
-  const preferences = reviewerSeat ? catalog.reviewerFallbackChain : catalog.builderFallbackChain;
-  const families = { ...catalog.modelFamilies };
-  for (const route of eligibleRoutes || []) if (route?.id && route.modelFamily) families[route.id] = route.modelFamily;
-  const routeOrder = (eligibleRoutes || []).slice().sort((a,b)=>(a.preferenceRank ?? 1000)-(b.preferenceRank ?? 1000)).map(x=>x.id);
-  const eligible = new Set(Array.isArray(eligibleModels) ? eligibleModels : routeOrder);
-  const builderBase = typeof builderModel === "string" ? builderModel.split("@")[0] : "";
-  const builderFamily = families[builderBase] || families[catalog.builderFallbackChain[0]] || "";
-  const candidates = [...new Set([...preferences, ...routeOrder])].filter(id => {
-    const provider = id.split("/")[0];
-    return eligible.has(id) && eligibleProviders?.[provider] === true &&
-      (!reviewerSeat || (builderFamily && id !== builderBase && families[id] && families[id] !== builderFamily));
+export function chooseMultiProviderFreeRoute(export function chooseMultiProviderFreeRoute({
+  catalog=resolveMultiProviderFallbackCatalog(AUTONOMY_POLICY),reviewerSeat=false,builderModel="",
+  eligibleProviders={},eligibleModels=null,eligibleRoutes=[],requestedModel=""
+}={}) {
+  const preferences=reviewerSeat?catalog.reviewerFallbackChain:catalog.builderFallbackChain;
+  const families={...catalog.modelFamilies};
+  for(const route of eligibleRoutes||[])if(route?.id&&route.modelFamily)families[route.id]=route.modelFamily;
+  const routeOrder=(eligibleRoutes||[]).slice().sort((a,b)=>(a.preferenceRank??1000)-(b.preferenceRank??1000)).map(x=>x.id);
+  const eligible=new Set(Array.isArray(eligibleModels)?eligibleModels:routeOrder);
+  const builderBase=typeof builderModel==="string"?builderModel.split("@")[0]:"";
+  const builderFamily=families[builderBase]||families[catalog.builderFallbackChain[0]]||"";
+  const candidates=[...new Set([...preferences,...routeOrder])].filter(id=>{
+    const provider=id.split("/")[0];
+    return eligible.has(id)&&eligibleProviders?.[provider]===true&&
+      (!reviewerSeat||(builderFamily&&id!==builderBase&&families[id]&&families[id]!==builderFamily));
   });
-  const requested = typeof requestedModel === "string" ? requestedModel : "";
-  const [reqBase, reqEffort, extra] = requested.split("@");
-  const validEffort = reqEffort === undefined || (extra === undefined && ["off","low","medium","high","xhigh","max"].includes(reqEffort));
-  const override = validEffort && candidates.includes(reqBase) ? requested : "";
-  const selected = override || candidates[0] || "";
-  const selectedBase = selected.split("@")[0];
-  const chain = candidates;
-  return {
-    selected,
-    provider: selectedBase ? selectedBase.split("/")[0] : "",
-    family: selectedBase ? (families[selectedBase] || "") : "",
-    fallbackChain: chain,
-    fallbackUsed: Boolean(selected && selectedBase !== preferences[0]),
-    overrideRejected: Boolean(requested && !override),
-    skippedReasons: [],
-  };
+  const requested=typeof requestedModel==="string"?requestedModel:"";
+  const [reqBase,reqEffort,extra]=requested.split("@");
+  const validEffort=reqEffort===undefined||(extra===undefined&&["off","low","medium","high","xhigh","max"].includes(reqEffort));
+  const override=validEffort&&candidates.includes(reqBase)?requested:"";
+  const selected=override||candidates[0]||"",selectedBase=selected.split("@")[0];
+  return {selected,provider:selectedBase?selectedBase.split("/")[0]:"",family:selectedBase?(families[selectedBase]||""):"",
+    fallbackChain:candidates,fallbackUsed:Boolean(selected&&selectedBase!==preferences[0]),overrideRejected:Boolean(requested&&!override),skippedReasons:[]};
 }
 
 const FREE_ROUTING =const FREE_ROUTING = resolveFreeRoutePolicy(AUTONOMY_POLICY);
@@ -129,47 +135,36 @@ export function choosePolicyModel({ policy = FREE_ROUTING, reviewerSeat = false,
 }
 const REVIEW_ROLES = ["quinn-qa", "rex-reviewer"];
 
-export function workerModelCandidates({ stage, role, reviewerSeat, requestedModel, settings, eligibleModels, eligibleRoutes = [] }) {
-  const catalogue = resolveMultiProviderFallbackCatalog();
-  if (settings && (typeof settings !== "object" || Array.isArray(settings) ||
-      Object.keys(settings).some(key => !["enabled","models","builderModel"].includes(key)))) {
+export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,settings,eligibleModels,eligibleRoutes=[]}) {
+  const catalogue=resolveMultiProviderFallbackCatalog();
+  if(settings&&(typeof settings!=="object"||Array.isArray(settings)||Object.keys(settings).some(key=>!["enabled","models","builderModel"].includes(key))))
     throw Error("Invalid AI_ORG_FREE_MODEL_ROUTING settings");
-  }
-  const { enabled = true, models = {}, builderModel = "" } = settings || {};
-  if (typeof enabled !== "boolean" || !models || typeof models !== "object" || Array.isArray(models) ||
-      (builderModel && typeof builderModel !== "string")) throw Error("Invalid AI_ORG_FREE_MODEL_ROUTING settings");
-  const validKeys = new Set([...Object.keys(STAGE_ROLE), ...Object.values(STAGE_ROLE)]);
-  const validRoute = id => typeof id === "string" &&
-    /^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
-  if (Object.entries(models).some(([key,value]) => !validKeys.has(key) || !validRoute(value))) {
+  const {enabled=true,models={},builderModel=""}=settings||{};
+  if(typeof enabled!=="boolean"||!models||typeof models!=="object"||Array.isArray(models)||(builderModel&&typeof builderModel!=="string"))
+    throw Error("Invalid AI_ORG_FREE_MODEL_ROUTING settings");
+  const validKeys=new Set([...Object.keys(STAGE_ROLE),...Object.values(STAGE_ROLE)]);
+  const validRoute=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
+  if(Object.entries(models).some(([key,value])=>!validKeys.has(key)||!validRoute(value)))
     throw Error("Invalid advisory role/stage model preference in AI_ORG_FREE_MODEL_ROUTING");
-  }
-  const eligible = new Set(Array.isArray(eligibleModels) ? eligibleModels : (eligibleRoutes || []).map(x=>x.id));
-  const families = { ...catalogue.modelFamilies };
-  for (const item of eligibleRoutes || []) if (item?.id && item.modelFamily) families[item.id] = item.modelFamily;
-  const preferenceChain = reviewerSeat ? catalogue.reviewerFallbackChain : catalogue.builderFallbackChain;
-  const configured = models[stage] || models[role] || "";
-  const requested = typeof requestedModel === "string" ? requestedModel : "";
-  const preferred = configured || requested || preferenceChain.find(id=>eligible.has(id)) || (eligibleRoutes || []).slice().sort((a,b)=>(a.preferenceRank??1000)-(b.preferenceRank??1000))[0]?.id || preferenceChain[0];
-  const [base, effort, extra] = preferred.split("@");
-  const validEffort = effort === undefined || (extra === undefined && ["off","low","medium","high","xhigh","max"].includes(effort));
-  const validPreferred = validRoute(base) && validEffort;
-  const requestedQualified = validPreferred && eligible.has(base);
-  const builderBase = (builderModel || settings?.builderModel || catalogue.builderFallbackChain.find(id=>eligible.has(id)) || catalogue.builderFallbackChain[0]).split("@")[0];
-  const builderFamily = families[builderBase] || "";
-  const candidates = [...new Set([base, ...preferenceChain, ...(eligibleRoutes || []).slice().sort((a,b)=>(a.preferenceRank??1000)-(b.preferenceRank??1000)).map(x=>x.id)])]
-    .filter(Boolean)
-    .filter(id=>eligible.has(id))
-    .filter(id=>!reviewerSeat || (builderFamily && id!==builderBase && families[id] && families[id]!==builderFamily));
-  const ordered = enabled ? candidates : candidates.slice(0,1);
-  return {
-    candidates: ordered.map(id => id === base && effort ? id + "@" + effort : id),
-    overrideRejected: Boolean(requested && !requestedQualified),
-  };
+  const eligible=new Set(Array.isArray(eligibleModels)?eligibleModels:(eligibleRoutes||[]).map(x=>x.id));
+  const families={...catalogue.modelFamilies};
+  for(const item of eligibleRoutes||[])if(item?.id&&item.modelFamily)families[item.id]=item.modelFamily;
+  const chain=reviewerSeat?catalogue.reviewerFallbackChain:catalogue.builderFallbackChain;
+  const configured=models[stage]||models[role]||"",requested=typeof requestedModel==="string"?requestedModel:"";
+  const orderedRoutes=(eligibleRoutes||[]).slice().sort((a,b)=>(a.preferenceRank??1000)-(b.preferenceRank??1000)).map(x=>x.id);
+  const preferred=configured||requested||chain.find(id=>eligible.has(id))||orderedRoutes[0]||chain[0];
+  const [base,effort,extra]=preferred.split("@");
+  const validEffort=effort===undefined||(extra===undefined&&["off","low","medium","high","xhigh","max"].includes(effort));
+  const validPreferred=validRoute(base)&&validEffort,requestedQualified=validPreferred&&eligible.has(base);
+  const builderBase=(builderModel||settings?.builderModel||catalogue.builderFallbackChain.find(id=>eligible.has(id))||catalogue.builderFallbackChain[0]).split("@")[0];
+  const builderFamily=families[builderBase]||"";
+  const candidates=[...new Set([base,...chain,...orderedRoutes])].filter(Boolean).filter(id=>eligible.has(id))
+    .filter(id=>!reviewerSeat||(builderFamily&&id!==builderBase&&families[id]&&families[id]!==builderFamily));
+  const result=enabled?candidates:candidates.slice(0,1);
+  return {candidates:result.map(id=>id===base&&effort?id+"@"+effort:id),overrideRejected:Boolean(requested&&!requestedQualified)};
 }
 
-
-export function agentInfo(slug, dir = AGENTS_DIR) {
+export function agentInfo(export function agentInfo(slug, dir = AGENTS_DIR) {
   const raw = readFileSync(`${dir}${slug}.md`, "utf8");
   const meta = Object.fromEntries(raw.split("\n---")[0].split("\n").filter((l) => l.includes(":")).map((l) => {
     const i = l.indexOf(":"); return [l.slice(0, i).trim(), l.slice(i + 1).trim()];
@@ -180,13 +175,7 @@ export function agentInfo(slug, dir = AGENTS_DIR) {
 export function route({ labels = [], body = "", isPR = false, engines = { free: false }, freeModel = "", allowed = ALLOWED_ENGINES, supervisedTrial = false, syntheticSmoke = false, syntheticQualification = false, freeProviders = { groq: true, nvidia: false }, multiProviderFallback = false, builderModel = "", eligibleModels = null, workerRouting = null } = {}) {
   const policyAllowed = new Set(ALLOWED_ENGINES);
   engines = Object.fromEntries(ENGINES.map((e) => [e, policyAllowed.has(e) && allowed.includes(e) && !!engines[e]]));
-  freeProviders = {
-    groq: freeProviders?.groq === true,
-    nvidia: freeProviders?.nvidia === true,
-    opencode: freeProviders?.opencode === true,
-    openrouter: freeProviders?.openrouter === true,
-    kilo: freeProviders?.kilo === true,
-  };
+  freeProviders = Object.fromEntries(Object.entries(freeProviders || {}).filter(([provider,available]) => /^[a-z0-9][a-z0-9._-]{0,63}$/.test(provider) && available === true));
   const stage = STAGE_ORDER.find((s) => labels.includes(s));
   if (!stage) return { action: "skip", reason: "no ai:* stage label" };
   if (NO_AGENT.includes(stage)) return { action: "skip", stage, reason: `${stage} waits for a founder or a project manager` };
@@ -218,9 +207,10 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
     const reviewerSeat = REVIEW_ROLES.includes(role) && stage !== "ai:tests";
     if (workerRouting) {
       const { candidates,overrideRejected }=workerModelCandidates({
-        stage,role,reviewerSeat,requestedModel:freeModel,settings:workerRouting.settings,eligibleModels:workerRouting.eligibleModels
+        stage,role,reviewerSeat,requestedModel:freeModel,settings:workerRouting.settings,eligibleModels:workerRouting.eligibleModels,eligibleRoutes:workerRouting.eligibleRoutes
       });
-      if(!candidates.length || !freeProviders.groq) {
+      const selectedProvider = candidates[0]?.split("/")[0] || "";
+      if(!candidates.length || !freeProviders[selectedProvider]) {
         return {action:"pause",stage,role,reason:"No qualified free model is available for the selected worker policy."};
       }
       out.free_model=candidates[0];
@@ -438,8 +428,11 @@ if (isMain(import.meta.url)) {
   const qualificationFixture = process.env.QUALIFICATION_FIXTURE || "";
   const workerEligibilityFile=process.env.AI_ORG_WORKER_ELIGIBILITY_FILE;
   const workerRouting=workerEligibilityFile && existsSync(workerEligibilityFile)
-    ? {eligibleModels:JSON.parse(readFileSync(workerEligibilityFile,"utf8")).routeIds,
-       settings:qualificationFixture ? {enabled:false} : JSON.parse(process.env.AI_ORG_FREE_MODEL_ROUTING || "{}")}
+    ? (() => { const receipt=JSON.parse(readFileSync(workerEligibilityFile,"utf8")); return {
+        eligibleModels:receipt.eligibleModels || receipt.routeIds || [],
+        eligibleRoutes:receipt.eligibleRoutes || [],
+        settings:qualificationFixture ? {enabled:false} : JSON.parse(process.env.AI_ORG_FREE_MODEL_ROUTING || "{}")
+      }; })()
     : null;
   const r = route({
     workerRouting,labels, isPR, body: bodyFile && existsSync(bodyFile) ? readFileSync(bodyFile, "utf8") : "",
