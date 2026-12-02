@@ -57,8 +57,9 @@ try{
   assert.equal(readFileSync(join(workspace,'other.json'),'utf8'),'unapproved\n');
   const cases=fixtures.map(f=>{
     const report='QUALIFICATION_JSON:'+JSON.stringify(f.expected);
+    const model=['quinn-qa','rex-reviewer'].includes(f.role)?'groq/qwen/qwen3.8-27b':'groq/openai/gpt-oss-120b';
     return {id:f.id,fixtureHash:fixtureHash(f),promptHash:prepareFixture(f.id).promptHash,report,artifactSha256:sha(report),
-      route:{action:'run',engine:'free',role:f.role,stage:f.stage,free_provider:'groq',free_model:['quinn-qa','rex-reviewer'].includes(f.role)?'groq/qwen/qwen3.8-27b':'groq/openai/gpt-oss-120b'}};
+      route:{action:'run',engine:'free',role:f.role,stage:f.stage,free_provider:'groq',free_model:model,free_worker_candidates:[model]}};
   });
   const envelope={schema:'isolated-worker-replay/v1',mode:'deterministic-no-provider',commit,workerArtifact:artifact,workerArtifactSha256:sha(artifact),cases};
   const submission=join(temp,'submission.json'),raw=JSON.stringify(envelope);
