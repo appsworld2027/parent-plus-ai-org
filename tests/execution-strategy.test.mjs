@@ -6,7 +6,7 @@ const clone=x=>structuredClone(x);
 test('free profile selects stage and exact model-specific budget without authorizing routes',()=>{
  const s=selectExecutionStrategy({engine:'free',stage:'ai:tests-review',model:'groq/qwen/qwen3.8-27b'});
  assert.equal(s.id,'free-packeted');assert.equal(s.contextMode,'fresh-per-packet');assert.equal(s.taskClass,'review');assert.equal(s.packet.completionTokenLimit,6000);assert.equal(s.packet.inputTokenTarget,18000);assert.equal(s.quota.maxTransientRetries,1);assert.equal(s.worker.outputTokenCap,6000);assert.equal(s.quality.independentReview,true);assert.match(strategyPrompt(s),/fresh context/);
- const original=route({labels:['ai:build'],engines:{free:true},freeModel:'opencode/deepseek-v4.1-flash-free'});
+ const original=route({labels:['ai:build'],engines:{free:true},legacyPolicyRouting:true,freeProviders:{groq:true},freeModel:'opencode/deepseek-v4.1-flash-free'});
  assert.equal(original.free_model_override_rejected,true);assert.equal(original.execution_strategy,'free-packeted');
 });
 test('paid strategy configuration is present but cannot enable paid inference or fallback',()=>{
@@ -22,7 +22,7 @@ test('quality gates and effective free budgets fail closed',()=>{
  assert.throws(()=>selectExecutionStrategy({engine:'free',stage:'ai:release'}),/Unknown working stage/);
 });
 test('route emits machine-enforced worker ceilings and selects independent reviewer',()=>{
- const r=route({labels:['ai:review'],engines:{free:true}});assert.equal(r.free_model,'groq/qwen/qwen3.8-27b');assert.equal(r.execution_strategy,'free-packeted');assert.equal(r.strategy_worker_max_turns,120);assert.equal(r.strategy_worker_wall_seconds,5400);assert.equal(r.strategy_worker_output_cap,6000);assert.equal(r.strategy_worker_review_output_cap,6000);
+ const r=route({labels:['ai:review'],engines:{free:true},legacyPolicyRouting:true,freeProviders:{groq:true}});assert.equal(r.free_model,'groq/qwen/qwen3.8-27b');assert.equal(r.execution_strategy,'free-packeted');assert.equal(r.strategy_worker_max_turns,120);assert.equal(r.strategy_worker_wall_seconds,5400);assert.equal(r.strategy_worker_output_cap,6000);assert.equal(r.strategy_worker_review_output_cap,6000);
 });
 test('future frontier design can be inspected but never selected under current policy',()=>{
  const p=EXECUTION_STRATEGIES.profiles['frontier-loop'];assert.equal(p.mode,'iterative-product-loop');assert.equal(p.contextMode,'persistent-with-compaction');assert.equal(p.requiresExplicitSpendApproval,true);assert.ok(p.packet.inputTokenTarget>EXECUTION_STRATEGIES.profiles['free-packeted'].packet.inputTokenTarget);assert.equal(p.enabled,false);
