@@ -45,8 +45,8 @@ export const ENGINES = ["free"];
 // No paid fallback is permitted. Background execution remains separately gated below.
 export const ALLOWED_ENGINES = Object.freeze([...AUTONOMY_POLICY.execution.allowedEngines]);
 
-// Free engine = Claude Code CLI through the pinned Free Claude Code adapter, backed by Groq's free tier.
-// Builder and reviewer are distinct Groq free-tier model families; model quality is tracked by regression evidence.
+// Free engine = Claude Code CLI through the pinned Free Claude Code adapter, backed by any qualified zero-charge provider.
+// Provider/model preferences are advisory; model quality is tracked by independent regression evidence.
 export function resolveFreeRoutePolicy(policy) {
   const e=policy?.execution,p=e?.providerPolicy,freedom=e?.modelFreedom;
   if(!e||!p||p.mode!=="free-only"||p.paidFallback!==false||p.subscriptionAuthentication!==false||
@@ -68,8 +68,6 @@ export function resolveFreeRoutePolicy(policy) {
   return Object.freeze({builderPreference:Object.freeze([...ordinary]),evaluationBuilderPreference:Object.freeze([...evaluation]),
     independentReviewer:reviewer,nvidiaEvaluationBuilder:e.freeModels?.nvidiaEvaluationBuilder||""});
 }
-
-const ALLOWED_FALLBACK_PROVIDERS = new Set(["groq", "nvidia", "opencode", "openrouter", "kilo"]);
 
 export function resolveMultiProviderFallbackCatalog(policy = AUTONOMY_POLICY) {
   const e=policy?.execution,p=e?.providerPolicy,cat=p?.freeFallbackCatalog;
@@ -128,8 +126,7 @@ export function choosePolicyModel({ policy = FREE_ROUTING, reviewerSeat = false,
   const available = model => freeProviders[model.split("/")[0]] === true;
   const requested = typeof requestedModel === "string" ? requestedModel : "";
   const [base, effort, extra] = requested.split("@");
-  const validEffort = effort === undefined || (base.startsWith("groq/") &&
-    ["off", "low", "medium", "high", "xhigh", "max"].includes(effort) && extra === undefined);
+  const validEffort = effort === undefined || (["off", "low", "medium", "high", "xhigh", "max"].includes(effort) && extra === undefined);
   const override = validEffort && candidates.includes(base) && available(base) ? requested : "";
   return { selected: override || candidates.find(available) || "", overrideRejected: !!requested && !override };
 }
