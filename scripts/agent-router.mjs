@@ -331,7 +331,8 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
       out.free_provider = selected.split("/")[0];
       out.free_model_role = reviewerSeat ? "independent-reviewer" : "builder";
     } else {
-      out.action="pause";\n      out.reason="A current provider eligibility receipt with exact qualified routes is required. Legacy fixed-model routing is disabled for canonical workers.";
+      out.action="pause";
+      out.reason="A current provider eligibility receipt with exact qualified routes is required. Legacy fixed-model routing is disabled for canonical workers.";
     }
   }
   const strategy = selectExecutionStrategy({engine:out.engine,stage:out.stage,model:out.free_model});
