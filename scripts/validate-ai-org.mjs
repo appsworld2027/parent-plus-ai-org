@@ -73,7 +73,7 @@ if (!existsSync(at("scripts/prepare-worker-provider.mjs"))) {
   fail("Dynamic provider credential preparation helper is missing");
 }
 if (!modelFreedomSpec.includes("There is no provider allowlist or model allowlist") ||
-    !modelFreedomSpec.includes("current unattended GitHub worker is still a legacy Groq-only runtime")) {
+    !modelFreedomSpec.includes("The canonical worker's read-only synthetic path is now provider-neutral")) {
   fail("Provider-agnostic model routing specification is missing or inconsistent");
 }
 if (providerPolicy?.eligibilityRequired !== true ||
