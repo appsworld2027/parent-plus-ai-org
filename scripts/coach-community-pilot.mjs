@@ -86,14 +86,33 @@ try {
     'DECISIONS.md':'Record design assumptions, decisions, tradeoffs, and open decisions requiring evidence.'
   };
   record.availableDocuments={};
-  for (const path of docs) {
-    phase = 'Maya discovery: '+path;
-    const body = (await session('maya-ai-pm','ai:discovery',builder,
-      'Use Read on BRIEF.md. Then return the complete Markdown document '+path+' in your final message, without a wrapping code fence. '+documentTasks[path]+' Use fictional examples and clearly distinguish proposal from evidence.',
-      [brief])).trim();
-    if(body.length<100) throw Error('Discovery document was too short');
-    put(path,body+'\n');
-    record.availableDocuments[path]=digest(body+'\n');
+  if (env.COACH_COMMUNITY_RESUME === 'true') {
+    phase = 'verify Maya checkpoint';
+    const checkpoint = join(env.RUNNER_TEMP,'coach-community-discovery');
+    const receipt = JSON.parse(readFileSync(join(checkpoint,'PILOT_EVIDENCE.json'),'utf8'));
+    if (receipt.ideaId !== record.ideaId || receipt.source?.commit !== expected.commit ||
+        receipt.source?.branch !== expected.branch || receipt.source?.repository !== expected.repository ||
+        receipt.aiOrgCommit !== 'b9512721a4d37b4fbfc902bf38f7906ddf6a2030' || receipt.failure?.phase !== 'builder' ||
+        receipt.stages?.length !== docs.length || !receipt.stages.every(stage=>stage.role==='maya-ai-pm' && stage.model===builder)) {
+      throw Error('Wrong Maya discovery checkpoint');
+    }
+    for (const path of docs) {
+      const body=readFileSync(join(checkpoint,path),'utf8');
+      if(digest(body)!==receipt.availableDocuments?.[path]) throw Error('Discovery file digest mismatch');
+      put(path,body);
+      record.availableDocuments[path]=digest(body);
+    }
+    record.discoveryCheckpoint={run:46796617953,stages:receipt.stages};
+  } else {
+    for (const path of docs) {
+      phase = 'Maya discovery: '+path;
+      const body = (await session('maya-ai-pm','ai:discovery',builder,
+        'Use Read on BRIEF.md. Then return the complete Markdown document '+path+' in your final message, without a wrapping code fence. '+documentTasks[path]+' Use fictional examples and clearly distinguish proposal from evidence.',
+        [brief])).trim();
+      if(body.length<100) throw Error('Discovery document was too short');
+      put(path,body+'\n');
+      record.availableDocuments[path]=digest(body+'\n');
+    }
   }
   phase = 'locked acceptance red';
   const red=acceptance();
@@ -101,10 +120,12 @@ try {
   if(red.exitCode!==1 || !red.log.includes('ERR_MODULE_NOT_FOUND') || !red.log.includes('/candidate/community.mjs')) throw Error('Acceptance did not fail for missing implementation');
 
   phase = 'builder';
-  writeFileSync(join(workspace,'ACCEPTANCE.md'),readFileSync(join(artifacts,'ACCEPTANCE.md')),{mode:0o444,flag:'wx'});
+  const buildPacket = 'BUILD_CONTEXT.md';
+  writeFileSync(join(workspace,buildPacket),readFileSync(join(workspace,brief),'utf8')+'\n\n'+
+    readFileSync(join(artifacts,'ACCEPTANCE.md'),'utf8'),{mode:0o444,flag:'wx'});
   const implementation = await session('dev-coder','ai:build',builder,
-    'Read BRIEF.md and ACCEPTANCE.md. The locked test is red because the module does not exist. Return one fenced javascript code block containing the complete community.mjs module for the exact API in BRIEF.md. No I/O or dependencies. Return only the code block.',
-    [brief,'ACCEPTANCE.md']);
+    'Read BUILD_CONTEXT.md once. The locked test is red because the module does not exist. Return one fenced javascript code block containing the complete community.mjs module for the exact API in the packet. No I/O or dependencies. Return only the code block.',
+    [buildPacket]);
   const code = implementation.trim().match(/```(?:javascript|js|mjs)?\s*\n([\s\S]+?)\n```/i)?.[1];
   if(!code?.trim()) throw Error('Builder did not return a complete JavaScript module');
   writeFileSync(join(workspace,'community.mjs'),code+'\n',{mode:0o444,flag:'wx'});
@@ -114,18 +135,23 @@ try {
   const green=acceptance();
   put('ACCEPTANCE_GREEN.log',green.log);
   if(green.exitCode!==0 || !/^# pass 3$/m.test(green.log)) throw Error('Locked acceptance failed');
-  writeFileSync(join(workspace,'ACCEPTANCE_RESULT.txt'),'Three locked synthetic acceptance checks passed. Candidate SHA256: '+candidateHash,{mode:0o444});
+  const reviewPacket = 'REVIEW_PACKET.md';
+  writeFileSync(join(workspace,reviewPacket),readFileSync(join(workspace,brief),'utf8')+'\n\n'+
+    'Three locked synthetic acceptance checks passed. Candidate SHA256: '+candidateHash+'\n\n'+code,{mode:0o444});
   phase = 'independent review';
   const review = await session('rex-reviewer','ai:review',reviewer,
-    'Read BRIEF.md, community.mjs and ACCEPTANCE_RESULT.txt before issuing a verdict. Check private access, moderation, state leakage, authorization and test limits. End with exactly one verdict line: VERDICT: APPROVE or VERDICT: HOLD. Review only the synthetic scope.',
-    [brief,'community.mjs','ACCEPTANCE_RESULT.txt']);
+    'Read REVIEW_PACKET.md once before issuing a verdict. Check private access, moderation, state leakage, authorization and test limits. End with exactly one verdict line: VERDICT: APPROVE or VERDICT: HOLD. Review only the synthetic scope.',
+    [reviewPacket]);
   put('INDEPENDENT_REVIEW.md',review);
   const reviewStage = record.stages.at(-1);
-  if(![brief,'community.mjs','ACCEPTANCE_RESULT.txt'].every(path => reviewStage.readPaths.includes(path)) || !/^VERDICT: APPROVE\s*$/m.test(review) || /^VERDICT: HOLD\s*$/m.test(review) ||
+  if(!reviewStage.readPaths.includes(reviewPacket) || !/^VERDICT: APPROVE\s*$/m.test(review) || /^VERDICT: HOLD\s*$/m.test(review) ||
      digest(readFileSync(join(workspace,'community.mjs')))!==candidateHash) throw Error('Independent review did not approve the unchanged candidate');
   record.status='PASS';
 } catch(error) {
   record.failure={phase,code:typeof error?.code==='string'?error.code:'PILOT_STAGE_FAILED',httpStatus:error?.status??error?.details?.httpStatus??null};
+  for (const key of ['finishReason','toolCallCount','maxToolCallsPerRound','roundLimitReached']) {
+    if (error?.details?.[key] !== undefined) record.failure[key]=error.details[key];
+  }
   process.exitCode=1;
 } finally {
   put('PILOT_EVIDENCE.json',record);
