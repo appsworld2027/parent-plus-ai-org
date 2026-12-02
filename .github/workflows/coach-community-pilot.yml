@@ -11,6 +11,10 @@ on:
         description: Resume from the verified Maya discovery artifact for this pilot
         type: boolean
         default: false
+      resume_review:
+        description: Review the previously built exact candidate without regenerating it
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -55,17 +59,26 @@ jobs:
           [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
           printf 'AI_ORG_ISOLATION_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
       - name: Recover verified Maya discovery checkpoint
-        if: inputs.resume_discovery
+        if: inputs.resume_discovery || inputs.resume_review
         uses: actions/download-artifact@v4
         with:
           name: coach-community-pilot-46796617953
           path: ${{ runner.temp }}/coach-community-discovery
           github-token: ${{ github.token }}
           run-id: 46796617953
+      - name: Recover the tested candidate for review
+        if: inputs.resume_review
+        uses: actions/download-artifact@v4
+        with:
+          name: coach-community-pilot-46798183039
+          path: ${{ runner.temp }}/coach-community-tested
+          github-token: ${{ github.token }}
+          run-id: 46798183039
       - name: Run Maya, bounded builder, locked tests and independent reviewer
         env:
           COACH_COMMUNITY_CONFIRM: ${{ inputs.confirm }}
-          COACH_COMMUNITY_RESUME: ${{ inputs.resume_discovery }}
+          COACH_COMMUNITY_RESUME: ${{ inputs.resume_discovery || inputs.resume_review }}
+          COACH_COMMUNITY_RESUME_REVIEW: ${{ inputs.resume_review }}
         run: node scripts/coach-community-pilot.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
