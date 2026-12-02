@@ -141,7 +141,7 @@ export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,se
   if(typeof enabled!=="boolean"||!models||typeof models!=="object"||Array.isArray(models)||(configuredBuilderModel&&typeof configuredBuilderModel!=="string"))
     throw Error("Invalid AI_ORG_FREE_MODEL_ROUTING settings");
   const validKeys=new Set([...Object.keys(STAGE_ROLE),...Object.values(STAGE_ROLE)]);
-  const validRoute=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9._-]{0,63}\\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
+  const validRoute=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
   const validPreference=value=>{
     if(typeof value!=="string")return false;
     const [id,effort,extra]=value.split("@");
