@@ -70,7 +70,7 @@ test("qualification worker is restricted to pinned synthetic issue, read-only, n
 });
 
 test("only explicit synthetic qualification can evaluate author seats on NVIDIA; review remains independent",()=>{
-  const base={engines:{free:true},freeProviders:{groq:true,nvidia:true},legacyPolicyRouting:true,supervisedTrial:true,labels:["ai:build"]};
+  const base={engines:{free:true},freeProviders:{groq:true,nvidia:true},legacyPolicyRouting:true,labels:["ai:build"]};
   assert.equal(route(base).free_model,FREE_MODELS.builder);
   assert.equal(route({...base,syntheticQualification:true}).free_model,FREE_MODELS.nvidiaBuilder);
   assert.equal(route({...base,labels:["ai:review"],syntheticQualification:true}).free_model,FREE_MODELS.reviewer);
@@ -113,11 +113,25 @@ test("qualification prompt mode suppresses verdict-first and gh issue view instr
   assert.doesNotMatch(p,/put the verdict first/i);
   assert.doesNotMatch(p,/gh issue view/i);
   assert.match(p,/QUALIFICATION_JSON/);
-  const out = execFileSync(process.execPath,["scripts/agent-router.mjs","--labels","ai:database","--tool-mode","readonly","--number","126","--repo","appsworld2027/parent-plus-ai-org"],{
-    cwd:new URL("../",import.meta.url),
-    env:{...process.env,ENGINE_FREE:"true",ENGINE_GROQ:"false",ENGINE_NVIDIA:"true",GITHUB_WORKFLOW:"Role qualification (synthetic, read only)",GITHUB_EVENT_NAME:"workflow_dispatch",QUALIFICATION_FIXTURE:"tara-adversarial-v1"},
-    encoding:"utf8"
-  });
+  const dir=mkdtempSync(join(tmpdir(),"ai-org-qualification-route-"));
+  try {
+    const eligibilityFile=join(dir,"provider-eligibility.json");
+    const model=FREE_MODELS.nvidiaBuilder;
+    writeFileSync(eligibilityFile,JSON.stringify({eligibleModels:[model],eligibleRoutes:[{
+      id:model,provider:"nvidia",modelId:model.slice("nvidia/".length),observedIdentity:model.slice("nvidia/".length),
+      modelFamily:"nemotron",preferenceRank:0,apiKeyRequired:false,zeroChargeVerified:true,paidFallback:false,
+      termsVerified:true,dataClass:"public-source-and-synthetic-only"
+    }]}));
+    const out = execFileSync(process.execPath,["scripts/agent-router.mjs","--labels","ai:database","--tool-mode","readonly","--number","126","--repo","appsworld2027/parent-plus-ai-org"],{
+      cwd:new URL("../",import.meta.url),
+      env:{...process.env,AI_ORG_WORKER_ELIGIBILITY_FILE:eligibilityFile,AI_ORG_FREE_MODEL_ROUTING:"{}",ENGINE_FREE:"true",GITHUB_WORKFLOW:"Role qualification (synthetic, read only)",GITHUB_EVENT_NAME:"workflow_dispatch",QUALIFICATION_FIXTURE:"tara-adversarial-v1"},
+      encoding:"utf8"
+    });
+    const parsed=JSON.parse(out);
+    assert.equal(parsed.action,"run");
+    assert.equal(parsed.free_model,FREE_MODELS.nvidiaBuilder);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+  return;
   const parsed = JSON.parse(out);
   assert.equal(parsed.action,"run");
   assert.equal(parsed.free_model,FREE_MODELS.nvidiaBuilder);
