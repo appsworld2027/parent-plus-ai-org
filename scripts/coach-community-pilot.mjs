@@ -49,7 +49,7 @@ async function session(role,stage,model,task,read) {
   const {prompt,receipt} = prepareStageMethod({stage,role});
   const result = await runDirectSession({
     model,prompt:prompt+'\n'+task,policy:{root:'/task',read,write:[]},execute,
-    transport:body=>transport(body.messages.at(-1)?.role==='tool'?{...body,tool_choice:'none'}:body),
+    transport,
     allowWrite:false,maxRounds:4,completionLimit:3500,tokenBudget:24000,maxToolCallsPerRound:1
   });
   const readPaths = [...new Set(result.toolEvents.filter(event => event.ok && event.tool === 'Read').map(event => event.path))];
@@ -73,7 +73,7 @@ try {
   const modelIds=reviewOnly?[reviewer]:[builder,reviewer];
   const smoke = await runProviderSmoke({provider:'kilo',modelIds,sourceSha:env.GITHUB_SHA});
   put('PROVIDER_SMOKE.json',smoke);
-  if(!smoke.allPassed || smoke.results.length!==modelIds.length) throw Error('Both exact zero-price model probes are required');
+  if(!smoke.allPassed || smoke.results.length!==modelIds.length) throw Error('Every selected exact zero-price model probe must pass');
   const native = createNativeKiloTransport({qualifiedModels:modelIds});
   transport = body => {
     if(++record.requests>25) throw Error('Pilot request budget exhausted');
