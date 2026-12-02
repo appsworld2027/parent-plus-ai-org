@@ -13,7 +13,7 @@ import {
   workerModelCandidates,
   exactQualificationCandidate,
 } from "../scripts/agent-router.mjs";
-import { checkEligibility, checkMultiProviderEligibility, checkWorkerEligibility, checkQualificationWorkerEligibility } from "../scripts/course-pilot/eligibility.mjs";
+import { checkEligibility, checkMultiProviderEligibility, checkWorkerEligibility, checkQualificationWorkerEligibility, assertRouteDataScope } from "../scripts/course-pilot/eligibility.mjs";
 import { fixtures, scoreFixture } from "../scripts/role-qualification.mjs";
 
 const policy = JSON.parse(readFileSync(new URL("../governance/AUTONOMY_POLICY.json", import.meta.url), "utf8"));
@@ -436,4 +436,81 @@ test("current anonymous Kilo catalog must contain one exact route at zero price,
   }
   await assert.rejects(verifyCurrentQualificationRoute(kilo,receipt,async()=>{throw Error("network unavailable");}));
   await assert.rejects(verifyCurrentQualificationRoute("kilo/unknown",receipt,response([good])),/eligible/);
+  await assert.rejects(verifyCurrentQualificationRoute(kilo,receipt,response([{...good,supported_parameters:["temperature"]}])),/tool calling/i);
+  assert.equal((await verifyCurrentQualificationRoute(kilo,receipt,response([{...good,supported_parameters:["tools","tool_choice"]}]))).toolsListed,true);
+});
+
+test("reviewer seats route cleanly when AI_ORG_FREE_MODEL_ROUTING=false without explicit builderModel",()=>{
+  const groqBuilder="groq/openai/gpt-oss-120b", groqReviewer="groq/qwen/qwen3.8-27b";
+  const ernie="kilo/baidu/ernie-5.5-flash-preview:free", nemotron="kilo/nvidia/nemotron-3.5-super-vl:free";
+  const raw=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers:[makeProviderEntry("groq",[groqBuilder,groqReviewer])]});
+  const supplemental=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,scope:"synthetic-role-qualification-only",providers:[makeProviderEntry("kilo",[nemotron,ernie])]});
+  const base=checkWorkerEligibility(raw,now);
+  const withErnie=checkQualificationWorkerEligibility(raw,supplemental,ernie,now);
+  const normalReview=route({labels:["ai:review"],engines:{free:true},freeProviders:{groq:true},workerRouting:{...base,settings:false}});
+  assert.equal(normalReview.action,"run");
+  assert.equal(normalReview.free_model,groqReviewer);
+  const qualReview=route({labels:["ai:review"],engines:{free:true},freeProviders:{groq:true,kilo:true},workerRouting:{...withErnie,settings:false},syntheticQualification:true,qualificationRoute:ernie});
+  assert.equal(qualReview.action,"run");
+  assert.equal(qualReview.free_model,ernie);
+
+  // When only Kilo Nemotron+ERNIE are present, Nemotron is inferred as builder and rejected as reviewer.
+  const kiloOnlyRaw=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers:[makeProviderEntry("kilo",[nemotron,ernie])]});
+  const kiloOnly=checkWorkerEligibility(kiloOnlyRaw,now);
+  const sameFamilyReview=route({labels:["ai:review"],engines:{free:true},freeProviders:{kilo:true},workerRouting:{...kiloOnly,settings:false},syntheticQualification:true,qualificationRoute:nemotron});
+  assert.equal(sameFamilyReview.action,"pause");
+  const validKiloReview=route({labels:["ai:review"],engines:{free:true},freeProviders:{kilo:true},workerRouting:{...kiloOnly,settings:false},syntheticQualification:true,qualificationRoute:ernie});
+  assert.equal(validKiloReview.action,"run");
+  assert.equal(validKiloReview.free_model,ernie);
+
+  // Reviewer-only eligibility receipts must fail closed rather than assuming a missing builder family.
+  const reviewerOnlyRaw=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers:[makeProviderEntry("groq",[groqReviewer]),makeProviderEntry("kilo",[ernie])]});
+  const reviewerOnly=checkWorkerEligibility(reviewerOnlyRaw,now);
+  assert.equal(route({labels:["ai:review"],engines:{free:true},freeProviders:{groq:true,kilo:true},workerRouting:{...reviewerOnly,settings:false}}).action,"pause");
+  assert.equal(route({labels:["ai:review"],engines:{free:true},freeProviders:{groq:true,kilo:true},workerRouting:{...reviewerOnly,settings:false},syntheticQualification:true,qualificationRoute:ernie}).action,"pause");
+});
+
+test("trial-only and qualification routes enforce synthetic-only data class and reject production runtime",()=>{
+  const groq="groq/openai/gpt-oss-120b", kilo="kilo/nvidia/nemotron-3.5-super-vl:free";
+  const raw=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers:[makeProviderEntry("groq",[groq])]});
+  const supplemental=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,scope:"synthetic-role-qualification-only",providers:[{...makeProviderEntry("kilo",[kilo]),trialOnly:true,termsRestrictions:"Trial use only; no personal or confidential data."}]});
+  const receipt=checkQualificationWorkerEligibility(raw,supplemental,kilo,now);
+  const kiloRoute=receipt.eligibleRoutes.find(x=>x.id===kilo);
+  assert.equal(kiloRoute.trialOnly,true);
+  assert.equal(assertRouteDataScope(kiloRoute,{dataClass:"public-source-and-synthetic-only",runtimeMode:"synthetic-qualification"}).id,kilo);
+  assert.throws(()=>assertRouteDataScope(kiloRoute,{dataClass:"private-or-confidential",runtimeMode:"synthetic-qualification"}),/prohibit private/);
+  assert.throws(()=>assertRouteDataScope(kiloRoute,{dataClass:"public-source-and-synthetic-only",runtimeMode:"production-runtime"}),/Experimental or trial-only/);
+
+  const dir=mkdtempSync(join(tmpdir(),"ai-org-scope-test-"));
+  try {
+    const eligFile=join(dir,"elig.json"), outFile=join(dir,".env");
+    writeFileSync(eligFile,JSON.stringify(receipt));
+    assert.throws(()=>prepareWorkerProviderFromFiles(kilo,eligFile,outFile,{
+      QUALIFICATION_ROUTE:kilo,QUALIFICATION_FIXTURE:"kiran-v1",TOOL_MODE:"readonly",
+      GITHUB_REPOSITORY:"appsworld2027/parent-plus-ai-org",GITHUB_WORKFLOW:"Role qualification (synthetic, read only)",
+      GITHUB_EVENT_NAME:"workflow_dispatch",AI_ORG_DATA_CLASS:"private-or-confidential"
+    }),/prohibit private/);
+
+    // Missing/unknown TOOL_MODE and bare kilo routes without dataClass must also fail closed.
+    const bareKiloFile=join(dir,"bare-kilo.json");
+    writeFileSync(bareKiloFile,JSON.stringify({eligibleRoutes:[{
+      id:kilo,provider:"kilo",modelId:kilo.slice(5),modelFamily:"nemotron",
+      baseUrl:"https://ai-gateway.kilo.ai/api/v1",apiFormat:"openai_chat",
+      adapter:"free-claude-code@6.19.56",adapterArtifactSha256:"aa8f616be3fa899eb2bb3fb7413921194c07cdf0f5601145381b3b3afe3b791f",
+      billingGuard:"provider-enforced-no-charge",paidFallback:false,zeroChargeVerified:true,termsVerified:true,
+      observedIdentity:kilo.slice(5),toolCallingQualified:true,adapterQualified:true,
+      adapterObservedIdentity:kilo.slice(5),apiKeyRequired:false
+    }]}));
+    assert.throws(()=>prepareWorkerProviderFromFiles(kilo,bareKiloFile,outFile,{}),/synthetic-only/);
+    const trialKiloFile=join(dir,"trial-kilo.json");
+    writeFileSync(trialKiloFile,JSON.stringify({eligibleRoutes:[{...kiloRoute,qualificationOnly:false}]}));
+    assert.throws(()=>prepareWorkerProviderFromFiles(kilo,trialKiloFile,outFile,{}),/Experimental or trial-only/);
+    assert.throws(()=>prepareWorkerProviderFromFiles(kilo,trialKiloFile,outFile,{TOOL_MODE:"unknown"}),/Experimental or trial-only/);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+
+  const pausedPrivate=route({labels:["ai:build"],engines:{free:true},freeProviders:{groq:true,kilo:true},workerRouting:{...receipt,settings:{}},syntheticQualification:true,qualificationRoute:kilo,dataClass:"private-or-confidential"});
+  assert.equal(pausedPrivate.action,"pause");
+  const forgedPrivateRoute={...receipt,eligibleRoutes:receipt.eligibleRoutes.map(r=>r.id===kilo?{...r,privateOrCustomerData:true}:r)};
+  assert.equal(route({labels:["ai:build"],engines:{free:true},freeProviders:{groq:true,kilo:true},workerRouting:{...forgedPrivateRoute,settings:{}},syntheticQualification:true,qualificationRoute:kilo}).action,"pause");
+  assert.equal(route({labels:["ai:build"],engines:{free:true},freeProviders:{kilo:true},workerRouting:{eligibleModels:[kilo],eligibleRoutes:[{...kiloRoute,qualificationOnly:false,privateOrCustomerData:true}],settings:{}}}).action,"pause");
 });

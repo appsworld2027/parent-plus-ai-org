@@ -68,6 +68,9 @@ function validateRouteEvidence(provider, route, providerEntry) {
     apiKeyRequired: providerEntry.apiKeyRequired,
     billingGuard: providerEntry.billingGuard, paidFallback: providerEntry.paidFallback,
     zeroChargeVerified: providerEntry.zeroChargeVerified, termsVerified: providerEntry.termsVerified,
+    dataClass: providerEntry.dataClass, privateOrCustomerData: providerEntry.privateOrCustomerData,
+    trialOnly: providerEntry.trialOnly === true,
+    termsRestrictions: providerEntry.termsRestrictions || "",
     observedIdentity: route.observedIdentity,
     toolCallingQualified: route.toolArtifactVerified && route.syntheticQualificationPassed,
     adapterQualified: route.adapterQualificationPassed,
@@ -88,6 +91,13 @@ function validateProviderEntry(entry, now, seenProviders, seenModels) {
       entry.zeroChargeVerified !== true || entry.termsVerified !== true ||
       entry.dataClass !== "public-source-and-synthetic-only" || entry.privateOrCustomerData !== false) {
     throw new Error("Provider " + provider + " failed billing, terms, fallback or data guard");
+  }
+  if (entry.trialOnly !== undefined && typeof entry.trialOnly !== "boolean") {
+    throw new Error("Provider " + provider + " trialOnly flag must be a boolean");
+  }
+  if (entry.termsRestrictions !== undefined &&
+      (typeof entry.termsRestrictions !== "string" || !entry.termsRestrictions.trim() || entry.termsRestrictions.length > 512)) {
+    throw new Error("Provider " + provider + " termsRestrictions must be a bounded non-empty string");
   }
   if (typeof entry.adapter !== "string" || !ADAPTER_PIN.test(entry.adapter) || entry.adapter !== WORKER_ADAPTER_PIN ||
       !SHA.test(entry.adapterArtifactSha256 ?? "") || entry.adapterArtifactSha256 !== WORKER_ADAPTER_SHA256) {
@@ -178,6 +188,10 @@ export function checkMultiProviderEligibility(raw, now = Date.now()) {
   return checkMultiProviderEligibilityForScope(raw, now, false);
 }
 
+export function checkQualificationEligibilityReceipt(raw, now = Date.now()) {
+  return checkMultiProviderEligibilityForScope(raw, now, true);
+}
+
 export function checkWorkerEligibility(raw, now = Date.now()) {
   let schema = "";
   try { schema = JSON.parse(raw || "null")?.schema ?? ""; } catch { throw new Error("Malformed provider eligibility receipt"); }
@@ -188,6 +202,8 @@ export function checkWorkerEligibility(raw, now = Date.now()) {
     adapter: "free-claude-code@6.19.56", adapterArtifactSha256: LEGACY_GROQ_ADAPTER_SHA256,
     apiKeyRequired: true, billingGuard: "provider-enforced-no-charge", paidFallback: false,
     zeroChargeVerified: true, termsVerified: true,
+    dataClass: "public-source-and-synthetic-only", privateOrCustomerData: false,
+    trialOnly: false, termsRestrictions: "",
   };
   const eligibleRoutes = legacy.routeIds.map(id => {
     const modelId = id.slice("groq/".length);
@@ -201,12 +217,37 @@ export function checkWorkerEligibility(raw, now = Date.now()) {
 }
 
 /**
+ * Enforce provider terms and data-class boundaries before any route preparation
+ * or execution. Trial-only and qualification-only routes may only receive
+ * public-source-and-synthetic-only payloads and cannot enter general/production runtime.
+ */
+export function assertRouteDataScope(route, { dataClass = "public-source-and-synthetic-only", runtimeMode = "synthetic-qualification" } = {}) {
+  if (!route || typeof route !== "object") throw new Error("Qualified route metadata is required");
+  if (route.billingGuard !== "provider-enforced-no-charge" || route.paidFallback !== false ||
+      route.zeroChargeVerified !== true || route.termsVerified !== true) {
+    throw new Error("Route billing or terms verification is incomplete");
+  }
+  if (route.dataClass !== "public-source-and-synthetic-only" || route.privateOrCustomerData !== false) {
+    throw new Error("Route is not restricted to public-source-and-synthetic-only data");
+  }
+  if (dataClass !== "public-source-and-synthetic-only") {
+    throw new Error("Trial-only and zero-charge qualification routes prohibit private, personal or customer data");
+  }
+  const experimental = route.qualificationOnly === true || route.trialOnly === true || route.provider === "kilo";
+  if (experimental && !["synthetic-qualification", "synthetic-smoke", "readonly-synthetic"].includes(runtimeMode)) {
+    throw new Error("Experimental or trial-only route cannot be used for production or general runtime");
+  }
+  return route;
+}
+
+/**
  * A new trial-only provider receipt must never become a general worker route.
  * The adopted owner receipt remains mandatory; a separate scoped receipt may
  * add exactly the explicitly requested synthetic qualification candidate.
  * This is receipt validation, not independent proof or role admission.
  */
 export function verifyQualificationRouteScope(route) {
+  assertRouteDataScope(route, { dataClass: "public-source-and-synthetic-only", runtimeMode: "synthetic-qualification" });
   // Kilo's documented hard no-charge control is anonymous access to exact
   // :free models; an authenticated/BYOK route does not have that guarantee.
   if (route?.provider === "kilo" && (route.apiKeyRequired !== false ||

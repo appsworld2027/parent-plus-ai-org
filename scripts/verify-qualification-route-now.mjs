@@ -30,7 +30,11 @@ export async function verifyCurrentQualificationRoute(routeId, eligibility, fetc
   if (found.length !== 1 || !zero(found[0]?.pricing?.prompt) || !zero(found[0]?.pricing?.completion)) {
     throw new Error("Kilo current catalog does not uniquely verify the exact model at zero input/output price");
   }
-  return { routeId, currentCatalogZero:true, evidence:"anonymous-exact-free-model-catalog" };
+  const params = found[0]?.supported_parameters;
+  if (Array.isArray(params) && (!params.includes("tools") || !params.includes("tool_choice"))) {
+    throw new Error("Kilo current catalog does not advertise required tool calling support for the exact model");
+  }
+  return { routeId, currentCatalogZero:true, toolsListed:Array.isArray(params) ? true : null, evidence:"anonymous-exact-free-model-catalog" };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

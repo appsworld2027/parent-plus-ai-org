@@ -1,5 +1,6 @@
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { buildFccEnvironment } from "./provider-adapter.mjs";
+import { assertRouteDataScope } from "./course-pilot/eligibility.mjs";
 import { pathToFileURL } from "node:url";
 
 function parseCredentials(raw) {
@@ -40,6 +41,17 @@ export function prepareWorkerProviderFromFiles(routeId, eligibilityPath, outputP
       env.GITHUB_EVENT_NAME !== "workflow_dispatch" ||
       !/^[a-z]+-(?:(?:edge|adversarial)-)?v[1-9][0-9]*$/.test(env.QUALIFICATION_FIXTURE || ""))) {
     throw new Error("Synthetic qualification-only route cannot run outside its exact read-only workflow");
+  }
+  if (route.dataClass !== undefined || route.privateOrCustomerData !== undefined || route.trialOnly === true || route.qualificationOnly === true || route.provider === "kilo") {
+    const runtimeMode = env.TOOL_MODE === "readonly"
+      ? ((env.QUALIFICATION_FIXTURE || env.STAGE_OVERRIDE) ? "synthetic-qualification" : "readonly-synthetic")
+      : env.TOOL_MODE === "standard"
+        ? "standard-runtime"
+        : "unverified-runtime";
+    assertRouteDataScope(route, {
+      dataClass: env.AI_ORG_DATA_CLASS || "public-source-and-synthetic-only",
+      runtimeMode,
+    });
   }
   const credentials = credentialsPath ? parseCredentials(readFileSync(credentialsPath, "utf8")) : parseCredentials(env.AI_ORG_PROVIDER_CREDENTIALS);
   const prepared = prepareWorkerProvider({ route, credentials, legacyGroqKey: credentialsPath ? "" : (env.GROQ_API_KEY || "") });

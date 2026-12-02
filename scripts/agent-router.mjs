@@ -181,6 +181,8 @@ export function exactQualificationCandidate({requested, reviewerSeat, builderMod
   const match = eligibleRoutes.find(route => route.id === requested);
   if (!match || !eligibleModels.includes(requested) || freeProviders[match.provider] !== true ||
       match.id !== match.provider + "/" + match.modelId || match.observedIdentity !== match.modelId ||
+      match.zeroChargeVerified === false || match.paidFallback === true || match.termsVerified === false ||
+      match.privateOrCustomerData === true || (match.dataClass !== undefined && match.dataClass !== "public-source-and-synthetic-only") ||
       (catalog.modelFamilies[match.id] && catalog.modelFamilies[match.id] !== match.modelFamily)) return "";
   if (reviewerSeat) {
     const builder = (builderModel || "").split("@")[0];
@@ -192,7 +194,7 @@ export function exactQualificationCandidate({requested, reviewerSeat, builderMod
   return match.id;
 }
 
-export function route({ labels = [], body = "", isPR = false, engines = { free: false }, freeModel = "", allowed = ALLOWED_ENGINES, supervisedTrial = false, syntheticSmoke = false, syntheticQualification = false, freeProviders = { groq: true, nvidia: false }, multiProviderFallback = false, builderModel = "", eligibleModels = null, workerRouting = null, qualificationRoute = "" } = {}) {
+export function route({ labels = [], body = "", isPR = false, engines = { free: false }, freeModel = "", allowed = ALLOWED_ENGINES, supervisedTrial = false, syntheticSmoke = false, syntheticQualification = false, freeProviders = { groq: true, nvidia: false }, multiProviderFallback = false, builderModel = "", eligibleModels = null, workerRouting = null, qualificationRoute = "", dataClass = "public-source-and-synthetic-only" } = {}) {
   const policyAllowed = new Set(ALLOWED_ENGINES);
   engines = Object.fromEntries(ENGINES.map((e) => [e, policyAllowed.has(e) && allowed.includes(e) && !!engines[e]]));
   freeProviders = Object.fromEntries(Object.entries(freeProviders || {}).filter(([provider,available]) => /^[a-z0-9][a-z0-9._-]{0,63}$/.test(provider) && available === true));
@@ -225,12 +227,34 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
   // made 52 tool calls in 50 minutes and timed out on #42; the builder model averaged ~10 s per call on #37.)
   if (engine === "free") {
     const reviewerSeat = REVIEW_ROLES.includes(role) && stage !== "ai:tests";
+    const catalog = resolveMultiProviderFallbackCatalog();
+    const routePermittedForDataClass = r => {
+      if (!r || typeof r !== "object") return false;
+      if (r.zeroChargeVerified === false || r.paidFallback === true || r.termsVerified === false || r.privateOrCustomerData === true) return false;
+      if (r.dataClass !== undefined && r.dataClass !== "public-source-and-synthetic-only") return false;
+      if (dataClass !== "public-source-and-synthetic-only") return false;
+      return true;
+    };
+    const inferBuilderModel = routing => {
+      const explicit = builderModel || routing.settings?.builderModel || "";
+      if (explicit) return explicit;
+      if (routing.settings?.models?.["ai:build"]) return routing.settings.models["ai:build"];
+      const baseCandidate = workerModelCandidates({
+        stage: "ai:build", role: "dev-coder", reviewerSeat: false, requestedModel: "",
+        settings: routing.settings, eligibleModels: routing.eligibleModels, eligibleRoutes: routing.eligibleRoutes,
+      }).candidates[0];
+      if (baseCandidate && !catalog.reviewerFallbackChain.includes(baseCandidate.split("@")[0])) return baseCandidate;
+      const fallbackBuilder = (routing.eligibleRoutes || []).find(r =>
+        r?.id && !catalog.reviewerFallbackChain.includes(r.id));
+      return fallbackBuilder?.id || "";
+    };
     if (qualificationRoute) {
-      if (!syntheticQualification || !workerRouting) {
+      if (!syntheticQualification || !workerRouting || dataClass !== "public-source-and-synthetic-only") {
         return {action:"pause",stage,role,reason:"Exact qualification routes require a canonical synthetic qualification."};
       }
+      const effectiveBuilder = reviewerSeat ? inferBuilderModel(workerRouting) : "";
       const exact = exactQualificationCandidate({
-        requested: qualificationRoute, reviewerSeat, builderModel: builderModel || workerRouting.settings?.builderModel || "",
+        requested: qualificationRoute, reviewerSeat, builderModel: effectiveBuilder,
         eligibleModels: workerRouting.eligibleModels || [], eligibleRoutes: workerRouting.eligibleRoutes || [], freeProviders
       });
       if (!exact) return {action:"pause",stage,role,reason:"Requested exact qualification route is unavailable, unverified or not independent."};
@@ -240,9 +264,15 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
       out.free_model_override_rejected = false;
       out.free_worker_candidates = [exact];
     } else if (workerRouting) {
+      const rawRoutes = workerRouting.eligibleRoutes || [];
+      const permittedRoutes = rawRoutes.filter(routePermittedForDataClass);
+      const permittedSet = new Set(permittedRoutes.map(r => r.id));
+      const permittedModels = (workerRouting.eligibleModels || []).filter(id =>
+        rawRoutes.length ? permittedSet.has(id) : dataClass === "public-source-and-synthetic-only");
+      const effectiveBuilder = reviewerSeat ? inferBuilderModel({ ...workerRouting, eligibleModels: permittedModels, eligibleRoutes: permittedRoutes }) : (builderModel || workerRouting.settings?.builderModel || "");
       const { candidates,overrideRejected }=workerModelCandidates({
         stage,role,reviewerSeat,requestedModel:freeModel,settings:workerRouting.settings,
-        eligibleModels:workerRouting.eligibleModels,eligibleRoutes:workerRouting.eligibleRoutes,builderModel:builderModel||workerRouting.settings?.builderModel||""
+        eligibleModels:permittedModels,eligibleRoutes:permittedRoutes,builderModel:effectiveBuilder
       });
       const availableCandidates=candidates.filter(candidate=>freeProviders[candidate.split("@")[0].split("/")[0]]===true);
       const selectedProvider=availableCandidates[0]?.split("@")[0].split("/")[0]||"";
@@ -473,6 +503,7 @@ if (isMain(import.meta.url)) {
   const r = route({
     workerRouting,qualificationRoute:process.env.QUALIFICATION_ROUTE || "",labels, isPR, body: bodyFile && existsSync(bodyFile) ? readFileSync(bodyFile, "utf8") : "",
     freeModel: process.env.FREE_MODEL_OVERRIDE || "", supervisedTrial: process.env.SUPERVISED_SYNTHETIC_TRIAL === "1",
+    dataClass: process.env.AI_ORG_DATA_CLASS || "public-source-and-synthetic-only",
     // The dedicated manual smoke workflow validates the issue title and read-only stage before routing.
     // An ordinary labelled issue, even read-only, is not a supervised NVIDIA evaluation.
     syntheticSmoke: toolMode === "readonly" && arg("repo") === "appsworld2027/parent-plus-ai-org" &&

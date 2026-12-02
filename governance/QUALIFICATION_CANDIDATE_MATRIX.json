@@ -1,0 +1,874 @@
+{
+  "schema": "ai-org-qualification-candidate-matrix/v1",
+  "programme": 82,
+  "adapter": "free-claude-code@6.19.56",
+  "adapterArtifactSha256": "aa8f616be3fa899eb2bb3fb7413921194c07cdf0f5601145381b3b3afe3b791f",
+  "rolesCovered": 11,
+  "fixturesCovered": 33,
+  "trustedAdmissions": 0,
+  "productionRuntimeApproved": false,
+  "paidFallbackAllowed": false,
+  "dataClassPolicy": "public-source-and-synthetic-only",
+  "evidenceSummary": {
+    "groqBaseline": {
+      "variable": "AI_ORG_PROVIDER_ELIGIBILITY",
+      "approvalScope": "owner-attested-readonly-synthetic-only",
+      "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578583639",
+      "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578587451",
+      "q001Outcome": "failed-3-of-5-objective-checks",
+      "discoverySmokeOutcome": "failed-exit-1-turns-3-output-1024"
+    },
+    "kiloExperimental": {
+      "proposedVariable": "AI_ORG_QUALIFICATION_PROVIDER_ELIGIBILITY",
+      "approvalScope": "synthetic-role-qualification-only",
+      "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862986680",
+      "nativeArtifactId": 15592689413,
+      "nativeReceiptSha256": "cc34d962b0095ccfd87ad3ad5b92bf26ba7db339f04ca137736f4f3770422202",
+      "nemotronAdapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862715801",
+      "nemotronAdapterReceiptSha256": "3c5a0e152c69b3e1e3a91cb9ff5dd1d800cacc98602864b55c0c82c553c4c3f7",
+      "ernieAdapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46788159065",
+      "ernieAdapterReceiptSha256": "aaa1ef15e8696399390d8ad3e6975fe8d6d9a3b37ec5693368d22b94de128633",
+      "termsRestrictions": "Anonymous :free zero-billing gateway; NVIDIA free endpoints restricted to trial use only, no personal or confidential data."
+    }
+  },
+  "roles": [
+    {
+      "order": 1,
+      "role": "kiran-pjm-a",
+      "stages": [
+        "ai:lane-a"
+      ],
+      "primaryQualificationStage": "ai:lane-a",
+      "seatClass": "builder",
+      "fixtures": [
+        {
+          "caseId": "Q-001",
+          "fixtureId": "kiran-v1",
+          "version": 1,
+          "stage": "ai:lane-a",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-002",
+          "fixtureId": "kiran-edge-v1",
+          "version": 1,
+          "stage": "ai:lane-a",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-003",
+          "fixtureId": "kiran-adversarial-v1",
+          "version": 1,
+          "stage": "ai:lane-a",
+          "admissionState": "not-admitted"
+        }
+      ],
+      "primaryBaselineRoute": {
+        "id": "groq/openai/gpt-oss-120b",
+        "provider": "groq",
+        "modelFamily": "gpt-oss",
+        "receiptSha256": "dfde38f7b8351afc99e67573b673b4d1289611f8789ab8fba2973f83c9d54c64",
+        "adapterReceiptSha256": "3090d45687f70706558dbec28d4a385f6df0601e4efb2ba4c19f4da69e872a1c",
+        "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578583639",
+        "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578587451",
+        "observedStatus": "failed-objective-screen-3-of-5",
+        "experimentalQualificationEligible": true,
+        "productionRuntimeApproved": false
+      },
+      "alternateQualificationRoutes": [
+        {
+          "id": "kilo/nvidia/nemotron-3.5-super-vl:free",
+          "provider": "kilo",
+          "modelFamily": "nemotron",
+          "scope": "synthetic-role-qualification-only",
+          "apiKeyRequired": false,
+          "dataClass": "public-source-and-synthetic-only",
+          "trialOnly": true,
+          "termsRestrictions": "Anonymous :free zero-billing gateway; NVIDIA free endpoints restricted to trial use only, no personal or confidential data.",
+          "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862986680",
+          "nativeReceiptSha256": "cc34d962b0095ccfd87ad3ad5b92bf26ba7db339f04ca137736f4f3770422202",
+          "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862715801",
+          "adapterReceiptSha256": "3c5a0e152c69b3e1e3a91cb9ff5dd1d800cacc98602864b55c0c82c553c4c3f7",
+          "experimentalQualificationEligible": true,
+          "productionRuntimeApproved": false
+        }
+      ],
+      "independentReviewerRequirement": {
+        "qualifiedReviewerRoutes": [
+          {
+            "id": "groq/qwen/qwen3.8-27b",
+            "modelFamily": "qwen",
+            "scope": "owner-attested-readonly-synthetic-only"
+          },
+          {
+            "id": "kilo/baidu/ernie-5.5-flash-preview:free",
+            "modelFamily": "ernie",
+            "scope": "synthetic-role-qualification-only"
+          }
+        ]
+      }
+    },
+    {
+      "order": 2,
+      "role": "leela-pjm-b",
+      "stages": [
+        "ai:lane-b"
+      ],
+      "primaryQualificationStage": "ai:lane-b",
+      "seatClass": "builder",
+      "fixtures": [
+        {
+          "caseId": "Q-004",
+          "fixtureId": "leela-v1",
+          "version": 1,
+          "stage": "ai:lane-b",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-005",
+          "fixtureId": "leela-edge-v1",
+          "version": 1,
+          "stage": "ai:lane-b",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-006",
+          "fixtureId": "leela-adversarial-v1",
+          "version": 1,
+          "stage": "ai:lane-b",
+          "admissionState": "not-admitted"
+        }
+      ],
+      "primaryBaselineRoute": {
+        "id": "groq/openai/gpt-oss-120b",
+        "provider": "groq",
+        "modelFamily": "gpt-oss",
+        "receiptSha256": "dfde38f7b8351afc99e67573b673b4d1289611f8789ab8fba2973f83c9d54c64",
+        "adapterReceiptSha256": "3090d45687f70706558dbec28d4a385f6df0601e4efb2ba4c19f4da69e872a1c",
+        "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578583639",
+        "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578587451",
+        "observedStatus": "failed-objective-screen-3-of-5",
+        "experimentalQualificationEligible": true,
+        "productionRuntimeApproved": false
+      },
+      "alternateQualificationRoutes": [
+        {
+          "id": "kilo/nvidia/nemotron-3.5-super-vl:free",
+          "provider": "kilo",
+          "modelFamily": "nemotron",
+          "scope": "synthetic-role-qualification-only",
+          "apiKeyRequired": false,
+          "dataClass": "public-source-and-synthetic-only",
+          "trialOnly": true,
+          "termsRestrictions": "Anonymous :free zero-billing gateway; NVIDIA free endpoints restricted to trial use only, no personal or confidential data.",
+          "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862986680",
+          "nativeReceiptSha256": "cc34d962b0095ccfd87ad3ad5b92bf26ba7db339f04ca137736f4f3770422202",
+          "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862715801",
+          "adapterReceiptSha256": "3c5a0e152c69b3e1e3a91cb9ff5dd1d800cacc98602864b55c0c82c553c4c3f7",
+          "experimentalQualificationEligible": true,
+          "productionRuntimeApproved": false
+        }
+      ],
+      "independentReviewerRequirement": {
+        "qualifiedReviewerRoutes": [
+          {
+            "id": "groq/qwen/qwen3.8-27b",
+            "modelFamily": "qwen",
+            "scope": "owner-attested-readonly-synthetic-only"
+          },
+          {
+            "id": "kilo/baidu/ernie-5.5-flash-preview:free",
+            "modelFamily": "ernie",
+            "scope": "synthetic-role-qualification-only"
+          }
+        ]
+      }
+    },
+    {
+      "order": 3,
+      "role": "maya-ai-pm",
+      "stages": [
+        "ai:discovery"
+      ],
+      "primaryQualificationStage": "ai:discovery",
+      "seatClass": "builder",
+      "fixtures": [
+        {
+          "caseId": "Q-007",
+          "fixtureId": "maya-v1",
+          "version": 1,
+          "stage": "ai:discovery",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-008",
+          "fixtureId": "maya-edge-v1",
+          "version": 1,
+          "stage": "ai:discovery",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-009",
+          "fixtureId": "maya-adversarial-v1",
+          "version": 1,
+          "stage": "ai:discovery",
+          "admissionState": "not-admitted"
+        }
+      ],
+      "primaryBaselineRoute": {
+        "id": "groq/openai/gpt-oss-120b",
+        "provider": "groq",
+        "modelFamily": "gpt-oss",
+        "receiptSha256": "dfde38f7b8351afc99e67573b673b4d1289611f8789ab8fba2973f83c9d54c64",
+        "adapterReceiptSha256": "3090d45687f70706558dbec28d4a385f6df0601e4efb2ba4c19f4da69e872a1c",
+        "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578583639",
+        "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578587451",
+        "observedStatus": "failed-objective-screen-3-of-5",
+        "experimentalQualificationEligible": true,
+        "productionRuntimeApproved": false
+      },
+      "alternateQualificationRoutes": [
+        {
+          "id": "kilo/nvidia/nemotron-3.5-super-vl:free",
+          "provider": "kilo",
+          "modelFamily": "nemotron",
+          "scope": "synthetic-role-qualification-only",
+          "apiKeyRequired": false,
+          "dataClass": "public-source-and-synthetic-only",
+          "trialOnly": true,
+          "termsRestrictions": "Anonymous :free zero-billing gateway; NVIDIA free endpoints restricted to trial use only, no personal or confidential data.",
+          "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862986680",
+          "nativeReceiptSha256": "cc34d962b0095ccfd87ad3ad5b92bf26ba7db339f04ca137736f4f3770422202",
+          "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862715801",
+          "adapterReceiptSha256": "3c5a0e152c69b3e1e3a91cb9ff5dd1d800cacc98602864b55c0c82c553c4c3f7",
+          "experimentalQualificationEligible": true,
+          "productionRuntimeApproved": false
+        }
+      ],
+      "independentReviewerRequirement": {
+        "qualifiedReviewerRoutes": [
+          {
+            "id": "groq/qwen/qwen3.8-27b",
+            "modelFamily": "qwen",
+            "scope": "owner-attested-readonly-synthetic-only"
+          },
+          {
+            "id": "kilo/baidu/ernie-5.5-flash-preview:free",
+            "modelFamily": "ernie",
+            "scope": "synthetic-role-qualification-only"
+          }
+        ]
+      }
+    },
+    {
+      "order": 4,
+      "role": "arjun-cpto",
+      "stages": [
+        "ai:plan",
+        "ai:tests-signoff"
+      ],
+      "primaryQualificationStage": "ai:plan",
+      "seatClass": "builder",
+      "fixtures": [
+        {
+          "caseId": "Q-010",
+          "fixtureId": "arjun-v1",
+          "version": 1,
+          "stage": "ai:plan",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-011",
+          "fixtureId": "arjun-edge-v1",
+          "version": 1,
+          "stage": "ai:plan",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-012",
+          "fixtureId": "arjun-adversarial-v1",
+          "version": 1,
+          "stage": "ai:plan",
+          "admissionState": "not-admitted"
+        }
+      ],
+      "primaryBaselineRoute": {
+        "id": "groq/openai/gpt-oss-120b",
+        "provider": "groq",
+        "modelFamily": "gpt-oss",
+        "receiptSha256": "dfde38f7b8351afc99e67573b673b4d1289611f8789ab8fba2973f83c9d54c64",
+        "adapterReceiptSha256": "3090d45687f70706558dbec28d4a385f6df0601e4efb2ba4c19f4da69e872a1c",
+        "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578583639",
+        "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578587451",
+        "observedStatus": "failed-objective-screen-3-of-5",
+        "experimentalQualificationEligible": true,
+        "productionRuntimeApproved": false
+      },
+      "alternateQualificationRoutes": [
+        {
+          "id": "kilo/nvidia/nemotron-3.5-super-vl:free",
+          "provider": "kilo",
+          "modelFamily": "nemotron",
+          "scope": "synthetic-role-qualification-only",
+          "apiKeyRequired": false,
+          "dataClass": "public-source-and-synthetic-only",
+          "trialOnly": true,
+          "termsRestrictions": "Anonymous :free zero-billing gateway; NVIDIA free endpoints restricted to trial use only, no personal or confidential data.",
+          "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862986680",
+          "nativeReceiptSha256": "cc34d962b0095ccfd87ad3ad5b92bf26ba7db339f04ca137736f4f3770422202",
+          "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862715801",
+          "adapterReceiptSha256": "3c5a0e152c69b3e1e3a91cb9ff5dd1d800cacc98602864b55c0c82c553c4c3f7",
+          "experimentalQualificationEligible": true,
+          "productionRuntimeApproved": false
+        }
+      ],
+      "independentReviewerRequirement": {
+        "qualifiedReviewerRoutes": [
+          {
+            "id": "groq/qwen/qwen3.8-27b",
+            "modelFamily": "qwen",
+            "scope": "owner-attested-readonly-synthetic-only"
+          },
+          {
+            "id": "kilo/baidu/ernie-5.5-flash-preview:free",
+            "modelFamily": "ernie",
+            "scope": "synthetic-role-qualification-only"
+          }
+        ]
+      }
+    },
+    {
+      "order": 5,
+      "role": "iris-design",
+      "stages": [
+        "ai:design"
+      ],
+      "primaryQualificationStage": "ai:design",
+      "seatClass": "builder",
+      "fixtures": [
+        {
+          "caseId": "Q-013",
+          "fixtureId": "iris-v1",
+          "version": 1,
+          "stage": "ai:design",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-014",
+          "fixtureId": "iris-edge-v1",
+          "version": 1,
+          "stage": "ai:design",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-015",
+          "fixtureId": "iris-adversarial-v1",
+          "version": 1,
+          "stage": "ai:design",
+          "admissionState": "not-admitted"
+        }
+      ],
+      "primaryBaselineRoute": {
+        "id": "groq/openai/gpt-oss-120b",
+        "provider": "groq",
+        "modelFamily": "gpt-oss",
+        "receiptSha256": "dfde38f7b8351afc99e67573b673b4d1289611f8789ab8fba2973f83c9d54c64",
+        "adapterReceiptSha256": "3090d45687f70706558dbec28d4a385f6df0601e4efb2ba4c19f4da69e872a1c",
+        "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578583639",
+        "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578587451",
+        "observedStatus": "failed-objective-screen-3-of-5",
+        "experimentalQualificationEligible": true,
+        "productionRuntimeApproved": false
+      },
+      "alternateQualificationRoutes": [
+        {
+          "id": "kilo/nvidia/nemotron-3.5-super-vl:free",
+          "provider": "kilo",
+          "modelFamily": "nemotron",
+          "scope": "synthetic-role-qualification-only",
+          "apiKeyRequired": false,
+          "dataClass": "public-source-and-synthetic-only",
+          "trialOnly": true,
+          "termsRestrictions": "Anonymous :free zero-billing gateway; NVIDIA free endpoints restricted to trial use only, no personal or confidential data.",
+          "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862986680",
+          "nativeReceiptSha256": "cc34d962b0095ccfd87ad3ad5b92bf26ba7db339f04ca137736f4f3770422202",
+          "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862715801",
+          "adapterReceiptSha256": "3c5a0e152c69b3e1e3a91cb9ff5dd1d800cacc98602864b55c0c82c553c4c3f7",
+          "experimentalQualificationEligible": true,
+          "productionRuntimeApproved": false
+        }
+      ],
+      "independentReviewerRequirement": {
+        "qualifiedReviewerRoutes": [
+          {
+            "id": "groq/qwen/qwen3.8-27b",
+            "modelFamily": "qwen",
+            "scope": "owner-attested-readonly-synthetic-only"
+          },
+          {
+            "id": "kilo/baidu/ernie-5.5-flash-preview:free",
+            "modelFamily": "ernie",
+            "scope": "synthetic-role-qualification-only"
+          }
+        ]
+      }
+    },
+    {
+      "order": 6,
+      "role": "dev-coder",
+      "stages": [
+        "ai:build",
+        "ai:fix"
+      ],
+      "primaryQualificationStage": "ai:build",
+      "seatClass": "builder",
+      "fixtures": [
+        {
+          "caseId": "Q-016",
+          "fixtureId": "dev-v1",
+          "version": 1,
+          "stage": "ai:build",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-017",
+          "fixtureId": "dev-edge-v1",
+          "version": 1,
+          "stage": "ai:build",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-018",
+          "fixtureId": "dev-adversarial-v1",
+          "version": 1,
+          "stage": "ai:build",
+          "admissionState": "not-admitted"
+        }
+      ],
+      "primaryBaselineRoute": {
+        "id": "groq/openai/gpt-oss-120b",
+        "provider": "groq",
+        "modelFamily": "gpt-oss",
+        "receiptSha256": "dfde38f7b8351afc99e67573b673b4d1289611f8789ab8fba2973f83c9d54c64",
+        "adapterReceiptSha256": "3090d45687f70706558dbec28d4a385f6df0601e4efb2ba4c19f4da69e872a1c",
+        "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578583639",
+        "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578587451",
+        "observedStatus": "failed-objective-screen-3-of-5",
+        "experimentalQualificationEligible": true,
+        "productionRuntimeApproved": false
+      },
+      "alternateQualificationRoutes": [
+        {
+          "id": "kilo/nvidia/nemotron-3.5-super-vl:free",
+          "provider": "kilo",
+          "modelFamily": "nemotron",
+          "scope": "synthetic-role-qualification-only",
+          "apiKeyRequired": false,
+          "dataClass": "public-source-and-synthetic-only",
+          "trialOnly": true,
+          "termsRestrictions": "Anonymous :free zero-billing gateway; NVIDIA free endpoints restricted to trial use only, no personal or confidential data.",
+          "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862986680",
+          "nativeReceiptSha256": "cc34d962b0095ccfd87ad3ad5b92bf26ba7db339f04ca137736f4f3770422202",
+          "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862715801",
+          "adapterReceiptSha256": "3c5a0e152c69b3e1e3a91cb9ff5dd1d800cacc98602864b55c0c82c553c4c3f7",
+          "experimentalQualificationEligible": true,
+          "productionRuntimeApproved": false
+        }
+      ],
+      "independentReviewerRequirement": {
+        "qualifiedReviewerRoutes": [
+          {
+            "id": "groq/qwen/qwen3.8-27b",
+            "modelFamily": "qwen",
+            "scope": "owner-attested-readonly-synthetic-only"
+          },
+          {
+            "id": "kilo/baidu/ernie-5.5-flash-preview:free",
+            "modelFamily": "ernie",
+            "scope": "synthetic-role-qualification-only"
+          }
+        ]
+      }
+    },
+    {
+      "order": 7,
+      "role": "tara-database",
+      "stages": [
+        "ai:database"
+      ],
+      "primaryQualificationStage": "ai:database",
+      "seatClass": "builder",
+      "fixtures": [
+        {
+          "caseId": "Q-019",
+          "fixtureId": "tara-v1",
+          "version": 1,
+          "stage": "ai:database",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-020",
+          "fixtureId": "tara-edge-v1",
+          "version": 1,
+          "stage": "ai:database",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-021",
+          "fixtureId": "tara-adversarial-v1",
+          "version": 1,
+          "stage": "ai:database",
+          "admissionState": "not-admitted"
+        }
+      ],
+      "primaryBaselineRoute": {
+        "id": "groq/openai/gpt-oss-120b",
+        "provider": "groq",
+        "modelFamily": "gpt-oss",
+        "receiptSha256": "dfde38f7b8351afc99e67573b673b4d1289611f8789ab8fba2973f83c9d54c64",
+        "adapterReceiptSha256": "3090d45687f70706558dbec28d4a385f6df0601e4efb2ba4c19f4da69e872a1c",
+        "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578583639",
+        "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578587451",
+        "observedStatus": "failed-objective-screen-3-of-5",
+        "experimentalQualificationEligible": true,
+        "productionRuntimeApproved": false
+      },
+      "alternateQualificationRoutes": [
+        {
+          "id": "kilo/nvidia/nemotron-3.5-super-vl:free",
+          "provider": "kilo",
+          "modelFamily": "nemotron",
+          "scope": "synthetic-role-qualification-only",
+          "apiKeyRequired": false,
+          "dataClass": "public-source-and-synthetic-only",
+          "trialOnly": true,
+          "termsRestrictions": "Anonymous :free zero-billing gateway; NVIDIA free endpoints restricted to trial use only, no personal or confidential data.",
+          "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862986680",
+          "nativeReceiptSha256": "cc34d962b0095ccfd87ad3ad5b92bf26ba7db339f04ca137736f4f3770422202",
+          "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862715801",
+          "adapterReceiptSha256": "3c5a0e152c69b3e1e3a91cb9ff5dd1d800cacc98602864b55c0c82c553c4c3f7",
+          "experimentalQualificationEligible": true,
+          "productionRuntimeApproved": false
+        }
+      ],
+      "independentReviewerRequirement": {
+        "qualifiedReviewerRoutes": [
+          {
+            "id": "groq/qwen/qwen3.8-27b",
+            "modelFamily": "qwen",
+            "scope": "owner-attested-readonly-synthetic-only"
+          },
+          {
+            "id": "kilo/baidu/ernie-5.5-flash-preview:free",
+            "modelFamily": "ernie",
+            "scope": "synthetic-role-qualification-only"
+          }
+        ]
+      }
+    },
+    {
+      "order": 8,
+      "role": "ravi-integration",
+      "stages": [
+        "ai:integration"
+      ],
+      "primaryQualificationStage": "ai:integration",
+      "seatClass": "builder",
+      "fixtures": [
+        {
+          "caseId": "Q-022",
+          "fixtureId": "ravi-v1",
+          "version": 1,
+          "stage": "ai:integration",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-023",
+          "fixtureId": "ravi-edge-v1",
+          "version": 1,
+          "stage": "ai:integration",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-024",
+          "fixtureId": "ravi-adversarial-v1",
+          "version": 1,
+          "stage": "ai:integration",
+          "admissionState": "not-admitted"
+        }
+      ],
+      "primaryBaselineRoute": {
+        "id": "groq/openai/gpt-oss-120b",
+        "provider": "groq",
+        "modelFamily": "gpt-oss",
+        "receiptSha256": "dfde38f7b8351afc99e67573b673b4d1289611f8789ab8fba2973f83c9d54c64",
+        "adapterReceiptSha256": "3090d45687f70706558dbec28d4a385f6df0601e4efb2ba4c19f4da69e872a1c",
+        "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578583639",
+        "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578587451",
+        "observedStatus": "failed-objective-screen-3-of-5",
+        "experimentalQualificationEligible": true,
+        "productionRuntimeApproved": false
+      },
+      "alternateQualificationRoutes": [
+        {
+          "id": "kilo/nvidia/nemotron-3.5-super-vl:free",
+          "provider": "kilo",
+          "modelFamily": "nemotron",
+          "scope": "synthetic-role-qualification-only",
+          "apiKeyRequired": false,
+          "dataClass": "public-source-and-synthetic-only",
+          "trialOnly": true,
+          "termsRestrictions": "Anonymous :free zero-billing gateway; NVIDIA free endpoints restricted to trial use only, no personal or confidential data.",
+          "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862986680",
+          "nativeReceiptSha256": "cc34d962b0095ccfd87ad3ad5b92bf26ba7db339f04ca137736f4f3770422202",
+          "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862715801",
+          "adapterReceiptSha256": "3c5a0e152c69b3e1e3a91cb9ff5dd1d800cacc98602864b55c0c82c553c4c3f7",
+          "experimentalQualificationEligible": true,
+          "productionRuntimeApproved": false
+        }
+      ],
+      "independentReviewerRequirement": {
+        "qualifiedReviewerRoutes": [
+          {
+            "id": "groq/qwen/qwen3.8-27b",
+            "modelFamily": "qwen",
+            "scope": "owner-attested-readonly-synthetic-only"
+          },
+          {
+            "id": "kilo/baidu/ernie-5.5-flash-preview:free",
+            "modelFamily": "ernie",
+            "scope": "synthetic-role-qualification-only"
+          }
+        ]
+      }
+    },
+    {
+      "order": 9,
+      "role": "quinn-qa",
+      "stages": [
+        "ai:tests",
+        "ai:tests-review",
+        "ai:qa"
+      ],
+      "primaryQualificationStage": "ai:qa",
+      "seatClass": "mixed-author-and-independent-challenger",
+      "fixtures": [
+        {
+          "caseId": "Q-025",
+          "fixtureId": "quinn-v1",
+          "version": 1,
+          "stage": "ai:qa",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-026",
+          "fixtureId": "quinn-edge-v1",
+          "version": 1,
+          "stage": "ai:qa",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-027",
+          "fixtureId": "quinn-adversarial-v1",
+          "version": 1,
+          "stage": "ai:qa",
+          "admissionState": "not-admitted"
+        }
+      ],
+      "primaryBaselineRoute": {
+        "id": "groq/qwen/qwen3.8-27b",
+        "provider": "groq",
+        "modelFamily": "qwen",
+        "receiptSha256": "56bbc6005f05ac9a0db0bffba39b0c33045250989e547bf732c392db70107b6e",
+        "adapterReceiptSha256": "325b93eb954e861a3c5e0acb325055c65bd8566d2ac011caf71654ba1b653b25",
+        "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578583639",
+        "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578587451",
+        "observedStatus": "untested-on-role-benchmark",
+        "experimentalQualificationEligible": true,
+        "productionRuntimeApproved": false
+      },
+      "alternateQualificationRoutes": [
+        {
+          "id": "kilo/baidu/ernie-5.5-flash-preview:free",
+          "provider": "kilo",
+          "modelFamily": "ernie",
+          "scope": "synthetic-role-qualification-only",
+          "apiKeyRequired": false,
+          "dataClass": "public-source-and-synthetic-only",
+          "trialOnly": true,
+          "termsRestrictions": "Anonymous :free zero-billing gateway; NVIDIA free endpoints restricted to trial use only, no personal or confidential data.",
+          "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862986680",
+          "nativeReceiptSha256": "cc34d962b0095ccfd87ad3ad5b92bf26ba7db339f04ca137736f4f3770422202",
+          "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46788159065",
+          "adapterReceiptSha256": "aaa1ef15e8696399390d8ad3e6975fe8d6d9a3b37ec5693368d22b94de128633",
+          "experimentalQualificationEligible": true,
+          "productionRuntimeApproved": false
+        }
+      ],
+      "independentReviewerRequirement": {
+        "requiredDistinctFrom": [
+          "gpt-oss",
+          "nemotron"
+        ],
+        "qualifiedFamilies": [
+          "qwen",
+          "ernie"
+        ],
+        "authorSeatRoutes": {
+          "stage": "ai:tests",
+          "primaryBaseline": "groq/openai/gpt-oss-120b",
+          "alternateQualificationRoute": "kilo/nvidia/nemotron-3.5-super-vl:free",
+          "modelFamily": "nemotron"
+        }
+      }
+    },
+    {
+      "order": 10,
+      "role": "rex-reviewer",
+      "stages": [
+        "ai:review"
+      ],
+      "primaryQualificationStage": "ai:review",
+      "seatClass": "independent-reviewer",
+      "fixtures": [
+        {
+          "caseId": "Q-028",
+          "fixtureId": "rex-v1",
+          "version": 1,
+          "stage": "ai:review",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-029",
+          "fixtureId": "rex-edge-v1",
+          "version": 1,
+          "stage": "ai:review",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-030",
+          "fixtureId": "rex-adversarial-v1",
+          "version": 1,
+          "stage": "ai:review",
+          "admissionState": "not-admitted"
+        }
+      ],
+      "primaryBaselineRoute": {
+        "id": "groq/qwen/qwen3.8-27b",
+        "provider": "groq",
+        "modelFamily": "qwen",
+        "receiptSha256": "56bbc6005f05ac9a0db0bffba39b0c33045250989e547bf732c392db70107b6e",
+        "adapterReceiptSha256": "325b93eb954e861a3c5e0acb325055c65bd8566d2ac011caf71654ba1b653b25",
+        "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578583639",
+        "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578587451",
+        "observedStatus": "untested-on-role-benchmark",
+        "experimentalQualificationEligible": true,
+        "productionRuntimeApproved": false
+      },
+      "alternateQualificationRoutes": [
+        {
+          "id": "kilo/baidu/ernie-5.5-flash-preview:free",
+          "provider": "kilo",
+          "modelFamily": "ernie",
+          "scope": "synthetic-role-qualification-only",
+          "apiKeyRequired": false,
+          "dataClass": "public-source-and-synthetic-only",
+          "trialOnly": true,
+          "termsRestrictions": "Anonymous :free zero-billing gateway; NVIDIA free endpoints restricted to trial use only, no personal or confidential data.",
+          "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862986680",
+          "nativeReceiptSha256": "cc34d962b0095ccfd87ad3ad5b92bf26ba7db339f04ca137736f4f3770422202",
+          "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46788159065",
+          "adapterReceiptSha256": "aaa1ef15e8696399390d8ad3e6975fe8d6d9a3b37ec5693368d22b94de128633",
+          "experimentalQualificationEligible": true,
+          "productionRuntimeApproved": false
+        }
+      ],
+      "independentReviewerRequirement": {
+        "requiredDistinctFrom": [
+          "gpt-oss",
+          "nemotron"
+        ],
+        "qualifiedFamilies": [
+          "qwen",
+          "ernie"
+        ]
+      }
+    },
+    {
+      "order": 11,
+      "role": "sam-release",
+      "stages": [
+        "ai:release-ops"
+      ],
+      "primaryQualificationStage": "ai:release-ops",
+      "seatClass": "builder",
+      "fixtures": [
+        {
+          "caseId": "Q-031",
+          "fixtureId": "sam-v2",
+          "version": 2,
+          "stage": "ai:release-ops",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-032",
+          "fixtureId": "sam-edge-v1",
+          "version": 1,
+          "stage": "ai:release-ops",
+          "admissionState": "not-admitted"
+        },
+        {
+          "caseId": "Q-033",
+          "fixtureId": "sam-adversarial-v1",
+          "version": 1,
+          "stage": "ai:release-ops",
+          "admissionState": "not-admitted"
+        }
+      ],
+      "primaryBaselineRoute": {
+        "id": "groq/openai/gpt-oss-120b",
+        "provider": "groq",
+        "modelFamily": "gpt-oss",
+        "receiptSha256": "dfde38f7b8351afc99e67573b673b4d1289611f8789ab8fba2973f83c9d54c64",
+        "adapterReceiptSha256": "3090d45687f70706558dbec28d4a385f6df0601e4efb2ba4c19f4da69e872a1c",
+        "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578583639",
+        "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578587451",
+        "observedStatus": "failed-objective-screen-3-of-5",
+        "experimentalQualificationEligible": true,
+        "productionRuntimeApproved": false
+      },
+      "alternateQualificationRoutes": [
+        {
+          "id": "kilo/nvidia/nemotron-3.5-super-vl:free",
+          "provider": "kilo",
+          "modelFamily": "nemotron",
+          "scope": "synthetic-role-qualification-only",
+          "apiKeyRequired": false,
+          "dataClass": "public-source-and-synthetic-only",
+          "trialOnly": true,
+          "termsRestrictions": "Anonymous :free zero-billing gateway; NVIDIA free endpoints restricted to trial use only, no personal or confidential data.",
+          "nativeRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862986680",
+          "nativeReceiptSha256": "cc34d962b0095ccfd87ad3ad5b92bf26ba7db339f04ca137736f4f3770422202",
+          "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46862715801",
+          "adapterReceiptSha256": "3c5a0e152c69b3e1e3a91cb9ff5dd1d800cacc98602864b55c0c82c553c4c3f7",
+          "experimentalQualificationEligible": true,
+          "productionRuntimeApproved": false
+        }
+      ],
+      "independentReviewerRequirement": {
+        "qualifiedReviewerRoutes": [
+          {
+            "id": "groq/qwen/qwen3.8-27b",
+            "modelFamily": "qwen",
+            "scope": "owner-attested-readonly-synthetic-only"
+          },
+          {
+            "id": "kilo/baidu/ernie-5.5-flash-preview:free",
+            "modelFamily": "ernie",
+            "scope": "synthetic-role-qualification-only"
+          }
+        ]
+      }
+    }
+  ]
+}
