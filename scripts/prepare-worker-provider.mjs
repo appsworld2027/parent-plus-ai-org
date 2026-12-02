@@ -34,6 +34,13 @@ export function prepareWorkerProviderFromFiles(routeId, eligibilityPath, outputP
   const eligibility = JSON.parse(readFileSync(eligibilityPath, "utf8"));
   const route = (eligibility.eligibleRoutes || []).find(item => item.id === routeId);
   if (!route) throw new Error("Selected route is absent from the current eligibility receipt");
+  if (route.qualificationOnly === true && (eligibility.qualificationRoute !== routeId || env.QUALIFICATION_ROUTE !== routeId ||
+      env.TOOL_MODE !== "readonly" || env.GITHUB_REPOSITORY !== "appsworld2027/parent-plus-ai-org" ||
+      env.GITHUB_WORKFLOW !== "Role qualification (synthetic, read only)" ||
+      env.GITHUB_EVENT_NAME !== "workflow_dispatch" ||
+      !/^[a-z]+-(?:(?:edge|adversarial)-)?v[1-9][0-9]*$/.test(env.QUALIFICATION_FIXTURE || ""))) {
+    throw new Error("Synthetic qualification-only route cannot run outside its exact read-only workflow");
+  }
   const credentials = credentialsPath ? parseCredentials(readFileSync(credentialsPath, "utf8")) : parseCredentials(env.AI_ORG_PROVIDER_CREDENTIALS);
   const prepared = prepareWorkerProvider({ route, credentials, legacyGroqKey: credentialsPath ? "" : (env.GROQ_API_KEY || "") });
   writeFileSync(outputPath, prepared.contents, { mode: 0o600, flag: "w" });

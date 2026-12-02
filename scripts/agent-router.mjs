@@ -144,7 +144,8 @@ export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,se
   const validRoute=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
   if(Object.entries(models).some(([key,value])=>!validKeys.has(key)||!validRoute(value)))
     throw Error("Invalid advisory role/stage model preference in AI_ORG_FREE_MODEL_ROUTING");
-  const eligible=new Set(Array.isArray(eligibleModels)?eligibleModels:(eligibleRoutes||[]).map(x=>x.id));
+  const qualificationOnly = new Set((eligibleRoutes||[]).filter(x=>x.qualificationOnly===true).map(x=>x.id));
+  const eligible=new Set((Array.isArray(eligibleModels)?eligibleModels:(eligibleRoutes||[]).map(x=>x.id)).filter(id=>!qualificationOnly.has(id)));
   const families={...catalogue.modelFamilies};
   for(const item of eligibleRoutes||[])if(item?.id&&item.modelFamily)families[item.id]=item.modelFamily;
   const chain=reviewerSeat?catalogue.reviewerFallbackChain:catalogue.builderFallbackChain;
@@ -171,7 +172,27 @@ export function agentInfo(slug, dir = AGENTS_DIR) {
   return { slug, name: meta.name, role: meta.role, model: meta.model };
 }
 
-export function route({ labels = [], body = "", isPR = false, engines = { free: false }, freeModel = "", allowed = ALLOWED_ENGINES, supervisedTrial = false, syntheticSmoke = false, syntheticQualification = false, freeProviders = { groq: true, nvidia: false }, multiProviderFallback = false, builderModel = "", eligibleModels = null, workerRouting = null } = {}) {
+// Qualification retries must measure one exact, eligible route, never whichever
+// provider happens to win a fallback. Known family identities cannot be
+// overridden by a conflicting receipt or by advisory preferences.
+export function exactQualificationCandidate({requested, reviewerSeat, builderModel, eligibleModels, eligibleRoutes, freeProviders}) {
+  if (typeof requested !== "string" || !/^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(requested)) return "";
+  const catalog = resolveMultiProviderFallbackCatalog();
+  const match = eligibleRoutes.find(route => route.id === requested);
+  if (!match || !eligibleModels.includes(requested) || freeProviders[match.provider] !== true ||
+      match.id !== match.provider + "/" + match.modelId || match.observedIdentity !== match.modelId ||
+      (catalog.modelFamilies[match.id] && catalog.modelFamilies[match.id] !== match.modelFamily)) return "";
+  if (reviewerSeat) {
+    const builder = (builderModel || "").split("@")[0];
+    const builderRoute = eligibleRoutes.find(route => route.id === builder);
+    const family = catalog.modelFamilies[builder] || builderRoute?.modelFamily;
+    if (!family || !match.modelFamily || match.id === builder || match.modelFamily === family ||
+        (builderRoute?.modelFamily && family !== builderRoute.modelFamily)) return "";
+  }
+  return match.id;
+}
+
+export function route({ labels = [], body = "", isPR = false, engines = { free: false }, freeModel = "", allowed = ALLOWED_ENGINES, supervisedTrial = false, syntheticSmoke = false, syntheticQualification = false, freeProviders = { groq: true, nvidia: false }, multiProviderFallback = false, builderModel = "", eligibleModels = null, workerRouting = null, qualificationRoute = "" } = {}) {
   const policyAllowed = new Set(ALLOWED_ENGINES);
   engines = Object.fromEntries(ENGINES.map((e) => [e, policyAllowed.has(e) && allowed.includes(e) && !!engines[e]]));
   freeProviders = Object.fromEntries(Object.entries(freeProviders || {}).filter(([provider,available]) => /^[a-z0-9][a-z0-9._-]{0,63}$/.test(provider) && available === true));
@@ -204,7 +225,21 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
   // made 52 tool calls in 50 minutes and timed out on #42; the builder model averaged ~10 s per call on #37.)
   if (engine === "free") {
     const reviewerSeat = REVIEW_ROLES.includes(role) && stage !== "ai:tests";
-    if (workerRouting) {
+    if (qualificationRoute) {
+      if (!syntheticQualification || !workerRouting) {
+        return {action:"pause",stage,role,reason:"Exact qualification routes require a canonical synthetic qualification."};
+      }
+      const exact = exactQualificationCandidate({
+        requested: qualificationRoute, reviewerSeat, builderModel: builderModel || workerRouting.settings?.builderModel || "",
+        eligibleModels: workerRouting.eligibleModels || [], eligibleRoutes: workerRouting.eligibleRoutes || [], freeProviders
+      });
+      if (!exact) return {action:"pause",stage,role,reason:"Requested exact qualification route is unavailable, unverified or not independent."};
+      out.free_model = exact;
+      out.free_provider = exact.split("/")[0];
+      out.free_model_role = reviewerSeat ? "independent-reviewer" : "builder";
+      out.free_model_override_rejected = false;
+      out.free_worker_candidates = [exact];
+    } else if (workerRouting) {
       const { candidates,overrideRejected }=workerModelCandidates({
         stage,role,reviewerSeat,requestedModel:freeModel,settings:workerRouting.settings,
         eligibleModels:workerRouting.eligibleModels,eligibleRoutes:workerRouting.eligibleRoutes,builderModel:builderModel||workerRouting.settings?.builderModel||""
@@ -436,7 +471,7 @@ if (isMain(import.meta.url)) {
       }; })()
     : null;
   const r = route({
-    workerRouting,labels, isPR, body: bodyFile && existsSync(bodyFile) ? readFileSync(bodyFile, "utf8") : "",
+    workerRouting,qualificationRoute:process.env.QUALIFICATION_ROUTE || "",labels, isPR, body: bodyFile && existsSync(bodyFile) ? readFileSync(bodyFile, "utf8") : "",
     freeModel: process.env.FREE_MODEL_OVERRIDE || "", supervisedTrial: process.env.SUPERVISED_SYNTHETIC_TRIAL === "1",
     // The dedicated manual smoke workflow validates the issue title and read-only stage before routing.
     // An ordinary labelled issue, even read-only, is not a supervised NVIDIA evaluation.
