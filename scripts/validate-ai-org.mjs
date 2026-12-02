@@ -85,10 +85,12 @@ if (providerPolicy?.eligibilityRequired !== true ||
 }
 const worker = readFileSync(at(".github/workflows/agent-worker.yml"), "utf8");
 if (!worker.includes("AI_ORG_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}") ||
-    !worker.includes("steps.provider_eligibility.outputs.groq == 'true'") ||
-    !worker.includes("ENGINE_NVIDIA: false") ||
-    worker.includes("NVIDIA_NIM_API_KEY")) {
-  fail("Canonical agent worker is missing its fail-closed Groq eligibility boundary");
+    !worker.includes("steps.provider_eligibility.outputs.eligible == 'true'") ||
+    !worker.includes("AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}") ||
+    !worker.includes("prepare-worker-provider.mjs") ||
+    !worker.includes("Actual FCC provider tool-call preflight: PASS") ||
+    worker.includes("Only the provider-eligible Groq") || worker.includes("Only the verified Groq route")) {
+  fail("Canonical agent worker is missing provider-neutral, receipt-gated FCC routing");
 }
 const charter = readFileSync(at("FOUNDER_OPERATING_CHARTER.md"), "utf8");
 const handbook = readFileSync(at("AGENTS.md"), "utf8");
