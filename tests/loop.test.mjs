@@ -416,3 +416,11 @@ test("review fix worker cannot race ahead of controller admission at the repair 
  assert.equal(workerReviewRepairAdmission([first,second],{...opts,policy:{}}),false);
  assert.equal(workerReviewRepairAdmission([first,second],{...opts,authorId:12}),false);
 });
+
+test("worker gates review repair before routing and before any model execution", async()=>{
+ const {readFileSync}=await import("node:fs");
+ const workflow=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
+ assert.ok(workflow.indexOf("Verify review-repair admission before routing")<workflow.indexOf("Verify worker execution boundary before routing"));
+ assert.ok(workflow.indexOf("Verify worker execution boundary before routing")<workflow.indexOf("      - name: Route"));
+ assert.ok(workflow.includes("steps.review_repair_admission.outputs.admitted"));
+});
