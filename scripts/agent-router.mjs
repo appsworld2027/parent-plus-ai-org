@@ -73,7 +73,7 @@ export function resolveMultiProviderFallbackCatalog(policy = AUTONOMY_POLICY) {
   const e=policy?.execution,p=e?.providerPolicy,cat=p?.freeFallbackCatalog;
   if(!e||!p||!cat||cat.enabled!==true||cat.paidFallback!==false||cat.requireProviderEligibility!==true||
      cat.requireDistinctReviewerFamily!==true||p.paidFallback!==false||e.allowPaidFallback!==false)
-    throw new Error("Free-only multi-provider fallback preferences must remain enabled, zero-charge and family-independent.");
+    throw new Error("free-only multi-provider fallback preferences must remain enabled, zero-charge and family-independent.");
   const validRoute=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
   const providers=Array.isArray(cat.providers)?cat.providers.filter(x=>typeof x==="string"):[];
   const families=cat.modelFamilies&&typeof cat.modelFamilies==="object"?cat.modelFamilies:{};
