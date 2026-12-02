@@ -391,7 +391,7 @@ test("standard worker cannot infer or expose controller credentials without an i
   assert.equal(execution.env.GH_TOKEN,"");
   assert.equal(execution.env.GITHUB_TOKEN,"");
   assert.doesNotMatch(execution.run,/--tools "\$TOOLS"|--allowedTools "\$ALLOWED_TOOLS"/);
-  assert.match(execution.run,/ENABLE_WEB_SERVER_TOOLS=false/);
+  assert.match(read("../scripts/provider-adapter.mjs"),/ENABLE_WEB_SERVER_TOOLS: "false"/);
   const report=steps.find(s=>s.name==="Report a failed run");
   assert.doesNotMatch(report.run,/agent\.jsonl|tail -c|\/tmp\/agent-logs\/\*\.txt/);
   assert.match(report.run,/Raw model text and diagnostics withheld/);
