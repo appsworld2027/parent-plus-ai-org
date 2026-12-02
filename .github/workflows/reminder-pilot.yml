@@ -75,6 +75,9 @@ jobs:
         env:
           CHECKPOINT: ${{ steps.intake.outputs.checkpoint }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+            export AI_ORG_REMINDER_APPROVED_SNAPSHOT="$GITHUB_WORKSPACE/trial/reminder-pilot/approved"
+          fi
           args=("$RUNNER_TEMP/reminder-intake/founder-intake.json" "$RUNNER_TEMP/reminder-result")
           if [[ -n "$CHECKPOINT" ]]; then args+=("" "$RUNNER_TEMP/reminder-checkpoint"); fi
           node scripts/reminder-pilot.mjs "${args[@]}"
