@@ -96,7 +96,24 @@
           "kilo/nvidia/nemotron-3.5-super-vl:free": "nemotron",
           "kilo/baidu/ernie-5.5-flash-preview:free": "ernie"
         }
-      }
+      },
+      "legacyBootstrapPreferencesOnly": true
+    },
+    "modelFreedom": {
+      "providerSelection": "provider-agnostic",
+      "providerAllowlist": [],
+      "modelAllowlist": [],
+      "discoverProviders": true,
+      "discoverModels": true,
+      "preferencesAreAdvisory": true,
+      "fallback": "any-qualified-zero-charge-route",
+      "requireCurrentZeroChargeEligibility": true,
+      "requireAdapterQualification": true,
+      "requireToolCallingQualification": true,
+      "requireDistinctReviewerModelFamily": true,
+      "paidInferenceAllowed": false,
+      "paidFallbackAllowed": false,
+      "runtimeMigration": "provider-neutral-adapter-pending"
     }
   },
   "release": {
@@ -116,13 +133,13 @@
     "This policy is the machine-readable authority contract for AI Org.",
     "If the free key, model, or quota is unavailable, execution pauses; no paid fallback or automatic upgrade is permitted.",
     "Never send secrets, production credentials, customer data, or child personal data to hosted models.",
-    "NVIDIA NIM free Nemotron is limited to supervised synthetic evaluation; ordinary delivery uses the approved Groq builder and pauses if unavailable.",
-    "Groq Qwen is the independent reviewer. NVIDIA is not assigned reviewer work until separate latency and review-quality qualification passes.",
-    "Only exact model IDs in the free-provider allowlist may execute. Paid API fallback, subscription sign-in, automatic upgrades and unapproved provider substitution are prohibited.",
-    "Unattended development agents use only the approved Groq route through the pinned Free Claude Code adapter, and only after AI_ORG_PROVIDER_ELIGIBILITY validates provider-enforced zero-charge billing, current terms/data permission, exact model identity, native synthetic qualification and independent actual-adapter qualification.",
+    "NVIDIA NIM and other providers are candidates on equal policy terms; any provider/model may be used after its own free-entitlement, terms, exact-identity and adapter qualification. No provider is privileged or excluded by policy.",
+    "Independent reviewers may use any qualified model family distinct from the builder; provider and model preferences are advisory, not restrictions.",
+    "There is no provider allowlist or model allowlist. Discovery and fallback may use any provider/model that passes the current zero-charge and adapter qualification gates.",
+    "The current unattended worker is a legacy Groq-only implementation. This is a migration gap, not a policy restriction; replace it with provider-neutral adapters before admitting additional routes.",
     "API-key presence, a free-model label or a successful native API probe is not proof of zero-charge inference. Missing, expired, invalid or incomplete eligibility evidence pauses all agent inference before the provider is called.",
-    "NVIDIA NIM remains limited to separately qualified supervised synthetic evaluation and is not an unattended agent-worker route.",
-    "Kilo Nemotron 3.5 Super VL and ERNIE 5.5 are exact free-model candidates only; provider catalogue and actual adapter evidence are required before either is eligible.",
+    "A native provider smoke alone does not qualify an adapter or admit unattended execution; the same evidence standard applies equally to every provider.",
+    "Kilo, OpenRouter, NVIDIA, OpenCode, Groq, DeepSeek and any other provider are discovery candidates, not an exhaustive allowlist; any newly discovered free route may be qualified.",
     "Founder-approved one-time manual Parent Plus synthetic pilot is defined by governance/PARENT_PLUS_SYNTHETIC_PILOT.json. This does not enable general Parent Plus access or unattended/background callers; exact Kilo zero-price and native tool qualification are required for this run."
   ]
 }
