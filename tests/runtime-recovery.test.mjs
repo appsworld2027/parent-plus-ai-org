@@ -194,5 +194,28 @@ test("scheduler claim is admitted only for its bound source, consumed only by ex
  done.body+="\n<!-- ai-org:runtime-target "+target+" -->\n<!-- ai-org:runtime-recovery-claim 2 -->";
  assert.equal(selectPriorAttempt([source,claim,done],{...opts,stage:"ai:qa"},terminal).disposition,"RESUME");
  assert.equal(selectPriorAttempt([source,claim,done],opts,terminal).disposition,"HOLD");
+ const later={...opts,target:"c".repeat(40)+":"+"b".repeat(40)};
+ assert.equal(selectPriorAttempt([source,claim,done],later,terminal).disposition,"RESUME");
+ assert.equal(selectPriorAttempt([source,claim,done],{...later,recoveryClaim:"2"},terminal).disposition,"HOLD");
  assert.equal(selectPriorAttempt([source,claim,{...done,body:done.body.replace("claim 2","claim 3")}],{...opts,stage:"ai:qa"},terminal).disposition,"HOLD");
+});
+
+test("legacy completed discovery only resumes for a later verified founder revision",async()=>{
+ const {issueTarget,selectPriorAttempt}=await import("../scripts/select-prior-attempt.mjs");
+ const {createHash}=await import("node:crypto");
+ const item={number:1},stage="ai:discovery",done=receipt("completed",2,{stage});
+ const source={id:10,created_at:new Date(t+10000).toISOString(),user:{type:"User",id:99},body:"/changes revise discovery"};
+ const mark={...receipt("started",11),body:"<!-- ai-org:issue-revision issue=1 source=10 digest="+createHash("sha256").update(JSON.stringify(source.body)).digest("hex")+" -->"};
+ const target=issueTarget(item,[source,mark],stage),opts={stage,mode:"standard",run:"999",attempt:1,issue:1,target};
+ const terminal=(id,attempt)=>({id:Number(id),run_attempt:attempt,status:"completed",conclusion:"success"});
+ assert.equal(selectPriorAttempt([done,source,mark],opts,terminal).disposition,"RESUME");
+ assert.equal(selectPriorAttempt([done],{...opts,target:issueTarget(item,[],stage)},terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([done,source],opts,terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([done,source,{...mark,user:{type:"User",id:99}}],opts,terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([done,{...source,created_at:new Date(t+1000).toISOString()},mark],opts,terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([done,source,mark],{...opts,target:issueTarget(item,[],stage)},terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([{...done,body:done.body+"\n<!-- ai-org:runtime-target malformed -->"},source,mark],opts,terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([done,source,mark],opts,()=>null).disposition,"HOLD");
+ const completedRevision={...receipt("completed",12,{stage,run:"456"}),body:receipt("completed",12,{stage,run:"456"}).body+"\n<!-- ai-org:runtime-target "+target+" -->"};
+ assert.equal(selectPriorAttempt([done,source,mark,completedRevision],opts,terminal).disposition,"HOLD");
 });

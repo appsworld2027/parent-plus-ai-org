@@ -16,19 +16,27 @@ export const validTarget=t=>/^(?:[a-f0-9]{40}:[a-f0-9]{40}|issue:[1-9]\d*:[a-f0-
 const hash=v=>createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const targetOf=r=>{const marks=r.body.split(/\r?\n/).filter(l=>l.startsWith("<!-- ai-org:runtime-target "));const t=marks.length===1?marks[0].match(/^<!-- ai-org:runtime-target (\S+) -->$/)?.[1]:null;return validTarget(t)?t:null;};
 // Only a controller-accepted direction can create a new same-stage issue assignment.
-export function issueTarget(item,comments,stage){
+function issueRevision(item,comments,stage){
  if(!Number.isSafeInteger(item?.number)||item.number<1||!STAGES.has(stage)||!Array.isArray(comments))throw Error("Invalid issue assignment");
  const marks=comments.filter(c=>bot(c)&&String(c.body??"").startsWith("<!-- ai-org:issue-revision "));
  marks.sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at)||a.id-b.id);
  const latest=marks.at(-1);
- let revision="initial";
+ let revision="initial",sourceAt=null,acceptedAt=null;
  if(latest){
   const m=latest.body.split(/\r?\n/)[0].match(/^<!-- ai-org:issue-revision issue=([1-9]\d*) source=([1-9]\d*) digest=([a-f0-9]{64}) -->$/);
   const source=m&&comments.find(c=>String(c.id)===m[2]);
   if(!m||Number(m[1])!==item.number||!source||source.user?.type!=="User"||!/^\/changes\b/i.test(String(source.body??"").trim())||!Number.isFinite(Date.parse(source.created_at))||!Number.isFinite(Date.parse(latest.created_at))||Date.parse(source.created_at)>Date.parse(latest.created_at)||hash(source.body)!==m[3])throw Error("Invalid controller issue revision");
   revision=m[2]+":"+m[3];
+  sourceAt=Date.parse(source.created_at);acceptedAt=Date.parse(latest.created_at);
  }
- return "issue:"+item.number+":"+hash([stage,revision]);
+ return {target:"issue:"+item.number+":"+hash([stage,revision]),sourceAt,acceptedAt};
+}
+export function issueTarget(item,comments,stage){return issueRevision(item,comments,stage).target;}
+// A legacy successful completion has no assignment target. Only a later, controller-accepted
+// founder command bound to this exact issue/stage target can authorize its replacement.
+function legacyRevisionAuthorized(comments,last,{issue,stage,target}){
+ if(!Number.isSafeInteger(issue)||issue<1||!target.startsWith("issue:"+issue+":")||last.body.split(/\r?\n/).some(l=>l.startsWith("<!-- ai-org:runtime-target")))return false;
+ try{const r=issueRevision({number:issue},comments,stage);return r.target===target&&r.sourceAt!==null&&r.sourceAt>last.at&&r.acceptedAt>last.at;}catch{return false;}
 }
 export const reconciliationDigest=rs=>hash(rs.map(r=>[r.id,r.body]));
 // A distinct configured reviewer must explicitly attest independently verified effects.
@@ -56,6 +64,7 @@ export function selectPriorAttempt(comments,{stage,mode,run,attempt,target="",is
  const claims=records.filter(r=>r.state==="claimed");
  const claimId=r=>{const marks=r.body.split(/\r?\n/).filter(l=>l.startsWith("<!-- ai-org:runtime-recovery-claim "));return marks.length===1?marks[0].match(/^<!-- ai-org:runtime-recovery-claim ([1-9]\d*) -->$/)?.[1]:null;};
  const exactTerminal=(r,conclusion)=>{try{const status=getRun(r.run,r.attempt);return status&&String(status.id)===r.run&&status.run_attempt===r.attempt&&status.status==="completed"&&status.conclusion===conclusion;}catch{return false;}};
+ if(recoveryClaim&&records.some(r=>claimId(r)===String(recoveryClaim)))problems.push("Recovery claim already linked to a historical execution; cannot be reused");
  if(recoveryClaim&&!claims.some(r=>String(r.id)===String(recoveryClaim)&&r.stage===stage))problems.push("Recovery claim missing or wrong stage");
  for(const rs of groups.values()){
   const last=rs.at(-1),states=new Set(rs.map(r=>r.state));
@@ -84,7 +93,7 @@ export function selectPriorAttempt(comments,{stage,mode,run,attempt,target="",is
 
   if(last.state==="completed"&&terminal&&status.conclusion==="success"&&!states.has("failed")){
    if(last.stage===stage){const prior=targetOf(last);
-    if(!prior||!target||prior===target){problems.push(prefix+"completed same-stage target requires a new verified revision");continue;}}
+    if((!prior&&!legacyRevisionAuthorized(comments,last,{issue,stage,target}))||!target||prior===target){problems.push(prefix+"completed same-stage target requires a new verified revision");continue;}}
    continue;
   }
   if(!states.has("executing")&&last.state==="started"&&terminal&&["cancelled","timed_out"].includes(status.conclusion))continue;
