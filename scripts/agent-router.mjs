@@ -141,21 +141,31 @@ export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,se
   if(typeof enabled!=="boolean"||!models||typeof models!=="object"||Array.isArray(models)||(configuredBuilderModel&&typeof configuredBuilderModel!=="string"))
     throw Error("Invalid AI_ORG_FREE_MODEL_ROUTING settings");
   const validKeys=new Set([...Object.keys(STAGE_ROLE),...Object.values(STAGE_ROLE)]);
-  const validRoute=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
-  if(Object.entries(models).some(([key,value])=>!validKeys.has(key)||!validRoute(value)))
-    throw Error("Invalid advisory role/stage model preference in AI_ORG_FREE_MODEL_ROUTING");
+  const validRoute=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9._-]{0,63}\\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
+  const validPreference=value=>{
+    if(typeof value!=="string")return false;
+    const [id,effort,extra]=value.split("@");
+    return extra===undefined&&validRoute(id)&&(effort===undefined||["off","low","medium","high","xhigh","max"].includes(effort));
+  };
+  if(Object.entries(models).some(([key,value])=>!validKeys.has(key)||!validPreference(value))||
+     (configuredBuilderModel&&!validPreference(configuredBuilderModel)))
+    throw Error("Invalid advisory role/stage/builder model preference in AI_ORG_FREE_MODEL_ROUTING");
   const qualificationOnly = new Set((eligibleRoutes||[]).filter(x=>x.qualificationOnly===true).map(x=>x.id));
   const eligible=new Set((Array.isArray(eligibleModels)?eligibleModels:(eligibleRoutes||[]).map(x=>x.id)).filter(id=>!qualificationOnly.has(id)));
   const families={...catalogue.modelFamilies};
   for(const item of eligibleRoutes||[])if(item?.id&&item.modelFamily)families[item.id]=item.modelFamily;
   const chain=reviewerSeat?catalogue.reviewerFallbackChain:catalogue.builderFallbackChain;
-  const configured=models[stage]||models[role]||"",requested=typeof requestedModel==="string"?requestedModel:"";
+  const configured=models[stage]||models[role]||(!reviewerSeat?configuredBuilderModel:""),requested=typeof requestedModel==="string"?requestedModel:"";
   const orderedRoutes=(eligibleRoutes||[]).slice().sort((a,b)=>(a.preferenceRank??1000)-(b.preferenceRank??1000)).map(x=>x.id);
   const preferred=configured||requested||(enabled?(chain.find(id=>eligible.has(id))||orderedRoutes[0]||chain[0]):chain[0]);
   const [base,effort,extra]=preferred.split("@");
   const validEffort=effort===undefined||(extra===undefined&&["off","low","medium","high","xhigh","max"].includes(effort));
   const validPreferred=validRoute(base)&&validEffort,requestedQualified=validPreferred&&eligible.has(base);
-  const actualBuilderModel=builderModel;
+  // The configured builder route is both a builder default and the fallback
+  // identity anchor for independent review. An observed runtime builderModel,
+  // when supplied by the controller, always takes precedence.
+  const configuredBuilderRoute=models["ai:build"]||models["dev-coder"]||configuredBuilderModel;
+  const actualBuilderModel=builderModel||configuredBuilderRoute;
   const builderBase=actualBuilderModel?actualBuilderModel.split("@")[0]:"";
   const builderFamily=families[builderBase]||"";
   const candidates=[...new Set([base,...chain,...orderedRoutes])].filter(Boolean).filter(id=>eligible.has(id))
