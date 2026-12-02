@@ -86,7 +86,8 @@ class MultiProviderControlledTests(unittest.TestCase):
         )
         self.assertIsNone(billing)
         self.assertTrue(controlled.verify_sse(raw, model)["toolVerified"])
-        self.assertEqual(controlled.negative_controls("kilo"), 8)
+        self.assertEqual(controlled.negative_controls("kilo"), 17)
+        self.assertEqual(controlled.negative_controls("groq"), 17)
 
     def test_zero_price_rejects_boolean_and_nonzero_values(self):
         self.assertFalse(controlled.zero_price(True))
