@@ -66,7 +66,7 @@ test("multi-provider free fallback catalog includes Groq, NVIDIA, OpenCode, Open
 
   const badOpenRouter = structuredClone(policy);
   badOpenRouter.execution.providerPolicy.freeFallbackCatalog.builderFallbackChain.push("openrouter/anthropic/claude-opus-4");
-  assert.throws(() => resolveMultiProviderFallbackCatalog(badOpenRouter), /:free/);
+  assert.throws(() => resolveMultiProviderFallbackCatalog(badOpenRouter), /Invalid advisory model preferences/);
 
   const badProvider = structuredClone(policy);
   badProvider.execution.providerPolicy.freeFallbackCatalog.builderFallbackChain.push("openai/gpt-5");
