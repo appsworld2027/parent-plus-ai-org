@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import { renderVerifiedReport, discoveryFeatureSlug } from "../scripts/verify-discovery-output.mjs";
 import assert from "node:assert/strict";
-import { parseCommand, isFounder, latestVerdict, verdictEvidence, hasIndependentApproval, failRounds, checksState, latestRequiredWorkflow, parseAcceptance, nextBacklogItem, slugOfBranch, demoPack, contractState, gateDecision, acceptanceFailureEvidence, gateRepairProgress, qaChainStep, gateStatusSince, buildIssueBody, fixIssueBody, discoveryIssueBody, MARK } from "../scripts/loop.mjs";
+import { parseCommand, isFounder, latestVerdict, verdictEvidence, hasIndependentApproval, failRounds, reviewerFailureRounds, parseReviewProgress, reviewRepairProgress, checksState, latestRequiredWorkflow, parseAcceptance, nextBacklogItem, slugOfBranch, demoPack, contractState, gateDecision, acceptanceFailureEvidence, gateRepairProgress, qaChainStep, gateStatusSince, buildIssueBody, fixIssueBody, discoveryIssueBody, MARK } from "../scripts/loop.mjs";
 
 test("parseCommand reads the first non-empty line only", () => {
   assert.deepEqual(parseCommand("/approve"), { cmd: "approve", text: "" });
@@ -365,3 +365,76 @@ test("legacy workflow-produced ready reports still work only with matching assig
  assert.equal(acceptanceFailureEvidence([{...improved,body:improved.body.replace("| AC-03 | failed | ❌ | evidence |","")}],b),null);
  assert.equal(gateDecision([{context:"acceptance-gate",state:"pending"}],20,2,true),"wait");
  });
+
+
+test("review repair continuation requires exact reviewer identity, immutable contract/tests and strict finding reduction",()=>{
+ const a="a".repeat(40),b="b".repeat(40),contract="c".repeat(64),tree="d".repeat(40);
+ const reviewer={id:12,login:"rex-reviewer",type:"User"};
+ const make=(head,ids,overrides={})=>({
+  user:reviewer,id:head===a?1:2,created_at:head===a?"2026-12-01T10:00:00Z":"2026-12-02T10:00:00Z",
+  body:[
+   "[Rex — Code Reviewer] Verdict: CHANGES",
+   "## Open finding register",
+   ...ids.map(id=>"- "+id+": material issue with exact source evidence"),
+   "<!-- ai-org:reviewed-commit "+head+" -->",
+   "<!-- ai-org:review-progress:v1 "+JSON.stringify({schema:"ai-org-review-progress/v1",head,contractSha256:contract,acceptanceTreeSha:tree,openFindingIds:ids,...overrides})+" -->"
+  ].join("\n")
+ });
+ const before=make(a,["R-001","R-002","R-003"]),after=make(b,["R-001","R-003"]);
+ const opts={policy:{rex:12},role:"rex",head:b,contractSha256:contract,acceptanceTreeSha:tree,changedBetween:(x,y)=>x===a&&y===b};
+ assert.deepEqual(parseReviewProgress(after),{head:b,contractSha256:contract,acceptanceTreeSha:tree,openFindingIds:["R-001","R-003"]});
+ const progress=reviewRepairProgress([before,after],opts);
+ assert.equal(progress.ok,true);assert.deepEqual(progress.resolved,["R-002"]);assert.match(progress.receiptDigest,/^[a-f0-9]{64}$/);
+ assert.equal(reviewerFailureRounds([before,after],{rex:12}),2);
+ const approvedSameHead={...after,created_at:"2026-12-02T11:00:00Z",body:"[Rex — Code Reviewer] Verdict: APPROVE\n<!-- ai-org:reviewed-commit "+b+" -->"};
+ assert.equal(reviewerFailureRounds([before,after,approvedSameHead],{rex:12}),1);
+ assert.equal(parseReviewProgress({...after,body:after.body.replace("- R-003:", "- R-009:")}),null);
+ assert.equal(reviewRepairProgress([before,after],{...opts,acceptanceTreeSha:"e".repeat(40)}).ok,false);
+ assert.equal(reviewRepairProgress([before,after],{...opts,changedBetween:()=>false}).ok,false);
+ assert.equal(reviewRepairProgress([before,make(b,["R-001","R-002","R-003"])],opts).ok,false);
+ assert.equal(reviewRepairProgress([before,make(b,["R-001","R-004"])],opts).ok,false);
+ assert.equal(reviewRepairProgress([before,make(b,["R-001","R-003"],{contractSha256:"e".repeat(64)})],opts).ok,false);
+ assert.equal(reviewRepairProgress([before,make(b,["R-001","R-003"],{head:a})],opts).ok,false);
+ assert.equal(reviewRepairProgress([before,make(b,["R-001","R-003"],{openFindingIds:["R-001","R-001"]})],opts).ok,false);
+ assert.equal(reviewRepairProgress([before,{...after,user:{id:99,login:"spoof",type:"User"}}],opts).ok,false);
+ assert.equal(reviewRepairProgress([before,{...after,body:after.body.replace("<!-- ai-org:reviewed-commit "+b+" -->","")}],opts).ok,false);
+ assert.equal(reviewRepairProgress([before,after,after],opts).ok,false);
+});
+
+test("review worker requires exact verdict, current receipt digest and safe linked claim recovery",async()=>{
+ const {workerReviewRepairAdmission,reviewReceiptPair}=await import("../scripts/loop.mjs");
+ const a="a".repeat(40),b="b".repeat(40),base="c".repeat(40),reviewer={id:12,type:"User",login:"rex"};
+ const make=(head,ids,id)=>({id,user:reviewer,created_at:"2026-12-0"+id+"T00:00:00Z",body:["[Rex] Verdict: CHANGES","## Open finding register",...ids.map(x=>"- "+x+": evidence"),`<!-- ai-org:reviewed-commit ${head} -->`,`<!-- ai-org:review-progress:v1 ${JSON.stringify({schema:"ai-org-review-progress/v1",head,contractSha256:"d".repeat(64),acceptanceTreeSha:"e".repeat(40),openFindingIds:ids})} -->`].join("\n")});
+ const first=make(a,["R-001","R-002"],1),second=make(b,["R-001"],2),opts={head:b,base,authorId:99,maxFixRounds:2,policy:{rex:12}};
+ const bot={login:"github-actions[bot]",type:"Bot"};
+ const digest=reviewReceiptPair([first,second],opts.policy,b).digest;
+ const admission={user:bot,body:`<!-- ai-org:review-progress-admitted ${b} ${base} ${digest} -->`};
+ assert.equal(workerReviewRepairAdmission([first],opts),false);
+ assert.equal(workerReviewRepairAdmission([first,second],opts),false);
+ assert.equal(workerReviewRepairAdmission([first,second,admission],opts),true);
+ assert.equal(workerReviewRepairAdmission([first,second,admission],{...opts,base:a}),false);
+ assert.equal(workerReviewRepairAdmission([first,second,admission,admission],opts),false);
+ const later={...second,id:3,created_at:"2026-12-03T00:00:00Z",body:`[Rex] Verdict: CHANGES\n<!-- ai-org:reviewed-commit ${b} -->`};
+ assert.equal(workerReviewRepairAdmission([first,second,admission,later],opts),false);
+ const claim={user:bot,body:`<!-- ai-org:review-progress-claimed ${b} ${base} 123 1 -->`};
+ assert.equal(workerReviewRepairAdmission([first,second,admission,claim],opts),false);
+ const safe={...opts,getRun:()=>({id:123,run_attempt:1,status:"completed",conclusion:"cancelled"})};
+ assert.equal(workerReviewRepairAdmission([first,second,admission,claim],safe),true);
+ assert.equal(workerReviewRepairAdmission([first,second,admission,claim,{user:bot,body:"<!-- ai-org:runtime:v1 state=executing stage=ai:fix run=123 attempt=1 mode=standard -->"}],safe),false);
+ assert.equal(workerReviewRepairAdmission([{user:bot,body:`<!-- ai-org:controller-fix ${b} ${base} -->`}],opts),true);
+});
+
+test("review repair claim precedes worker attempt and is restricted to a routed run",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const workflow=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
+ assert.ok(workflow.indexOf("Claim admitted review repair exactly once")<workflow.indexOf("Record task attempt"));
+ assert.ok(workflow.includes("steps.router.outputs.action == 'run' && steps.review_repair_admission.outputs.claim_head != ''"));
+});
+
+test("worker gates review repair before routing and before any model execution", async()=>{
+ const {readFileSync}=await import("node:fs");
+ const workflow=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
+ assert.ok(workflow.indexOf("Verify review-repair admission before routing")<workflow.indexOf("Verify worker execution boundary before routing"));
+ assert.ok(workflow.indexOf("Verify worker execution boundary before routing")<workflow.indexOf("      - name: Route"));
+ assert.ok(workflow.includes("steps.review_repair_admission.outputs.admitted"));
+});

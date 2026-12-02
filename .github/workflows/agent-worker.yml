@@ -9,6 +9,11 @@ on:
         description: Issue or PR number
         required: true
         type: string
+      recovery_claim:
+        description: Exact scheduler claim comment ID for a recovery dispatch
+        required: false
+        type: string
+        default: ""
       handbook_ref:
         description: Branch/tag of the AI Org handbook to use
         required: false
@@ -60,6 +65,7 @@ jobs:
     env:
       NUMBER: ${{ inputs.number }}
       TOOL_MODE: ${{ inputs.tool_mode }}
+      RECOVERY_CLAIM: ${{ inputs.recovery_claim }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -181,6 +187,51 @@ jobs:
           echo "stage=$STAGE" >> "$GITHUB_OUTPUT"
           echo "feature_slug=$FEATURE_SLUG" >> "$GITHUB_OUTPUT"
 
+      - name: Reconcile prior runtime attempts before routing
+        if: inputs.tool_mode == 'standard'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ steps.item.outputs.stage }}
+          IS_PR: ${{ steps.item.outputs.is_pr }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/attempt-history.json || { echo "::error::Recovery history unavailable; refusing to assume a fresh attempt."; exit 1; }
+          TARGET=""
+          if [ "$IS_PR" = "true" ]; then
+            TARGET=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.head.sha + ":" + .base.sha')
+            [[ "$TARGET" =~ ^[a-f0-9]{40}:[a-f0-9]{40}$ ]]
+          else
+            TARGET=$(node --input-type=module -e 'import {readFileSync} from "node:fs"; import {issueTarget} from "./.ai-org-handbook/scripts/select-prior-attempt.mjs"; console.log(issueTarget(JSON.parse(readFileSync("/tmp/item.json")),JSON.parse(readFileSync("/tmp/attempt-history.json")),process.env.STAGE));')
+          fi
+          printf "RUNTIME_TARGET=%s\n" "$TARGET" >> "$GITHUB_ENV"
+          node .ai-org-handbook/scripts/select-prior-attempt.mjs /tmp/attempt-history.json "$STAGE" "$TOOL_MODE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TARGET" /tmp/item.json "$RECOVERY_CLAIM" > /tmp/attempt.md || { echo "::error::Recovery HOLD; reconcile exact prior execution effects before retrying."; exit 1; }
+
+      - name: Verify review-repair admission before routing
+        id: review_repair_admission
+        if: steps.item.outputs.is_pr == 'true' && steps.item.outputs.stage == 'ai:fix' && inputs.tool_mode == 'standard'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" > /tmp/repair-pr.json
+          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/repair-comments.json
+          node --input-type=module <<'NODE'
+          import {readFileSync,appendFileSync} from "node:fs";
+          import {execFileSync} from "node:child_process";
+          import {workerReviewRepairAdmission,reviewerFailureRounds,latestVerdict,verdictEvidence} from "./.ai-org-handbook/scripts/loop.mjs";
+          import {selectExecutionStrategy,resolveFeatureLoop} from "./.ai-org-handbook/scripts/execution-strategy.mjs";
+          const pr=JSON.parse(readFileSync("/tmp/repair-pr.json","utf8"));
+          const comments=JSON.parse(readFileSync("/tmp/repair-comments.json","utf8"));
+          const manifest=JSON.parse(readFileSync(".ai-org/manifest.json","utf8"));
+          const limits=resolveFeatureLoop(selectExecutionStrategy({engine:"free",stage:"ai:build"}),manifest.loop||{});
+          const ok=!pr.base.ref.startsWith("ai/contract-")||workerReviewRepairAdmission(comments,{policy:manifest.loop?.aiVerdictReviewerIds,head:pr.head.sha,base:pr.base.sha,authorId:pr.user.id,maxFixRounds:limits.maxFixRounds,getRun:(id,n)=>JSON.parse(execFileSync("gh",["api",`repos/${process.env.GITHUB_REPOSITORY}/actions/runs/${id}/attempts/${n}`],{encoding:"utf8",timeout:15000}))});
+          appendFileSync(process.env.GITHUB_OUTPUT,"admitted="+ok+"\n");
+          const policy=manifest.loop?.aiVerdictReviewerIds;
+          const needsClaim=ok&&pr.base.ref.startsWith("ai/contract-")&&reviewerFailureRounds(comments,policy,"rex")>=limits.maxFixRounds&&latestVerdict(verdictEvidence(comments,policy,"rex",pr.head.sha,[pr.user.id]),"Rex","")==="changes";
+          if(needsClaim) appendFileSync(process.env.GITHUB_OUTPUT,"claim_head="+pr.head.sha+"\nclaim_base="+pr.base.sha+"\n");
+          if(!ok) console.log("Repair held pending exact-head controller admission.");
+          NODE
+
       - name: Verify provider eligibility before any inference
         id: provider_eligibility
         env:
@@ -204,8 +255,13 @@ jobs:
         env:
           STAGE_OVERRIDE: ${{ inputs.stage_override }}
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
+          REPAIR_ADMISSION: ${{ steps.review_repair_admission.outputs.admitted }}
         run: |
           set -euo pipefail
+          if [ "${REPAIR_ADMISSION:-}" = "false" ]; then
+            echo "admitted=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # The ordinary tool-enabled client currently shares the controller's
           # write identity and workspace. Do not make that an admitted route
           # simply because the provider has a valid billing receipt.
@@ -245,6 +301,34 @@ jobs:
             cat /tmp/route.json
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Claim admitted review repair exactly once
+        if: steps.router.outputs.action == 'run' && steps.review_repair_admission.outputs.claim_head != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLAIM_HEAD: ${{ steps.review_repair_admission.outputs.claim_head }}
+          CLAIM_BASE: ${{ steps.review_repair_admission.outputs.claim_base }}
+        run: |
+          set -euo pipefail
+          [[ "$CLAIM_HEAD" =~ ^[a-f0-9]{40}$ && "$CLAIM_BASE" =~ ^[a-f0-9]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" > /tmp/repair-pr.json
+          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/repair-comments.json
+          node --input-type=module <<'NODE'
+          import {readFileSync} from "node:fs";
+          import {execFileSync} from "node:child_process";
+          import {workerReviewRepairAdmission,latestVerdict,verdictEvidence} from "./.ai-org-handbook/scripts/loop.mjs";
+          import {selectExecutionStrategy,resolveFeatureLoop} from "./.ai-org-handbook/scripts/execution-strategy.mjs";
+          const pr=JSON.parse(readFileSync("/tmp/repair-pr.json","utf8"));
+          const comments=JSON.parse(readFileSync("/tmp/repair-comments.json","utf8"));
+          const manifest=JSON.parse(readFileSync(".ai-org/manifest.json","utf8"));
+          const policy=manifest.loop?.aiVerdictReviewerIds;
+          const limits=resolveFeatureLoop(selectExecutionStrategy({engine:"free",stage:"ai:build"}),manifest.loop||{});
+          if(pr.head.sha!==process.env.CLAIM_HEAD||pr.base.sha!==process.env.CLAIM_BASE||pr.state!=="open"||!pr.labels.some(l=>l.name==="ai:fix")||pr.labels.some(l=>l.name==="ai:blocked")||
+             latestVerdict(verdictEvidence(comments,policy,"rex",pr.head.sha,[pr.user.id]),"Rex","")!=="changes"||
+             !workerReviewRepairAdmission(comments,{policy,head:pr.head.sha,base:pr.base.sha,authorId:pr.user.id,maxFixRounds:limits.maxFixRounds,getRun:(id,n)=>JSON.parse(execFileSync("gh",["api",`repos/${process.env.GITHUB_REPOSITORY}/actions/runs/${id}/attempts/${n}`],{encoding:"utf8",timeout:15000}))})) throw Error("Stale, consumed or missing review repair admission");
+          NODE
+          printf '<!-- ai-org:review-progress-claimed %s %s %s %s -->\n' "$CLAIM_HEAD" "$CLAIM_BASE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > /tmp/repair-claim.md
+          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/repair-claim.md
+
       - name: Record task attempt
         if: steps.router.outputs.action == 'run'
         env:
@@ -254,6 +338,8 @@ jobs:
           set -euo pipefail
           [[ "$STAGE" =~ ^ai:[a-z-]+$ && "$TOOL_MODE" =~ ^(standard|readonly)$ ]]
           printf '<!-- ai-org:runtime:v1 state=started stage=%s run=%s attempt=%s mode=%s -->\n' "$STAGE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TOOL_MODE" > /tmp/runtime-receipt.md
+          if [[ "${RUNTIME_TARGET:-}" =~ ^([a-f0-9]{40}:[a-f0-9]{40}|issue:[1-9][0-9]*:[a-f0-9]{64})$ ]]; then printf '<!-- ai-org:runtime-target %s -->\n' "$RUNTIME_TARGET" >> /tmp/runtime-receipt.md; fi
+          if [[ "$RECOVERY_CLAIM" =~ ^[1-9][0-9]*$ ]]; then printf '<!-- ai-org:runtime-recovery-claim %s -->\n' "$RECOVERY_CLAIM" >> /tmp/runtime-receipt.md; fi
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/runtime-receipt.md
       - name: Prepare the product workspace (dependencies + test browser)
         if: steps.router.outputs.action == 'run' && inputs.tool_mode != 'readonly' && (steps.router.outputs.stage == 'ai:build' || steps.router.outputs.stage == 'ai:fix' || steps.router.outputs.stage == 'ai:qa' || steps.router.outputs.stage == 'ai:tests')
@@ -308,12 +394,7 @@ jobs:
             exit 1
           fi
           rm -rf .ai-org-handbook/trial
-          SINCE=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
-          if [ "$TOOL_MODE" = "readonly" ]; then
-            : > /tmp/attempt.md
-          else
-            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" --jq "[.[] | select(.created_at > \"$SINCE\") | select(.body | contains(\"ai-org:failed\"))] | last | .body // \"\"" > /tmp/attempt.md 2>/dev/null || true
-          fi
+          [ -f /tmp/attempt.md ] || : > /tmp/attempt.md
           sed -i -E '/^[[:space:]]*total[[:space:]]+used[[:space:]]/d; /^Mem:/d; /^Swap:/d' /tmp/attempt.md
           printf 'Item #%s, stage %s, seat %s. Start by inspecting issue metadata and body: gh issue view %s --json title,body,labels,assignees. Then follow the role and mode: standard must execute and persist its assigned stage deliverables using authorized tools; readonly returns only the requested report.\n' "$NUMBER" "$STAGE" "${SEAT:-none}" "$NUMBER" > /tmp/task.md
           READONLY_FLAG=""; [ "$TOOL_MODE" = "readonly" ] && READONLY_FLAG="--read-only"
@@ -387,6 +468,8 @@ jobs:
           set -euo pipefail
           [[ "$STAGE" =~ ^ai:[a-z-]+$ && "$TOOL_MODE" =~ ^(standard|readonly)$ ]]
           printf '<!-- ai-org:runtime:v1 state=executing stage=%s run=%s attempt=%s mode=%s -->\n' "$STAGE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TOOL_MODE" > /tmp/runtime-receipt.md
+          if [[ "${RUNTIME_TARGET:-}" =~ ^([a-f0-9]{40}:[a-f0-9]{40}|issue:[1-9][0-9]*:[a-f0-9]{64})$ ]]; then printf '<!-- ai-org:runtime-target %s -->\n' "$RUNTIME_TARGET" >> /tmp/runtime-receipt.md; fi
+          if [[ "$RECOVERY_CLAIM" =~ ^[1-9][0-9]*$ ]]; then printf '<!-- ai-org:runtime-recovery-claim %s -->\n' "$RECOVERY_CLAIM" >> /tmp/runtime-receipt.md; fi
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/runtime-receipt.md
       - name: Run agent with the selected free provider (FCC compatibility adapter)
         if: steps.router.outputs.action == 'run' && steps.router.outputs.engine == 'free' && steps.execution_boundary.outputs.admitted == 'true'
@@ -853,6 +936,8 @@ jobs:
           set -euo pipefail
           [[ "$STAGE" =~ ^ai:[a-z-]+$ && "$TOOL_MODE" =~ ^(standard|readonly)$ ]]
           printf '<!-- ai-org:runtime:v1 state=completed stage=%s run=%s attempt=%s mode=%s -->\n' "$STAGE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TOOL_MODE" > /tmp/runtime-receipt.md
+          if [[ "${RUNTIME_TARGET:-}" =~ ^([a-f0-9]{40}:[a-f0-9]{40}|issue:[1-9][0-9]*:[a-f0-9]{64})$ ]]; then printf '<!-- ai-org:runtime-target %s -->\n' "$RUNTIME_TARGET" >> /tmp/runtime-receipt.md; fi
+          if [[ "$RECOVERY_CLAIM" =~ ^[1-9][0-9]*$ ]]; then printf '<!-- ai-org:runtime-recovery-claim %s -->\n' "$RECOVERY_CLAIM" >> /tmp/runtime-receipt.md; fi
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/runtime-receipt.md
       - name: Report a failed run
         if: failure() && steps.router.outputs.action == 'run'
@@ -870,7 +955,7 @@ jobs:
             SUMMARY="The agent did not produce verifiable stage deliverables. Reconcile partial writes and missing evidence; no automatic replay or ready receipt."
           elif [ -f /tmp/agent-logs/output-limit ]; then
             MARKER="ai-org:failed"; STATE="blocked"
-            SUMMARY="The free-model output ceiling was exhausted. Reconcile the attempt and reduce report scope before retrying. No paid fallback was attempted."
+            SUMMARY="The free-model output ceiling was exhausted. Reconcile the exact attempt; preserve required scope, partition remaining deliverables into coherent sections, checkpoint verified completed sections and resume only after evidence and permissions are reconciled. No paid fallback was attempted."
           elif [ -f /tmp/agent-logs/request-too-large ]; then
             MARKER="ai-org:failed"; STATE="blocked"
             SUMMARY="The approved free model rejected the request size. Reduce context and reconcile the exact attempt before retrying. No paid fallback was attempted."
@@ -888,6 +973,8 @@ jobs:
             [[ "$STAGE" =~ ^ai:[a-z-]+$ && "$TOOL_MODE" =~ ^(standard|readonly)$ ]] || exit 1
             [ "$MARKER" = "ai-org:paused" ] && STATE="paused"
             printf '<!-- ai-org:runtime:v1 state=%s stage=%s run=%s attempt=%s mode=%s -->\n' "$STATE" "$STAGE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TOOL_MODE"
+            if [[ "${RUNTIME_TARGET:-}" =~ ^([a-f0-9]{40}:[a-f0-9]{40}|issue:[1-9][0-9]*:[a-f0-9]{64})$ ]]; then printf '<!-- ai-org:runtime-target %s -->\n' "$RUNTIME_TARGET"; fi
+            if [[ "$RECOVERY_CLAIM" =~ ^[1-9][0-9]*$ ]]; then printf '<!-- ai-org:runtime-recovery-claim %s -->\n' "$RECOVERY_CLAIM"; fi
             printf '<!-- %s -->\n' "$MARKER"
             ACTUAL_MODEL=$(jq -r '.free_model // empty' /tmp/route.json 2>/dev/null || true)
             [ -n "$ACTUAL_MODEL" ] || ACTUAL_MODEL="$FREE_MODEL"
