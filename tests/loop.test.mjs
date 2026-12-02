@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import { renderVerifiedReport, discoveryFeatureSlug } from "../scripts/verify-discovery-output.mjs";
 import assert from "node:assert/strict";
-import { parseCommand, isFounder, latestVerdict, verdictEvidence, hasIndependentApproval, failRounds, checksState, latestRequiredWorkflow, parseAcceptance, nextBacklogItem, slugOfBranch, demoPack, contractState, gateDecision, acceptanceFailureEvidence, gateRepairProgress, qaChainStep, gateStatusSince, buildIssueBody, fixIssueBody, discoveryIssueBody, MARK } from "../scripts/loop.mjs";
+import { parseCommand, isFounder, latestVerdict, verdictEvidence, hasIndependentApproval, failRounds, reviewerFailureRounds, parseReviewProgress, reviewRepairProgress, checksState, latestRequiredWorkflow, parseAcceptance, nextBacklogItem, slugOfBranch, demoPack, contractState, gateDecision, acceptanceFailureEvidence, gateRepairProgress, qaChainStep, gateStatusSince, buildIssueBody, fixIssueBody, discoveryIssueBody, MARK } from "../scripts/loop.mjs";
 
 test("parseCommand reads the first non-empty line only", () => {
   assert.deepEqual(parseCommand("/approve"), { cmd: "approve", text: "" });
@@ -365,3 +365,34 @@ test("legacy workflow-produced ready reports still work only with matching assig
  assert.equal(acceptanceFailureEvidence([{...improved,body:improved.body.replace("| AC-03 | failed | ❌ | evidence |","")}],b),null);
  assert.equal(gateDecision([{context:"acceptance-gate",state:"pending"}],20,2,true),"wait");
  });
+
+
+test("review repair continuation requires exact reviewer identity, immutable contract/tests and strict finding reduction",()=>{
+ const a="a".repeat(40),b="b".repeat(40),contract="c".repeat(64),tree="d".repeat(40);
+ const reviewer={id:12,login:"rex-reviewer",type:"User"};
+ const make=(head,ids,overrides={})=>({
+  user:reviewer,created_at:head===a?"2026-12-01T10:00:00Z":"2026-12-02T10:00:00Z",
+  body:[
+   "[Rex — Code Reviewer] Verdict: CHANGES",
+   "## Open finding register",
+   ...ids.map(id=>"- "+id+": material issue with exact source evidence"),
+   "<!-- ai-org:reviewed-commit "+head+" -->",
+   "<!-- ai-org:review-progress:v1 "+JSON.stringify({schema:"ai-org-review-progress/v1",head,contractSha256:contract,acceptanceTreeSha:tree,openFindingIds:ids,...overrides})+" -->"
+  ].join("\\n")
+ });
+ const before=make(a,["R-001","R-002","R-003"]),after=make(b,["R-001","R-003"]);
+ const opts={policy:{rex:12},role:"rex",head:b,contractSha256:contract,acceptanceTreeSha:tree,changedBetween:(x,y)=>x===a&&y===b};
+ assert.deepEqual(parseReviewProgress(after),{head:b,contractSha256:contract,acceptanceTreeSha:tree,openFindingIds:["R-001","R-003"]});
+ assert.deepEqual(reviewRepairProgress([before,after],opts),{ok:true,previousHead:a,currentHead:b,resolved:["R-002"],remaining:["R-001","R-003"],contractSha256:contract,acceptanceTreeSha:tree});
+ assert.equal(reviewerFailureRounds([before,after],{rex:12}),2);
+ assert.equal(reviewRepairProgress([before,after],{...opts,acceptanceTreeSha:"e".repeat(40)}).ok,false);
+ assert.equal(reviewRepairProgress([before,after],{...opts,changedBetween:()=>false}).ok,false);
+ assert.equal(reviewRepairProgress([before,make(b,["R-001","R-002","R-003"])],opts).ok,false);
+ assert.equal(reviewRepairProgress([before,make(b,["R-001","R-004"])],opts).ok,false);
+ assert.equal(reviewRepairProgress([before,make(b,["R-001","R-003"],{contractSha256:"e".repeat(64)})],opts).ok,false);
+ assert.equal(reviewRepairProgress([before,make(b,["R-001","R-003"],{head:a})],opts).ok,false);
+ assert.equal(reviewRepairProgress([before,make(b,["R-001","R-003"],{openFindingIds:["R-001","R-001"]})],opts).ok,false);
+ assert.equal(reviewRepairProgress([before,{...after,user:{id:99,login:"spoof",type:"User"}}],opts).ok,false);
+ assert.equal(reviewRepairProgress([before,{...after,body:after.body.replace("<!-- ai-org:reviewed-commit "+b+" -->","")}],opts).ok,false);
+ assert.equal(reviewRepairProgress([before,after,after],opts).ok,false);
+});
