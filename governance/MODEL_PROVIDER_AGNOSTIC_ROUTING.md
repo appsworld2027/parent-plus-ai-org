@@ -27,7 +27,7 @@ No credentials may enter the model process, prompt, logs or artifacts. Provider 
 
 The current unattended GitHub worker is still a legacy Groq-only runtime. This is an implementation migration gap, not the founder's model policy. The current route must remain fail-closed until the provider-neutral adapter path can load a qualified route, keep credentials isolated, verify exact upstream identity and tool calling, and pass the existing execution-isolation and quality tests.
 
-The next engineering milestone is to replace the worker's provider-specific environment and routing branches with a provider-neutral adapter contract, then qualify at least one non-Groq route end to end. Do not claim provider independence merely because the policy or router catalogue is updated.
+A first provider-neutral adapter foundation now exists in `scripts/provider-adapter.mjs`. It builds Free Claude Code custom-provider definitions for any provider ID and exact model ID using the supported OpenAI Chat, OpenAI Responses or Anthropic Messages formats; it requires a pinned adapter artifact, zero-charge/terms/identity/tool-call/adapter evidence, keeps credentials in the private adapter configuration, and disables adapter-level provider retries. This helper is not yet wired into the unattended worker. The next engineering milestone is to replace the worker's provider-specific environment and routing branches with this adapter contract, then qualify at least one non-Groq route end to end. Do not claim provider independence merely because the policy or router catalogue is updated.
 
 ## Acceptance criteria
 
