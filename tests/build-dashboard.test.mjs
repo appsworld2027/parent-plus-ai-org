@@ -61,6 +61,8 @@ test('partial GitHub visibility never reports no founder decisions',t=>{
   assert.match(html,/complete founder decision count is unknown/);
   assert.match(html,/1\/2 configured repositories complete/);
   assert.doesNotMatch(html,/Nothing needs you right now/);
+  assert.match(html,/No observed items; coverage incomplete/);
+  assert.match(html,/Maya · 0\+ observed/);
 });
 test('later open-item pages are included',t=>{
   const html=run(t,'pagination');

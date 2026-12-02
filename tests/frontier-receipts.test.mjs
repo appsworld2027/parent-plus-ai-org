@@ -109,3 +109,6 @@ test("bounded 68 receipt capacity rejects over-limit input",async()=>{
   await assert.rejects(index(f,Array(69).fill(f.req)),/receipt-count-exceeded/);
   assert.equal(f.calls,0);
 });
+
+// Run the verified composition and producer preflights in the existing quality CI suite.
+import "./frontier-verified-admission.test.mjs";
