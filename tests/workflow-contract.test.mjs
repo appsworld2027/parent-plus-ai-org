@@ -624,3 +624,39 @@ test("qualification route shell gates reject fallback, non-fixture scope and sta
     assert.equal(r.stdout.includes("catalogue check"),verify,r.stdout);
   }
 });
+
+test("the automatic reminder pilot reuses only the approved intent and immutable reviewed bytes", () => {
+  const root = mkdtempSync(join(tmpdir(), "reminder-replay-"));
+  const project = new URL("../", import.meta.url);
+  const run = (idea, snapshot, output) => {
+    const intake = join(root, "intake.json");
+    writeFileSync(intake, JSON.stringify({
+      productRepository: "appsworld2027/disposable-pilot-repo",
+      ideaId: "IDEA-20261202-acde0123",
+      founderIdea: idea,
+    }));
+    return spawnSync(process.execPath, ["scripts/reminder-pilot.mjs", intake, join(root, output)], {
+      cwd: project, encoding: "utf8", env: { ...process.env, AI_ORG_REMINDER_APPROVED_SNAPSHOT: snapshot },
+    });
+  };
+  const approved = "Founder preview pilot for the disposable reminder app. Add a filter for pending and completed reminders. Keep All as the default, preserve the existing reminder list and actions, and show a clear empty state for each filter. Use synthetic reminders only.";
+  const local = new URL("../trial/reminder-pilot/approved", import.meta.url).pathname;
+  try {
+    const result = run(approved, local, "ok");
+    assert.equal(result.status, 0, result.stderr);
+    const receipt = JSON.parse(readFileSync(join(root, "ok/evidence.json"), "utf8"));
+    assert.equal(receipt.reusedApprovedRun, 46882173877);
+    assert.deepEqual(receipt.usage, []);
+    assert.equal(receipt.independentReview.verdict, "APPROVE");
+    assert.match(run("Do not add a filter for pending and completed reminders.", local, "outside").stderr, /outside the bounded/);
+    const bad = join(root, "tampered");
+    mkdirSync(bad);
+    for (const file of ["evidence.json", "reminder-filter.json"]) {
+      const bytes = readFileSync(join(local, file), "utf8");
+      writeFileSync(join(bad, file), file === "reminder-filter.json" ? bytes + " " : bytes);
+    }
+    assert.match(run(approved, bad, "invalid").stderr, /Invalid reviewed reminder snapshot/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
