@@ -15,6 +15,7 @@ const worker = read(".github/workflows/agent-worker.yml");
 
 const modelPolicy = JSON.parse(read("governance/AUTONOMY_POLICY.json")).execution.modelFreedom;
 const modelFreedomSpec = read("governance/MODEL_PROVIDER_AGNOSTIC_ROUTING.md");
+const providerReceiptSpec = read("governance/PROVIDER_ELIGIBILITY_RECEIPT_SCHEMA.md");
 
 test("founder model policy is provider-agnostic with paid inference as the only model-use prohibition", () => {
   assert.equal(modelPolicy.providerSelection, "provider-agnostic");
@@ -30,6 +31,8 @@ test("founder model policy is provider-agnostic with paid inference as the only 
   assert.match(agents, /provider-neutral FCC adapter/i);
   assert.match(read("governance/FREE_AGENT_SYSTEM_PROMPT.md"), /There is no provider allowlist or model allowlist/i);
   assert.match(modelFreedomSpec, /Any provider can be registered through an adapter contract/);
+  assert.match(providerReceiptSpec, /There is no provider or model allowlist/);
+  assert.match(providerReceiptSpec, /AI_ORG_PROVIDER_CREDENTIALS/);
   assert.match(read("governance/FREE_MODEL_ROUTING.md"), /Provider allowlist \| none/);
   assert.match(read("governance/FREE_MODEL_ROUTING.md"), /Runtime migration \| provider-neutral-readonly-worker-wired-live-route-qualification-pending-standard-tool-isolation-pending/);
 });
