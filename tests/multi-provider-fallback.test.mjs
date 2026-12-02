@@ -274,6 +274,7 @@ test("worker settings order qualified fallbacks, honour stage precedence and sup
   assert.deepEqual(workerModelCandidates(params).candidates,[primary,backup]);
   assert.deepEqual(workerModelCandidates({...params,settings:{models:{"dev-coder":primary,"ai:build":backup}}}).candidates,[backup,primary]);
   assert.deepEqual(workerModelCandidates({...params,settings:{enabled:false}}).candidates,[primary]);
+  assert.deepEqual(workerModelCandidates({...params,settings:false}).candidates,[primary]);
   assert.deepEqual(workerModelCandidates({...params,eligibleModels:[backup],settings:{enabled:false}}).candidates,[]);
   assert.deepEqual(workerModelCandidates({...params,settings:{models:{"ai:build":"future-provider/vendor/new-model"}}}).candidates,[primary,backup]);
   assert.deepEqual(workerModelCandidates({...params,reviewerSeat:true,settings:{models:{"ai:build":backup}}}).candidates,[]);
