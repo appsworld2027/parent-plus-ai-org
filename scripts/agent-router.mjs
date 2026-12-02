@@ -280,7 +280,7 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
       out.free_worker_candidates=availableCandidates;
       out.free_model_task_class=selection.taskClass;
       out.free_model_selection_source=selection.selectionSource;
-    } else if (multiProviderFallback === true) {
+    } else if (multiProviderFallback === true && (supervisedTrial === true || syntheticQualification === true || syntheticSmoke === true)) {
       const mp = chooseMultiProviderFreeRoute({
         reviewerSeat,
         builderModel,
@@ -305,7 +305,7 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
       out.free_fallback_chain = mp.fallbackChain;
       out.free_fallback_used = mp.fallbackUsed;
       out.free_model_role = reviewerSeat ? "independent-reviewer" : "builder";
-    } else if (legacyPolicyRouting === true) {
+    } else if (legacyPolicyRouting === true && (supervisedTrial === true || syntheticQualification === true || syntheticSmoke === true)) {
       const evaluation = supervisedTrial === true || syntheticQualification === true || (syntheticSmoke === true && stage === "ai:discovery");
       const { selected, overrideRejected } = choosePolicyModel({ reviewerSeat, evaluation, freeProviders, requestedModel: freeModel });
       out.free_model_override_rejected = overrideRejected;
