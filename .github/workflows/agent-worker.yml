@@ -942,7 +942,7 @@ jobs:
             SUMMARY="The agent did not produce verifiable stage deliverables. Reconcile partial writes and missing evidence; no automatic replay or ready receipt."
           elif [ -f /tmp/agent-logs/output-limit ]; then
             MARKER="ai-org:failed"; STATE="blocked"
-            SUMMARY="The free-model output ceiling was exhausted. Reconcile the attempt and reduce report scope before retrying. No paid fallback was attempted."
+            SUMMARY="The free-model output ceiling was exhausted. Reconcile the exact attempt; preserve required scope, partition remaining deliverables into coherent sections, checkpoint verified completed sections and resume only after evidence and permissions are reconciled. No paid fallback was attempted."
           elif [ -f /tmp/agent-logs/request-too-large ]; then
             MARKER="ai-org:failed"; STATE="blocked"
             SUMMARY="The approved free model rejected the request size. Reduce context and reconcile the exact attempt before retrying. No paid fallback was attempted."
