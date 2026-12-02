@@ -31,7 +31,7 @@ test("founder model policy is provider-agnostic with paid inference as the only 
   assert.match(read("governance/FREE_AGENT_SYSTEM_PROMPT.md"), /There is no provider allowlist or model allowlist/i);
   assert.match(modelFreedomSpec, /Any provider can be registered through an adapter contract/);
   assert.match(read("governance/FREE_MODEL_ROUTING.md"), /Provider allowlist \| none/);
-  assert.match(read("governance/FREE_MODEL_ROUTING.md"), /Runtime migration \| provider-neutral-readonly-worker-wired-standard-tool-isolation-pending/);
+  assert.match(read("governance/FREE_MODEL_ROUTING.md"), /Runtime migration \| provider-neutral-readonly-worker-wired-live-route-qualification-pending-standard-tool-isolation-pending/);
 });
 
 
