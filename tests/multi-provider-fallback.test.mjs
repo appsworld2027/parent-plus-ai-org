@@ -279,6 +279,24 @@ test("worker settings order qualified fallbacks, honour stage precedence and sup
   assert.deepEqual(workerModelCandidates({...params,reviewerSeat:true,settings:{models:{"ai:build":backup}}}).candidates,[]);
 });
 
+test("router dynamically selects newly discovered providers and keeps reviewer families independent",()=>{
+  const builder={id:"future-builder/vendor/model-a",provider:"future-builder",modelFamily:"family-a",preferenceRank:0};
+  const reviewer={id:"future-reviewer/vendor/model-b",provider:"future-reviewer",modelFamily:"family-b",preferenceRank:1};
+  const eligibleModels=[builder.id,reviewer.id];
+  const eligibleRoutes=[builder,reviewer];
+  const settings={models:{"ai:build":"groq/openai/gpt-oss-120b","ai:review":"groq/qwen/qwen3.8-27b"}};
+  const build=workerModelCandidates({stage:"ai:build",role:"dev-coder",reviewerSeat:false,settings,eligibleModels,eligibleRoutes});
+  assert.deepEqual(build.candidates,[builder.id]);
+  const review=workerModelCandidates({stage:"ai:review",role:"rex-reviewer",reviewerSeat:true,settings,eligibleModels,eligibleRoutes,builderModel:builder.id});
+  assert.deepEqual(review.candidates,[reviewer.id]);
+  const selected=chooseMultiProviderFreeRoute({eligibleProviders:{"future-builder":true,"future-reviewer":true},eligibleModels,eligibleRoutes});
+  assert.equal(selected.selected,builder.id);
+  const routed=route({labels:["ai:build"],engines:{free:true},freeProviders:{"future-builder":true},workerRouting:{eligibleModels,eligibleRoutes,settings:{}}});
+  assert.equal(routed.action,"run");
+  assert.equal(routed.free_provider,"future-builder");
+  assert.equal(routed.free_model,builder.id);
+});
+
 test("a worker receipt exposes every independently qualified provider route", () => {
   const groq="groq/openai/gpt-oss-20b", kilo="kilo/nvidia/nemotron-3.5-super-vl:free";
   const raw=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,
