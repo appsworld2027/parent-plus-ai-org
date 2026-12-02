@@ -50,7 +50,6 @@ on:
         type: string
         default: ""
     secrets:
-        required: false
       AI_ORG_PROVIDER_CREDENTIALS:
         required: false
       AI_ORG_HANDBOOK_SSH_KEY:
@@ -532,6 +531,7 @@ jobs:
           writeFileSync(process.env.RUNNER_TEMP + "/ai-org-provider-credentials.json", JSON.stringify(credentials), { mode: 0o600 });
           CREDENTIALS
           chmod 600 "$CREDENTIALS_FILE"
+          unset AI_ORG_PROVIDER_CREDENTIALS API_KEY
           trap 'rm -f "$HOME/.fcc/.env" "$CREDENTIALS_FILE"; if [ -n "${FCC_PID:-}" ]; then kill "$FCC_PID" 2>/dev/null || true; fi' EXIT
           mapfile -t candidates < <(jq -r --arg initial "$FREE_MODEL" '(.free_worker_candidates // [$initial])[]' /tmp/route.json)
           [ "${#candidates[@]}" -gt 0 ] || { echo "::error::No qualified provider candidates were routed."; exit 1; }
