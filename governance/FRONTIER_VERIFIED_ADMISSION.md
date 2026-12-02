@@ -33,7 +33,11 @@ hash, exact run and attempt, and canonical execution and evaluator identities:
   eligibility and provider-observed identity; labels alone prove nothing.
   No human evaluator path is admitted until separate authenticated reviewer
   identity and evidence contract exists.
-- integrated evaluator binds evaluationRunId = integration:<GitHub run id>:<attempt>.
+- integrated evaluator binds evaluationRunId = integration:<GitHub run id>:<attempt>
+  and selectedEvidenceHash = canonicalHash of the exact selected role/variant,
+  execution runId, execution/evaluation hashes and their respective receipt IDs,
+  sorted by ASCII role/variant. A later authentic evaluation for the same
+  execution requires a new integrated receipt; runIds alone are insufficient.
 - no receipt, run or artifact can be reused across selected slots/receipt kinds;
   all exact-source receipts must be authenticated separately. Rejected evidence
   stays missing/unverified. No score averaging, threshold change or release.
@@ -58,7 +62,9 @@ independent assessment before publishing. No direct general-worker writes.
 prepareIntegratedFrontierEvaluation independently verifies all 67 selected
 plan/execution/evaluation receipts and 33 individually eligible slots; it
 rejects partial or failed slots, binds exact run/attempt and input digests and
-lists all 15 required integrated gates. It emits no verdict or receipt.
+lists all 15 required integrated gates. It emits selectedEvidenceHash alongside
+the sorted selected manifest; the actual integrated receipt must bind the same
+digest. It emits no verdict or receipt.
 
 ## Integration boundary and next actions
 Only the frozen plan producer workflow exists on inspected main. Execution

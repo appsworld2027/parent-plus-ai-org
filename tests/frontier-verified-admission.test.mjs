@@ -19,6 +19,15 @@ function zipRecord(record){
     return readFileSync(join(dir,"artifact.zip"));
   }finally{rmSync(dir,{recursive:true,force:true});}
 }
+function selectedHash(runs){
+  const sorted=[...runs].sort((a,b)=>{
+    const left=a.execution.role+"/"+a.execution.variant,right=b.execution.role+"/"+b.execution.variant;
+    return left<right?-1:left>right?1:0;
+  });
+  return canonicalHash(sorted.map(r=>({role:r.execution.role,variant:r.execution.variant,runId:r.execution.runId,
+    executionHash:canonicalHash(r.execution),evaluationHash:canonicalHash(r.evaluation),
+    executionReceiptId:r.executionReceiptId,evaluationReceiptId:r.evaluationReceiptId})));
+}
 function fixture(count=33,integrated=true){
   const repository="appsworld2027/parent-plus-ai-org", repo={id:7,full_name:repository},
     actor={id:8,login:"appsworld2027"};
@@ -62,10 +71,10 @@ function fixture(count=33,integrated=true){
   if(integrated){
     const payload={schema:1,scope:rubric.scope,planHash,sourceSha:plan.sourceSha,
       artifactHash:H("integration"),runIds:bundle.runs.map(r=>r.execution.runId),evaluationRunId:"integration:200:1",
-      checks:checks(rubric.integratedGates)};
+      selectedEvidenceHash:selectedHash(bundle.runs),checks:checks(rubric.integratedGates)};
     bundle.integrated={payload,receiptId:receipt("integrated-evaluation",200,payload)};
   }
-  const result={bundle,runMetadata,artifacts,archiveById,calls:0,policy};
+  const result={bundle,runMetadata,artifacts,archiveById,calls:0,policy,receipt};
   const transport={getRun:async id=>{result.calls++;return runMetadata.get(id);},getArtifact:async id=>artifacts.get(id),
     getArtifactBytes:async id=>archiveById.get(id)};
   result.context={policy,transport,expectedSourceSha:plan.sourceSha,expectedPlanHash:planHash};
@@ -170,9 +179,35 @@ test("integrated producer preflight needs all 33 exact independently evaluated r
   assert.equal(result.status,"integrated-evaluation-preflight-only");
   assert.equal(result.selected.length,33);assert.equal(result.requiredIntegratedGates.length,15);
   assert.equal(result.trustedReceipt,false);assert.equal(result.productionReady,false);
-  assert.equal(result.selected[0].executionHash,canonicalHash(x.bundle.runs[0].execution));
+  assert.equal(result.selected.find(r=>r.runId===x.bundle.runs[0].execution.runId).executionHash,
+    canonicalHash(x.bundle.runs[0].execution));
+  assert.equal(result.selectedEvidenceHash,selectedHash(x.bundle.runs));
   await assert.rejects(prepareIntegratedFrontierEvaluation({...args,runs:args.runs.slice(0,32)}),/all-33/);
   await assert.rejects(prepareIntegratedFrontierEvaluation({...args,context:{...context,runId:10}}),/reuses-role-run/);
   x.artifacts.get(1100).digest="sha256:"+H("forged");
   await assert.rejects(prepareIntegratedFrontierEvaluation(args),/unverified-or-ineligible/);
+});
+
+test("authentic new independent verdict on the same execution cannot replay old integrated receipt",async()=>{
+  const x=fixture(), oldRunIds=[...x.bundle.integrated.payload.runIds], first=x.bundle.runs[0];
+  // Produce a separately authenticated later independent evaluation, not merely
+  // an altered candidate object. The execution and every integrated runId stays unchanged.
+  first.evaluation.evaluatorRunId="evaluation:500:1";
+  first.evaluation.checks.c1.reason="Later independent evaluation with new evidence";
+  first.evaluation.checks.c1.evidenceHash=H("new independent evidence");
+  first.evaluationReceiptId=x.receipt("independent-evaluation",500,first.evaluation);
+  assert.deepEqual(x.bundle.runs.map(r=>r.execution.runId),oldRunIds);
+  const held=await assessVerifiedFrontierAdmission(x.bundle,x.context);
+  assert.equal(held.receiptVerification.status,"blocked");assert.equal(held.counts.eligible,0);
+  assert.equal(x.calls,0);
+  // Recompute and independently publish a fresh integrated receipt bound to
+  // all selected evidence; reordering the input must not change the digest.
+  x.bundle.integrated.payload.selectedEvidenceHash=selectedHash(x.bundle.runs);
+  x.bundle.integrated.payload.evaluationRunId="integration:600:1";
+  x.bundle.integrated.receiptId=x.receipt("integrated-evaluation",600,x.bundle.integrated.payload);
+  x.bundle.runs.reverse();
+  const refreshed=await assessVerifiedFrontierAdmission(x.bundle,x.context);
+  assert.equal(refreshed.status,"eligible-for-independent-review");
+  assert.equal(refreshed.receiptVerification.verifiedCount,68);
+  assert.equal(refreshed.productionReady,false);
 });

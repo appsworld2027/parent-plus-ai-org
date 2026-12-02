@@ -55,6 +55,17 @@ function verifyEvaluationBinding(run,policy){
     "independent-evaluator-run-or-route-mismatch");
   return ids;
 }
+function selectedEvidenceManifest(runs){
+  // Stable ASCII role/variant order: the integrated evaluator binds the exact
+  // selected independent verdict+receipt, not merely the execution run IDs.
+  return runs.map(r=>({role:r.execution.role,variant:r.execution.variant,runId:r.execution.runId,
+    executionHash:canonicalHash(r.execution),evaluationHash:canonicalHash(r.evaluation),
+    executionReceiptId:r.executionReceiptId,evaluationReceiptId:r.evaluationReceiptId}))
+    .sort((a,b)=>{
+      const left=a.role+"/"+a.variant,right=b.role+"/"+b.variant;
+      return left<right?-1:left>right?1:0;
+    });
+}
 function distinctRequests(requests){
   const seen=new Set(), runs=new Set(), artifacts=new Set();
   for(const r of requests){
@@ -98,6 +109,8 @@ export async function assessVerifiedFrontierAdmission(input,trustedContext={}){
       const ids=receiptIds(input.integrated.receiptId), p=input.integrated.payload;
       assert(p?.evaluationRunId==="integration:"+ids.run+":"+ids.attempt,
         "integrated-evaluator-run-mismatch");
+      assert(p.selectedEvidenceHash===canonicalHash(selectedEvidenceManifest(input.runs)),
+        "integrated-evaluation-not-bound-to-selected-evidence");
       requests.push(request("integrated-evaluation",input.integrated.receiptId,p));
     }
     distinctRequests(requests);
@@ -155,11 +168,10 @@ export async function prepareIntegratedFrontierEvaluation({context,plan,runs,tru
   assert(result.status==="incomplete"&&result.counts.eligible===33&&result.integrated?.status==="missing"&&
     result.receiptVerification?.verifiedCount===67&&result.receiptVerification.status==="verified",
     "unverified-or-ineligible-role-evidence");
+  const selected=selectedEvidenceManifest(runs);
   return {schema:1,status:"integrated-evaluation-preflight-only",qualified:false,inferencePerformed:false,
     trustedReceipt:false,sourceSha:plan.payload.sourceSha,planHash:canonicalHash(plan.payload),
     evaluationRunId:"integration:"+context.runId+":"+context.attempt,
-    selected:runs.map(r=>({runId:r.execution.runId,executionHash:canonicalHash(r.execution),
-      evaluationHash:canonicalHash(r.evaluation),executionReceiptId:r.executionReceiptId,
-      evaluationReceiptId:r.evaluationReceiptId})),
+    selected,selectedEvidenceHash:canonicalHash(selected),
     requiredIntegratedGates:[...rubric.integratedGates],productionReady:false};
 }
