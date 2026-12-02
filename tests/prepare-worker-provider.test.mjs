@@ -8,7 +8,7 @@ import { prepareWorkerProvider, prepareWorkerProviderFromFiles } from "../script
 const route=(overrides={})=>({
   id:"future-provider/vendor/reasoning-model-v9",provider:"future-provider",modelId:"vendor/reasoning-model-v9",
   modelFamily:"reasoning-v9",baseUrl:"https://api.future-provider.example/v1",apiFormat:"openai_chat",
-  adapter:"free-claude-code@6.19.56",adapterArtifactSha256:"a".repeat(64),
+  adapter:"free-claude-code@6.19.56",adapterArtifactSha256:"aa8f616be3fa899eb2bb3fb7413921194c07cdf0f5601145381b3b3afe3b791f",
   billingGuard:"provider-enforced-no-charge",paidFallback:false,zeroChargeVerified:true,termsVerified:true,
   observedIdentity:"vendor/reasoning-model-v9",toolCallingQualified:true,adapterQualified:true,
   adapterObservedIdentity:"vendor/reasoning-model-v9",apiKeyRequired:true,...overrides
