@@ -25,11 +25,38 @@ export const MARK = {
 };
 // Acceptance-test gate (scripts/grade-acceptance.mjs, run by the agent worker after Quinn): the build may only start
 // when the locked tests are red for the right reason on the contract PR's head commit.
-export function gateDecision(statuses = [], priorFails = 0, maxRetries = 2) {
+// A continuation is justified only by a strict reduction of failures in trusted,
+// exact-revision grader reports. A changed commit alone is not evidence of improvement.
+export function acceptanceFailureEvidence(comments, sha) {
+  if (!/^[a-f0-9]{40}$/.test(sha)) return null;
+  const marker = `<!-- ai-org:gate ${sha} -->`;
+  const candidates = comments.filter(c => isWorkflowBot(c) && typeof c.body === "string" && c.body.split(/\r?\n/)[0] === marker);
+  if (candidates.length !== 1) return null; // ambiguous/replayed report: fail closed
+  const lines = candidates[0].body.split(/\r?\n/);
+  const header = lines.find(l => l.startsWith("### Acceptance-test gate:"));
+  const m = header?.match(/^### Acceptance-test gate: FAIL — (\d+)\/(\d+) tests red \(or guarded\) for the right reason, (\d+) ACs in the contract$/);
+  if (!m) return null;
+  const [ok,total,contract] = m.slice(1).map(Number);
+  if (!Number.isSafeInteger(total) || total < 1 || ok > total || contract < 1) return null;
+  const rows = lines.map(l => l.match(/^\| (AC-\d+) \| [^|]+ \| (✅|❌) \| /)).filter(Boolean);
+  const ids = rows.map(r => r[1]);
+  if (rows.length !== total || new Set(ids).size !== total || rows.filter(r=>r[2]==="✅").length !== ok) return null;
+  const failures = [...rows.filter(r=>r[2]==="❌").map(r=>"test:"+r[1]), ...lines.filter(l=>l.startsWith("- ❌ ")).map(l=>"problem:"+l.slice(4))];
+  if (!failures.length) return null;
+  return {sha, contract, ids:ids.sort(), failures:[...new Set(failures)].sort()};
+}
+export function gateRepairProgress(comments, head, sameContract) {
+  const attempts = comments.filter(c=>isWorkflowBot(c)).map(c=>c.body?.match(/^<!-- ai-org:gate-fail ([a-f0-9]{40}) -->/)).filter(Boolean).map(m=>m[1]);
+  const previous = attempts.filter(sha=>sha!==head).at(-1);
+  if (!previous || !sameContract(previous,head)) return false;
+  const before=acceptanceFailureEvidence(comments,previous), after=acceptanceFailureEvidence(comments,head);
+  return Boolean(before && after && before.contract===after.contract && JSON.stringify(before.ids)===JSON.stringify(after.ids) && after.failures.length<before.failures.length && after.failures.every(f=>before.failures.includes(f)));
+}
+export function gateDecision(statuses = [], priorFails = 0, maxRetries = 2, verifiedProgress = false) {
   const s = statuses.find((x) => x.context === "acceptance-gate");
   if (!s || s.state === "pending") return "wait";
   if (s.state === "success") return "build";
-  return priorFails < maxRetries ? "retry" : "block";
+  return verifiedProgress || priorFails < maxRetries ? "retry" : "block";
 }
 // AI Org v3 QA chain (RACI in .ai-org/manifest.json raci["ai:tests"]): after the gate passes, a challenger on a
 // different model reviews, the author gets ONE fix round, then the accountable seat (Arjun, AI CPTO) signs off.
@@ -247,7 +274,7 @@ const log = (...a) => console.log(...a);
 function act(desc, fn) { log(`${DRY ? "[dry-run] would" : "→"} ${desc}`); if (!DRY) return fn(); }
 const manifest = () => existsSync(".ai-org/manifest.json") ? JSON.parse(readFileSync(".ai-org/manifest.json", "utf8")) : {};
 const cfg = () => { const m = manifest(); const strategy=selectExecutionStrategy({engine:"free",stage:"ai:build"}); const limits=resolveFeatureLoop(strategy,m.loop||{}); const docsFolder = resolveProductDocsFolder(m); return { docsFolder, founders: m.governance?.founders || [], raci: m.raci || null, loop: { backlog: `${docsFolder}/BACKLOG.md`, agentsWorkflow: "ai-agents.yml", checksWorkflow: "checks.yml", qaWorkflow: "qa-lab.yml", requiredChecks: ["foundation"], lockedPaths: "e2e/acceptance/", ...(m.loop || {}), ...limits, executionStrategy:strategy.id } }; };
-const comments = (n) => api(`issues/${n}/comments?per_page=100`) || [];
+const comments = (n) => apiItems(`issues/${n}/comments?per_page=100`, ".[]");
 const comment = (n, body) => act(`comment on #${n}: ${body.split("\n").find((l) => l && !l.startsWith("<!--")).slice(0, 90)}`, () => gh("api", "-X", "POST", `repos/${REPO}/issues/${n}/comments`, "-f", `body=${body}`));
 const label = (n, add = [], remove = []) => act(`#${n} labels +[${add}] -[${remove}]`, () => {
   for (const l of remove) { try { gh("api", "-X", "DELETE", `repos/${REPO}/issues/${n}/labels/${encodeURIComponent(l)}`); } catch { /* not present */ } }
@@ -419,13 +446,16 @@ function advanceContract(pr) {
           .split("\0").slice(0, -1);
       statuses = gateStatusSince(commits, statusesOf, pathsChanged, `${cfg().docsFolder}/${slug}/handoffs/`);
     } catch { statuses = statusesOf(head); }
-    const fails = prComments.filter((c) => (c.body || "").includes(MARK.gateFail)).length;
-    const d = gateDecision(statuses, fails, cfg().loop.maxAcceptanceGateRetries);
+    const fails = prComments.filter(c => isWorkflowBot(c) && /^<!-- ai-org:gate-fail [a-f0-9]{40} -->/.test(c.body || "")).length;
+    const progress = gateRepairProgress(prComments, head, (before,after) => {
+      try { return run("git", ["show", `${before}:${cfg().docsFolder}/${slug}/ACCEPTANCE.md`]) === run("git", ["show", `${after}:${cfg().docsFolder}/${slug}/ACCEPTANCE.md`]); } catch { return false; }
+    });
+    const d = gateDecision(statuses, fails, cfg().loop.maxAcceptanceGateRetries, progress);
     const issue = referencedIssues(pr.body)[0];
     if (d === "wait") return log(`#${pr.number}: waiting for the acceptance-test gate on ${pr.headRefOid.slice(0, 7)}`);
     if (d === "retry" || d === "block") {
-      if (prComments.some((c) => (c.body || "").includes(`${MARK.gateFail} ${pr.headRefOid}`))) return log(`#${pr.number}: gate failure already handled`);
-      comment(pr.number, `<!-- ${MARK.gateFail} ${pr.headRefOid} -->\n**[Kiran — Project Manager]** The locked tests did not pass the acceptance-test gate (see the gate report above). ${d === "retry" ? `Back to Quinn on #${issue} to fix the tests the gate names.` : "Paused for the founder's AI assistant after repeated gate failures."}`);
+      if (prComments.some((c) => isWorkflowBot(c) && (c.body || "").startsWith(`<!-- ${MARK.gateFail} ${pr.headRefOid} -->`))) return log(`#${pr.number}: gate failure already handled`);
+      comment(pr.number, `<!-- ${MARK.gateFail} ${pr.headRefOid} -->\n**[Kiran — Project Manager]** The locked tests did not pass the acceptance-test gate (see the gate report above). ${d === "retry" ? `Back to Quinn on #${issue} to fix the tests the gate names.${progress ? " Verified reduction in unresolved failures on an unchanged contract; continue beyond the legacy retry target." : ""}` : "Paused with exact revision and grader report: no verified reduction in unresolved failures beyond the retry target. Arjun must diagnose before resuming; do not weaken acceptance."}`);
       if (issue) { label(issue, [d === "retry" ? "ai:tests" : "ai:blocked"]); if (d === "retry") wake(issue); }
       return;
     }

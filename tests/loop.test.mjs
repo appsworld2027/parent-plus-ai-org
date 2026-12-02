@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import { renderVerifiedReport, discoveryFeatureSlug } from "../scripts/verify-discovery-output.mjs";
 import assert from "node:assert/strict";
-import { parseCommand, isFounder, latestVerdict, verdictEvidence, hasIndependentApproval, failRounds, checksState, latestRequiredWorkflow, parseAcceptance, nextBacklogItem, slugOfBranch, demoPack, contractState, gateDecision, qaChainStep, gateStatusSince, buildIssueBody, fixIssueBody, discoveryIssueBody, MARK } from "../scripts/loop.mjs";
+import { parseCommand, isFounder, latestVerdict, verdictEvidence, hasIndependentApproval, failRounds, checksState, latestRequiredWorkflow, parseAcceptance, nextBacklogItem, slugOfBranch, demoPack, contractState, gateDecision, acceptanceFailureEvidence, gateRepairProgress, qaChainStep, gateStatusSince, buildIssueBody, fixIssueBody, discoveryIssueBody, MARK } from "../scripts/loop.mjs";
 
 test("parseCommand reads the first non-empty line only", () => {
   assert.deepEqual(parseCommand("/approve"), { cmd: "approve", text: "" });
@@ -348,3 +348,20 @@ test("legacy workflow-produced ready reports still work only with matching assig
   assert.equal(discoveryFeatureSlug({body:"Stage: discovery — backlog item `demo` (M2)",title:"Discovery: Demo [demo]"}),"demo");
   assert.equal(discoveryFeatureSlug({body:"Stage: discovery — backlog item `demo`",title:"Discovery: Demo [wrong]"}),"");
 });
+
+ test("acceptance repairs extend only on exact trusted strict failure reduction",()=>{
+ const a="a".repeat(40), b="b".repeat(40), bot={login:"github-actions[bot]",type:"Bot"};
+ const report=(sha,verdicts,user=bot)=>({user,body:[`<!-- ai-org:gate ${sha} -->`,`### Acceptance-test gate: FAIL — ${verdicts.filter(v=>v==="✅").length}/3 tests red (or guarded) for the right reason, 3 ACs in the contract`,...verdicts.map((v,i)=>`| AC-0${i+1} | failed | ${v} | evidence |`)].join("\n")});
+ const attempt={user:bot,body:`<!-- ai-org:gate-fail ${a} -->`};
+ const old=report(a,["❌","❌","❌"]), improved=report(b,["✅","❌","❌"]);
+ const history=[old,attempt,improved];
+ assert.equal(gateRepairProgress(history,b,()=>true),true);
+ assert.equal(gateDecision([{context:"acceptance-gate",state:"failure"}],20,2,true),"retry");
+ assert.equal(gateDecision([{context:"acceptance-gate",state:"failure"}],20,2,false),"block");
+ assert.equal(gateRepairProgress(history,b,()=>false),false);
+ assert.equal(gateRepairProgress([old,attempt,report(b,["❌","❌","❌"])],b,()=>true),false);
+ assert.equal(gateRepairProgress([old,attempt,report(b,["✅","❌","❌"],{login:"fake",type:"User"})],b,()=>true),false);
+ assert.equal(acceptanceFailureEvidence([improved,improved],b),null);
+ assert.equal(acceptanceFailureEvidence([{...improved,body:improved.body.replace("| AC-03 | failed | ❌ | evidence |","")}],b),null);
+ assert.equal(gateDecision([{context:"acceptance-gate",state:"pending"}],20,2,true),"wait");
+ });
