@@ -186,10 +186,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STAGE: ${{ steps.item.outputs.stage }}
+          IS_PR: ${{ steps.item.outputs.is_pr }}
         run: |
           set -euo pipefail
+          TARGET=""
+          if [ "$IS_PR" = "true" ]; then
+            TARGET=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.head.sha + ":" + .base.sha')
+            [[ "$TARGET" =~ ^[a-f0-9]{40}:[a-f0-9]{40}$ ]]
+          fi
+          printf "RUNTIME_TARGET=%s\n" "$TARGET" >> "$GITHUB_ENV"
           gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/attempt-history.json || { echo "::error::Recovery history unavailable; refusing to assume a fresh attempt."; exit 1; }
-          node .ai-org-handbook/scripts/select-prior-attempt.mjs /tmp/attempt-history.json "$STAGE" "$TOOL_MODE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > /tmp/attempt.md || { echo "::error::Recovery HOLD; reconcile exact prior execution effects before retrying."; exit 1; }
+          node .ai-org-handbook/scripts/select-prior-attempt.mjs /tmp/attempt-history.json "$STAGE" "$TOOL_MODE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TARGET" > /tmp/attempt.md || { echo "::error::Recovery HOLD; reconcile exact prior execution effects before retrying."; exit 1; }
 
       - name: Verify provider eligibility before any inference
         id: provider_eligibility
@@ -858,6 +865,7 @@ jobs:
           set -euo pipefail
           [[ "$STAGE" =~ ^ai:[a-z-]+$ && "$TOOL_MODE" =~ ^(standard|readonly)$ ]]
           printf '<!-- ai-org:runtime:v1 state=completed stage=%s run=%s attempt=%s mode=%s -->\n' "$STAGE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TOOL_MODE" > /tmp/runtime-receipt.md
+          if [[ "${RUNTIME_TARGET:-}" =~ ^[a-f0-9]{40}:[a-f0-9]{40}$ ]]; then printf '<!-- ai-org:runtime-target %s -->\n' "$RUNTIME_TARGET" >> /tmp/runtime-receipt.md; fi
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/runtime-receipt.md
       - name: Report a failed run
         if: failure() && steps.router.outputs.action == 'run'

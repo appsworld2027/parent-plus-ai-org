@@ -113,7 +113,12 @@ test("prior history groups attempts and never erases unresolved possible writes"
  assert.equal(result.disposition,"HOLD");assert.match(result.evidence,/Receipt 1/);assert.match(result.evidence,/Receipt 105/);
  assert.equal(selectPriorAttempt([receipt("started",1)],opts,terminal).disposition,"RESUME");
  assert.equal(selectPriorAttempt([receipt("started",1)],opts).disposition,"HOLD");
- assert.equal(selectPriorAttempt([receipt("executing",1),receipt("completed",2)],opts,(id,attempt)=>({id:Number(id),run_attempt:attempt,status:"completed",conclusion:"success"})).disposition,"RESUME");
+ const completeRun=(id,attempt)=>({id:Number(id),run_attempt:attempt,status:"completed",conclusion:"success"});
+ const completed=receipt("completed",2),prior="a".repeat(40)+":"+"b".repeat(40),next="c".repeat(40)+":"+"b".repeat(40);
+ assert.equal(selectPriorAttempt([receipt("executing",1),completed],opts,completeRun).disposition,"HOLD");
+ const bound={...completed,body:completed.body+"\n<!-- ai-org:runtime-target "+prior+" -->"};
+ assert.equal(selectPriorAttempt([receipt("executing",1),bound],{...opts,target:next},completeRun).disposition,"RESUME");
+ assert.equal(selectPriorAttempt([receipt("executing",1),bound],{...opts,target:prior},completeRun).disposition,"HOLD");
  assert.equal(selectPriorAttempt([receipt("claimed",2,{source:1}),receipt("paused",1)],opts,terminal).disposition,"HOLD");
  assert.equal(selectPriorAttempt([receipt("claimed",2)],opts,terminal).disposition,"HOLD");
  assert.equal(selectPriorAttempt([],opts).disposition,"FRESH");

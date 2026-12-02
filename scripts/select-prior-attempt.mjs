@@ -11,7 +11,7 @@ export function parseReceipt(c){
  if(!m||!STAGES.has(m[2])||["claimed","dispatch_failed"].includes(m[1])!==Boolean(m[6])||!Number.isSafeInteger(Number(m[4])))return null;
  return {id:c.id,at:Date.parse(c.created_at),state:m[1],stage:m[2],run:m[3],attempt:Number(m[4]),mode:m[5],source:m[6],body:c.body};
 }
-export function selectPriorAttempt(comments,{stage,mode,run,attempt},getRun=()=>null){
+export function selectPriorAttempt(comments,{stage,mode,run,attempt,target=""},getRun=()=>null){
  if(!Array.isArray(comments)||!STAGES.has(stage)||!["standard","readonly"].includes(mode)||!(/^[1-9]\d*$/.test(String(run)))||!(/^[1-9]\d*$/.test(String(attempt))))throw Error("Invalid prior-attempt inputs");
  const records=[], problems=[], groups=new Map();
  for(const c of comments){
@@ -34,7 +34,11 @@ export function selectPriorAttempt(comments,{stage,mode,run,attempt},getRun=()=>
   }
   let status;try{status=getRun(last.run,last.attempt);}catch{status=null;}
   const terminal=status&&String(status.id)===last.run&&status.run_attempt===last.attempt&&status.status==="completed";
-  if(last.state==="completed"&&terminal&&status.conclusion==="success"&&!states.has("failed"))continue;
+  if(last.state==="completed"&&terminal&&status.conclusion==="success"&&!states.has("failed")){
+   if(last.stage===stage){const marks=last.body.split(/\r?\n/).filter(l=>l.startsWith("<!-- ai-org:runtime-target "));const prior=marks.length===1?marks[0].match(/^<!-- ai-org:runtime-target ([a-f0-9]{40}:[a-f0-9]{40}) -->$/)?.[1]:null;
+    if(!prior||!target||prior===target){problems.push(prefix+"completed same-stage target requires a new verified revision");continue;}}
+   continue;
+  }
   if(!states.has("executing")&&last.state==="started"&&terminal&&["cancelled","timed_out"].includes(status.conclusion))continue;
   if(!states.has("executing")&&last.state==="paused"&&terminal&&status.conclusion==="failure")continue;
   if(!states.has("started")&&!states.has("executing")&&last.state==="blocked"&&terminal&&status.conclusion==="success")continue;
@@ -45,9 +49,9 @@ export function selectPriorAttempt(comments,{stage,mode,run,attempt},getRun=()=>
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
-  const [file,stage,mode,run,attempt]=process.argv.slice(2),repo=process.env.GITHUB_REPOSITORY;
+  const [file,stage,mode,run,attempt,target=""]=process.argv.slice(2),repo=process.env.GITHUB_REPOSITORY;
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo??""))throw Error("Missing repository");
-  const result=selectPriorAttempt(JSON.parse(readFileSync(file,"utf8")),{stage,mode,run,attempt},(id,n)=>JSON.parse(execFileSync("gh",["api",`repos/${repo}/actions/runs/${id}/attempts/${n}`],{encoding:"utf8",timeout:15000})));
+  const result=selectPriorAttempt(JSON.parse(readFileSync(file,"utf8")),{stage,mode,run,attempt,target},(id,n)=>JSON.parse(execFileSync("gh",["api",`repos/${repo}/actions/runs/${id}/attempts/${n}`],{encoding:"utf8",timeout:15000})));
   process.stdout.write(result.evidence);
   if(result.disposition==="HOLD"){console.error("Recovery HOLD: "+result.problems.join("; "));process.exitCode=2;}
  }catch(e){console.error(String(e.message));process.exitCode=1;}
