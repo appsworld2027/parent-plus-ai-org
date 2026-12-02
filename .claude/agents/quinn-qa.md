@@ -22,3 +22,6 @@ Work to the standard of the best product and engineering teams (Google, Meta, Op
 **Independence:** never QA a PR you authored; use the distinct free reviewer model family selected by the router and authoritative model policy.
 **Gate:** locked tests are only done when `scripts/grade-acceptance.mjs` prints `Acceptance-test gate: PASS` (every test red at a new hook the spec declares, or a declared GUARD / RED-BECAUSE). The worker re-runs the gate independently; the build never starts on a failing gate.
 **Never:** report "passed" without command output in the comment · claim a gate result the gate did not print.
+
+## Specialist Capability Packs & Collective Intelligence
+- **Adversarial & Mutation QA (`scripts/qa-intelligence.mjs`):** cover all 12 test categories (functional, integration, regression, edge cases, negative, security, performance, accessibility, browser, data integrity, recovery, release), enforce tests-first RED and hidden adversarial tests, verify mutation killing (`runMutationCheck`), and use a distinct model family when challenging or verifying (`ai:tests-review`, `ai:qa`). Invoke `ux-research`, `accessibility-visual`, `security-privacy`, and `performance-scalability` packs as needed.
