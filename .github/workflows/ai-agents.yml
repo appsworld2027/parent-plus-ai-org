@@ -12,6 +12,10 @@ on:
       number:
         description: Issue or PR number
         required: true
+      recovery_claim:
+        description: Exact scheduler claim comment ID for a recovery dispatch
+        required: false
+        default: ""
   schedule:
     - cron: "17 * * * *"
 
@@ -28,6 +32,7 @@ jobs:
     uses: ./.github/workflows/agent-worker.yml
     with:
       number: ${{ github.event.issue.number || github.event.pull_request.number || inputs.number }}
+      recovery_claim: ${{ inputs.recovery_claim || '' }}
       # Explicit manual branch dispatch tests that exact handbook commit; event-driven runs keep main.
       handbook_ref: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'appsworld2027/parent-plus-ai-org' && github.ref_name != 'main' && github.sha || 'main' }}
       tool_mode: ${{ github.event_name == 'issues' && startsWith(github.event.issue.title || '', '[SMOKE TEST]') && 'readonly' || 'standard' }}

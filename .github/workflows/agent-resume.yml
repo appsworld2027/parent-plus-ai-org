@@ -144,9 +144,10 @@ jobs:
               // Count the claim attempt even if the network outcome is uncertain.
               // The Issues API handles both issue and pull-request comments.
               attempted++;
-              gh("api","--method","POST","repos/"+repo+"/issues/"+n+"/comments","--raw-field","body="+receipt("claimed"));
+              const claim=JSON.parse(gh("api","--method","POST","repos/"+repo+"/issues/"+n+"/comments","--raw-field","body="+receipt("claimed")));
+              if(!Number.isSafeInteger(claim.id)||claim.id<1)throw Error("Unverified dispatch claim ID");
               try {
-                gh("workflow","run",workflow,"--repo",repo,"-f","number="+n);
+                gh("workflow","run",workflow,"--repo",repo,"-f","number="+n,"-f","recovery_claim="+claim.id);
                 dispatched++;
                 console.log("Resumed #"+n+" from receipt "+decision.source.id);
               } catch {

@@ -178,3 +178,21 @@ test("independent reconciliation clears only the exact uncertain group",async()=
  assert.equal(selectPriorAttempt([failed,resolution],opts,()=>null).disposition,"HOLD");
  assert.equal(selectPriorAttempt([failed,resolution,receipt("failed",3,{run:"456"})],opts,terminal).disposition,"HOLD");
 });
+
+test("scheduler claim is admitted only for its bound source, consumed only by exact successful linked run",async()=>{
+ const {selectPriorAttempt}=await import("../scripts/select-prior-attempt.mjs");
+ const target="a".repeat(40)+":"+"b".repeat(40),opts={stage:"ai:build",mode:"standard",run:"999",attempt:1,target,issue:1};
+ const source=receipt("started",1);
+ source.body+="\n<!-- ai-org:runtime-target "+target+" -->";
+ const claim=receipt("claimed",2,{run:"456",source:1});
+ const terminal=(id,attempt)=>({id:Number(id),run_attempt:attempt,status:"completed",conclusion:id==="123"?"cancelled":"success"});
+ assert.equal(selectPriorAttempt([source,claim],opts,terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([source,claim],{...opts,recoveryClaim:"2"},terminal).disposition,"RESUME");
+ assert.equal(selectPriorAttempt([source,claim],{...opts,recoveryClaim:"3"},terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([source,claim],{...opts,recoveryClaim:"2",target:"c".repeat(40)+":"+"b".repeat(40)},terminal).disposition,"HOLD");
+ const done=receipt("completed",3,{run:"789"});
+ done.body+="\n<!-- ai-org:runtime-target "+target+" -->\n<!-- ai-org:runtime-recovery-claim 2 -->";
+ assert.equal(selectPriorAttempt([source,claim,done],{...opts,stage:"ai:qa"},terminal).disposition,"RESUME");
+ assert.equal(selectPriorAttempt([source,claim,done],opts,terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([source,claim,{...done,body:done.body.replace("claim 2","claim 3")}],{...opts,stage:"ai:qa"},terminal).disposition,"HOLD");
+});
