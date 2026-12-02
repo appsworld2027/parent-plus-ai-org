@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const policyPath = new URL("../governance/AUTONOMY_POLICY.json", import.meta.url);
 const docsPath = new URL("../governance/FREE_MODEL_ROUTING.md", import.meta.url);
 export function renderRoutingPolicy(policy) {
-  const e = policy.execution, p = e.providerPolicy;
+  const e = policy.execution, p = e.providerPolicy, freedom = e.modelFreedom;
   return [
     "# Free-model routing (generated)",
     "",
@@ -21,6 +21,15 @@ export function renderRoutingPolicy(policy) {
     "| Distinct reviewer model family | " + p.reviewerModelFamilyMustDifferFromBuilder + " |",
     "| Subscription authentication | " + p.subscriptionAuthentication + " |",
     "| Provider eligibility | " + p.eligibilityRequired + " via " + p.eligibilityVariable + " (" + p.billingGuard + "; missing/expired/invalid → " + p.unverifiedAction + ") |",
+    "| Provider selection | " + freedom.providerSelection + " |",
+    "| Provider allowlist | " + (freedom.providerAllowlist.length ? freedom.providerAllowlist.join(", ") : "none") + " |",
+    "| Model allowlist | " + (freedom.modelAllowlist.length ? freedom.modelAllowlist.join(", ") : "none") + " |",
+    "| Provider/model discovery | providers=" + freedom.discoverProviders + "; models=" + freedom.discoverModels + " |",
+    "| Preferences | advisory=" + freedom.preferencesAreAdvisory + " |",
+    "| Free-route fallback | " + freedom.fallback + " |",
+    "| Adapter qualification | required=" + freedom.requireAdapterQualification + "; tool calling=" + freedom.requireToolCallingQualification + " |",
+    "| Paid inference | allowed=" + freedom.paidInferenceAllowed + "; paid fallback=" + freedom.paidFallbackAllowed + " |",
+    "| Runtime migration | " + freedom.runtimeMigration + " |",
     "| Paid fallback | " + p.paidFallback + " |",
     "| Quota exhaustion | " + p.quotaExhaustion + " |",
     "| Multi-provider free fallback catalog | " + (p.freeFallbackCatalog?.providers?.join(", ") || "none") + " (zero-charge eligibility required; distinct reviewer family=" + (p.freeFallbackCatalog?.requireDistinctReviewerFamily === true) + ") |",
