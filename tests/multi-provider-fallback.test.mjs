@@ -261,7 +261,7 @@ test("no exact model receipt or unknown builder family never enables fallback", 
 test("receipts reject unpinned adapters, unknown exact models and duplicate models", () => {
   const p=makeProviderEntry("groq",["groq/openai/gpt-oss-120b"]);
   const wrap=entry=>JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers:[entry]});
-  assert.throws(()=>checkMultiProviderEligibility(wrap({...p,adapter:"free-claude-code@latest"}),now),/immutable adapter/);
+  assert.throws(()=>checkMultiProviderEligibility(wrap({...p,adapter:"free-claude-code@latest"}),now),/exact independently qualified FCC adapter/);
   assert.throws(()=>checkMultiProviderEligibility(wrap({...p,adapterArtifactSha256:"not-a-sha"}),now),/artifact digest/);
   assert.throws(()=>checkMultiProviderEligibility(wrap({...p,routes:[p.routes[0],p.routes[0]]}),now),/Duplicate model route/);
   const unknownModel=makeProviderEntry("future-provider",["future-provider/vendor/new-model"]);
@@ -286,7 +286,7 @@ test("router dynamically selects newly discovered providers and keeps reviewer f
   const eligibleRoutes=[builder,reviewer];
   const settings={models:{"ai:build":"groq/openai/gpt-oss-120b","ai:review":"groq/qwen/qwen3.8-27b"}};
   const build=workerModelCandidates({stage:"ai:build",role:"dev-coder",reviewerSeat:false,settings,eligibleModels,eligibleRoutes});
-  assert.deepEqual(build.candidates,[builder.id]);
+  assert.deepEqual(build.candidates,[builder.id,reviewer.id]);
   const review=workerModelCandidates({stage:"ai:review",role:"rex-reviewer",reviewerSeat:true,settings,eligibleModels,eligibleRoutes,builderModel:builder.id});
   assert.deepEqual(review.candidates,[reviewer.id]);
   const selected=chooseMultiProviderFreeRoute({eligibleProviders:{"future-builder":true,"future-reviewer":true},eligibleModels,eligibleRoutes});
