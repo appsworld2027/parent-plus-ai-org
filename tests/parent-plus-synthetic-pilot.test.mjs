@@ -185,7 +185,7 @@ test('locked acceptance and test bytes cannot be replaced, deleted or omitted du
  assert.throws(()=>assertStageLock({},[paths[1]],read),/inventory mismatch/);
  assert.ok(runner.indexOf('const stageLock=captureStageLock')<runner.indexOf("const red=command('red-acceptance'"));
  assert.match(runner,/post=postTestSuite\('post-repair'\);verifyLocked\(stageLock\)/);
- assert.match(runner,/const reviewResult=await reviews\(summary\);\s*verifyLocked\(stageLock\)/);
+ assert.match(runner,/const reviewResult=await reviews\(reviewEvidence\);\s*verifyLocked\(stageLock\)/);
  assert.ok(runner.includes('lockedContractAndTests:stageLock'));
 });
 
@@ -197,7 +197,24 @@ test('pilot verdict protocol rejects quoted, contradictory, repeated or evidence
   assert.equal(exactPilotVerdict('> '+ok+'\nNo valid approval.',marker,pass),false);
   assert.equal(exactPilotVerdict(marker+': '+fail+'\nPrevious '+ok,marker,pass),false);
   assert.equal(exactPilotVerdict(ok+'\nLater '+marker+': '+fail,marker,pass),false);
+  assert.equal(exactPilotVerdict(ok+'\n'+marker.toLowerCase()+': '+fail,marker,pass),false);
   assert.equal(exactPilotVerdict(ok+'\n'+ok,marker,pass),false);
   assert.equal(exactPilotVerdict(ok+'ED\nSource evidence.',marker,pass),false);
  }
+});
+
+test('full pipeline preserves the successful exact-source baseline beyond the mode branch',()=>{
+ const main=runner.slice(runner.indexOf('async function main()'));
+ assert.match(main,/let baseline=null;\s*if\(mode==='full'\)\{\s*baseline=runCommands\('baseline'/);
+ assert.doesNotMatch(main,/const baseline=runCommands\('baseline'/);
+ assert.match(main,/if\(!baseline\?\.ok\)fail\('Full pilot requires a successful exact-source baseline'\)/);
+ assert.ok(main.indexOf("console.log('PARENT_PLUS_DISCOVERY_DIAGNOSTIC_COMPLETE');return;")<main.indexOf("if(!baseline?.ok)"));
+ assert.ok(main.includes('baseline:baseline.results.map(commandReceipt)'));
+});
+test('independent reviewer gets a full structured command receipt inventory without repeated log excerpts',()=>{
+ assert.ok(runner.includes('baseline:baseline.results.map(commandReceipt),expectedRed:{...commandReceipt(red),expectedMissingComponent:true},postBuild:firstPost.results.map(commandReceipt),postRepair:repairUsed?post.results.map(commandReceipt):null,workbook:commandReceipt(workbook),docs:docs.results.map(commandReceipt)'));
+ assert.ok(runner.includes("artifact('PILOT_REVIEW_EVIDENCE.json'"));
+ assert.ok(runner.includes('logArtifact:label.replace'));
+ assert.ok(runner.includes('const reviewResult=await reviews(reviewEvidence)'));
+ assert.ok(runner.includes('the receipt is not a claim that you read their bytes'));
 });
