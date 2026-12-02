@@ -1,6 +1,6 @@
 # Provider eligibility receipt schema for the canonical worker
 
-The canonical worker accepts the generic schema `ai-org-multi-provider-eligibility/v1`. It has no provider or model allowlist. The receipt is an owner-attested, expiring record of the exact provider/model/adapter routes that have already passed the required evidence gates. It is not a way to approve a model by name alone.
+The canonical worker accepts the generic schema `ai-org-multi-provider-eligibility/v1`. There is no provider or model allowlist. The receipt is an owner-attested, expiring record of the exact provider/model/adapter routes that have already passed the required evidence gates. It is not a way to approve a model by name alone.
 
 The repository Actions variable is `AI_ORG_PROVIDER_ELIGIBILITY`. Do not put API keys in this variable.
 
