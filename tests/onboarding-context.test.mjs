@@ -264,3 +264,40 @@ test("A-15 nested product doc path is substituted exactly once",()=>{
   assert.match(p,/docs\/product\/team\/demo\/handoffs\//);
   assert.doesNotMatch(p,/docs\/product\/team\/team/);
 });
+
+test("long contracts and role cards never hide the exact RACI seat or recent handover evidence", (t) => {
+  const f = fixture(t);
+  const feature = join(f.product, "docs", "product", "feature-a"), handoffs = join(feature, "handoffs");
+  mkdirSync(handoffs, { recursive: true });
+  writeFileSync(join(f.handbook, "org/agents", "maya-ai-pm.md"), "R".repeat(7000));
+  writeFileSync(join(f.product, ".ai-org", "manifest.json"), JSON.stringify({
+    raci: { "ai:tests": { responsible: "QA_AUTHOR", reviewer: "QA_CHALLENGER", accountable: "CPTO" }}
+  }));
+  writeFileSync(join(feature, "ACCEPTANCE.md"), "A".repeat(7000));
+  for (const name of ["01", "99", "100", "101"]) writeFileSync(join(handoffs, name + "-evidence.md"), "EVIDENCE_" + name);
+  const pack = buildPack({ role: "maya-ai-pm", stage: "ai:tests-review", seat: "challenger", slug: "feature-a", product: f.product, handbook: f.handbook, task: f.task, max:500 });
+  assert.match(pack, /Your seat in this stage: challenger/);
+  assert.match(pack, /QA_AUTHOR.*QA_CHALLENGER.*CPTO/);
+  assert.match(pack, /EVIDENCE_100/);
+  assert.match(pack, /EVIDENCE_101/);
+  assert.doesNotMatch(pack, /EVIDENCE_99|EVIDENCE_01/);
+  for (const name of ["01","99","100","101"]) assert.ok(pack.includes(name + "-evidence.md"));
+  assert.ok(pack.includes("Excerpt only; read complete source: " + join(feature,"ACCEPTANCE.md")));
+  assert.match(pack, /scope and tools authorize retrieval, read the complete relevant contract, predecessor handovers and source evidence/);
+  assert.match(pack, /Never mark a partial deliverable complete/);
+});
+test("read-only pack and all non-qualification reviewer prompts prohibit direct comment publication while preserving findings", (t) => {
+  const f = fixture(t);
+  const pack = buildPack({ role: "maya-ai-pm", stage: "ai:discovery", handbook: f.handbook, product:f.product, readOnly:true });
+  assert.match(pack, /Do not post issue comments/);
+  assert.match(pack, /For no-tool synthetic qualification, use only the provided fixture and follow its exact output override/);
+  assert.doesNotMatch(pack, /Only post the specific issue comment/);
+  const prompt = buildPrompt({agent:{slug:"rex-reviewer",name:"Rex",role:"Reviewer"},number:1,repo:"example/synthetic",stage:"ai:review",toolMode:"readonly"});
+  assert.match(prompt, /complete evidence-led final report/);
+  assert.match(prompt, /every material finding and unresolved obligation/);
+  assert.match(prompt, /state the completed and unfinished scope/);
+  assert.match(prompt, /never call a write tool/);
+  const smoke = buildPrompt({agent:{slug:"rex-reviewer",name:"Rex",role:"Reviewer"},number:1,repo:"example/synthetic",stage:"ai:review",toolMode:"readonly",qualificationMode:true});
+  assert.match(smoke, /single-line QUALIFICATION_JSON response/);
+  assert.doesNotMatch(smoke, /complete evidence-led final report/);
+});

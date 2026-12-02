@@ -10,7 +10,7 @@ import { route } from './agent-router.mjs';
 import { runProviderSmoke } from './free-provider-smoke.mjs';
 import { prepareStageMethod } from './stage-method.mjs';
 import { assertPilotBaseline } from './pilot-baseline.mjs';
-import { captureStageLock, assertStageLock, exactPilotVerdict } from './pilot-stage-contract.mjs';
+import { captureStageLock, assertStageLock, exactPilotVerdict, exactPassedScenarios, pilotRoleCoverage } from './pilot-stage-contract.mjs';
 
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const CONFIG=JSON.parse(readFileSync(join(ROOT,'governance/PARENT_PLUS_SYNTHETIC_PILOT.json'),'utf8'));
@@ -35,7 +35,7 @@ const ROLE_READS=Object.freeze({
  tests:['package.json','src/parent/ParentApp.tsx','src/parent/model.ts','tests/component/MessageThread.interact.test.tsx','tests/component/CoachMessagesToday.test.tsx','src/messages/inbox.ts','src/messages/inboxToday.tsx','docs/product/parent-messages/ACCEPTANCE.md','docs/product/parent-messages/SCENARIOS.csv'],
  testReview:['src/parent/ParentApp.tsx','src/messages/inbox.ts','tests/component/ParentMessageInbox.test.tsx','docs/product/parent-messages/ACCEPTANCE.md','docs/product/parent-messages/SCENARIOS.csv'],
  build:['src/parent/ParentApp.tsx','src/parent/model.ts','src/messages/inbox.ts','src/messages/inboxToday.tsx','src/messages/MessageThread.tsx','src/messages/rules.ts','src/ui/prototypeTheme.ts','src/ui/Typography.tsx','docs/product/parent-messages/ACCEPTANCE.md','tests/component/ParentMessageInbox.test.tsx'],
- independentReview:['src/parent/ParentApp.tsx','src/messages/ParentMessageInbox.tsx','tests/component/ParentMessageInbox.test.tsx','docs/product/parent-messages/ACCEPTANCE.md','docs/product/parent-messages/SCENARIOS.csv']
+ independentReview:[...CONFIG.reviewPaths]
 });
 const agentRuns=[],stageReceipts=[];
 let eligibleModels=[],builderFull='',reviewerFull='',kiloTransport=null,providerSmoke=null,adapterReceipt=null;
@@ -73,13 +73,16 @@ function command(label,exe,args,timeout=900000){
  console.log(label+': '+(ok?'PASS':'FAIL'));return{...result,output};
 }
 function runCommands(prefix,items){const results=items.map(item=>command(prefix+'-'+item[0],item[1],item[2],item[3]));return{ok:results.every(x=>x.ok),results};}
-function git(args){return execFileSync('git',args,{cwd:WORKSPACE,env:safeEnv(),encoding:'utf8',timeout:30000}).trim();}
+function gitBytes(args){return execFileSync('git',args,{cwd:WORKSPACE,env:safeEnv(),timeout:30000,maxBuffer:20*1024*1024});}
+function git(args){return gitBytes(args).toString('utf8').trim();}
 function changedFiles(){const a=git(['diff','--name-only']).split('\n').filter(Boolean),b=git(['ls-files','--others','--exclude-standard']).split('\n').filter(Boolean);return[...new Set([...a,...b])].sort();}
 function assertInvocation(){
  if(!CONFIG.enabled||CONFIG.schema!=='ai-org-supervised-synthetic-pilot/v1')fail('Pilot policy disabled or schema mismatch');
  if(!['full','discovery-diagnostic'].includes(process.env.PILOT_MODE||'full'))fail('Unknown pilot mode');
  if(process.env.GITHUB_REPOSITORY!=='appsworld2027/parent-plus-ai-org'||process.env.GITHUB_REPOSITORY_OWNER!==CONFIG.ownerActor||process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'||process.env.GITHUB_REF!==CONFIG.execution.requiredRef||process.env.GITHUB_ACTOR!==CONFIG.ownerActor||process.env.GITHUB_TRIGGERING_ACTOR!==CONFIG.ownerActor||process.env.PARENT_PLUS_CONFIRM!==CONFIG.execution.requiredConfirmation)fail('Owner-only manual main-branch confirmation failed');
  if(!/^[a-f0-9]{40}$/.test(process.env.PARENT_PLUS_BASE_SHA||''))fail('Exact Parent Plus base SHA required');
+ if(!/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA||'')||execFileSync('git',['rev-parse','HEAD'],{cwd:ROOT,env:safeEnv(),encoding:'utf8',timeout:30000}).trim()!==process.env.GITHUB_SHA)fail('Handbook checkout does not match dispatched SHA');
+ if(!/^[1-9][0-9]*$/.test(process.env.GITHUB_RUN_ID||'')||!/^([1-9][0-9]*)$/.test(process.env.GITHUB_RUN_ATTEMPT||''))fail('Exact workflow run and attempt required');
  assertPilotBaseline({mode:process.env.PILOT_MODE||'full',sourceSha:process.env.PARENT_PLUS_BASE_SHA,diagnosticBaselineSha:CONFIG.product.diagnosticBaselineSha});
  if(!/^sha256:[a-f0-9]{64}$/.test(IMAGE)||process.env.AI_ORG_ISOLATION_IMAGE_REF!==CONFIG.execution.workerImage)fail('Observed local worker image ID or reference missing');
  for(const name of ['GITHUB_TOKEN','GH_TOKEN','SUPABASE_SERVICE_ROLE_KEY','GROQ_API_KEY','NVIDIA_API_KEY','NVIDIA_NIM_API_KEY','OPENROUTER_API_KEY','OPENAI_API_KEY','ANTHROPIC_API_KEY','KILO_API_KEY'])if(process.env[name])fail('Forbidden credential present: '+name);
@@ -191,14 +194,22 @@ function updateScenarios(reportPath){
  const col=(...names)=>{for(const n of names){const i=headers.indexOf(n);if(i>=0)return i;}return -1;};
  const idCol=col('test_id','scenario_id','id'),actualCol=col('actual_result','actual'),evidenceCol=col('evidence'),statusCol=col('status'),envCol=col('environment'),shaCol=col('commit_sha'),dateCol=col('date');
  if([idCol,actualCol,evidenceCol,statusCol,envCol,shaCol,dateCol].some(i=>i<0))fail('Scenario CSV missing required result columns');
- const report=JSON.parse(readFileSync(reportPath,'utf8')),assertions=(report.testResults||[]).flatMap(f=>f.assertionResults||[]);
- for(const id of ['parent-messages-SC-026','parent-messages-SC-027','parent-messages-SC-028','parent-messages-SC-029','parent-messages-SC-030']){
-  const test=assertions.find(x=>(x.fullName||x.title||'').includes(id));if(!test||test.status!=='passed')fail('Scenario lacks passing automated test: '+id);
-  const i=lines.findIndex((line,n)=>n>0&&parseCsvLine(line)[idCol]===id);if(i<0)fail('Missing scenario row '+id);
-  const f=parseCsvLine(lines[i]);f[actualCol]='Automated test passed: '+(test.fullName||test.title);f[evidenceCol]='tests/component/ParentMessageInbox.test.tsx; AI Org artifact PILOT_TEST_REPORT.md';f[statusCol]='PASS';f[envCol]='local-synthetic';f[shaCol]='';f[dateCol]='2026-12-01';lines[i]=f.map(csvCell).join(',');
+ const reportBytes=readFileSync(reportPath);
+ const ids=['parent-messages-SC-026','parent-messages-SC-027','parent-messages-SC-028','parent-messages-SC-029','parent-messages-SC-030'];
+ const matches=exactPassedScenarios(JSON.parse(reportBytes),{expectedFile:join(WORKSPACE,TEST_WRITE[0]),ids});
+ const outputSha256=sha(reportBytes),date=new Date().toISOString().slice(0,10);
+ for(const id of ids){
+  const indices=lines.map((line,n)=>(n>0&&parseCsvLine(line)[idCol]===id)?n:-1).filter(n=>n!==-1);
+  if(indices.length!==1)fail('Missing or duplicate scenario row '+id);
+  const i=indices[0],f=parseCsvLine(lines[i]);
+  if(f.length!==headers.length||f[statusCol]!=='NOT RUN')fail('Invalid unexecuted scenario row '+id);
+  f[actualCol]='Automated test passed: '+matches[id];f[evidenceCol]=TEST_WRITE[0]+'; AI Org run '+process.env.GITHUB_RUN_ID+' attempt '+process.env.GITHUB_RUN_ATTEMPT+' PILOT_COMPONENT_TEST_REPORT.json SHA256 '+outputSha256;f[statusCol]='PASS';f[envCol]='local-synthetic';f[shaCol]='';f[dateCol]=date;lines[i]=f.map(csvCell).join(',');
  }
+ artifact('PILOT_COMPONENT_TEST_REPORT.json',reportBytes);
  writeFileSync(path,lines.join('\n')+'\n');
+ return{file:TEST_WRITE[0],artifact:'PILOT_COMPONENT_TEST_REPORT.json',sha256:outputSha256,scenarioIds:ids,date,runId:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT};
 }
+
 function assertShape(){
  const parent=readFileSync(join(WORKSPACE,'src/parent/ParentApp.tsx'),'utf8'),component=readFileSync(join(WORKSPACE,'src/messages/ParentMessageInbox.tsx'),'utf8');
  const acceptance=readFileSync(join(WORKSPACE,'docs/product/parent-messages/ACCEPTANCE.md'),'utf8'),scenarios=readFileSync(join(WORKSPACE,'docs/product/parent-messages/SCENARIOS.csv'),'utf8');
@@ -231,7 +242,10 @@ function assertDiff(){
  const check=execFileSync('git',['diff','--check'],{cwd:WORKSPACE,env:safeEnv(),encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();if(check)fail('git diff --check failed: '+check);
  return changed;
 }
-function postTestSuite(prefix){return runCommands(prefix,[
+function postTestSuite(prefix){
+ // Never publish evidence from the baseline or the preceding repair attempt.
+ rmSync(join(WORKSPACE,'reports/component.json'),{force:true});
+ return runCommands(prefix,[
  ['report','npm',['run','test:report']],['e2e','npm',['run','test:e2e']],
  ['export-web','npm',['run','export:web']],['export-android','npm',['run','export:android']]
 ]);}
@@ -373,7 +387,7 @@ async function main(){
   post=postTestSuite('post-repair');verifyLocked(stageLock);
   if(!post.ok)fail('Post-build tests/exports remain red after the single bounded repair');
  }
- updateScenarios(join(WORKSPACE,'reports/component.json'));
+ const scenarioReceipt=updateScenarios(join(WORKSPACE,'reports/component.json'));
  const workbook=command('scenario-workbook','python3',['scripts/scenario-workbook.py','parent-messages'],120000);
  if(!workbook.ok)fail('Scenario workbook generation failed');
  const docs=docsSuite('docs');
@@ -390,23 +404,27 @@ async function main(){
  artifact('PILOT_TEST_REPORT.md',summary);
  const fullReport=join(WORKSPACE,'reports/test-report.md');if(existsSync(fullReport)){copyFileSync(fullReport,join(ARTIFACTS,'PARENT_PLUS_FULL_TEST_REPORT.md'));rmSync(fullReport,{force:true});}
  verifyLocked(stageLock);
+ const reviewedFiles=assertDiff();
+ const reviewedFileLock=captureStageLock(reviewedFiles,readLocked);
+ const verifyReviewedFiles=()=>{const observed=assertDiff();if(JSON.stringify(observed)!==JSON.stringify(reviewedFiles))fail('Reviewed feature changed-path inventory mismatch');assertStageLock(reviewedFileLock,reviewedFiles,readLocked);};
  const commandReceipt=({label,ok,outputSha256})=>({label,ok,outputSha256,logArtifact:label.replace(/[^a-z0-9-]/gi,'-')+'.log'});
- const reviewEvidence=JSON.stringify({sourceSha,lockedContractAndTests:stageLock,baseline:baseline.results.map(commandReceipt),expectedRed:{...commandReceipt(red),expectedMissingComponent:true},postBuild:firstPost.results.map(commandReceipt),postRepair:repairUsed?post.results.map(commandReceipt):null,workbook:commandReceipt(workbook),docs:docs.results.map(commandReceipt),repairUsed},null,2);
+ const reviewEvidence=JSON.stringify({sourceSha,handbookSha:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT,lockedContractAndTests:stageLock,baseline:baseline.results.map(commandReceipt),expectedRed:{...commandReceipt(red),expectedMissingComponent:true},postBuild:firstPost.results.map(commandReceipt),postRepair:repairUsed?post.results.map(commandReceipt):null,workbook:commandReceipt(workbook),docs:docs.results.map(commandReceipt),repairUsed,reviewedFileLock,scenarioReceipt},null,2);
  artifact('PILOT_REVIEW_EVIDENCE.json',reviewEvidence+'\n');
  const reviewResult=await reviews(reviewEvidence);
- verifyLocked(stageLock);
+ verifyLocked(stageLock);verifyReviewedFiles();
 
  const changed=assertDiff();execFileSync('git',['add','-f','--',...changed],{cwd:WORKSPACE,env:safeEnv(),encoding:'utf8',timeout:30000});
  const staged=git(['diff','--cached','--name-only']).split('\n').filter(Boolean).sort();if(JSON.stringify(staged)!==JSON.stringify(changed.slice().sort()))fail('Staged paths differ from reviewed allowlist');
  const check=execFileSync('git',['diff','--cached','--check'],{cwd:WORKSPACE,env:safeEnv(),encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();if(check)fail('Staged patch whitespace check failed');
- const patch=git(['diff','--cached','--binary']);if(!patch.trim())fail('No product patch produced');
- for(const pattern of [/ghp_[A-Za-z0-9]{20,}/,/github_pat_[A-Za-z0-9_]{20,}/,/sb_secret_[A-Za-z0-9_-]{20,}/,/-----BEGIN PRIVATE KEY-----/,/sk-[A-Za-z0-9]{24,}/])if(pattern.test(patch))fail('Patch secret scan found credential-like material');
+ assertStageLock(reviewedFileLock,staged,path=>gitBytes(['show',':'+path]));
+ const patch=gitBytes(['diff','--cached','--binary']);if(!patch.length)fail('No product patch produced');
+ for(const pattern of [/ghp_[A-Za-z0-9]{20,}/,/github_pat_[A-Za-z0-9_]{20,}/,/sb_secret_[A-Za-z0-9_-]{20,}/,/-----BEGIN PRIVATE KEY-----/,/sk-[A-Za-z0-9]{24,}/])if(pattern.test(patch.toString('utf8')))fail('Patch secret scan found credential-like material');
  artifact('parent-plus-pilot.patch',patch);
- const manifest={};for(const path of staged){const src=join(WORKSPACE,path),dst=join(ARTIFACTS,'product-files',path);mkdirSync(dirname(dst),{recursive:true});copyFileSync(src,dst);const bytes=readFileSync(src);manifest[path]={sha256:sha(bytes),bytes:bytes.length};}
+ const manifest={};for(const path of staged){const dst=join(ARTIFACTS,'product-files',path),bytes=gitBytes(['show',':'+path]);if(sha(bytes)!==reviewedFileLock[path])fail('Staged artifact changed after review: '+path);mkdirSync(dirname(dst),{recursive:true});writeFileSync(dst,bytes);manifest[path]={sha256:sha(bytes),bytes:bytes.length};}
  jsonArtifact('PRODUCT_FILE_MANIFEST.json',{baseSha:sourceSha,patchSha256:sha(patch),files:manifest});
- const evidence={schema:'parent-plus-synthetic-e2e-evidence/v1',status:'READY_FOR_CONTROLLER_APPLY',source:{repository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,pilotRef:CONFIG.product.pilotRef,sourceRef:CONFIG.product.pilotRef,baseSha:sourceSha},feature:CONFIG.product.feature,provider:{smoke:providerSmoke,adapter:adapterReceipt,builder:builderFull,reviewer:reviewerFull,nativeSmokeRequests,agentModelRequests:modelRequests,totalInferenceRequests:nativeSmokeRequests+modelRequests,catalogCheckedBeforeEveryRequest:true,paidFallback:false},agents:agentRuns,superpowersStagePreparation:stageReceipts,baseline:baseline.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),postBuild:post.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),docs:docs.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),repairUsed,lockedContractAndTests:stageLock,independentReview:{quinn:exactPilotVerdict(reviewResult.qa,'QA_RESULT','PASS'),rex:exactPilotVerdict(reviewResult.rex,'VERDICT','APPROVE'),arjun:exactPilotVerdict(reviewResult.cpto,'CPTO_DECISION','READY_FOR_CONTROLLER_APPLY')},changedFiles:staged,patchSha256:sha(patch),restrictions:{syntheticOnly:true,productionAccess:false,customerOrChildData:false,productionCredentials:false,hostedDatabaseAccess:false,migrations:false,workerNetwork:'none',workerCredentials:false,workerShell:false,workerGithubToken:false,productRepoWriteByWorkflow:false,paidInference:false,paidFallback:false,deployment:false,release:false}};
+ const evidence={schema:'parent-plus-synthetic-e2e-evidence/v1',status:'READY_FOR_CONTROLLER_APPLY',handbookSha:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT,source:{repository:CONFIG.product.repository,baseRef:CONFIG.product.baseRef,pilotRef:CONFIG.product.pilotRef,sourceRef:CONFIG.product.pilotRef,baseSha:sourceSha},feature:CONFIG.product.feature,provider:{smoke:providerSmoke,adapter:adapterReceipt,builder:builderFull,reviewer:reviewerFull,nativeSmokeRequests,agentModelRequests:modelRequests,totalInferenceRequests:nativeSmokeRequests+modelRequests,catalogCheckedBeforeEveryRequest:true,paidFallback:false},agents:agentRuns,superpowersStagePreparation:stageReceipts,baseline:baseline.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),postBuild:post.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),docs:docs.results.map(({label,ok,outputSha256})=>({label,ok,outputSha256})),repairUsed,lockedContractAndTests:stageLock,reviewedFileLock,scenarioReceipt,launchAssessment:pilotRoleCoverage(agentRuns),billingStatus:'provider-catalog-zero-price; actual provider billing unverified',independentReview:{quinn:exactPilotVerdict(reviewResult.qa,'QA_RESULT','PASS'),rex:exactPilotVerdict(reviewResult.rex,'VERDICT','APPROVE'),arjun:exactPilotVerdict(reviewResult.cpto,'CPTO_DECISION','READY_FOR_CONTROLLER_APPLY')},changedFiles:staged,patchSha256:sha(patch),restrictions:{syntheticOnly:true,productionAccess:false,customerOrChildData:false,productionCredentials:false,hostedDatabaseAccess:false,migrations:false,workerNetwork:'none',workerCredentials:false,workerShell:false,workerGithubToken:false,productRepoWriteByWorkflow:false,paidFallback:false,deployment:false,release:false}};
  jsonArtifact('PILOT_EVIDENCE.json',evidence);
- artifact('PILOT_SUMMARY.md','# Parent Plus synthetic E2E pilot\n\nStatus: READY_FOR_CONTROLLER_APPLY\n\nFeature: Parent-side unread inbox\n\nSource: '+CONFIG.product.repository+' @ '+sourceSha+' ('+CONFIG.product.pilotRef+'; parent branch '+CONFIG.product.baseRef+')\n\nBuilder: '+builderFull+'\n\nIndependent reviewer: '+reviewerFull+'\n\nProvider inference calls: '+(nativeSmokeRequests+modelRequests)+' ('+nativeSmokeRequests+' native qualification, '+modelRequests+' adapter/agent); each request rechecked the Kilo catalogue.\n\nChanged files: '+staged.join(', ')+'\n\nPatch SHA-256: '+sha(patch)+'\n\nQuinn QA: PASS; Rex independent review: APPROVE; Arjun CPTO: READY_FOR_CONTROLLER_APPLY.\n\nThe workflow and worker made no Parent Plus or GitHub writes. The artifact is for the ChatGPT GitHub controller to inspect and apply through a separate feature branch and PR. No production/customer/child data, credentials, hosted database, migrations, paid inference/fallback, deployment or release was used.\n');
+ artifact('PILOT_SUMMARY.md','# Parent Plus synthetic E2E pilot\n\nStatus: READY_FOR_CONTROLLER_APPLY\n\nFeature: Parent-side unread inbox\n\nSource: '+CONFIG.product.repository+' @ '+sourceSha+' ('+CONFIG.product.pilotRef+'; parent branch '+CONFIG.product.baseRef+')\n\nBuilder: '+builderFull+'\n\nIndependent reviewer: '+reviewerFull+'\n\nProvider inference calls: '+(nativeSmokeRequests+modelRequests)+' ('+nativeSmokeRequests+' native qualification, '+modelRequests+' adapter/agent); each request rechecked the Kilo catalogue.\n\nChanged files: '+staged.join(', ')+'\n\nPatch SHA-256: '+sha(patch)+'\n\nQuinn QA: PASS; Rex independent review: APPROVE; Arjun CPTO: READY_FOR_CONTROLLER_APPLY.\n\nThis is not founder-testing or launch readiness; unobserved organizational roles: '+pilotRoleCoverage(agentRuns).unobservedRoles.join(', ')+'. Provider catalogue price was checked; actual billing is unverified. The workflow and worker made no Parent Plus or GitHub writes. The artifact is for the ChatGPT GitHub controller to inspect and apply through a separate feature branch and PR. No production/customer/child data, credentials, hosted database, migrations, paid fallback, deployment or release was used.\n');
  event('pilot_ready_for_controller_apply',{sourceSha,changedFiles:staged,patchSha256:sha(patch),nativeSmokeRequests,agentModelRequests:modelRequests,totalInferenceRequests:nativeSmokeRequests+modelRequests});console.log('PARENT_PLUS_PILOT_READY_FOR_CONTROLLER_APPLY');
 }
 main().catch(error=>{

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {route} from '../scripts/agent-router.mjs';
 import {KILO_DIRECT_MODELS,GROQ_DIRECT_MODELS} from '../scripts/course-pilot/native-adapter.mjs';
 import {assertPilotBaseline} from '../scripts/pilot-baseline.mjs';
-import {captureStageLock,assertStageLock,exactPilotVerdict} from '../scripts/pilot-stage-contract.mjs';
+import {captureStageLock,assertStageLock,exactPilotVerdict,exactPassedScenarios,pilotRoleCoverage} from '../scripts/pilot-stage-contract.mjs';
 
 const root=new URL('../',import.meta.url);
 const policy=JSON.parse(readFileSync(new URL('governance/PARENT_PLUS_SYNTHETIC_PILOT.json',root),'utf8'));
@@ -217,4 +217,63 @@ test('independent reviewer gets a full structured command receipt inventory with
  assert.ok(runner.includes('logArtifact:label.replace'));
  assert.ok(runner.includes('const reviewResult=await reviews(reviewEvidence)'));
  assert.ok(runner.includes('the receipt is not a claim that you read their bytes'));
+});
+
+test('scenario reporting requires exact passing component file and unique scenario title',()=>{
+ const expectedFile='/tmp/product/tests/component/ParentMessageInbox.test.tsx', ids=['SC-026','SC-027'];
+ const build=()=>({success:true,testResults:[{name:expectedFile,status:'passed',assertionResults:[
+ {title:'SC-026 parent sees unread count',status:'passed'},{title:'SC-027 explicit open',status:'passed'}]}]});
+ assert.deepEqual(exactPassedScenarios(build(),{expectedFile,ids}),{'SC-026':'SC-026 parent sees unread count','SC-027':'SC-027 explicit open'});
+ const mutate=(fn)=>{const report=build();fn(report);return report;};
+ for(const bad of [
+  mutate(r=>r.success=false),
+  mutate(r=>r.testResults[0].name='/tmp/product/tests/component/Unrelated.test.tsx'),
+  mutate(r=>r.testResults[0].status='failed'),
+  mutate(r=>r.testResults[0].assertionResults[0].title='SC-0260 wrong check'),
+  mutate(r=>r.testResults[0].assertionResults[0].title='prefix-SC-026 wrong check'),
+  mutate(r=>r.testResults[0].assertionResults[0].status='pending'),
+  mutate(r=>r.testResults[0].assertionResults=[{title:'SC-026 SC-027 reused check',status:'passed'}]),
+  mutate(r=>r.testResults[0].assertionResults.push({title:'SC-026 duplicate check',status:'passed'})),
+  mutate(r=>r.testResults.push({name:'other',status:'passed',assertionResults:[{title:'SC-026 duplicate check',status:'passed'}]})),
+  mutate(r=>r.testResults.push(r.testResults[0]))
+ ])assert.throws(()=>exactPassedScenarios(bad,{expectedFile,ids}));
+ assert.throws(()=>exactPassedScenarios(build(),{expectedFile,ids:['SC-026','SC-026']}));
+});
+
+test('scenario receipts retain actual report bytes, run identity and current date, not invented committed SHA',()=>{
+ assert.ok(runner.includes("rmSync(join(WORKSPACE,'reports/component.json'),{force:true})"));
+ assert.ok(runner.includes('exactPassedScenarios(JSON.parse(reportBytes)'));
+ assert.ok(runner.includes('indices.length!==1'));
+ assert.ok(runner.includes("f[statusCol]!=='NOT RUN'"));
+ assert.ok(runner.includes("artifact('PILOT_COMPONENT_TEST_REPORT.json',reportBytes)"));
+ assert.ok(runner.includes("date=new Date().toISOString().slice(0,10)"));
+ assert.ok(runner.includes("process.env.GITHUB_RUN_ATTEMPT+' PILOT_COMPONENT_TEST_REPORT.json SHA256 '+outputSha256"));
+ assert.ok(runner.includes("f[shaCol]=''"));
+});
+
+test('review binds all changed bytes and final patch is raw staged bytes at the exact dispatched handbook revision',()=>{
+ assert.ok(runner.includes('const reviewedFileLock=captureStageLock(reviewedFiles,readLocked)'));
+ assert.ok(runner.includes('Reviewed feature changed-path inventory mismatch'));
+ assert.ok(runner.includes('assertStageLock(reviewedFileLock,reviewedFiles,readLocked)'));
+ assert.ok(runner.includes("assertStageLock(reviewedFileLock,staged,path=>gitBytes(['show',':'+path]))"));
+ assert.ok(runner.includes("const patch=gitBytes(['diff','--cached','--binary'])"));
+ assert.ok(runner.includes("artifact('parent-plus-pilot.patch',patch)"));
+ assert.ok(runner.includes("bytes=gitBytes(['show',':'+path]);if(sha(bytes)!==reviewedFileLock[path])"));
+ assert.ok(workflow.includes('ref: ${{ github.sha }}'));
+ assert.doesNotMatch(workflow,/ref: main(?:\s|$)/);
+ assert.ok(runner.includes('Handbook checkout does not match dispatched SHA'));
+ assert.ok(runner.includes('Exact workflow run and attempt required'));
+});
+
+test('partial supervised pilot cannot claim all-role or founder launch readiness',()=>{
+ const report=pilotRoleCoverage([{role:'maya-ai-pm'},{role:'rex-reviewer'},{role:'maya-ai-pm'},{role:'unregistered'}]);
+ assert.equal(report.requiredRoles.length,11);
+ assert.deepEqual(report.observedRoles,['maya-ai-pm','rex-reviewer']);
+ assert.equal(report.unobservedRoles.length,9);
+ assert.ok(report.unobservedRoles.includes('sam-release'));
+ assert.equal(report.fullAutonomousPilotProven,false);
+ assert.equal(report.founderPreviewVerified,false);
+ assert.equal(report.launchReady,false);
+ assert.ok(runner.includes('launchAssessment:pilotRoleCoverage(agentRuns)'));
+ assert.ok(runner.includes("billingStatus:'provider-catalog-zero-price; actual provider billing unverified'"));
 });

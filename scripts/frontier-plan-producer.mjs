@@ -5,19 +5,20 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
 import { canonicalHash, rubric } from "./frontier-admission.mjs";
 import { prepareFrontierCasebook } from "./frontier-casebook.mjs";
+import { ARTIFACT_PROTOCOL } from "./frontier-artifact-protocol.mjs";
 
 const REPOSITORY="appsworld2027/parent-plus-ai-org";
 const ACTOR="appsworld2027";
 const WORKFLOW="Frontier frozen plan producer";
 const WORKFLOW_REF="refs/heads/main";
-const SOURCE_REF="refs/heads/integration/all-branches-20261130";
+const SOURCE_REF="refs/heads/main";
 const sha40=value=>typeof value==="string"&&/^[a-f0-9]{40}$/.test(value);
 const positiveInteger=value=>/^\d+$/.test(String(value))&&Number.isSafeInteger(Number(value))&&Number(value)>0;
 
 export function validateFrontierPlanProducerContext(context) {
   if(!context||context.repository!==REPOSITORY||context.eventName!=="workflow_dispatch"||
-    context.actor!==ACTOR||context.workflow!==WORKFLOW||context.ref!==WORKFLOW_REF||
-    context.sourceRef!==SOURCE_REF||!sha40(context.workflowSha)||!sha40(context.sourceSha)||
+    context.actor!==ACTOR||context.triggeringActor!==ACTOR||context.workflow!==WORKFLOW||context.ref!==WORKFLOW_REF||
+    context.sourceRef!==SOURCE_REF||!sha40(context.workflowSha)||!sha40(context.sourceSha)||context.workflowSha!==context.sourceSha||
     !positiveInteger(context.runId)||!positiveInteger(context.attempt))
     throw Error("untrusted frozen-plan producer context");
   const runId=Number(context.runId),attempt=Number(context.attempt);
@@ -31,7 +32,7 @@ export function createFrontierPlanReceipt({context,roleDefinitions,stageMethods}
   if(!roleDefinitions||typeof roleDefinitions!=="object"||Array.isArray(roleDefinitions)||
     Object.keys(roleDefinitions).length!==rubric.roles.length)
     throw Error("all eleven canonical role definitions are required");
-  const book=prepareFrontierCasebook({sourceSha:run.sourceSha,seed:run.seed,roleDefinitions,stageMethods});
+  const book=prepareFrontierCasebook({sourceSha:run.sourceSha,seed:run.seed,roleDefinitions,stageMethods,artifactProtocol:ARTIFACT_PROTOCOL});
   if(book.cases.length!==33||book.payload.seed!==run.seed||book.payload.sourceSha!==run.sourceSha)
     throw Error("frozen casebook does not match controller source");
   const payload=book.payload;
@@ -50,6 +51,7 @@ async function main() {
     repository:process.env.GITHUB_REPOSITORY,
     eventName:process.env.GITHUB_EVENT_NAME,
     actor:process.env.GITHUB_ACTOR,
+    triggeringActor:process.env.GITHUB_TRIGGERING_ACTOR,
     ref:process.env.GITHUB_REF,
     workflow:process.env.GITHUB_WORKFLOW,
     workflowSha:process.env.GITHUB_SHA,
@@ -58,8 +60,8 @@ async function main() {
     runId:process.env.GITHUB_RUN_ID,
     attempt:process.env.GITHUB_RUN_ATTEMPT
   };
-  if(context.sourceSha!==checkedOutSha)throw Error("source SHA does not match checked-out integration commit");
-  // Loaded from the exact integration checkout; old plans remain reproducible but are not executable.
+  if(context.sourceSha!==checkedOutSha)throw Error("source SHA does not match checked-out adopted main commit");
+  // Loaded from the exact adopted main checkout; old plans remain reproducible but are not executable.
   const {loadFrontierSourceInputs}=await import("./frontier-stage-inputs.mjs");
   const result=createFrontierPlanReceipt({context,...loadFrontierSourceInputs()});
   const outputPath=resolve(output);
@@ -72,3 +74,4 @@ async function main() {
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)
   main().catch(error=>{process.stderr.write("frontier plan producer blocked: "+error.message+"\n");process.exitCode=1;});
+

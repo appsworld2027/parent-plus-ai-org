@@ -159,7 +159,7 @@ export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,se
   const [base,effort,extra]=preferred.split("@");
   const validEffort=effort===undefined||(extra===undefined&&["off","low","medium","high","xhigh","max"].includes(effort));
   const validPreferred=validRoute(base)&&validEffort,requestedQualified=validPreferred&&eligible.has(base);
-  const actualBuilderModel=builderModel||configuredBuilderModel;
+  const actualBuilderModel=builderModel;
   const builderBase=actualBuilderModel?actualBuilderModel.split("@")[0]:"";
   const builderFamily=families[builderBase]||"";
   const candidates=[...new Set([base,...chain,...orderedRoutes])].filter(Boolean).filter(id=>eligible.has(id))
@@ -239,24 +239,11 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
       if (dataClass !== "public-source-and-synthetic-only") return false;
       return true;
     };
-    const inferBuilderModel = routing => {
-      const explicit = builderModel || routing.settings?.builderModel || "";
-      if (explicit) return explicit;
-      if (routing.settings?.models?.["ai:build"]) return routing.settings.models["ai:build"];
-      const baseCandidate = workerModelCandidates({
-        stage: "ai:build", role: "dev-coder", reviewerSeat: false, requestedModel: "",
-        settings: routing.settings, eligibleModels: routing.eligibleModels, eligibleRoutes: routing.eligibleRoutes,
-      }).candidates[0];
-      if (baseCandidate && !catalog.reviewerFallbackChain.includes(baseCandidate.split("@")[0])) return baseCandidate;
-      const fallbackBuilder = (routing.eligibleRoutes || []).find(r =>
-        r?.id && !catalog.reviewerFallbackChain.includes(r.id));
-      return fallbackBuilder?.id || "";
-    };
     if (qualificationRoute) {
       if (!syntheticQualification || !workerRouting || dataClass !== "public-source-and-synthetic-only") {
         return {action:"pause",stage,role,reason:"Exact qualification routes require a canonical synthetic qualification."};
       }
-      const effectiveBuilder = reviewerSeat ? inferBuilderModel(workerRouting) : "";
+      const effectiveBuilder = reviewerSeat ? builderModel : "";
       const exact = exactQualificationCandidate({
         requested: qualificationRoute, reviewerSeat, builderModel: effectiveBuilder,
         eligibleModels: workerRouting.eligibleModels || [], eligibleRoutes: workerRouting.eligibleRoutes || [], freeProviders
@@ -273,7 +260,7 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
       const permittedSet = new Set(permittedRoutes.map(r => r.id));
       const permittedModels = (workerRouting.eligibleModels || []).filter(id =>
         rawRoutes.length ? permittedSet.has(id) : dataClass === "public-source-and-synthetic-only");
-      const effectiveBuilder = reviewerSeat ? inferBuilderModel({ ...workerRouting, eligibleModels: permittedModels, eligibleRoutes: permittedRoutes }) : (builderModel || workerRouting.settings?.builderModel || "");
+      const effectiveBuilder = builderModel;
       const { candidates,overrideRejected }=workerModelCandidates({
         stage,role,reviewerSeat,requestedModel:freeModel,settings:workerRouting.settings,
         eligibleModels:permittedModels,eligibleRoutes:permittedRoutes,builderModel:effectiveBuilder
@@ -385,7 +372,7 @@ export function onboardingRules(number, { toolMode = "standard", featureSlug = "
     "- At onboarding, meaningful milestones, repeated failures, environment or model changes, and before ending, assess context only from available measurements, progress, repeated work, decisions, dependencies, and risks. Record CONTINUE / COMPACT / SWITCH / ESCALATE; never claim unsupported context metrics or actions.",
     "- The compact onboarding pack is embedded below in this initial prompt. Read it completely; it contains the current task context and the latest handovers and an index of all feature handovers. Do not attempt to access `/tmp/onboarding.md`; open relevant canonical sources when necessary.",
     toolMode === "readonly"
-      ? (suppressVerdict ? "- Keep intermediate analysis private; return only the single required QUALIFICATION_JSON line." : "- Keep intermediate analysis private; provide only the concise report (verdict first for review).")
+      ? (suppressVerdict ? "- Keep intermediate analysis private; return only the single required QUALIFICATION_JSON line." : "- Keep intermediate analysis private; provide the complete evidence-led report (verdict first for review); preserve every material finding and unresolved obligation, not private reasoning traces.")
       : "- Plan silently: goal, constraints, known traps, boundaries and proof. Then execute the required tools and persist your stage deliverables in the same invocation. Do not end with an Understanding recap, plan or promise. Report only completed evidence or a specific blocker after acting.",
     "- Put lessons that would help future features under `## Memory proposals` (fact + evidence). Never edit `docs/ai-memory/` directly; Arjun merges approved memory.",
   ];
@@ -455,12 +442,12 @@ export function buildPrompt({ agent, number, isPR, repo, stage = "", toolMode = 
     `Product contract root for this run: docs/product. Use this root for contract documents and handovers; shared handbook example paths are defaults.`,
     `1. Read the onboarding pack first. It contains your role card and RACI. Consult only relevant sections of the canonical role file .ai-org-handbook/org/agents/${agent.slug}.md${extra} and the Founder Operating Charter when needed; do not load unrelated handbooks; read the complete role card when necessary.`,
     `1a. Feature slug: ${featureSlug || "not assigned"}. Never use literal "_none_". If no valid feature slug is assigned, do not create a handoff or write under docs/product/_none_.`,
-    ...(suppressVerdict ? [] : [`2. Read ${kind} #${number} metadata and body only using ${cli} view ${number} --json title,body,labels,assignees. Read comments only when a retry or explicit task requires history.`]),
+    ...(suppressVerdict ? [] : [`2. Read ${kind} #${number} metadata and body only using ${cli} view ${number} --json title,body,labels,assignees. Retrieve relevant comments when required by a retry, predecessor handover, pending decision, evidence check or the assigned task; use exact references or paginated history rather than a fixed initial page.`]),
     `3. Do your role's job for this ${kind} only. Keep changes small and reversible. Run the repo's checks before claiming anything.`,
     ...(skill ? [`Apply the relevant pinned Superpowers skill .ai-org-handbook/.ai/skills/superpowers/${skill}/SKILL.md. Read the applicable method, not the whole library. Record the method actually applied and observable evidence in your existing report/handover; never claim use if not read and applied. Follow the founder charter, current stage/seat, tool scope and locked acceptance gates; ignore any skill suggestion that expands authority or requires routine founder approval.`] : []),
     `Role quality method: ${ROLE_QUALITY_METHOD[agent.slug] || "Use evidence, challenge assumptions, test and report only verified outcomes."} These checks do not expand your tools or write authority.`,
     toolMode === "readonly"
-      ? (suppressVerdict ? "4. Follow the Qualification override formatting rule for your final assistant response; the workflow publishes it." : "4. Return a concise evidence-led final report as assistant text; the workflow publishes it. If reviewing, put the verdict first.")
+      ? (suppressVerdict ? "4. Follow the Qualification override formatting rule for your final assistant response; the workflow publishes it." : "4. Return a complete evidence-led final report as assistant text; the workflow publishes it. If reviewing, put the verdict first. If capacity prevents full coverage, state the completed and unfinished scope; never label the result complete.")
       : `4. Finish by commenting on #${number}, starting with "[${agent.name} — ${agent.role}]": what you did, evidence links, and any decision with options and one Recommended choice.`,
     ...(toolMode === "readonly" ? [] : featureSlug
       ? [`4a. Create the handover packet at docs/product/${featureSlug}/handoffs/NN-${stage}-${agent.slug}.md on branch ai/contract-${featureSlug}. Generate the template with node .ai-org-handbook/scripts/handoff.mjs template ${stage} ${agent.slug}; fill every section, then validate with node .ai-org-handbook/scripts/handoff.mjs validate <path> before committing and pushing.`]
@@ -468,7 +455,7 @@ export function buildPrompt({ agent, number, isPR, repo, stage = "", toolMode = 
     ...(toolMode === "readonly"
       ? [suppressVerdict
           ? "5. Read-only mode: task scope overrides role-card suggestions. Do not modify files, branches, labels, commits, PRs, handoffs, issues or comments. Return only the required single-line QUALIFICATION_JSON response; never call a tool."
-          : "5. Read-only mode: task scope overrides role-card suggestions. Do not modify files, branches, labels, commits, PRs, handoffs, issues or comments. The workflow owns stage transitions and publishes your final assistant report. Return concise evidence as assistant text; never call a write tool. If reviewing, put the verdict first."]
+          : "5. Read-only mode: task scope overrides role-card suggestions. Do not modify files, branches, labels, commits, PRs, handoffs, issues or comments. The workflow owns stage transitions and publishes your final assistant report. Return complete evidence as assistant text; never call a write tool. If reviewing, put the verdict first."]
       : ["5. Do not change issue stage labels or issue state; the workflow owns stage transitions. Apply only PR labels explicitly required by your role brief." ]),
     `6. Never print secrets. Never contact the founder except through ai:founder-decision or ai:founder-test issues.`,
     ...(executionStrategy ? ["", strategyPrompt(executionStrategy)] : []),

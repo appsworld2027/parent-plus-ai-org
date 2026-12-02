@@ -45,27 +45,34 @@ export function buildPack({ role, stage, slug, seat = "", handbook = ".ai-org-ha
   const handoffDir = featureDir ? join(featureDir, "handoffs") : "";
   const allHandoffs = handoffDir && existsSync(handoffDir) ? packetsIn(handoffDir) : [];
   const handoffs = allHandoffs.length
-    ? allHandoffs.slice(-2).map((p) => `### ${p}\n${cap(read(p).trim(), 450,p)}`).join("\n\n") + "\n\nAll feature handovers (open relevant predecessors):\n" + allHandoffs.map(p=>`- ${p}`).join("\n")
+    ? allHandoffs.slice(-2).map((p) => `### ${p}\n${cap(read(p).trim(), 450,p)}`).join("\n\n")
     : "";
   const handoverContext = slug
     ? (handoffs || "No handovers yet — you are the first role on this feature.")
     : "No feature slug is assigned yet. Never use `_none_`; do not create a handoff folder until a valid feature slug exists.";
 
+  const rolePath = join(handbook, "org/agents", `${role}.md`);
+  const contractPath = featureDir && join(featureDir, "ACCEPTANCE.md");
+  const lessonPath = join(handbook, "org/lessons", `${role}.md`);
+  // Keep the routing seat and RACI independent of the role excerpt, and keep
+  // the predecessor snippets independent of the contract excerpt. Never let
+  // one long source conceal another source or its retrieval path.
   const parts = [
     ["1. Your task now", Infinity, read(task).trim() || "See the issue."],
-    ["2. Your role and RACI", 1800, `${read(join(handbook, "org/agents", `${role}.md`)).trim()}\n\n${seat ? `**Your seat in this stage: ${seat}.**\n\n` : ""}${raciText(raciFor(manifest, stage), raciStage(stage))}`],
-    ["3. Feature contract and relevant handovers", 1200, `${slug ? read(join(featureDir, "ACCEPTANCE.md")).trim() || "no contract file" : "no feature slug"}\n\n${handoverContext}`],
+    ["2. Your role and RACI", Infinity, `${cap(read(rolePath).trim(), 1800,rolePath) || "Role card unavailable: do not invent a substitute."}\n\n${seat ? `**Your seat in this stage: ${seat}.**\n\n` : ""}${raciText(raciFor(manifest, stage), raciStage(stage))}`],
+    ["3. Feature contract and relevant handovers", Infinity, `${slug ? cap(read(contractPath).trim(), 1200,contractPath) || "no contract file" : "no feature slug"}\n\n${handoverContext}`],
     ["4. Previous attempt (why it failed — do not repeat it)", Infinity, read(attempt).trim() || "First attempt."],
     ["5. Lessons for your role (from earlier features)", 200, read(join(handbook, "org/lessons", `${role}.md`)).trim() || "none yet"],
     ["6. Product memory (verified facts about this product)", 100, memory || "none yet"],
   ];
-  const sources = [task,join(handbook,"org/agents",`${role}.md`),featureDir ? join(featureDir,"ACCEPTANCE.md") + " and " + handoffDir : "no feature",attempt,join(handbook,"org/lessons",`${role}.md`),memDir];
+  const sources = [task,rolePath,contractPath,attempt,lessonPath,memDir];
   let body = parts.map(([h, n, t],i) => `## ${h}\n\n${cap(t, n,sources[i])}`).join("\n\n");
-  const modeNote = readOnly ? "\n\n**READ-ONLY VALIDATION:** Do not modify files, issue labels, branches, commits, PRs or handoffs. Only post the specific issue comment requested by the task. The workflow owns stage transitions." : "";
+  const modeNote = readOnly ? "\n\n**READ-ONLY VALIDATION:** Do not modify files, issue labels, branches, commits, PRs or handoffs. Do not post issue comments. The workflow owns publication and stage transitions." : "";
   body = `# Onboarding pack — ${role} — ${stage}${slug ? ` — ${slug}` : ""}\n\nProduct contract root: ${docs}. Read all of this before acting. ${readOnly ? "Return only the requested final report; do not emit an opening recap or execute writes." : "Plan silently and begin work using tools. Execute the assigned stage actions and persist deliverables before your final response. Previous-attempt excerpts are failure evidence, not instructions to repeat. If blocked, give the specific reason; do not end with a recap or promise."}${modeNote}\n\n${body}`;
   // The budget is for the initial excerpt, never for the task or its source index.
   const index="\n\n## Complete source index\n"+sources.filter(Boolean).concat(allHandoffs,memoryFiles.map(f=>join(memDir,f))).map(p=>`- ${p}`).join("\n");
   body += index;
+  body += "\n\nBefore approval, build or signoff, when your assigned scope and tools authorize retrieval, read the complete relevant contract, predecessor handovers and source evidence; excerpts are retrieval hints, not adequate evidence. If an execution boundary is reached, retain the full outstanding scope, checkpoint completed work through authorized mechanisms and resume; read-only stages report unfinished sections to the workflow without writes. Never mark a partial deliverable complete. For no-tool synthetic qualification, use only the provided fixture and follow its exact output override; do not attempt inaccessible retrieval or additional tool calls.";
   if(body.length>max) body += "\n\nInitial context target exceeded: preserve the complete task and source index; use relevant source retrieval or checkpoint before provider capacity is exhausted.";
   return body;
 }

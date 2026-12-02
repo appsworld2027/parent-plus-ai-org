@@ -68,7 +68,9 @@ export function qaChainStep({ raci, verdicts = {}, fixRounds = 0 }) {
   if (raci.reviewer && !verdicts.challenger) return "challenge";
   if (verdicts.challenger === "changes" && fixRounds === 0) return "fix";
   if (raci.accountable && !verdicts.signoff) return "signoff";
-  if (verdicts.signoff === "approve" || !raci.accountable) return "build";
+  if (verdicts.signoff === "approve") return "build";
+  // Reviewer-only configurations cannot advance on unresolved CHANGES.
+  if (!raci.accountable) return verdicts.challenger === "changes" ? "block" : "build";
   if (verdicts.signoff === "changes") return fixRounds < 2 ? "fix" : "block";
   return "wait";
 }
@@ -448,16 +450,42 @@ function newIssue(title, body, lbl) {
   }));
 }
 const labelsOf = (x) => (x.labels || []).map((l) => l.name || l);
-const openPRs = () => ghj("pr", "list", "--repo", REPO, "--state", "open", "--limit", "100", "--json", "number,title,baseRefName,headRefName,headRefOid,labels,body,url");
+// REST inventory reads follow every page via apiItems. Do not treat a fixed CLI
+// listing or capped search result as proof that no overlapping or duplicate work exists.
+// Duplicate/malformed rows imply an unstable or incomplete inventory and fail closed.
+function uniqueInventory(rows) {
+  if (!Array.isArray(rows) || rows.some(row => !Number.isSafeInteger(row?.number) || row.number < 1) ||
+      new Set(rows.map(row => row.number)).size !== rows.length) throw Error("Invalid or duplicate inventory rows");
+  return rows;
+}
+const validInventoryLabels = labels => Array.isArray(labels) && labels.every(label =>
+  typeof label?.name === "string" && label.name.trim() !== "");
+export function issueInventory(rows) {
+  return uniqueInventory(rows).filter(row => !row.pull_request).map(row => {
+    if (!["open","closed"].includes(row.state) || typeof row.title !== "string" || !validInventoryLabels(row.labels)) throw Error("Incomplete issue inventory row");
+    return row;
+  });
+}
+export function pullInventory(rows) {
+  return uniqueInventory(rows).map(row => {
+    if (!["open","closed"].includes(row.state) || typeof row.title !== "string" ||
+        typeof row.head?.ref !== "string" || typeof row.base?.ref !== "string" ||
+        !/^[a-f0-9]{40}$/.test(row.head?.sha || "") || !validInventoryLabels(row.labels)) throw Error("Incomplete pull inventory row");
+    return { ...row, headRefName: row.head.ref, baseRefName: row.base.ref, headRefOid: row.head.sha, url: row.html_url };
+  });
+}
+const issueRows = (state, extra = "") => issueInventory(apiItems(`issues?state=${state}&sort=created&direction=asc&per_page=100${extra}`, ".[]"));
+const pullRows = (state, extra = "") => pullInventory(apiItems(`pulls?state=${state}&sort=created&direction=asc&per_page=100${extra}`, ".[]"));
+const openPRs = () => pullRows("open");
 function prAuthorId(number) {
   const id = api(`pulls/${number}`)?.user?.id;
   if (!Number.isSafeInteger(id) || id <= 0) throw new Error("PR author ID unavailable");
   return id;
 }
 const headDate = (sha) => api(`commits/${sha}`).commit.committer.date;
-function checkRuns(sha) { return (api(`commits/${sha}/check-runs?per_page=100`)?.check_runs || []).map((r) => ({ name: r.name, status: r.status, conclusion: r.conclusion, app: r.app?.slug })); }
+function checkRuns(sha) { return apiItems(`commits/${sha}/check-runs?per_page=100`, ".check_runs[]").map((r) => ({ name: r.name, status: r.status, conclusion: r.conclusion, app: r.app?.slug })); }
 function ensureChecks(branch, sha) {
-  const runs = api(`actions/runs?head_sha=${sha}&per_page=50`)?.workflow_runs || [];
+  const runs = apiItems(`actions/runs?head_sha=${sha}&per_page=100`, ".workflow_runs[]");
   const { checksWorkflow, qaWorkflow } = cfg().loop;
   for (const wf of [checksWorkflow, qaWorkflow]) if (wf && !latestRequiredWorkflow(runs, wf, branch, sha))
     act(`dispatch ${wf} on ${branch} (agent pushes do not trigger CI)`, () => { try { gh("workflow", "run", wf, "--repo", REPO, "--ref", branch); } catch (e) { log(`  could not dispatch ${wf}: ${e.message.split("\n")[0]}`); } });
@@ -609,11 +637,11 @@ function advanceContract(pr) {
   const slug = slugOfBranch(pr.headRefName); if (!slug) return;
   if (cfg().loop.acceptanceGate !== false) {
     const head = pr.headRefOid;
-    const statusesOf = sha => api(`commits/${sha}/status`)?.statuses || [];
+    const statusesOf = sha => apiItems(`commits/${sha}/statuses?per_page=100`, ".[]");
     let statuses;
     try {
       run("git", ["fetch", "-q", "origin", pr.headRefName]);
-      const commits = run("git", ["rev-list", "--first-parent", "--max-count=30", head]).trim().split("\n");
+      const commits = run("git", ["rev-list", "--first-parent", head]).trim().split("\n");
       const pathsChanged = (before, after) =>
         run("git", ["diff", "--name-only", "-z", "--no-renames", before, after, "--"])
           .split("\0").slice(0, -1);
@@ -657,7 +685,7 @@ function advanceContract(pr) {
     if (step === "challenge") { comment(pr.number, `${requestMarker("challenge")}\n**[Kiran — Project Manager]** Gate passed. Quinn (challenger, ${raci.models?.challenger || "second model"}) now reviews these tests on #${issue}.`); label(issue, ["ai:tests-review"]); return wake(issue); }
     if (step === "fix") { comment(pr.number, `<!-- ${MARK.qaFix} ${pr.headRefOid} -->\n**[Kiran — Project Manager]** Review asked for changes. Back to Quinn (author) on #${issue} for one fix round.`); label(issue, ["ai:tests"]); return wake(issue); }
     if (step === "signoff") { comment(pr.number, `${requestMarker("signoff")}\n**[Kiran — Project Manager]** Review complete. Arjun (AI CPTO) signs off on #${issue}.`); label(issue, ["ai:tests-signoff"]); return wake(issue); }
-    if (step === "block") { label(issue, ["ai:blocked"]); return comment(pr.number, "**[Kiran — Project Manager]** Sign-off still asks for changes after the fix round. Paused for the founder (`ai:blocked`)."); }
+    if (step === "block") { label(issue, ["ai:blocked"]); return comment(pr.number, "**[Kiran — Project Manager]** Sign-off still asks for changes after the fix round. Paused for Arjun to diagnose the outstanding findings with exact evidence (`ai:blocked`); no routine founder approval is required."); }
     if (step === "wait") return log(`#${pr.number}: waiting for QA verdicts`);
   }
   if (!DRY) {
@@ -678,7 +706,7 @@ function matchesContractHead(state) {
   } catch { return false; }
 }
 function advanceDiscovery() {
-  const open = ghj("issue", "list", "--repo", REPO, "--state", "open", "--label", "ai:discovery", "--limit", "50", "--json", "number,labels,body,title");
+  const open = issueRows("open", "&labels=ai%3Adiscovery");
   for (const item of open) {
     if (labelsOf(item).includes("ai:blocked")) continue;
     const { number } = item;
@@ -703,16 +731,16 @@ export function advance() {
   log(`advance: looked at ${prs.length} open PR(s)`);
 }
 export function next() {
-  const open = ghj("issue", "list", "--repo", REPO, "--state", "open", "--limit", "200", "--json", "number,title,body,labels");
+  // Read one exhaustive issue inventory (open + closed), avoiding the search
+  // index's result cap/lag and a second history scan. Any failed page aborts
+  // before scheduling; the caller can retry the read, not any uncertain write.
+  const history = issueRows("all");
+  const open = history.filter(row => row.state === "open");
   const prs = openPRs();
-  if (open.length >= 200 || prs.length >= 100) return log("next: incomplete active inventory; scheduling paused");
   const busy = [...open.filter(i => /^Discovery: .* \[/.test(i.title) || labelsOf(i).some(l => [...IN_FLIGHT, "ai:founder-decision", "ai:blocked"].includes(l))),
     ...prs.filter(p => /^ai\/(contract|build|fix)-/.test(p.headRefName) || labelsOf(p).some(l => [...IN_FLIGHT, "ai:blocked"].includes(l)))];
   let md = ""; try { md = readFileSync(cfg().loop.backlog, "utf8"); } catch { return log(`next: no ${cfg().loop.backlog}`); }
-  const history = ghj("issue", "list", "--repo", REPO, "--state", "all", "--limit", "300", "--search", "Discovery: in:title", "--json", "title");
-  if (history.length >= 300) return log("next: incomplete discovery history; scheduling paused");
-  // Include current open inventory even if GitHub search indexing has lagged.
-  const titles = [...history, ...open.filter(i => /^Discovery: .* \[/.test(i.title))].map(i => i.title);
+  const titles = history.filter(i => /^Discovery: .* \[/.test(i.title)).map(i => i.title);
   const used = titles.map((t) => (t.match(/\[([a-z0-9-]+)\]$/) || [])[1]).filter(Boolean);
   const items = [];
   for (let item; (item = nextBacklogItem(md, [...used, ...items.map(i => i.slug)]));) items.push(item);
@@ -721,7 +749,7 @@ export function next() {
   try { scopes = deliveryScopes(); }
   catch { return log("next: invalid delivery scope configuration; scheduling paused"); }
   const policy = JSON.parse(readFileSync(join(HERE, "../governance/AUTONOMY_POLICY.json"), "utf8"));
-  const completed = Object.keys(scopes).length ? ghj("pr", "list", "--repo", REPO, "--state", "merged", "--base", "main", "--limit", "300", "--json", "headRefName").map(p => slugOfBranch(p.headRefName)).filter(Boolean) : [];
+  const completed = Object.keys(scopes).length ? pullRows("closed", "&base=main").filter(p => p.merged_at && p.baseRefName === "main").map(p => slugOfBranch(p.headRefName)).filter(Boolean) : [];
   const selected = selectDeliveryItems({items, active:busy, scopes, completed, maxLanes:policy.execution.maxConcurrentDeliveryLanes});
   if (!selected.length) return log("next: capacity, unresolved dependency, unknown scope or overlap; scheduling paused");
   for (const item of selected) newIssue(`Discovery: ${item.title} [${item.slug}]`, discoveryIssueBody(item, cfg().docsFolder), "ai:discovery");

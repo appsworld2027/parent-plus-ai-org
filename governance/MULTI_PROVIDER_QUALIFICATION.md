@@ -87,3 +87,11 @@ The later bounded Course Pilot #8 recorded successful Kilo native smoke and dire
 - Kilo anonymous free access and rate limits: https://kilo.ai/docs/gateway/authentication
 - Kilo Nemotron 3.5 Super VL model ID and tool support: https://kilo.ai/models/nvidia-nemotron-3-5-super-vl-free
 - Kilo free model data-handling warnings for NVIDIA trial endpoints: https://kilo.ai/docs/getting-started/using-kilo-for-free
+
+## Read-only candidate discovery and current pricing gate
+
+Discovery is separate from admission and inference. `node scripts/free-model-catalog.mjs kilo` and `node scripts/free-model-catalog.mjs openrouter` query only fixed public anonymous catalogues, do not use credentials, refuse redirects, and enumerate any exact `:free` candidate with uniquely advertised zero text prices. The original owner-approved native smoke defaults remain bounded; finding an additional candidate does not silently expand the authorized model dispatch. A newly discovered candidate still needs verified terms, account/entitlement, exact upstream identity, native and pinned adapter evidence, and an appropriately scoped owner receipt before qualification.
+
+The native smoke and canonical explicit Kilo/OpenRouter qualification preflight now reject duplicate model rows, coerced or malformed zero values, nonzero advertised per-request/reasoning/text-cache prices, and explicitly contradictory tool support. Unlisted tool parameters remain unknown rather than verified. Catalog pricing does not assert per-attempt provider billing; preserve client-reported usage and billing uncertainty until independent evidence is available. Do not substitute paid credits, keys on anonymous Kilo routes, or dynamic model aliases.
+
+The OpenRouter preflight also binds the exact official endpoint and static `:free` model identifier, then checks its anonymous public catalog without forwarding the inference credential. This does not authorize an OpenRouter model, grant credits, or enable unattended execution.

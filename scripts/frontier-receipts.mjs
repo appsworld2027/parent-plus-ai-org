@@ -36,15 +36,16 @@ function validatePolicy(policy) {
   return structuredClone(policy);
 }
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
-async function extractReceipt(bytes) {
+async function extractReceipt(bytes,entry="receipt.json") {
+  assert(["receipt.json","evidence.json"].includes(entry),"archive-content-not-allowed");
   const dir = await mkdtemp(join(tmpdir(),"frontier-receipt-"));
   const path = join(dir,"artifact.zip");
   try {
     await writeFile(path,bytes,{mode:0o600});
     const opts={timeout:5000,maxBuffer:JSON_MAX,encoding:"buffer"};
     const listing=await exec("unzip",["-Z1",path],opts);
-    assert(listing.stdout.toString("utf8")==="receipt.json\n","archive-content-not-allowed");
-    const contents=await exec("unzip",["-p",path,"receipt.json"],opts);
+    assert(listing.stdout.toString("utf8")===entry+"\n","archive-content-not-allowed");
+    const contents=await exec("unzip",["-p",path,entry],opts);
     assert(contents.stdout.length<=JSON_MAX,"receipt-too-large");
     return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(contents.stdout));
   } finally { await rm(dir,{recursive:true,force:true}); }
@@ -52,7 +53,7 @@ async function extractReceipt(bytes) {
 function trustedRun(run, ids, pin, policy) {
   assert(run?.id===ids.runId && run.run_attempt===ids.attempt &&
     run.status==="completed" && run.conclusion==="success" &&
-    run.event==="workflow_dispatch" && run.workflow_id===pin.workflowId &&
+    run.event==="workflow_dispatch" && run.head_branch==="main" && run.workflow_id===pin.workflowId &&
     run.path===pin.path && run.head_sha===pin.workflowSha &&
     run.repository?.id===policy.repositoryId && run.repository?.full_name===policy.repository &&
     run.head_repository?.id===policy.repositoryId && run.head_repository?.full_name===policy.repository &&
@@ -67,9 +68,73 @@ function trustedArtifact(a, ids, kind, pin, policy) {
     /^[a-zA-Z0-9_-]{1,60}$/.test(a.name.slice(prefix.length)) &&
     positive(a.size_in_bytes) && a.size_in_bytes<=ZIP_MAX &&
     typeof a.digest==="string" && /^sha256:[a-f0-9]{64}$/.test(a.digest) &&
-    a.workflow_run?.id===ids.runId && a.workflow_run?.head_sha===pin.workflowSha &&
+    a.workflow_run?.id===ids.runId && a.workflow_run?.head_branch==="main" && a.workflow_run?.head_sha===pin.workflowSha &&
     a.workflow_run?.repository_id===policy.repositoryId &&
     a.workflow_run?.head_repository_id===policy.repositoryId,"untrusted-artifact");
+}
+async function readReceiptArchive({ids,pin,pins,kind,transport}) {
+  const a=await transport.getArtifact(ids.artifactId);
+  trustedArtifact(a,ids,kind,pin,pins);
+  const bytes=await transport.getArtifactBytes(ids.artifactId);
+  assert(Buffer.isBuffer(bytes)&&bytes.length===a.size_in_bytes&&bytes.length<=ZIP_MAX&&
+    "sha256:"+hash(bytes)===a.digest,"archive-digest-mismatch");
+  const record=await extractReceipt(bytes);
+  assert(exactKeys(record,["schema","kind","source","subjectHash","payload"])&&
+    record.schema===1&&record.kind===kind&&sha64(record.subjectHash)&&
+    canonicalHash(record.payload)===record.subjectHash,"receipt-payload-mismatch");
+  const source={repository:pins.repository,runId:ids.runId,attempt:ids.attempt,workflowSha:pin.workflowSha};
+  assert(canonicalHash(record.source)===canonicalHash(source),"receipt-source-mismatch");
+  return record;
+}
+
+/** A producer needs to reconstruct its inputs from the authenticated archive,
+ * rather than trust payload JSON supplied in dispatch inputs. This is a
+ * provenance verification only: caller must separately bind expected plan,
+ * source, slot, artifact bytes and substantive evaluation. */
+export async function loadVerifiedFrontierReceipt({kind,receiptId},{policy,transport}={}) {
+  try {
+    const pins=validatePolicy(policy);
+    assert(KINDS.includes(kind),"invalid-kind");
+    assert(["getRun","getArtifact","getArtifactBytes"].every(k=>typeof transport?.[k]==="function"),"missing-trusted-transport");
+    const ids=parseId(receiptId),pin=pins.workflows[kind];
+    const run=await transport.getRun(ids.runId);
+    trustedRun(run,ids,pin,pins);
+    const record=await readReceiptArchive({ids,pin,pins,kind,transport});
+    return {receiptId,kind,subjectHash:record.subjectHash,payload:record.payload};
+  } catch {
+    throw Error("unverified-frontier-receipt");
+  }
+}
+
+/** Companion artifact data from the SAME authenticated execution run.
+ * Do not expose raw provider responses/reasoning; constituent hashes bind the
+ * data needed for independent evaluation. No candidate archive is executed.
+ */
+export async function loadVerifiedFrontierExecutionEvidence({receiptId,evidenceArtifactId},{policy,transport}={}) {
+  try {
+    const loaded=await loadVerifiedFrontierReceipt({kind:"agent-execution",receiptId},{policy,transport});
+    const pins=validatePolicy(policy),ids=parseId(receiptId),pin=pins.workflows["agent-execution"];
+    assert(positive(evidenceArtifactId)&&evidenceArtifactId!==ids.artifactId,"invalid-evidence-artifact");
+    const evidenceIds={...ids,artifactId:evidenceArtifactId};
+    const meta=await transport.getArtifact(evidenceArtifactId);
+    trustedArtifact(meta,evidenceIds,"execution-evidence",pin,pins);
+    const bytes=await transport.getArtifactBytes(evidenceArtifactId);
+    assert(Buffer.isBuffer(bytes)&&bytes.length===meta.size_in_bytes&&bytes.length<=ZIP_MAX&&"sha256:"+hash(bytes)===meta.digest,"archive-digest-mismatch");
+    const evidence=await extractReceipt(bytes,"evidence.json"),x=loaded.payload;
+    assert(exactKeys(evidence,["schema","routeEvidence","toolEvidence","attemptHistory","files"])&&evidence.schema===1&&
+      Array.isArray(evidence.files)&&canonicalHash(evidence.files)===x.artifactHash&&
+      canonicalHash(evidence.routeEvidence)===x.routeReceiptHash&&canonicalHash(evidence.toolEvidence)===x.toolReceiptHash&&
+      canonicalHash(evidence.attemptHistory)===x.attemptHistoryHash,"execution-evidence-binding-mismatch");
+    assert(evidence.routeEvidence?.provider===x.provider&&evidence.routeEvidence?.observedModel===x.model&&
+      evidence.routeEvidence?.modelFamily===x.modelFamily&&evidence.routeEvidence?.adapterInstallationVerified===true&&
+      evidence.routeEvidence?.providerBillingConfirmed===true&&evidence.routeEvidence?.cost===0&&
+      evidence.toolEvidence?.externalEgressIsolationVerified===true&&evidence.toolEvidence?.externalWriteIsolationVerified===true&&
+      evidence.attemptHistory?.runId===ids.runId&&evidence.attemptHistory?.attempt===ids.attempt&&
+      evidence.attemptHistory?.workflowSha===pin.workflowSha&&evidence.attemptHistory?.state==="complete"&&
+      evidence.attemptHistory?.requestsObserved===1&&evidence.attemptHistory?.failure==="none",
+      "execution-evidence-incomplete");
+    return {execution:loaded.payload,executionReceiptId:receiptId,evidence};
+  }catch{throw Error("unverified-frontier-execution-evidence");}
 }
 /**
  * Transport is a controller capability, not an agent/candidate input. It returns
@@ -93,17 +158,8 @@ export async function buildVerifiedReceiptIndex(requests,{policy,transport}={}) 
       let run=runCache.get(ids.runId);
       if(!run) {run=await transport.getRun(ids.runId);runCache.set(ids.runId,run);}
       trustedRun(run,ids,pin,pins);
-      const a=await transport.getArtifact(ids.artifactId);
-      trustedArtifact(a,ids,request.kind,pin,pins);
-      const bytes=await transport.getArtifactBytes(ids.artifactId);
-      assert(Buffer.isBuffer(bytes)&&bytes.length===a.size_in_bytes&&bytes.length<=ZIP_MAX&&
-        "sha256:"+hash(bytes)===a.digest,"archive-digest-mismatch");
-      const record=await extractReceipt(bytes);
-      assert(exactKeys(record,["schema","kind","source","subjectHash","payload"])&&
-        record.schema===1&&record.kind===request.kind&&record.subjectHash===request.subjectHash&&
-        canonicalHash(record.payload)===record.subjectHash,"receipt-payload-mismatch");
-      const source={repository:pins.repository,runId:ids.runId,attempt:ids.attempt,workflowSha:pin.workflowSha};
-      assert(canonicalHash(record.source)===canonicalHash(source),"receipt-source-mismatch");
+      const record=await readReceiptArchive({ids,pin,pins,kind:request.kind,transport});
+      assert(record.subjectHash===request.subjectHash,"receipt-payload-mismatch");
       verified.set(label,{kind:request.kind,subjectHash:request.subjectHash});
     } catch {
       // No remote response bodies or credentials in reports. An invalid duplicate
@@ -142,3 +198,4 @@ export function createGitHubReceiptTransport() {
     }
   });
 }
+

@@ -1,0 +1,57 @@
+# Canonical workflow identity: staging only. A green preflight is not
+# actual agent execution, independent evaluation, integration, or admission.
+name: Frontier independent evaluation producer
+on:
+  workflow_dispatch:
+    inputs:
+      plan_receipt_id:
+        description: Exact owner-adopted frozen-plan receipt ID
+        required: true
+        type: string
+      execution_receipt_id:
+        description: Exact authenticated execution receipt ID
+        required: true
+        type: string
+      execution_evidence_id:
+        description: Exact companion execution evidence artifact ID
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: frontier-independent-evaluation-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: >-
+      github.repository == 'appsworld2027/parent-plus-ai-org' &&
+      github.actor == 'appsworld2027' &&
+      github.triggering_actor == 'appsworld2027' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Verify authenticated inputs and build a non-admitting staging packet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FRONTIER_CONTROLLER_ADOPTION: ${{ vars.AI_ORG_FRONTIER_CONTROLLER_ADOPTION }}
+          FRONTIER_ADOPTED_SOURCE_SHA: ${{ github.sha }}
+          FRONTIER_PLAN_RECEIPT_ID: ${{ inputs.plan_receipt_id }}
+          FRONTIER_EXECUTION_RECEIPT_ID: ${{ inputs.execution_receipt_id }}
+          FRONTIER_EXECUTION_EVIDENCE_ID: ${{ inputs.execution_evidence_id }}
+        run: node scripts/frontier-producer-controller.mjs independent-evaluation "$RUNNER_TEMP/frontier-stage/preflight.json"
+      - name: Upload preflight packet (not a receipt)
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontier-preflight-independent-evaluation-${{ github.run_attempt }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/frontier-stage/preflight.json
+          if-no-files-found: error
+          retention-days: 30

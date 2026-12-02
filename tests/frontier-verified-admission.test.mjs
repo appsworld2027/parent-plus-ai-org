@@ -45,10 +45,10 @@ function fixture(count=33,integrated=true){
     // ZIP and SHA are generated independently from the declared subject reference.
     const zip=zipRecord(record);
     runMetadata.set(runId,{id:runId,run_attempt:1,status:"completed",conclusion:"success",
-      event:"workflow_dispatch",workflow_id:pin.workflowId,path:pin.path,head_sha:pin.workflowSha,
+      event:"workflow_dispatch",head_branch:"main",workflow_id:pin.workflowId,path:pin.path,head_sha:pin.workflowSha,
       repository:repo,head_repository:repo,actor,triggering_actor:actor});
     artifacts.set(artifactId,{id:artifactId,expired:false,name:"frontier-"+kind+"-1-run"+runId,
-      size_in_bytes:zip.length,digest:"sha256:"+H(zip),workflow_run:{id:runId,head_sha:pin.workflowSha,
+      size_in_bytes:zip.length,digest:"sha256:"+H(zip),workflow_run:{head_branch:"main",id:runId,head_sha:pin.workflowSha,
         repository_id:repo.id,head_repository_id:repo.id}});
     archiveById.set(artifactId,zip);
     return "gh:"+runId+":1:"+artifactId;
@@ -211,3 +211,4 @@ test("authentic new independent verdict on the same execution cannot replay old 
   assert.equal(refreshed.receiptVerification.verifiedCount,68);
   assert.equal(refreshed.productionReady,false);
 });
+

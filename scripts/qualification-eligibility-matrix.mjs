@@ -135,8 +135,9 @@ export const VERIFIED_EVIDENCE_CATALOG = Object.freeze({
 });
 
 /**
- * Reproducibly verify downloaded native smoke + FCC adapter proof artifacts and
- * assemble a fail-closed scoped eligibility receipt for synthetic qualification.
+ * Structural preflight for a candidate scoped receipt. Supplied receipt digests
+ * and run URLs are not independently authenticated here; only the owner-approved
+ * registry may authorize actual inference. Never promote this draft automatically.
  */
 export function verifyProviderEvidenceArtifacts({
   provider = "kilo",
@@ -681,6 +682,11 @@ export function buildQualificationCandidateMatrix({ now = Date.now() } = {}) {
         nativeRun: groqEvidence.nativeRun,
         adapterRun: groqEvidence.adapterRun,
         q001Outcome: "failed-3-of-5-objective-checks",
+        subsequentKiloObjectiveEvidence: [
+          {caseId:"Q-001",run:46871608690,outcome:"passed-5-of-5-objective-checks",trustedQualification:false},
+          {caseId:"Q-002",run:46878762705,outcome:"passed-5-of-5-objective-checks",trustedQualification:false},
+          {caseId:"Q-003",run:46879059332,outcome:"failed-objective-checks",trustedQualification:false},
+        ],
         discoverySmokeOutcome: "failed-exit-1-turns-3-output-1024",
       },
       kiloExperimental: {
@@ -713,6 +719,7 @@ export function renderQualificationMatrixMarkdown(matrix) {
     "## Verified Evidence Boundary",
     "",
     "- **Owner baseline (`AI_ORG_PROVIDER_ELIGIBILITY`):** Groq `openai/gpt-oss-120b` (`gpt-oss`) and `qwen/qwen3.8-27b` (`qwen`) via runs `46578583639` and `46578587451`. Kiran `Q-001` (`46862191266`) failed 2/5 objective fields (`3/5` passed); Maya discovery smoke (`46863738099`) failed `exit 1` (`turns=3, output=1024`).",
+    "- **Subsequent Kilo objective screens:** Q-001 run 46871608690 and Q-002 run 46878762705 passed 5/5 objective checks; Q-003 run 46879059332 failed. All remain unadmitted; billing is unverified.",
     "- **Experimental synthetic qualification (`AI_ORG_QUALIFICATION_PROVIDER_ELIGIBILITY`):** Kilo anonymous `:free` gateway (`apiKeyRequired: false`, zero prompt/completion catalog pricing) via native run `46862986680` (artifact `15592689413`, `sha256:cc34d962b0095ccfd87ad3ad5b92bf26ba7db339f04ca137736f4f3770422202`) and FCC adapter runs `46862715801` (`kilo/nvidia/nemotron-3.5-super-vl:free`, artifact `15595060569`) and `46788159065` (`kilo/baidu/ernie-5.5-flash-preview:free`, artifact `15559922582`).",
     "- **Strict separation:** Experimental qualification eligibility is NOT role admission and NOT production runtime approval.",
     "",

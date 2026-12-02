@@ -40,3 +40,59 @@ test("controller replays recognize an existing build issue even before a PR rece
     { ...issue, number: 49, body: "quoted\n<!-- ai-org:build-for 7 -->" },
   ], 7), [42, 45]);
 });
+
+test("controller uses paginated REST inventories and never duplicates old discovery after more than 300 items", async t => {
+  const {mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync} = await import("node:fs");
+  const {tmpdir} = await import("node:os");
+  const {join} = await import("node:path");
+  const {fileURLToPath} = await import("node:url");
+  const {spawnSync} = await import("node:child_process");
+  const root = mkdtempSync(join(tmpdir(),"ai-org-pagination-"));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  mkdirSync(join(root,"docs/product"),{recursive:true});
+  writeFileSync(join(root,"docs/product/BACKLOG.md"), "- [ ] old-feature — Already discovered\n- [ ] new-feature — New discovery\n");
+  const gh = join(root,"gh");
+  writeFileSync(gh,`#!/usr/bin/env node
+const args=process.argv.slice(2);
+if (args[0] !== "api" || !args.includes("--paginate")) { console.error("unpaginated or wrong API"); process.exit(2); }
+const endpoint=args[2];
+if (endpoint.includes("/issues?state=all")) {
+ if (process.env.PAGE_ERROR==="yes") { console.error("second page failed"); process.exit(2); }
+ for(let n=1;n<=350;n++) console.log(JSON.stringify({number:n,state:"closed",title:"unrelated issue "+n,labels:[]}));
+ console.log(JSON.stringify({number:351,state:"closed",title:"Discovery: Prior feature [old-feature]",labels:[]}));
+ if(process.env.DUPLICATE==="yes") console.log(JSON.stringify({number:351,state:"closed",title:"Discovery: Duplicate [old-feature]",labels:[]}));
+ if(process.env.MALFORMED==="yes") console.log(JSON.stringify({number:353,state:"open",title:"Possibly active issue",labels:[{}]}));
+} else if (endpoint.includes("/pulls?state=open")) {
+ if(process.env.ACTIVE_CONFLICT==="yes") console.log(JSON.stringify({number:352,state:"open",title:"Active build",head:{ref:"ai/build-conflict",sha:"a".repeat(40)},base:{ref:"ai/contract-conflict"},labels:[{name:"ai:build"}]}));
+} else { console.error("unexpected endpoint"); process.exit(2); }
+`);
+  chmodSync(gh,0o755);
+  const controller=fileURLToPath(new URL("../scripts/loop.mjs",import.meta.url));
+  const run=(extra={})=>spawnSync(process.execPath,[controller,"next","--repo","fixture/synthetic","--dry-run"],{
+    cwd:root,encoding:"utf8",env:{...process.env,PATH:root+":"+process.env.PATH,...extra}
+  });
+  const result=run();
+  assert.equal(result.status,0,result.stderr);
+  assert.match(result.stdout,/open issue "Discovery: New discovery \[new-feature\]"/);
+  assert.doesNotMatch(result.stdout,/old-feature/);
+  for(const extra of [{PAGE_ERROR:"yes"},{DUPLICATE:"yes"},{MALFORMED:"yes"}]){
+    const failure=run(extra);
+    assert.notEqual(failure.status,0);
+    assert.doesNotMatch(failure.stdout,/open issue/);
+  }
+  const active=run({ACTIVE_CONFLICT:"yes"});
+  assert.equal(active.status,0,active.stderr);
+  assert.doesNotMatch(active.stdout,/open issue/);
+});
+
+test("controller normalizes PR rows without masking ambiguous inventory", async () => {
+  const {issueInventory,pullInventory}=await import("../scripts/loop.mjs");
+  const row={number:7,state:"open",title:"Fixture",labels:[],head:{ref:"ai/contract-a",sha:"a".repeat(40)},base:{ref:"main"},html_url:"https://example.invalid/pr"};
+  assert.equal(pullInventory([row])[0].headRefName,"ai/contract-a");
+  assert.equal(pullInventory([row])[0].headRefOid,"a".repeat(40));
+  assert.deepEqual(issueInventory([{number:3,pull_request:{}},{number:4,state:"closed",title:"Issue",labels:[]}]).map(x=>x.number),[4]);
+  assert.throws(()=>issueInventory([{number:3},{number:3}]),/duplicate inventory/);
+  assert.throws(()=>pullInventory([{...row,head:null}]),/Incomplete pull inventory/);
+  assert.throws(()=>pullInventory([{...row,labels:[{}]}]),/Incomplete pull inventory/);
+  assert.throws(()=>issueInventory([{number:3,state:"open",title:"Issue",labels:[{name:""}]}]),/Incomplete issue inventory/);
+});

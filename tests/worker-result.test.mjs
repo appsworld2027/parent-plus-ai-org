@@ -8,7 +8,9 @@ test("actual structured Groq 413 is blocked even with process exit zero or subty
   for(const processCode of [0,1]) assert.deepEqual(classifyWorkerResult({processCode,jsonl:raw}), {exitCode:1,kind:"request-too-large",failureReason:"request-too-large",failureSource:"result"});
 });
 test("429 is distinguished from permanent oversize; report prose cannot fabricate error", () => {
-  assert.equal(classifyWorkerResult({processCode:1,jsonl:result(true,"HTTP 429 rate_limit_exceeded")}).kind,"transient-quota");
+  for (const message of ["HTTP 429 rate_limit_exceeded", "HTTP 429: input tokens per minute limit exceeded"]) {
+    assert.equal(classifyWorkerResult({processCode:1,jsonl:result(true,message)}).kind,"transient-quota");
+  }
   assert.equal(classifyWorkerResult({processCode:0,jsonl:result(false,"Consider handling HTTP 413 and rate limits.")}).kind,"completed");
   assert.equal(classifyWorkerResult({processCode:1,jsonl:result(false,"Consider handling HTTP 413.")}).kind,"failed");
 });
@@ -30,8 +32,9 @@ test("failure telemetry contains only fixed reason/source enums, never raw text 
   const raw="private-provider-data-do-not-publish";
   const cases=[
     [{processCode:1,jsonl:result(true,raw)},"failed","explicit-error-unclassified","result"],
-    [{processCode:124,jsonl:""},"failed","exit-124","process"],
-    [{processCode:137,jsonl:""},"failed","exit-137","process"],
+    [{processCode:124,jsonl:"incomplete JSON"},"execution-boundary","exit-124","process"],
+    [{processCode:137,jsonl:""},"execution-boundary","exit-137","process"],
+    [{processCode:1,jsonl:result(true,raw,"error_max_turns")},"execution-boundary","turn-limit","result"],
     [{processCode:1,jsonl:result(false,raw)},"failed","process-nonzero","process"],
     [{processCode:1,jsonl:"",stderr:"HTTP 429 "+raw},"transient-quota","transient-quota","stderr"]
   ];
@@ -40,4 +43,14 @@ test("failure telemetry contains only fixed reason/source enums, never raw text 
     assert.deepEqual(classified,{exitCode:input.processCode,kind,failureReason,failureSource});
     assert.ok(!JSON.stringify(classified).includes(raw));
   }
+});
+
+
+test("workflow preserves scope across execution boundaries and pauses any qualified provider on quota", () => {
+  const worker = readFileSync(new URL("../.github/workflows/agent-worker.yml", import.meta.url), "utf8");
+  assert.match(worker, /execution-boundary\)\s+touch \/tmp\/agent-logs\/execution-boundary/);
+  assert.match(worker, /execution-boundary \]; then\s+MARKER="ai-org:failed"; STATE="blocked"/);
+  assert.match(worker, /partition the input and retain all required scope/);
+  assert.match(worker, /transient-quota\)[\s\S]+?if \[ "\$TOOL_MODE" = "readonly" \]; then\s+touch \/tmp\/agent-logs\/provider-probe-retryable/);
+  assert.doesNotMatch(worker, /(?:groq|nvidia)-probe-retryable|hourly resume workflow will retry/i);
 });

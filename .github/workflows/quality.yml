@@ -3,51 +3,25 @@ on:
   pull_request:
   push:
     branches: [main]
+    # All behavior-bearing sources and governance inputs require post-merge proof.
     paths:
-      - 'scripts/frontier-concept-evaluator.mjs'
-      - 'scripts/frontier-admission.mjs'
-      - 'scripts/frontier-casebook.mjs'
-      - 'governance/FRONTIER_ARTIFACT_RUBRIC.json'
-      - 'governance/FRONTIER_CONCEPT_BEHAVIOR.md'
-      - 'tests/frontier-concept-evaluator.test.mjs'
-      - 'tests/frontier-admission.test.mjs'
-      - 'tests/frontier-casebook.test.mjs'
-      - '.github/workflows/quality.yml'
-      - '.github/workflows/agent-worker.yml'
-      - '.github/workflows/agent-resume.yml'
-      - '.github/workflows/free-agent-smoke.yml'
-      - '.github/workflows/fcc-smoke.yml'
-      - 'trial/frontier-fcc-offline/**'
-      - '.github/workflows/model-trial.yml'
-      - '.github/workflows/nim-probe.yml'
-      - '.github/workflows/safe-trial.yml'
-      - 'scripts/build-dashboard.mjs'
-      - 'scripts/loop.mjs'
-      - '.github/workflows/role-qualification.yml'
-      - 'scripts/recovery-validation.mjs'
-      - 'scripts/fresh-recovery-smoke.mjs'
-      - 'scripts/role-qualification.mjs'
-      - 'scripts/agent-router.mjs'
-      - 'scripts/course-pilot/eligibility.mjs'
-      - 'governance/ROLE_QUALIFICATION_FIXTURES.json'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'governance/**'
       - 'governance/ROLE_QUALIFICATION_ADMISSION.json'
-      - 'tests/role-qualification.test.mjs'
-      - 'tests/session-recovery.test.mjs'
-      - 'tests/workflow-contract.test.mjs'
-      - 'scripts/isolated-worker*.mjs'
-      - 'scripts/course-pilot/bounded-tool.mjs'
-      - 'scripts/course-pilot/native-adapter.mjs'
-      - 'governance/ISOLATED_WORKER_PROTOCOL.md'
+      - 'org/**'
+      - 'playbooks/**'
+      - 'standards/**'
+      - 'fixtures/**'
+      - 'trial/**'
+      - 'orchestration/**'
+      - '.github/workflows/**'
+      - '.github/workflows/agent-worker.yml'
+      - 'package*.json'
+      - 'organization.json'
       - 'AGENTS.md'
       - 'FOUNDER_OPERATING_CHARTER.md'
-      - 'package.json'
-      - 'governance/AUTONOMY_POLICY.json'
-      - 'governance/decisions/LOG.md'
-      - 'governance/PARENT_PLUS_SYNTHETIC_PILOT.json'
-      - '.github/workflows/parent-plus-synthetic-pilot.yml'
-      - 'scripts/parent-plus-synthetic-pilot.mjs'
-      - 'tests/parent-plus-synthetic-pilot.test.mjs'
-      - 'tests/kilo-native-adapter.test.mjs'
+      - 'BRANCH_MANAGEMENT.md'
   workflow_dispatch:
     inputs:
       live_recovery:
@@ -107,7 +81,7 @@ jobs:
             fi
             node scripts/ci-scope.mjs "$RUNNER_TEMP/pr-files.json" "$CHANGED_FILES"
           elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            printf 'plan=false\nreceipt=false\niris=false\ninventory=false\n' >> "$GITHUB_OUTPUT"
+            printf 'plan=true\nreceipt=false\niris=false\ninventory=false\n' >> "$GITHUB_OUTPUT"
           else
             printf 'plan=true\nreceipt=%s\niris=%s\ninventory=%s\n' "$EXTENDED" "$EXTENDED" "$INVENTORY" >> "$GITHUB_OUTPUT"
           fi
@@ -121,6 +95,7 @@ jobs:
           tests/frontier-concept-evaluator.test.mjs
           tests/frontier-planning-evaluator.test.mjs
           tests/frontier-receipts.test.mjs
+          tests/frontier-verified-admission.test.mjs
 
       - name: Prove isolated synthetic controller, worker and independent judge (no inference)
         if: github.repository == 'appsworld2027/parent-plus-ai-org' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)

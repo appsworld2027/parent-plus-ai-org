@@ -32,7 +32,7 @@ function setup(payload=book.payload){
     workflows:Object.fromEntries(kinds.map((k,i)=>[k,{workflowId:11+i,workflowSha:String(i+1).repeat(40),path:".github/workflows/"+k+".yml"}]))};
   Object.assign(policy.workflows["frozen-plan"],{workflowSha:planWorkflowSha,path:".github/workflows/frontier-plan.yml"});
   Object.assign(policy.workflows["agent-execution"],{workflowSha,path:".github/workflows/frontier-execution.yml"});
-  const run={id:123,run_attempt:1,status:"completed",conclusion:"success",event:"workflow_dispatch",workflow_id:11,path:policy.workflows["frozen-plan"].path,
+  const run={id:123,run_attempt:1,status:"completed",conclusion:"success",event:"workflow_dispatch",head_branch:"main",workflow_id:11,path:policy.workflows["frozen-plan"].path,
     head_sha:planWorkflowSha,repository:repo,head_repository:repo,actor,triggering_actor:actor};
   const record={schema:1,kind:"frozen-plan",source:{repository:repo.full_name,runId:123,attempt:1,workflowSha:planWorkflowSha},
     subjectHash:canonicalHash(payload),payload};
@@ -41,7 +41,7 @@ function setup(payload=book.payload){
   try{writeFileSync(join(dir,"receipt.json"),JSON.stringify(record));execFileSync("zip",["-q","a.zip","receipt.json"],{cwd:dir});bytes=readFileSync(join(dir,"a.zip"));}
   finally{rmSync(dir,{recursive:true,force:true});}
   const art={id:456,expired:false,name:"frontier-frozen-plan-1-123",size_in_bytes:bytes.length,digest:"sha256:"+createHash("sha256").update(bytes).digest("hex"),
-    workflow_run:{id:123,head_sha:planWorkflowSha,repository_id:repo.id,head_repository_id:repo.id}};
+    workflow_run:{head_branch:"main",id:123,head_sha:planWorkflowSha,repository_id:repo.id,head_repository_id:repo.id}};
   let calls=0;
   const args={context:{repository:repo.full_name,actor:actor.login,triggeringActor:actor.login,eventName:"workflow_dispatch",ref:"refs/heads/main",
     workflow:"Frontier agent execution producer",workflowSha,sourceSha:sha,runId:"321",attempt:"1"},
@@ -281,4 +281,39 @@ for(const [name,bytes] of [
 ])test("stream response rejects "+name,async()=>{
   const f=observedFixture({changeRequest:requestStream,changeResponse:r=>r.body=bytes}),r=await observeFrontierExecution(f.config);
   assert.equal(r.status,"blocked");assert.equal(f.calls(),1);assert.equal(Object.hasOwn(r,"payload"),false);
+});
+
+
+test("controller checks authoritative in-progress run, exact owner adoption and registered distinct workflow identity",async()=>{
+  const {prepareProducerContext,validateControllerAdoption}=await import("../scripts/frontier-producer-controller.mjs");
+  const repo={id:7,full_name:"appsworld2027/parent-plus-ai-org"},actor={id:8,login:"appsworld2027"};
+  const config={policy:{repository:repo.full_name,repositoryId:7,actorId:8,actorLogin:actor.login,
+    workflows:Object.fromEntries(kinds.map((kind,i)=>[kind,{workflowId:11+i,workflowSha:sha,
+      path:".github/workflows/"+["frontier-plan","frontier-execution","frontier-independent-evaluation","frontier-integrated-evaluation"][i]+".yml"}]))},
+    expectedSourceSha:sha,expectedPlanHash:canonicalHash(book.payload)};
+  const pin=config.policy.workflows["independent-evaluation"];
+  const run={id:321,run_attempt:1,status:"in_progress",event:"workflow_dispatch",head_branch:"main",
+    head_sha:sha,workflow_id:pin.workflowId,path:pin.path,repository:repo,head_repository:repo,actor,triggering_actor:actor};
+  const args={config,kind:"independent-evaluation",runId:321,attempt:1,workflowSha:sha,sourceSha:sha,
+    transport:{getRun:async()=>run}};
+  assert.deepEqual(validateControllerAdoption(config,args.kind,args.runId),config);
+  const result=await prepareProducerContext(args);
+  assert.equal(result.workflowId,pin.workflowId);assert.equal(result.actorId,actor.id);
+  for(const change of [
+    {head_branch:"other"},{status:"completed"},{workflow_id:11},{run_attempt:2},
+    {triggering_actor:{id:9,login:actor.login}},{head_sha:"a".repeat(40)}
+  ])await assert.rejects(prepareProducerContext({...args,transport:{getRun:async()=>({...run,...change})}}),/untrusted-current-producer/);
+  await assert.rejects(prepareProducerContext({...args,attempt:2}),/invalid-current-producer/);
+  const fake=structuredClone(config);fake.policy.workflows["agent-execution"].workflowId=pin.workflowId;
+  assert.throws(()=>validateControllerAdoption(fake,args.kind,args.runId),/unconfigured-controller-policy/);
+});
+test("controller reconstructs exact candidate intake before independent assessment",async()=>{
+  const {prepareExactCandidateArtifact}=await import("../scripts/frontier-producer-controller.mjs");
+  const {intakeFrontierArtifact}=await import("../scripts/frontier-casebook.mjs");
+  const c=book.cases[0],files=c.fixture.requiredFiles.map(path=>({path,content:"synthetic control only"}));
+  const artifact=intakeFrontierArtifact(c.fixture,{files});
+  const execution={role:c.fixture.role,variant:c.fixture.variant,fixtureHash:c.fixtureHash,promptHash:c.promptHash,artifactHash:artifact.artifactHash};
+  assert.deepEqual(prepareExactCandidateArtifact(book,execution,{files}),artifact.files);
+  assert.throws(()=>prepareExactCandidateArtifact(book,{...execution,fixtureHash:"f".repeat(64)},{files}),/fixture-mismatch/);
+  assert.throws(()=>prepareExactCandidateArtifact(book,execution,{files:files.map(f=>({...f,content:"changed"}))}),/artifact-mismatch/);
 });

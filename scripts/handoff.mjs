@@ -85,7 +85,15 @@ export function template(stage, role) {
 }
 export function packetsIn(dir) {
   if (!existsSync(dir)) return [];
-  return readdirSync(dir).filter((f) => /^\d{2}-.+\.md$/.test(f)).sort().map((f) => join(dir, f));
+  // Handovers can continue past an arbitrary two-digit ordinal. Sort by
+  // numeric sequence (not lexically, where 100 precedes 99) and ignore
+  // directories/symlinks rather than treating them as packets.
+  const ordinal = f => BigInt(f.split("-", 1)[0]);
+  return readdirSync(dir, {withFileTypes:true})
+    .filter(entry => entry.isFile() && /^\d{2,}-.+\.md$/.test(entry.name))
+    .map(entry => entry.name)
+    .sort((a,b) => ordinal(a) < ordinal(b) ? -1 : ordinal(a) > ordinal(b) ? 1 : a.localeCompare(b))
+    .map(f => join(dir, f));
 }
 
 if (isMain(import.meta.url)) {

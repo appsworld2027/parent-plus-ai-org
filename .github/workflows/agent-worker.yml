@@ -634,13 +634,13 @@ jobs:
             if [ -n "$QUALIFICATION_FIXTURE" ]; then
               PROMPT="$(printf '%s\n\n## Authoritative current task: issue #%s\n' "$PROMPT" "$NUMBER"; cat /tmp/body.md)"
             else
-              PROMPT="$(printf '%s\n\n## Authoritative current task: issue #%s\n' "$PROMPT" "$NUMBER"; cat /tmp/body.md; printf '\n\nUse this exact task body as the source of truth. Do not substitute another issue, and report only findings about this task. If reviewing, start with a separate Verdict: APPROVE or Verdict: REJECT line, then give concise evidence. Return only an assistant report; do not use tools to publish it.\n')"
+              PROMPT="$(printf '%s\n\n## Authoritative current task: issue #%s\n' "$PROMPT" "$NUMBER"; cat /tmp/body.md; printf '\n\nUse this exact task body as the source of truth. Do not substitute another issue, and report only findings about this task. If reviewing, start with a separate Verdict: APPROVE or Verdict: REJECT line, then give complete task-relevant evidence without redundant exposition. Return only an assistant report; do not use tools to publish it.\n')"
             fi
           fi
           if [ -z "$QUALIFICATION_FIXTURE" ]; then
             PROMPT="$PROMPT
             7. Engine facts: you are running on model $FREE_MODEL, served by the $PROVIDER free endpoint through the Free Claude Code compatibility adapter. This is not Claude inference or a paid model. Whenever you name the model or engine that did the work (comments, commits, PRs), state the exact provider and model.
-            8. Normal work: use --body-file for comments and PR bodies. Read-only mode: never write or post comments. Return the final assistant report directly; the workflow publishes it. Keep the report concise.
+            8. Normal work: use --body-file for comments and PR bodies. Read-only mode: never write or post comments. Return the final assistant report directly; the workflow publishes it. Preserve all required scope and evidence; avoid only redundant exposition.
             9. Feature slug: $FEATURE_SLUG. Never use literal _none_. If no feature slug is assigned, do not create a handoff.
             10. Do not change issue stage labels or issue state; the workflow owns stage transitions.
             11. Evidence rule: every claim that checks passed must link a CI run or quote the command and its result line."
@@ -652,7 +652,7 @@ jobs:
             13. Dependencies (node_modules) and the Playwright Chromium browser are already installed. Do not reinstall them and do not read dependency source code."
             if [ "$TOOL_MODE" = "readonly" ]; then
               PROMPT="$PROMPT
-            8. Reporting: provide a concise final report in your assistant response. The workflow publishes it as the issue comment; do not attempt GitHub writes or shell commands."
+            8. Reporting: provide a complete task-relevant final report in your assistant response. The workflow publishes it as the issue comment; do not attempt GitHub writes or shell commands."
             fi
           fi
           case "$TOOL_MODE" in
@@ -740,6 +740,8 @@ jobs:
             echo "::error::Tool-enabled client is not admitted until controller isolation is proven."
             exit 1
           fi
+          # Provider-independent infrastructure termination is an execution boundary, not task completion.
+          if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then touch /tmp/agent-logs/worker-capacity-interrupted; fi
           RESULT=$(node .ai-org-handbook/scripts/classify-worker-result.mjs "$rc" /tmp/agent-logs/agent.jsonl /tmp/agent-logs/agent.stderr "$TOOL_MODE")
           rc=$(jq -er '.exitCode' <<< "$RESULT")
           KIND=$(jq -er '.kind' <<< "$RESULT")
@@ -755,11 +757,14 @@ jobs:
               ;;
             request-too-large)
               touch /tmp/agent-logs/request-too-large
-              echo "Free-provider input allowance exceeded; reduce context before retrying." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "Free-provider input allowance exceeded; partition the input and retain all required scope, retrieve relevant context progressively, and reconcile before continuing." | tee -a "$GITHUB_STEP_SUMMARY"
+              ;;
+            execution-boundary)
+              touch /tmp/agent-logs/execution-boundary
               ;;
             transient-quota)
               if [ "$TOOL_MODE" = "readonly" ]; then
-                touch "/tmp/agent-logs/$PROVIDER-probe-retryable"
+                touch /tmp/agent-logs/provider-probe-retryable
               else
                 # Execution boundary crossed; never blindly replay possible partial writes.
                 touch /tmp/agent-logs/execution-interrupted
@@ -945,7 +950,14 @@ jobs:
 
           PATHS=$(git diff --name-only --no-renames --diff-filter=A "$contract_before" "$HEAD_SHA" -- "$docs_folder/$slug/handoffs/") ||
             fail_handover "Could not compare the contract commits."
-          NEW=$(awk -F / -v suffix="-$STAGE-$ROLE.md" 'length($NF) == length(suffix) + 2 && $NF ~ /^[0-9][0-9]/ && substr($NF, 3) == suffix' <<<"$PATHS" | sort | tail -1)
+          # Select exact direct-child filename, numeric ordinal (including 100+).
+          # GNU sort -n compares digit strings without float rounding for large ordinals.
+          NEW=$(awk -F / -v root="$docs_folder/$slug/handoffs/" -v suffix="-$STAGE-$ROLE.md" '
+            index($0, root) == 1 && substr($0, length(root)+1) == $NF {
+              n=length($NF)-length(suffix)
+              ordinal=substr($NF,1,n)
+              if (n>=2 && ordinal ~ /^[0-9][0-9]+$/ && substr($NF,n+1)==suffix) print ordinal "\t" $0
+            }' <<<"$PATHS" | LC_ALL=C sort -t $'\t' -k1,1n -k2,2 | tail -1 | cut -f2-)
           [ -n "$NEW" ] || fail_handover "No new handover packet for $STAGE and $ROLE."
           git show "$HEAD_SHA:$NEW" > /tmp/handoff.md ||
             fail_handover "Could not read the new handover packet."
@@ -1014,13 +1026,19 @@ jobs:
             SUMMARY="The free-model output ceiling was exhausted. Reconcile the exact attempt; preserve required scope, partition remaining deliverables into coherent sections, checkpoint verified completed sections and resume only after evidence and permissions are reconciled. No paid fallback was attempted."
           elif [ -f /tmp/agent-logs/request-too-large ]; then
             MARKER="ai-org:failed"; STATE="blocked"
-            SUMMARY="The approved free model rejected the request size. Reduce context and reconcile the exact attempt before retrying. No paid fallback was attempted."
+            SUMMARY="The approved free model rejected the request size. Preserve requirements, complete source references and verified work; partition remaining relevant context across eligible attempts and reconcile the exact attempt before retrying. No paid fallback was attempted."
+          elif [ -f /tmp/agent-logs/worker-capacity-interrupted ]; then
+            MARKER="ai-org:failed"; STATE="blocked"
+            SUMMARY="The worker reached an infrastructure execution boundary. No completion is inferred. Reconcile the exact attempt and verified partial artifacts; preserve all remaining scope and resume only with admitted execution authority."
+          elif [ -f /tmp/agent-logs/execution-boundary ]; then
+            MARKER="ai-org:failed"; STATE="blocked"
+            SUMMARY="The worker stopped at an execution boundary. Preserve verified progress and reconcile the exact attempt before continuing with admitted execution authority. No automatic replay or completion receipt."
           elif [ -f /tmp/agent-logs/execution-interrupted ]; then
             MARKER="ai-org:failed"; STATE="blocked"
             SUMMARY="Free-provider quota interrupted execution after possible writes. Reconcile workspace and branch evidence before retrying."
-          elif [ -f /tmp/agent-logs/groq-probe-retryable ] || [ -f /tmp/agent-logs/nvidia-probe-retryable ]; then
+          elif [ -f /tmp/agent-logs/provider-probe-retryable ]; then
             MARKER="ai-org:paused"
-            SUMMARY="An approved free-provider endpoint is temporarily unavailable. No paid fallback was attempted. The hourly resume workflow will retry."
+            SUMMARY="An approved free-provider endpoint is temporarily unavailable. No paid fallback was attempted. Scheduled recovery remains held pending verified isolation; reconcile the exact attempt and current provider capacity before an authorized continuation."
           else
             MARKER="ai-org:failed"
             SUMMARY="The run failed after starting the free-model execution path. It is not retried automatically; the next attempt reads this note first."
