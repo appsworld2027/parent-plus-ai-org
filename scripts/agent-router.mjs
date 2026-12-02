@@ -149,7 +149,7 @@ export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,se
   const chain=reviewerSeat?catalogue.reviewerFallbackChain:catalogue.builderFallbackChain;
   const configured=models[stage]||models[role]||"",requested=typeof requestedModel==="string"?requestedModel:"";
   const orderedRoutes=(eligibleRoutes||[]).slice().sort((a,b)=>(a.preferenceRank??1000)-(b.preferenceRank??1000)).map(x=>x.id);
-  const preferred=configured||requested||chain.find(id=>eligible.has(id))||orderedRoutes[0]||chain[0];
+  const preferred=configured||requested||(enabled?(chain.find(id=>eligible.has(id))||orderedRoutes[0]||chain[0]):chain[0]);
   const [base,effort,extra]=preferred.split("@");
   const validEffort=effort===undefined||(extra===undefined&&["off","low","medium","high","xhigh","max"].includes(effort));
   const validPreferred=validRoute(base)&&validEffort,requestedQualified=validPreferred&&eligible.has(base);
