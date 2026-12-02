@@ -365,6 +365,9 @@ test("canonical worker installs pinned client before credential use, verifies ex
   assert.ok(steps.indexOf(install)<steps.indexOf(run));
   assert.deepEqual(install.env,{GH_TOKEN:"",GITHUB_TOKEN:"",GROQ_API_KEY:""});
   assert.match(install.run,/@anthropic-ai\/claude-code@2\.1\.332/);
+  assert.match(install.run,/pip download --python-version 3\.14\.10 --no-deps --only-binary=:all:/);
+  assert.match(install.run,/uv tool install --python 3\.14\.10 "\$wheel"/);
+  assert.ok(install.run.indexOf("sha256sum -c -")<install.run.indexOf("uv tool install"));
   assert.doesNotMatch(run.run,/npm install -g|astral\.sh\/uv\/install/);
   assert.match(run.run,/\.model == \$model/);
   assert.match(run.run,/\.name=="report_ready"/);
