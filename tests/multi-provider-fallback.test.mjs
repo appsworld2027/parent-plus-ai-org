@@ -437,3 +437,24 @@ test("current anonymous Kilo catalog must contain one exact route at zero price,
   await assert.rejects(verifyCurrentQualificationRoute(kilo,receipt,async()=>{throw Error("network unavailable");}));
   await assert.rejects(verifyCurrentQualificationRoute("kilo/unknown",receipt,response([good])),/eligible/);
 });
+
+test("OpenRouter explicit qualification rechecks the fixed public catalog and rejects priced, malformed or redirected routes", async ()=>{
+  const model="google/gemma-4-31b-it:free", routeId="openrouter/"+model;
+  const groq="groq/openai/gpt-oss-120b";
+  const raw=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers:[makeProviderEntry("groq",[groq])]});
+  const entry={...makeProviderEntry("openrouter",[routeId]),baseUrl:"https://openrouter.ai/api/v1"};
+  const scoped=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,scope:"synthetic-role-qualification-only",providers:[entry]});
+  const receipt=checkQualificationWorkerEligibility(raw,scoped,routeId,now);
+  const tokenless={id:model,pricing:{prompt:"0",completion:"0",request:"0"},supported_parameters:["tools","tool_choice"]};
+  const response=entries=>async(url,init)=>{
+    assert.equal(url,"https://openrouter.ai/api/v1/models");
+    assert.equal(init.method,"GET");assert.equal(init.headers.Authorization,undefined);assert.equal(init.redirect,"error");
+    return {ok:true,json:async()=>({data:entries})};
+  };
+  assert.equal((await verifyCurrentQualificationRoute(routeId,receipt,response([tokenless]))).currentCatalogZero,true);
+  for(const entries of [[],[tokenless,tokenless],[{...tokenless,pricing:{...tokenless.pricing,request:"0.05"}}],[{...tokenless,supported_parameters:["tools"]}]]) {
+    await assert.rejects(verifyCurrentQualificationRoute(routeId,receipt,response(entries)),/catalog/i);
+  }
+  const bad={...receipt,eligibleRoutes:receipt.eligibleRoutes.map(r=>r.id===routeId?{...r,baseUrl:"https://api.openrouter.example/v1"}:r)};
+  await assert.rejects(verifyCurrentQualificationRoute(routeId,bad,async()=>{throw Error("must not call")}),/fixed/);
+});

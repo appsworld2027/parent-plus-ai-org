@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseDocument } from "yaml";
+import { discoverCatalogCandidates, fetchFreeCatalogCandidates, inspectExactFreeCatalogModel } from "../scripts/free-model-catalog.mjs";
 import {
   PROVIDERS,
   selectCatalogModels,
@@ -64,7 +65,6 @@ test("catalog selection admits only exact allowlisted :free models with zero inp
   ]);
   const openrouter = selectCatalogModels("openrouter", catalog);
   assert.deepEqual(openrouter.map(item => item.id), [
-    "google/gemma-4-31b-it:free",
     "baidu/ernie-5.5-flash-preview:free",
   ]);
   assert.throws(() => selectCatalogModels("nvidia", catalog), /does not use a catalog-price gate/);
@@ -231,4 +231,47 @@ test("Kilo 429 responses preserve only numeric Retry-After capacity metadata", a
   assert.equal(report.results[0].retryAfterSeconds, 23);
   assert.equal(report.results[0].diagnostic.reason, "http_status");
   assert.equal(Object.hasOwn(report.results[0], "raw"), false);
+});
+test("catalog price evidence rejects coerced zero, nonzero ancillary fees, duplicate IDs and invalid tool declarations", () => {
+  const model = "nvidia/nemotron-3.5-super-vl:free";
+  const good = {id:model,pricing:{prompt:0,completion:"0.000",request:"0",internal_reasoning:0},supported_parameters:["tools","tool_choice"]};
+  assert.ok(inspectExactFreeCatalogModel({data:[good]},model));
+  for (const badPrice of [null,""," ","0e0",false,[],{},-1,"0.00001"]) {
+    for (const key of ["prompt","completion","request","internal_reasoning","input_cache_read","input_cache_write"]) {
+      const wrong = {...good,pricing:{...good.pricing,[key]:badPrice}};
+      assert.equal(inspectExactFreeCatalogModel({data:[wrong]},model),null,`${key} unexpectedly accepted ${JSON.stringify(badPrice)}`);
+    }
+  }
+  assert.equal(inspectExactFreeCatalogModel({data:[good,good]},model),null);
+  assert.equal(inspectExactFreeCatalogModel({data:[good,{...good,pricing:{prompt:"1",completion:"0"}}]},model),null);
+  for (const params of [null,"tools",{},["tools"],["tool_choice"]]) {
+    assert.equal(inspectExactFreeCatalogModel({data:[{...good,supported_parameters:params}]},model),null);
+  }
+  const {supported_parameters,...unknownTools} = good;
+  assert.equal(inspectExactFreeCatalogModel({data:[unknownTools]},model).toolsListed,null);
+});
+
+test("read-only discovery lists new exact zero-price candidates without promoting or dispatching them", async () => {
+  const future = {id:"example/new-free-model:free",pricing:{prompt:"0",completion:"0"},supported_parameters:["tools","tool_choice"]};
+  const dynamic = {...future,id:"openrouter/free"};
+  const priced = {...future,id:"example/charged-model:free",pricing:{prompt:0,completion:0,request:"0.05"}};
+  const ambiguous = {...future,id:"example/ambiguous:free"};
+  const catalog = {data:[future,dynamic,priced,ambiguous,ambiguous]};
+  const discovered = discoverCatalogCandidates("kilo",catalog);
+  assert.deepEqual(discovered.candidates.map(x=>x.id),[future.id]);
+  for (const flag of ["inferenceAuthorized","adapterQualified","roleAdmission"]) assert.equal(discovered[flag],false);
+  assert.deepEqual(selectCatalogModels("kilo",catalog),[]); // owner-approved smoke defaults unchanged
+  let requests=0;
+  const fetched = await fetchFreeCatalogCandidates("openrouter",async(url,options)=>{
+    requests++;
+    assert.equal(url,"https://openrouter.ai/api/v1/models");
+    assert.equal(options.method,"GET");
+    assert.equal(options.redirect,"error");
+    assert.equal(options.headers.Authorization,undefined);
+    assert.equal(options.body,undefined);
+    return {ok:true,json:async()=>catalog};
+  });
+  assert.equal(requests,1);
+  assert.deepEqual(fetched.candidates,discovered.candidates);
+  await assert.rejects(fetchFreeCatalogCandidates("unknown",async()=>{throw Error("must not call")}),/no configured/);
 });

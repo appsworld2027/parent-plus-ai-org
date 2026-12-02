@@ -165,7 +165,7 @@ Quality comes from this system, not from role names. No agent and no rule above 
    byte-identical to the contract commit and no build commit touched them), carries the Demo Pack, goes to the founder,
    and merges to `main`.
 3. **Build loop.** Dev builds in a separate build PR. Loop: change → run the full suite (unit, typecheck, lint,
-   acceptance) → fix → repeat. Do not stop, ask, or report done while anything fails. Deterministic CI and the canonical worker's stage gates enforce this; if a fix exceeds the cycle cap, escalate to Arjun. After 5 fix rounds on the same failure: label `ai:blocked`, record what was tried, stop.
+   acceptance) → fix → repeat. Do not stop, ask, or report done while anything fails. Deterministic CI and the canonical worker's stage gates enforce this; the ordinary repair target is not a completion criterion. Beyond it, continue only when the canonical controller authenticates measurable reduction in unresolved findings on the unchanged contract and locked tests. Otherwise label `ai:blocked`, retain exact evidence and ask Arjun to diagnose before resuming; never weaken acceptance or replay uncertain writes.
 4. **Locked goalposts.** A build PR must not add, edit or delete locked acceptance tests, skip or disable tests, or
    lower thresholds. The `contract-lock` CI check fails any build PR that does. A wrong test is fixed only through a
    new `ai:contract` PR by Quinn (test bug) or an `ai:founder-decision` (behaviour change) — never in the build PR.

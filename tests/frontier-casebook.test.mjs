@@ -118,3 +118,38 @@ test("canonical role mission becomes a hashed frozen prompt component; missing r
   delete roleDefinitions["sam-release"];
   assert.throws(()=>prepareFrontierCasebook({...options,roleDefinitions}),/incomplete canonical role definitions/);
 });
+
+
+test("protocol v2 freezes each evaluator's contract and exact supplemental data, never exposes oracle outputs",async()=>{
+  const {conceptFixture}=await import("../scripts/frontier-concept-evaluator.mjs");
+  const {planningFixture}=await import("../scripts/frontier-planning-evaluator.mjs");
+  const v2=prepareFrontierCasebook({...options,artifactProtocol:2});
+  assert.equal(v2.payload.artifactProtocol,2);
+  assert.equal(v2.cases.length,33);
+  assert.notEqual(v2.planHash,book.planHash);
+  assert.deepEqual(v2,prepareFrontierCasebook({...options,artifactProtocol:2}));
+  for(const c of v2.cases){
+    const p=c.fixture.artifactProtocol;
+    assert.equal(p.version,2);
+    assert.ok(p.instructions.length>100);
+    assert.equal(canonicalHash(c.fixture),c.fixtureHash);
+    assert.equal(canonicalHash(c.prompt),c.promptHash);
+    assert.ok(c.prompt.includes(JSON.stringify(c.fixture)));
+    const {role,variant}=c.fixture;
+    const expected=role==="maya-ai-pm"||role==="arjun-cpto"?conceptFixture(role,variant):
+      role==="kiran-pjm-a"||role==="leela-pjm-b"?planningFixture(role,variant):null;
+    if(expected){
+      assert.deepEqual(p.fixture,expected);
+      assert.equal(p.fixtureHash,canonicalHash(expected));
+    }else{
+      assert.equal(Object.hasOwn(p,"fixture"),false);
+    }
+    assert.equal(c.prompt.includes("expectedTrace("),false);
+    assert.equal(c.prompt.includes("raviLockedTests"),false);
+    assert.equal(c.prompt.includes("LOCKED_BOARD"),false);
+    // Reference input for Rex is legitimate candidate source to review; never
+    // disclose the clean control / seeded labels or expected verdict.
+    if(role==="rex-reviewer")assert.equal(c.prompt.includes("expectedVerdict"),false);
+  }
+  assert.throws(()=>prepareFrontierCasebook({...options,artifactProtocol:3}),/unknown artifact protocol/);
+});

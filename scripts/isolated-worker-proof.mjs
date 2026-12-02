@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {invokeIsolated,boundedWorker} from './isolated-worker.mjs';
-import {stageSyntheticCommit,initSyntheticStage} from './isolated-worker-staging.mjs';
+import {stageSyntheticCommit,initSyntheticStage,reconcileSyntheticCommit} from './isolated-worker-staging.mjs';
 import {runDirectSession} from './course-pilot/native-adapter.mjs';
 import {fixtures,fixtureHash,prepareFixture} from './role-qualification.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
@@ -100,6 +100,23 @@ try{
   assert.equal(staged.candidateSha256,sha(artifact));assert.equal(staged.authorizationSha256,sha(authorizationRaw));assert.equal(staged.claimId,authorization.claimId);assert.equal(staged.runId,authorization.runId);assert.equal(staged.attempt,authorization.attempt);assert.equal(staged.baseSha,baseSha);
   assert.notEqual(staged.headSha,baseSha);
   expectReject({},/Base changed/);
+  // A controller interrupted after commit but before reporting can reconstruct
+  // its exact receipt without repeating any write or consuming another claim.
+  assert.deepEqual(reconcileSyntheticCommit(staging),staged);
+  const journal=join(stageRoot,'.git','ai-org-synthetic-claims',authorization.claimId+'.json');
+  const journalRaw=readFileSync(journal,'utf8');
+  writeFileSync(journal,journalRaw+'\n');
+  assert.throws(()=>reconcileSyntheticCommit(staging),/Claim journal binding invalid/);
+  writeFileSync(journal,journalRaw);
+  writeFileSync(join(stageRoot,'answer.json'),artifact+'dirty');
+  assert.throws(()=>reconcileSyntheticCommit(staging),/Incomplete or ambiguous/);
+  writeFileSync(join(stageRoot,'answer.json'),artifact);
+  execFileSync('/usr/bin/git',['-C',stageRoot,'switch','main']);
+  assert.throws(()=>stageSyntheticCommit(staging),/claim already consumed/);
+  // Even if the candidate branch is no longer checked out, do not replay.
+  assert.throws(()=>reconcileSyntheticCommit(staging),/Incomplete or ambiguous/);
+  execFileSync('/usr/bin/git',['-C',stageRoot,'switch',staged.branch]);
+  assert.deepEqual(reconcileSyntheticCommit(staging),staged);
   // Judge must reject even a rehashed submission that changes the trusted authorization.
   chmodSync(submission,0o644);const wrongAuthorization={...envelope,authorizationSha256:'0'.repeat(64)};
   writeFileSync(submission,JSON.stringify(wrongAuthorization));chmodSync(submission,0o444);
@@ -108,5 +125,5 @@ try{
   chmodSync(submission,0o644);const wrong=structuredClone(envelope);wrong.cases[0].report='QUALIFICATION_JSON:{}';wrong.cases[0].artifactSha256=sha(wrong.cases[0].report);
   writeFileSync(submission,JSON.stringify(wrong));chmodSync(submission,0o444);
   assert.throws(()=>invokeIsolated(review));
-  console.log('ISOLATED_WORKER_PROOF '+JSON.stringify({commit,image,workerBoundary:'passed',reviewBoundary:'passed',toolNegativeControls:6,observedTools:session.toolEvents.map(e=>({tool:e.tool,ok:e.ok,artifactSha256:e.artifactSha256})),grade,staged,stagingNegativeControls:15,authorizationSubstitutionRejected:true,tamperedSubmissionRejected:true,liveModelCalls:0,standardWorkerAdmitted:false}));
+  console.log('ISOLATED_WORKER_PROOF '+JSON.stringify({commit,image,workerBoundary:'passed',reviewBoundary:'passed',toolNegativeControls:6,observedTools:session.toolEvents.map(e=>({tool:e.tool,ok:e.ok,artifactSha256:e.artifactSha256})),grade,staged,stagingNegativeControls:15,claimJournalRecovery:{exactReceiptRecovered:true,negativeControls:4,noReplay:true},authorizationSubstitutionRejected:true,tamperedSubmissionRejected:true,liveModelCalls:0,standardWorkerAdmitted:false}));
 }finally{rmSync(temp,{recursive:true,force:true})}

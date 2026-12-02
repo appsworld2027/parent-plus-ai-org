@@ -142,3 +142,17 @@ Before every substantial report, verify that all template sections are present, 
 ## 8. Adoption
 
 Store this file at `governance/FOUNDER_DASHBOARD.md` in the authorized AI Org repository revision. Reference it from applicable `AGENTS.md`, Founder Operating Charter and worker prompt assembly. Explicitly load it in scheduled tasks and fresh workspaces where automatic repository instruction loading is not established. Preserve product-specific ownership rules. Validate one interactive and one scheduled report against this specification before claiming adoption. This file alone does not configure any client, scheduler or agent.
+
+
+## 9. Static dashboard evidence contract
+
+The GitHub `Founder dashboard` workflow generates a read-only HTML artifact, not a deployed Studio interface and not a substitute for the in-conversation reporting contract above.
+
+- Issue and PR labels are reported stage/attention **signals**, not proof of authorized decisions, execution, release readiness or a working preview. Separate conflicting labels for internal reconciliation. A complete open-item inventory means only its configured repositories were read, not that all material founder decisions have been discovered.
+- Never turn a configured preview URL or an `ai:founder-test` label into a test invitation. Sam's exact artifact/deployment/access and smoke evidence is necessary for the authorized founder-test Demo Pack. Preserve the no-public-release boundary.
+- Validate the latest programme pointer against the current main checkout, merged PR, exact-main Organization quality run and quality job, and current qualification register. If evidence is missing, stale or changes during reads, mark HOLD and reconcile; the pointer is continuity evidence, never authorization. Display its reported next action as such.
+- Recent run metadata and recorded events are explicitly bounded samples, never an independently verified active-agent inventory. Report live worker state, subscription utilization, future scheduler execution, token totals and actual billing as unavailable unless independently observed.
+- Resource evidence: free-only policy and a route label do not demonstrate zero spend. Report client telemetry as client-reported, provider-confirmed usage only if verified, and actual provider billing only when receipt evidence supports it. A missing artifact or usage row is not zero.
+- Static artifacts do not update when refreshed; check generation time, exact revision and evidence links. In degraded reads preserve observed items and surface incomplete coverage. Open-item pagination has an operational safety bound; missing coverage is explicitly unknown rather than silently treated as zero.
+- For incident handling and escalation, follow [Launch Operations Runbook](LAUNCH_OPERATIONS_RUNBOOK.md). Do not create another orchestration loop in Studio or treat the handbook artifact as verified Studio integration.
+- The legacy local `agent-dashboard.mjs` renderer displays supplied status records as reported, not live execution. Missing/invalid source does not establish idle state; source and generation timestamps remain distinct.
