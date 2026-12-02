@@ -458,7 +458,7 @@ jobs:
             [ -s "$HOME/.fcc/.env" ] || { echo "::error::Private FCC configuration was not created."; exit 1; }
             chmod 600 "$HOME/.fcc/.env"
             [ -n "$EFFORT" ] && printf 'REASONING_POLICY=%s\n' "$EFFORT" >> "$HOME/.fcc/.env"
-            nohup fcc-server > "/tmp/agent-logs/fcc-$PROVIDER.log" 2>&1 &
+            nohup fcc-server >/dev/null 2>&1 &
             FCC_PID=$!
             ready=false
             for i in $(seq 1 60); do
