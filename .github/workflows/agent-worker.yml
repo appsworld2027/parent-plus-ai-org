@@ -620,7 +620,7 @@ jobs:
               ;;
             output-limit)
               touch /tmp/agent-logs/output-limit
-              echo "Free-provider output ceiling exhausted; revise the bounded report before retrying." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "Free-provider output ceiling exhausted; preserve evidence and resume on a qualified route with sufficient capacity; do not shorten substantive deliverables." | tee -a "$GITHUB_STEP_SUMMARY"
               ;;
             request-too-large)
               touch /tmp/agent-logs/request-too-large

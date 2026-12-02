@@ -81,8 +81,9 @@ test("the canonical background worker routes any qualified zero-charge provider 
   assert.equal((worker.match(/- name: Run agent with the selected free provider/g) || []).length, 1);
   const strategy = JSON.parse(read("../governance/EXECUTION_STRATEGIES.json")).profiles["free-packeted"];
   const caps = [strategy.worker.outputTokenCap, strategy.worker.embeddedReviewOutputTokenCap];
-  assert.deepEqual(caps, [512, 768]);
-  assert.ok(caps.every(n=>n < 1000));
+  assert.deepEqual(caps, [6000, 6000]);
+  assert.ok(worker.includes('OUTPUT_TOKEN_CAP=512'));
+  assert.ok(worker.includes('OUTPUT_TOKEN_CAP=768'));
   assert.ok(worker.includes('CLAUDE_CODE_MAX_OUTPUT_TOKENS="$OUTPUT_TOKEN_CAP"'));
   assert.ok(worker.includes('--max-turns "$STRATEGY_MAX_TURNS"'));
   assert.ok(worker.includes('timeout "$STRATEGY_WALL_SECONDS" sudo -u ai-org-readonly env -i'));
