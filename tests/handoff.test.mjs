@@ -76,7 +76,10 @@ test("onboarding pack: task, role/RACI, contract/handovers, attempt, lessons, me
   const readOnly = buildPack({ role: "quinn-qa", stage: "ai:tests", slug: "fees", handbook: hb, product: p, readOnly: true });
   assert.match(readOnly, /Return only the requested final report/);
   assert.doesNotMatch(readOnly, /first output must be|5-line Understanding/);
-  assert.ok(buildPack({ role: "quinn-qa", stage: "ai:tests", slug: "fees", handbook: hb, product: p, max: 300 }).length < 420, "whole pack is capped");
+  const smallTarget=buildPack({role:"quinn-qa",stage:"ai:tests",slug:"fees",handbook:hb,product:p,max:300,task:join(d,"task.md")});
+  assert.match(smallTarget,/DO-THE-REVIEW/);
+  assert.match(smallTarget,/Complete source index/);
+  assert.match(smallTarget,/Initial context target exceeded/);
 });
 test("RACI text without a row says single-agent", () => assert.match(raciText(null, "ai:build"), /single-agent/));
 test("review and sign-off seats find the ai:tests RACI row", () => {

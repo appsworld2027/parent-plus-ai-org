@@ -151,3 +151,11 @@ test('discovery uses four single-document preloaded sessions and validates exact
  assert.ok(runner.includes("artifact('MAYA_DISCOVERY_'+spec.slug.toUpperCase()+'.md',output)"));
  assert.ok(runner.includes("artifact('MAYA_DISCOVERY_'+spec.slug.toUpperCase()+'_UPDATED.txt',updated)"));
 });
+
+test('specialist artifacts are passed downstream and hash-bound, not merely stored',()=>{
+ assert.ok(runner.includes("predecessors:{design,database,integration}"));
+ assert.ok(runner.includes("predecessors:{design,database,integration,plan}"));
+ assert.ok(runner.includes("predecessors:{design,database,integration,plan,tests,challenge,signoff}"));
+ assert.ok(runner.includes("predecessorHashes"));
+ assert.ok(!runner.includes(".slice(0,6500)"));
+});

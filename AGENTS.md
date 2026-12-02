@@ -181,13 +181,13 @@ Quality comes from this system, not from role names. No agent and no rule above 
 8. **Escalation rule.** Ask the founder ONLY when (a) a user-visible behaviour is needed that no AC covers, (b) an AC
    cannot be met as written, or (c) money, privacy, child safety or unrecoverable user data is affected.
    Everything else: decide, record it in the Demo Pack under "Decisions I made on my own", continue.
-9. **Small slices.** One feature (about 12 ACs or fewer) per contract; one contract per build PR. Split larger phases
-   before building.
+9. **Small slices.** One coherent feature per contract and one contract per build PR. Include every necessary acceptance criterion; split delivery only at meaningful dependency boundaries without omitting journeys.
 10. **Independent QA lab (all products).** Quinn-Explore owns a product-wide lab per `playbooks/qa-charter.md`: agents generate
    persona test data, create it through the app's own APIs, run headless journeys and risk probes, and keep the scenario
    catalogue and traceability current. Founders never prepare test data. Nightly + per PR; failures open `ai:fix`.
 
-## 8. Usage limits
+## 8. Quality-first execution and usage limits
+Read `governance/QUALITY_FIRST_DELIVERY.md` for all role deliverables and continuity rules. Founder summaries are not limits on engineering artifacts.
 Background work is limited by §1C. Work in small, resumable chunks. If rate-limited:
 log `paused: usage limit` to `orchestration/task-events.jsonl` and resume next window. Never fail silently.
 

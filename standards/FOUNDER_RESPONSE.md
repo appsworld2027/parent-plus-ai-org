@@ -19,8 +19,8 @@ Other files link here; they do not restate it. Where an older format differs, th
 5. One next action and its owner.
 6. Technical Appendix when new technical concepts matter: What, Why, Where, PM mental model, Example.
 
-Founder reading budget: 2 minutes at most; aim for 30 seconds. Lead with the visual, then at most about 120 words.
-Add a Technical Appendix only for a new concept, in a few lines. Detail goes in the product repo.
+Founder executive overview: aim for 30 seconds to 2 minutes. This is a presentation preference, not a cap on requested responses, evidence, technical appendices, specifications, handovers or deliverables.
+Add a Technical Appendix whenever needed for understanding or verification. Preserve full working detail in the product repo.
 
 ## Founder dashboard
 Use these fields in this order. Render as a card where the tool supports it, otherwise as Markdown.

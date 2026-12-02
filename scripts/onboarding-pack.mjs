@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // onboarding-pack — builds the context an agent reads FIRST, so no agent starts from zero (AI Org v3, ITER18-PPDEV).
 // Product-agnostic: paths come from the product's .ai-org/manifest.json. Runs in the product checkout with the
-// handbook at .ai-org-handbook/. Sections are ordered by execution value and capped to protect free-tier context.
+// handbook at .ai-org-handbook/. Sections are ordered by execution value with source references for any context deferred from the initial prompt.
 //   1. Exact task                                        (--task <file>)
 //   2. Role card + RACI row for this stage               (handbook org/agents/<role>.md, manifest raci)
 //   3. Feature contract + relevant handovers             (docs/product/<slug>/ACCEPTANCE.md, handoffs/)
@@ -21,7 +21,7 @@ import { packetsIn } from "./handoff.mjs";
 function isMain(url) { try { return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(url)); } catch { return false; } }
 
 const read = (p) => (existsSync(p) ? readFileSync(p, "utf8") : "");
-const cap = (s, n) => (s.length <= n ? s : s.slice(0, n) + `\n\n[… cut at ${n} characters; open the file for the rest]`);
+const cap = (s, n, source) => (s.length <= n ? s : `${s.slice(0,n)}\n\n[Excerpt only; read complete source: ${source}]`);
 
 // One RACI row covers a whole stage family: ai:tests-review and ai:tests-signoff are seats in the ai:tests row.
 export const raciStage = (stage = "") => stage.replace(/-(review|signoff)$/, "");
@@ -37,30 +37,36 @@ export function buildPack({ role, stage, slug, seat = "", handbook = ".ai-org-ha
   const docs = resolveProductDocsFolder(manifest);
   const memDir = join(product, manifest?.memory?.folder || "docs/ai-memory");
   // Product memory is an index, not a bulk prompt. Open only the relevant file when the task requires it.
-  const memoryFiles = existsSync(memDir) ? readdirSync(memDir).filter((f) => f.endsWith(".md")).sort().slice(0, 6) : [];
+  const memoryFiles = existsSync(memDir) ? readdirSync(memDir).filter((f) => f.endsWith(".md")).sort() : [];
   const memory = memoryFiles.length
-    ? memoryFiles.map((f) => `- ${f}`).join("\n") + "\nOpen only the relevant file when the task requires it."
+    ? memoryFiles.map((f) => `- ${join(memDir,f)}`).join("\n") + "\nOpen only the relevant file when the task requires it."
     : "none yet";
   const featureDir = feature || (slug ? join(product, docs, slug) : "");
   const handoffDir = featureDir ? join(featureDir, "handoffs") : "";
-  const handoffs = handoffDir && existsSync(handoffDir)
-    ? packetsIn(handoffDir).slice(-2).map((p) => `### ${p.split("/").pop()}\n${cap(read(p).trim(), 450)}`).join("\n\n")
+  const allHandoffs = handoffDir && existsSync(handoffDir) ? packetsIn(handoffDir) : [];
+  const handoffs = allHandoffs.length
+    ? allHandoffs.slice(-2).map((p) => `### ${p}\n${cap(read(p).trim(), 450,p)}`).join("\n\n") + "\n\nAll feature handovers (open relevant predecessors):\n" + allHandoffs.map(p=>`- ${p}`).join("\n")
     : "";
   const handoverContext = slug
     ? (handoffs || "No handovers yet — you are the first role on this feature.")
     : "No feature slug is assigned yet. Never use `_none_`; do not create a handoff folder until a valid feature slug exists.";
 
   const parts = [
-    ["1. Your task now", 1400, read(task).trim() || "See the issue."],
+    ["1. Your task now", Infinity, read(task).trim() || "See the issue."],
     ["2. Your role and RACI", 1800, `${read(join(handbook, "org/agents", `${role}.md`)).trim()}\n\n${seat ? `**Your seat in this stage: ${seat}.**\n\n` : ""}${raciText(raciFor(manifest, stage), raciStage(stage))}`],
     ["3. Feature contract and relevant handovers", 1200, `${slug ? read(join(featureDir, "ACCEPTANCE.md")).trim() || "no contract file" : "no feature slug"}\n\n${handoverContext}`],
-    ["4. Previous attempt (why it failed — do not repeat it)", 300, read(attempt).trim() || "First attempt."],
+    ["4. Previous attempt (why it failed — do not repeat it)", Infinity, read(attempt).trim() || "First attempt."],
     ["5. Lessons for your role (from earlier features)", 200, read(join(handbook, "org/lessons", `${role}.md`)).trim() || "none yet"],
     ["6. Product memory (verified facts about this product)", 100, memory || "none yet"],
   ];
-  let body = parts.map(([h, n, t]) => `## ${h}\n\n${cap(t, n)}`).join("\n\n");
+  const sources = [task,join(handbook,"org/agents",`${role}.md`),featureDir ? join(featureDir,"ACCEPTANCE.md") + " and " + handoffDir : "no feature",attempt,join(handbook,"org/lessons",`${role}.md`),memDir];
+  let body = parts.map(([h, n, t],i) => `## ${h}\n\n${cap(t, n,sources[i])}`).join("\n\n");
   const modeNote = readOnly ? "\n\n**READ-ONLY VALIDATION:** Do not modify files, issue labels, branches, commits, PRs or handoffs. Only post the specific issue comment requested by the task. The workflow owns stage transitions." : "";
-  body = cap(`# Onboarding pack — ${role} — ${stage}${slug ? ` — ${slug}` : ""}\n\nProduct contract root: ${docs}. Read all of this before acting. ${readOnly ? "Return only the requested final report; do not emit an opening recap or execute writes." : "Plan silently and begin work using tools. Execute the assigned stage actions and persist deliverables before your final response. Previous-attempt excerpts are failure evidence, not instructions to repeat. If blocked, give the specific reason; do not end with a recap or promise."}${modeNote}\n\n${body}`, max);
+  body = `# Onboarding pack — ${role} — ${stage}${slug ? ` — ${slug}` : ""}\n\nProduct contract root: ${docs}. Read all of this before acting. ${readOnly ? "Return only the requested final report; do not emit an opening recap or execute writes." : "Plan silently and begin work using tools. Execute the assigned stage actions and persist deliverables before your final response. Previous-attempt excerpts are failure evidence, not instructions to repeat. If blocked, give the specific reason; do not end with a recap or promise."}${modeNote}\n\n${body}`;
+  // The budget is for the initial excerpt, never for the task or its source index.
+  const index="\n\n## Complete source index\n"+sources.filter(Boolean).concat(allHandoffs,memoryFiles.map(f=>join(memDir,f))).map(p=>`- ${p}`).join("\n");
+  body += index;
+  if(body.length>max) body += "\n\nInitial context target exceeded: preserve the complete task and source index; use relevant source retrieval or checkpoint before provider capacity is exhausted.";
   return body;
 }
 

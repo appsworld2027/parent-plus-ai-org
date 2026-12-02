@@ -38,3 +38,11 @@ test("structurally valid high score never authorizes a role or product write",()
   assert.equal(r.roleAdmission,false);
   assert.equal(r.productWriteAuthorized,false);
 });
+
+test("full artifact and all grounded defects are retained beyond former arbitrary caps",()=>{
+ const large=Array.from({length:7},(_,i)=>"Defect "+i+": "+ "a".repeat(1600)).join("\n");
+ const p=preparePlanningReview({...input,artifact:large,authorReceipt:{...input.authorReceipt,artifactSha256:sha(large)}});
+ const findings=large.split("\n").map((line,i)=>({severity:"major",line:i+1,quote:line.slice(0,300),issue:"Material issue "+i,fix:"Implement the requirement "+i}));
+ assert.ok(p.prompt.includes("7: Defect 6"));
+ assert.equal(validatePlanningReview(p,large,p.model,{...result,findings}).verdict,"CHANGES");
+});

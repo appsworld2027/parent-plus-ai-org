@@ -50,12 +50,12 @@ After Phase 1, write `docs/product/<slug>/PRODUCT_THINKING.md` from `templates/P
 
 ## Phase 3 — Write product documents (in the PRODUCT repo)
 Folder: `docs/product/<feature-slug>/`
-Scale documents to the problem: a small change may need only `SUMMARY.md` + `ACCEPTANCE.md`;
+Scale documents to the problem without sacrificing acceptance coverage, rationale or downstream usability: a small change may need only `SUMMARY.md` + `ACCEPTANCE.md`;
 a new product may add a PR-FAQ or research note. `SUMMARY.md` is always required.
 | File | Content | Limit |
 |---|---|---|
-| `SUMMARY.md` | Problem · who · what we will build (3–5 bullets) · what we will NOT build · how the founder will test it (3 steps) · founder decisions · assumptions | ≤ 250 words (2-minute read) |
-| `FLOW.md` | One Mermaid flowchart of the user journey | ≤ 15 nodes |
+| `SUMMARY.md` | Problem · who · what we will build (3–5 bullets) · what we will NOT build · how the founder will test it (3 steps) · founder decisions · assumptions | Executive summary only: aim for a 2-minute read; full detail in linked artifacts |
+| `FLOW.md` | Complete user journeys, decision branches, failure/recovery and role transitions; use multiple Mermaid diagrams where helpful | No arbitrary node cap |
 | `PRD.md` | Background, users, journeys, functional requirements, states and edge cases, analytics, risks, out of scope | no limit — agents read it, not the founder |
 | `ACCEPTANCE.md` | Given / When / Then criteria with IDs `AC-<slug>-NN` | Quinn maps every test to an ID |
 | `DECISIONS.md` | Date · decision · options considered · who decided (Ankit / Manu / agent) | append-only |
