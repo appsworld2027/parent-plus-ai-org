@@ -738,7 +738,10 @@ jobs:
               ;;
             request-too-large)
               touch /tmp/agent-logs/request-too-large
-              echo "Free-provider input allowance exceeded; retrieve only relevant context progressively and preserve the complete task and required scope before reconciliation." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "Free-provider input allowance exceeded; partition the input and retain all required scope, retrieve relevant context progressively, and reconcile before continuing." | tee -a "$GITHUB_STEP_SUMMARY"
+              ;;
+            execution-boundary)
+              touch /tmp/agent-logs/execution-boundary
               ;;
             transient-quota)
               if [ "$TOOL_MODE" = "readonly" ]; then
@@ -1000,6 +1003,9 @@ jobs:
           elif [ -f /tmp/agent-logs/worker-capacity-interrupted ]; then
             MARKER="ai-org:failed"; STATE="blocked"
             SUMMARY="The worker reached an infrastructure execution boundary. No completion is inferred. Reconcile the exact attempt and verified partial artifacts; preserve all remaining scope and resume only with admitted execution authority."
+          elif [ -f /tmp/agent-logs/execution-boundary ]; then
+            MARKER="ai-org:failed"; STATE="blocked"
+            SUMMARY="The worker stopped at an execution boundary. Preserve verified progress and reconcile the exact attempt before continuing with admitted execution authority. No automatic replay or completion receipt."
           elif [ -f /tmp/agent-logs/execution-interrupted ]; then
             MARKER="ai-org:failed"; STATE="blocked"
             SUMMARY="Free-provider quota interrupted execution after possible writes. Reconcile workspace and branch evidence before retrying."
