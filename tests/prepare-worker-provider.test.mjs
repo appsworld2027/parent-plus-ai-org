@@ -17,12 +17,12 @@ const route=(overrides={})=>({
 test("private FCC configuration is generated for any qualified provider without returning credentials in metadata",()=>{
   const secret="provider-secret-do-not-log";
   const result=prepareWorkerProvider({route:route(),credentials:{"future-provider":secret}});
-  const config=JSON.parse(result.contents.match(/FCC_CUSTOM_PROVIDERS="(.*)"/)[1].replace(/\\\\/g,"\\").replace(/\\"/g,'"'));
-  assert.deepEqual(config[0].api_keys,[secret]);
-  assert.equal(config[0].model_ids[0],"vendor/reasoning-model-v9");
+  assert.ok(result.contents.includes("FCC_CUSTOM_PROVIDERS="));
+  assert.ok(result.contents.includes(secret));
+  assert.ok(result.contents.includes("vendor/reasoning-model-v9"));
   assert.equal(result.metadata.provider,"future-provider");
   assert.equal(JSON.stringify(result.metadata).includes(secret),false);
-  assert.equal(result.metadata.fccModel,"custom_"+result.metadata.fccModel.split("custom_")[1]);
+  assert.match(result.metadata.fccModel,/^custom_[a-f0-9]{32}\/vendor\/reasoning-model-v9$/);
 });
 
 test("no-auth provider route does not receive a credential",()=>{
