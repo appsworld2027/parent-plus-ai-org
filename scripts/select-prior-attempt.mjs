@@ -2,6 +2,7 @@
 // Reconcile complete paginated runtime history before any standard routing.
 import {readFileSync} from "node:fs";
 import {execFileSync} from "node:child_process";
+import {createHash} from "node:crypto";
 import {pathToFileURL} from "node:url";
 export const STAGES=new Set(["ai:discovery","ai:plan","ai:lane-a","ai:lane-b","ai:design","ai:tests","ai:tests-review","ai:tests-signoff","ai:build","ai:database","ai:integration","ai:qa","ai:review","ai:release-ops","ai:fix"]);
 const bot=c=>c?.user?.login==="github-actions[bot]"&&c.user.type==="Bot";
@@ -11,7 +12,36 @@ export function parseReceipt(c){
  if(!m||!STAGES.has(m[2])||["claimed","dispatch_failed"].includes(m[1])!==Boolean(m[6])||!Number.isSafeInteger(Number(m[4])))return null;
  return {id:c.id,at:Date.parse(c.created_at),state:m[1],stage:m[2],run:m[3],attempt:Number(m[4]),mode:m[5],source:m[6],body:c.body};
 }
-export function selectPriorAttempt(comments,{stage,mode,run,attempt,target=""},getRun=()=>null){
+export const validTarget=t=>/^(?:[a-f0-9]{40}:[a-f0-9]{40}|issue:[1-9]\d*:[a-f0-9]{64})$/.test(t);
+const hash=v=>createHash("sha256").update(JSON.stringify(v)).digest("hex");
+const targetOf=r=>{const marks=r.body.split(/\r?\n/).filter(l=>l.startsWith("<!-- ai-org:runtime-target "));const t=marks.length===1?marks[0].match(/^<!-- ai-org:runtime-target (\S+) -->$/)?.[1]:null;return validTarget(t)?t:null;};
+// Only a controller-accepted direction can create a new same-stage issue assignment.
+export function issueTarget(item,comments,stage){
+ if(!Number.isSafeInteger(item?.number)||item.number<1||!STAGES.has(stage)||!Array.isArray(comments))throw Error("Invalid issue assignment");
+ const marks=comments.filter(c=>bot(c)&&String(c.body??"").startsWith("<!-- ai-org:issue-revision "));
+ marks.sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at)||a.id-b.id);
+ const latest=marks.at(-1);
+ let revision="initial";
+ if(latest){
+  const m=latest.body.split(/\r?\n/)[0].match(/^<!-- ai-org:issue-revision issue=([1-9]\d*) source=([1-9]\d*) digest=([a-f0-9]{64}) -->$/);
+  const source=m&&comments.find(c=>String(c.id)===m[2]);
+  if(!m||Number(m[1])!==item.number||!source||source.user?.type!=="User"||Date.parse(source.created_at)>Date.parse(latest.created_at)||hash(source.body)!==m[3])throw Error("Invalid controller issue revision");
+  revision=m[2]+":"+m[3];
+ }
+ return "issue:"+item.number+":"+hash([stage,revision]);
+}
+export const reconciliationDigest=rs=>hash(rs.map(r=>[r.id,r.body]));
+// A distinct configured reviewer must explicitly attest independently verified effects.
+// Bind the whole historical group, current assignment and exact terminal run; never trust a bot or agent verdict.
+function reconciled(comments,rs,{target,issue,reviewerId,authorId},terminal){
+ if(!terminal||!validTarget(target)||!Number.isSafeInteger(issue)||issue<1||!Number.isSafeInteger(reviewerId)||reviewerId<1||reviewerId===authorId)return false;
+ const last=rs.at(-1),digest=reconciliationDigest(rs);
+ const prefix="<!-- ai-org:runtime-reconciled:v1 ";
+ const candidates=comments.filter(c=>c.user?.type==="User"&&c.user.id===reviewerId&&String(c.body??"").startsWith(prefix)&&Date.parse(c.created_at)>last.at);
+ const matching=candidates.filter(c=>c.body.split(/\r?\n/)[0]===prefix+"issue="+issue+" run="+last.run+" attempt="+last.attempt+" stage="+last.stage+" target="+target+" digest="+digest+" -->"&&/^Verified effects: \S.+/m.test(c.body));
+ return matching.length===1;
+}
+export function selectPriorAttempt(comments,{stage,mode,run,attempt,target="",issue,reviewerId,authorId},getRun=()=>null){
  if(!Array.isArray(comments)||!STAGES.has(stage)||!["standard","readonly"].includes(mode)||!(/^[1-9]\d*$/.test(String(run)))||!(/^[1-9]\d*$/.test(String(attempt))))throw Error("Invalid prior-attempt inputs");
  const records=[], problems=[], groups=new Map();
  for(const c of comments){
@@ -25,33 +55,41 @@ export function selectPriorAttempt(comments,{stage,mode,run,attempt,target=""},g
  for(const rs of groups.values()){
   const last=rs.at(-1),states=new Set(rs.map(r=>r.state));
   const prefix="Run "+last.run+" attempt "+last.attempt+" stage "+last.stage+": ";
-  if(states.has("claimed")||states.has("dispatch_failed")){
-   const source=records.find(r=>String(r.id)===last.source);
-   problems.push(prefix+"dispatch claim requires reconciliation; source "+(source?.id??"missing"));continue;
-  }
-  if(states.has("failed")||states.has("executing")&&last.state!=="completed"){
-   problems.push(prefix+"possible writes require explicit reconciliation");continue;
-  }
   let status;try{status=getRun(last.run,last.attempt);}catch{status=null;}
   const terminal=status&&String(status.id)===last.run&&status.run_attempt===last.attempt&&status.status==="completed";
+  const historicalTarget=targetOf(last)||targetOf(records.find(r=>String(r.id)===last.source)??{body:""})||target;
+  const uncertain=states.has("claimed")||states.has("dispatch_failed")||states.has("failed")||states.has("executing")&&last.state!=="completed"||!terminal||last.state!=="completed"&&last.state!=="started"&&last.state!=="paused";
+  if(uncertain&&reconciled(comments,rs,{target:historicalTarget,issue,reviewerId,authorId},terminal))continue;
+  const reconciliationHint="; reconciliation issue="+issue+" target="+historicalTarget+" digest="+reconciliationDigest(rs);
+  if(states.has("claimed")||states.has("dispatch_failed")){
+   const source=records.find(r=>String(r.id)===last.source);
+   problems.push(prefix+"dispatch claim requires reconciliation; source "+(source?.id??"missing")+reconciliationHint);continue;
+  }
+  if(states.has("failed")||states.has("executing")&&last.state!=="completed"){
+   problems.push(prefix+"possible writes require explicit reconciliation"+reconciliationHint);continue;
+  }
+
   if(last.state==="completed"&&terminal&&status.conclusion==="success"&&!states.has("failed")){
-   if(last.stage===stage){const marks=last.body.split(/\r?\n/).filter(l=>l.startsWith("<!-- ai-org:runtime-target "));const prior=marks.length===1?marks[0].match(/^<!-- ai-org:runtime-target ([a-f0-9]{40}:[a-f0-9]{40}) -->$/)?.[1]:null;
+   if(last.stage===stage){const prior=targetOf(last);
     if(!prior||!target||prior===target){problems.push(prefix+"completed same-stage target requires a new verified revision");continue;}}
    continue;
   }
   if(!states.has("executing")&&last.state==="started"&&terminal&&["cancelled","timed_out"].includes(status.conclusion))continue;
   if(!states.has("executing")&&last.state==="paused"&&terminal&&status.conclusion==="failure")continue;
   if(!states.has("started")&&!states.has("executing")&&last.state==="blocked"&&terminal&&status.conclusion==="success")continue;
-  problems.push(prefix+"unverified terminal state or effects");
+  problems.push(prefix+"unverified terminal state or effects"+reconciliationHint);
  }
  const evidence=records.map(r=>"Receipt "+r.id+" ("+r.stage+", run "+r.run+"/"+r.attempt+"): "+r.body).join("\n\n");
  return {disposition:problems.length?"HOLD":records.length?"RESUME":"FRESH",problems,evidence};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
-  const [file,stage,mode,run,attempt,target=""]=process.argv.slice(2),repo=process.env.GITHUB_REPOSITORY;
+  const [file,stage,mode,run,attempt,target="",itemFile]=process.argv.slice(2),repo=process.env.GITHUB_REPOSITORY;
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo??""))throw Error("Missing repository");
-  const result=selectPriorAttempt(JSON.parse(readFileSync(file,"utf8")),{stage,mode,run,attempt,target},(id,n)=>JSON.parse(execFileSync("gh",["api",`repos/${repo}/actions/runs/${id}/attempts/${n}`],{encoding:"utf8",timeout:15000})));
+  const item=JSON.parse(readFileSync(itemFile,"utf8")), manifest=JSON.parse(readFileSync(".ai-org/manifest.json","utf8"));
+  const reviewerId=manifest.loop?.aiVerdictReviewerIds?.rex;
+  const distinct=Object.values(manifest.loop?.aiVerdictReviewerIds??{}).filter(id=>id===reviewerId).length===1;
+  const result=selectPriorAttempt(JSON.parse(readFileSync(file,"utf8")),{stage,mode,run,attempt,target,issue:item.number,authorId:item.user?.id,reviewerId:distinct?reviewerId:null},(id,n)=>JSON.parse(execFileSync("gh",["api",`repos/${repo}/actions/runs/${id}/attempts/${n}`],{encoding:"utf8",timeout:15000})));
   process.stdout.write(result.evidence);
   if(result.disposition==="HOLD"){console.error("Recovery HOLD: "+result.problems.join("; "));process.exitCode=2;}
  }catch(e){console.error(String(e.message));process.exitCode=1;}

@@ -804,6 +804,7 @@ function command() {
     }
     if (parsed.cmd === "changes") {
       const slug = ready.slug || expectedSlug, where = slug ? `\n\nMaya: revise \`${cfg().docsFolder}/${slug}/\` on branch \`ai/contract-${slug}\` (\`git fetch origin && git switch ai/contract-${slug}\`). Never commit to \`main\`.` : "";
+      comment(n, `<!-- ai-org:issue-revision issue=${n} source=${id} digest=${createHash("sha256").update(JSON.stringify(c.body)).digest("hex")} -->\n**[Kiran — Project Manager]** Accepted founder revision for Maya.`);
       label(n, ["ai:discovery"], ["ai:founder-decision", "ai:blocked"]); comment(n, `**[Kiran — Project Manager]** @${who} asked for changes — back to Maya:\n\n> ${parsed.text.replace(/\n/g, "\n> ")}${where}`); return wake(n);
     }
   }

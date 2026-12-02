@@ -189,14 +189,16 @@ jobs:
           IS_PR: ${{ steps.item.outputs.is_pr }}
         run: |
           set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/attempt-history.json || { echo "::error::Recovery history unavailable; refusing to assume a fresh attempt."; exit 1; }
           TARGET=""
           if [ "$IS_PR" = "true" ]; then
             TARGET=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.head.sha + ":" + .base.sha')
             [[ "$TARGET" =~ ^[a-f0-9]{40}:[a-f0-9]{40}$ ]]
+          else
+            TARGET=$(node --input-type=module -e 'import {readFileSync} from "node:fs"; import {issueTarget} from "./.ai-org-handbook/scripts/select-prior-attempt.mjs"; console.log(issueTarget(JSON.parse(readFileSync("/tmp/item.json")),JSON.parse(readFileSync("/tmp/attempt-history.json")),process.env.STAGE));')
           fi
           printf "RUNTIME_TARGET=%s\n" "$TARGET" >> "$GITHUB_ENV"
-          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/attempt-history.json || { echo "::error::Recovery history unavailable; refusing to assume a fresh attempt."; exit 1; }
-          node .ai-org-handbook/scripts/select-prior-attempt.mjs /tmp/attempt-history.json "$STAGE" "$TOOL_MODE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TARGET" > /tmp/attempt.md || { echo "::error::Recovery HOLD; reconcile exact prior execution effects before retrying."; exit 1; }
+          node .ai-org-handbook/scripts/select-prior-attempt.mjs /tmp/attempt-history.json "$STAGE" "$TOOL_MODE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TARGET" /tmp/item.json > /tmp/attempt.md || { echo "::error::Recovery HOLD; reconcile exact prior execution effects before retrying."; exit 1; }
 
       - name: Verify review-repair admission before routing
         id: review_repair_admission
@@ -330,6 +332,7 @@ jobs:
           set -euo pipefail
           [[ "$STAGE" =~ ^ai:[a-z-]+$ && "$TOOL_MODE" =~ ^(standard|readonly)$ ]]
           printf '<!-- ai-org:runtime:v1 state=started stage=%s run=%s attempt=%s mode=%s -->\n' "$STAGE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TOOL_MODE" > /tmp/runtime-receipt.md
+          if [[ "${RUNTIME_TARGET:-}" =~ ^([a-f0-9]{40}:[a-f0-9]{40}|issue:[1-9][0-9]*:[a-f0-9]{64})$ ]]; then printf '<!-- ai-org:runtime-target %s -->\n' "$RUNTIME_TARGET" >> /tmp/runtime-receipt.md; fi
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/runtime-receipt.md
       - name: Prepare the product workspace (dependencies + test browser)
         if: steps.router.outputs.action == 'run' && inputs.tool_mode != 'readonly' && (steps.router.outputs.stage == 'ai:build' || steps.router.outputs.stage == 'ai:fix' || steps.router.outputs.stage == 'ai:qa' || steps.router.outputs.stage == 'ai:tests')
@@ -458,6 +461,7 @@ jobs:
           set -euo pipefail
           [[ "$STAGE" =~ ^ai:[a-z-]+$ && "$TOOL_MODE" =~ ^(standard|readonly)$ ]]
           printf '<!-- ai-org:runtime:v1 state=executing stage=%s run=%s attempt=%s mode=%s -->\n' "$STAGE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TOOL_MODE" > /tmp/runtime-receipt.md
+          if [[ "${RUNTIME_TARGET:-}" =~ ^([a-f0-9]{40}:[a-f0-9]{40}|issue:[1-9][0-9]*:[a-f0-9]{64})$ ]]; then printf '<!-- ai-org:runtime-target %s -->\n' "$RUNTIME_TARGET" >> /tmp/runtime-receipt.md; fi
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/runtime-receipt.md
       - name: Run agent with the selected free provider (FCC compatibility adapter)
         if: steps.router.outputs.action == 'run' && steps.router.outputs.engine == 'free' && steps.execution_boundary.outputs.admitted == 'true'
@@ -924,7 +928,7 @@ jobs:
           set -euo pipefail
           [[ "$STAGE" =~ ^ai:[a-z-]+$ && "$TOOL_MODE" =~ ^(standard|readonly)$ ]]
           printf '<!-- ai-org:runtime:v1 state=completed stage=%s run=%s attempt=%s mode=%s -->\n' "$STAGE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TOOL_MODE" > /tmp/runtime-receipt.md
-          if [[ "${RUNTIME_TARGET:-}" =~ ^[a-f0-9]{40}:[a-f0-9]{40}$ ]]; then printf '<!-- ai-org:runtime-target %s -->\n' "$RUNTIME_TARGET" >> /tmp/runtime-receipt.md; fi
+          if [[ "${RUNTIME_TARGET:-}" =~ ^([a-f0-9]{40}:[a-f0-9]{40}|issue:[1-9][0-9]*:[a-f0-9]{64})$ ]]; then printf '<!-- ai-org:runtime-target %s -->\n' "$RUNTIME_TARGET" >> /tmp/runtime-receipt.md; fi
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/runtime-receipt.md
       - name: Report a failed run
         if: failure() && steps.router.outputs.action == 'run'
@@ -960,6 +964,7 @@ jobs:
             [[ "$STAGE" =~ ^ai:[a-z-]+$ && "$TOOL_MODE" =~ ^(standard|readonly)$ ]] || exit 1
             [ "$MARKER" = "ai-org:paused" ] && STATE="paused"
             printf '<!-- ai-org:runtime:v1 state=%s stage=%s run=%s attempt=%s mode=%s -->\n' "$STATE" "$STAGE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TOOL_MODE"
+            if [[ "${RUNTIME_TARGET:-}" =~ ^([a-f0-9]{40}:[a-f0-9]{40}|issue:[1-9][0-9]*:[a-f0-9]{64})$ ]]; then printf '<!-- ai-org:runtime-target %s -->\n' "$RUNTIME_TARGET"; fi
             printf '<!-- %s -->\n' "$MARKER"
             ACTUAL_MODEL=$(jq -r '.free_model // empty' /tmp/route.json 2>/dev/null || true)
             [ -n "$ACTUAL_MODEL" ] || ACTUAL_MODEL="$FREE_MODEL"

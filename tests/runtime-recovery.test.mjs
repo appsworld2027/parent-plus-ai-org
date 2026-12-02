@@ -143,3 +143,38 @@ test("combined worker reconciles history before review admission, claim and rout
  assert.ok(p("Route")<p("Claim admitted review repair exactly once"));
  assert.ok(p("Claim admitted review repair exactly once")<p("Record task attempt"));
 });
+
+test("issue revision must be controller-accepted and distinct from completed assignment",async()=>{
+ const {issueTarget,selectPriorAttempt}=await import("../scripts/select-prior-attempt.mjs");
+ const {createHash}=await import("node:crypto");
+ const item={number:1},stage="ai:discovery",initial=issueTarget(item,[],stage);
+ const source={id:10,created_at:new Date(t+10000).toISOString(),user:{type:"User",id:99},body:"/changes revise discovery"};
+ const mark={...receipt("started",11),body:"<!-- ai-org:issue-revision issue=1 source=10 digest="+createHash("sha256").update(JSON.stringify(source.body)).digest("hex")+" -->"};
+ const revised=issueTarget(item,[source,mark],stage);
+ assert.notEqual(initial,revised);
+ assert.equal(issueTarget(item,[source],stage),initial);
+ assert.throws(()=>issueTarget(item,[{...source,body:"edited"},mark],stage));
+ const done=receipt("completed",2,{stage});
+ done.body+="\n<!-- ai-org:runtime-target "+initial+" -->";
+ const opts={stage,mode:"standard",run:"999",attempt:1,target:initial};
+ const terminal=(id,attempt)=>({id:Number(id),run_attempt:attempt,status:"completed",conclusion:"success"});
+ assert.equal(selectPriorAttempt([done],opts,terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([done,source,mark],{...opts,target:revised},terminal).disposition,"RESUME");
+ assert.equal(selectPriorAttempt([done],{...opts,stage:"ai:plan"},terminal).disposition,"RESUME");
+});
+test("independent reconciliation clears only the exact uncertain group",async()=>{
+ const {selectPriorAttempt,parseReceipt,reconciliationDigest}=await import("../scripts/select-prior-attempt.mjs");
+ const target="a".repeat(40)+":"+"b".repeat(40),opts={stage:"ai:build",mode:"standard",run:"999",attempt:1,target,issue:1,reviewerId:77,authorId:88};
+ const failed=receipt("failed",1);
+ failed.body+="\n<!-- ai-org:runtime-target "+target+" -->";
+ const resolution={id:2,created_at:new Date(t+2000).toISOString(),user:{type:"User",id:77},body:"<!-- ai-org:runtime-reconciled:v1 issue=1 run=123 attempt=1 stage=ai:build target="+target+" digest="+reconciliationDigest([parseReceipt(failed)])+" -->\nVerified effects: checked exact diff and restored all partial writes."};
+ const terminal=(id,attempt)=>({id:Number(id),run_attempt:attempt,status:"completed",conclusion:"failure"});
+ assert.equal(selectPriorAttempt([failed],opts,terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([failed,resolution],opts,terminal).disposition,"RESUME");
+ for(const bad of [{...resolution,user:{type:"User",id:78}},{...resolution,body:resolution.body.replace("issue=1","issue=2")},{...resolution,body:resolution.body.replace("run=123","run=456")},{...resolution,created_at:failed.created_at}]){
+  assert.equal(selectPriorAttempt([failed,bad],opts,terminal).disposition,"HOLD");
+ }
+ assert.equal(selectPriorAttempt([failed,resolution],{...opts,authorId:77},terminal).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([failed,resolution],opts,()=>null).disposition,"HOLD");
+ assert.equal(selectPriorAttempt([failed,resolution,receipt("failed",3,{run:"456"})],opts,terminal).disposition,"HOLD");
+});
