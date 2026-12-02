@@ -85,7 +85,7 @@ export function createNativeKiloTransport({fetchImpl=fetch,now=()=>new Date().to
 }
 export function validateNativeProviderRoute(route,now=Date.now()){
  if(!route||typeof route!=="object"||Array.isArray(route))throw Error("Provider route must be an object");
- const {provider,modelId,id,baseUrl,apiFormat="openai_chat",apiKeyRequired,billingGuard,paidFallback,zeroChargeVerified,termsVerified,billingEvidence,termsEvidence,modelFamily,verifiedAt,expiresAt,authHeader,authScheme}=route;
+ const {provider,modelId,id,baseUrl,apiFormat,apiKeyRequired,billingGuard,paidFallback,zeroChargeVerified,termsVerified,billingEvidence,termsEvidence,modelFamily,verifiedAt,expiresAt,authHeader,authScheme}=route;
  if(typeof provider!=="string"||!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(provider))throw Error("Invalid provider ID");
  if(typeof modelId!=="string"||!/^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(modelId)||modelId.trim()!==modelId)throw Error("Invalid exact model ID");
  if(id!==provider+"/"+modelId)throw Error("Provider route ID must bind exact provider/model identity");
