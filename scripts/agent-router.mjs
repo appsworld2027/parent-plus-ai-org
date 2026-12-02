@@ -180,6 +180,14 @@ export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,se
   return {candidates:result.map(item=>item.effort?item.base+"@"+item.effort:item.base),overrideRejected,taskClass,selectionSource,reason:result.length?"":"No eligible route satisfies the requested preference and reviewer-family constraints."};
 }
 
+export function agentInfo(slug, dir = AGENTS_DIR) {
+  const raw = readFileSync(`${dir}${slug}.md`, "utf8");
+  const meta = Object.fromEntries(raw.split("\n---")[0].split("\n").filter((l) => l.includes(":")).map((l) => {
+    const i = l.indexOf(":"); return [l.slice(0, i).trim(), l.slice(i + 1).trim()];
+  }));
+  return { slug, name: meta.name, role: meta.role, model: meta.model };
+}
+
 export function exactQualificationCandidate({requested, reviewerSeat, builderModel, eligibleModels, eligibleRoutes, freeProviders}) {
   if (typeof requested !== "string" || !/^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(requested)) return "";
   const catalog = resolveMultiProviderFallbackCatalog();
