@@ -21,7 +21,7 @@ function makeProviderEntry(provider, models) {
   return {
     provider,
     adapter: "free-claude-code@6.19.56",
-    adapterArtifactSha256: "a".repeat(64),
+    adapterArtifactSha256: "aa8f616be3fa899eb2bb3fb7413921194c07cdf0f5601145381b3b3afe3b791f",
     baseUrl: `https://api.${provider}.example/v1`,
     apiFormat: "openai_chat",
     apiKeyRequired: provider !== "kilo",
