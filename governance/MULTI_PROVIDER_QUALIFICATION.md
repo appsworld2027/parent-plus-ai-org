@@ -1,76 +1,76 @@
 # Multi-provider free-model qualification
 
-**Status: candidate qualification in progress. No provider listed here is automatically admitted to unattended execution.**
+**Policy: provider-agnostic and free-only.** The providers and model IDs in this document are discovery examples, not an allowlist. AI Org may discover and qualify any provider/model. The only model-use prohibition is paid inference, including paid APIs, subscriptions, credits, automatic upgrades and paid fallback.
 
-The founder requirement is a genuinely multi-provider organization: Groq must not be a single point of failure. The AI Org already has a deterministic provider selector and exact-model receipt validator. This document defines the provider-specific rules and the evidence needed before any route becomes eligible.
+A model name, `:free` suffix, API key or successful HTTP response does not prove zero cost. Every provider/model/adapter route needs current evidence for provider-enforced zero-charge entitlement, permitted terms/data, exact upstream identity, native tool calling and a separate actual-adapter qualification. Qualification is an evidence gate applied equally to every route, not a provider restriction.
 
-## Provider matrix
+## Provider discovery examples
 
-| Provider | Candidate model(s) | Access and cost rule | Required adapter |
-|---|---|---|---|
-| Groq | GPT-OSS 120B builder; Qwen 3.8 27B reviewer | Free tier only; no Developer upgrade, paid usage, credits or paid fallback | Pinned Free Claude Code adapter |
-| NVIDIA NIM | `nvidia/nemotron-3.5-lightning-30b-a3b` | NVIDIA Developer free endpoint; supervised synthetic evaluation only; trial terms and account entitlement must be checked | Pinned Free Claude Code/custom-provider adapter |
-| Kilo Gateway | `nvidia/nemotron-3.5-super-vl:free`; `baidu/ernie-5.5-flash-preview:free` | Exact `:free` IDs only; anonymous free access is documented; no `kilo-auto/free` or paid models | Pinned Free Claude Code/custom-provider adapter |
-| OpenRouter | `google/gemma-4-31b-it:free`; `baidu/ernie-5.5-flash-preview:free` | Exact `:free` IDs only; verify both input/output catalog prices are zero; do not buy credits to increase quota | Pinned Free Claude Code/custom-provider adapter |
-| OpenCode | `opencode/deepseek-v4.1-flash-free`; `opencode/nemotron-3.5-lightning-free`; `opencode/mimo-v2.6-flash-free` | Free models are available only through the OpenCode client; generic inference API calls return HTTP 403. Verify cost is zero and billing source is `free` for every run | Pinned OpenCode CLI, not a generic API proxy |
-| Local Ollama | Exact local models to be selected after hardware check | No hosted inference bill, but hardware, memory and runtime costs still apply | Native Ollama client |
+| Provider / route | Discovery examples | Qualification considerations |
+|---|---|---|
+| Groq | GPT-OSS and Qwen free-tier variants | Verify actual free account entitlement, rate limits, exact model identity and no paid overage/upgrade |
+| NVIDIA NIM | Nemotron free developer endpoints | Verify account entitlement and trial terms; synthetic-only if provider terms require it; no paid endpoint or credits |
+| Kilo Gateway | Nemotron and ERNIE free variants | Use `https://ai-gateway.kilo.ai/api/v1`; query live catalogue and verify exact model and zero input/output price; anonymous free access currently documented |
+| OpenRouter | Any model whose live catalogue confirms zero input and output prices | Use `https://openrouter.ai/api/v1`; no credits or paid quota expansion; do not use dynamic aliases that can change upstream identity |
+| OpenCode | Free models available through OpenCode's own CLI | Current FCC custom-provider worker does not support CLI-only routes; implement and qualify a pinned OpenCode CLI adapter before use |
+| Local Ollama | Any locally hosted model appropriate to available hardware | Current worker adapter requires public HTTPS; a local Ollama adapter, resource accounting and qualification are separate implementation work |
+| Other providers | Any newly discovered free provider/model | May be added without changing a provider/model allowlist when its endpoint format and exact route pass the same qualification contract |
 
-## Provider-specific safeguards
+The current provider-neutral FCC worker adapter supports public HTTPS endpoints using OpenAI Chat Completions, OpenAI Responses or Anthropic Messages formats. A provider that exposes a different interface requires a separate pinned adapter implementation. This is a technical adapter capability boundary, not a policy ban on that provider or its models.
 
-### NVIDIA NIM / Nemotron
-
-Use only the official NVIDIA-hosted free API-catalog endpoint `https://integrate.api.nvidia.com/v1` and the exact model ID `nvidia/nemotron-3.5-lightning-30b-a3b`. NVIDIA documents this as a free endpoint and explicitly lists function calling as supported. The NVIDIA Developer Program is for prototyping, research, development and testing; it is not production authorization.
-
-The free trial terms and data-handling conditions apply. Send synthetic prompts only. Never send source code, secrets, personal information, parent/child information or customer data. No paid partner endpoint, credits, subscription or production use is permitted.
+## Provider-specific notes
 
 ### Kilo Gateway
 
-Use `https://ai-gateway.kilo.ai/api/v1`. Kilo documents anonymous access to free models, limited to 200 requests per hour per IP. Before each request, query the live model catalogue and require an exact allowlisted model ID ending in `:free`, with both input and output prices equal to zero. The smoke probe does not send an Authorization header.
-
-Do not use `kilo-auto/free` or any other dynamic alias: it can change the underlying model and may route to providers with different data-handling terms. If a model is absent, priced above zero, rate-limited or fails tool calling, pause; do not substitute a paid model.
+Use `https://ai-gateway.kilo.ai/api/v1`. Kilo documents anonymous access to free models, limited to 200 requests per hour per IP. Before qualification, query the live model catalogue and verify the exact model's input and output prices are both zero. Existing `:free` model IDs are examples, not a permanent allowlist requirement. Do not use `kilo-auto/free` or another dynamic alias because it can change the underlying model and data-handling terms. The current Kilo native adapter sends no Authorization header.
 
 ### OpenRouter
 
-Use `https://openrouter.ai/api/v1` and exact `:free` model IDs only. The official free-model policy currently documents 20 requests per minute and 50 requests per day for free variants. The higher daily allowance requires buying credits; that is explicitly prohibited for this project. Verify live catalogue pricing is zero for both input and output before every smoke request. Never use `openrouter/free` because it dynamically selects the underlying model.
+Use `https://openrouter.ai/api/v1`. Verify live input and output pricing is zero for the exact model before each qualification. Do not buy credits to increase quota, and do not use `openrouter/free` because it dynamically selects the upstream model. Existing `:free` IDs are examples, not an exclusive allowlist.
 
-### OpenCode
+### NVIDIA NIM
 
-Use OpenCode's own CLI and its built-in `opencode` provider. OpenCode's free-tier chat models are not available through generic API clients; the inference API returns HTTP 403 outside the OpenCode client. Pin the CLI version and exact model ID. Require the CLI's usage record to show `cost: 0` and `billing_source: free`; any balance, Go subscription, paid model, paid fallback or auto-recharge disqualifies the route. The CLI adapter is separate from the Free Claude Code adapter.
+Use the official endpoint and exact model identifier observed in the qualification receipt. Verify account entitlement and current data terms. If the account or provider terms permit only synthetic development/evaluation, keep the route limited to that data class; do not treat the provider as globally forbidden or silently expand its data scope. Never use a paid partner endpoint or paid credits.
+
+### OpenCode and local models
+
+OpenCode CLI-only models and local Ollama routes need their own pinned adapters and qualification paths. Do not pretend that an FCC custom-provider config can execute a CLI-only or local transport. Once an adapter exists, any model may be evaluated under the same zero-charge and data-permission rules.
 
 ## Qualification sequence
 
-Each provider/model must independently pass all of the following:
+Each provider/model/adapter must independently pass:
 
-1. **Entitlement and terms:** verify the actual account tier, no-charge entitlement, data terms, quotas, region and expiry. A model name, free label or API key is not proof.
-2. **Native tool-call smoke:** exact model identity, one required `report_ready` tool call, exact arguments, token usage, bounded response and a sanitized evidence receipt.
-3. **Agent-adapter smoke:** the actual pinned coding-agent adapter must execute a fixed synthetic tool task. A native API call alone is not an agent-adapter qualification.
-4. **Independent review:** builder and reviewer must be different model families; reviewer tool-use and review quality must pass the same evidence standard.
-5. **Role qualification:** complete the relevant 33-case synthetic role programme and independent grade. No synthetic fixture or routing unit test is live agent evidence.
-6. **Runtime admission:** only then may the owner issue a short-lived provider receipt. Missing, expired, ambiguous or rate-limited providers are skipped; if no eligible free route remains, the worker pauses.
+1. **Entitlement and terms:** verify the actual account tier, provider-enforced no-charge entitlement, paid-overage behavior, data terms, quota, region and expiry. A free label or key is not proof.
+2. **Native tool-call smoke:** observe the exact upstream model identity, one required `report_ready` tool call, exact arguments, bounded response, usage and sanitized evidence.
+3. **Actual adapter smoke:** run a fixed synthetic tool task through the exact pinned adapter used by the worker. A native API call alone does not qualify the agent adapter.
+4. **Independent review:** builder and reviewer use different model families when an eligible alternative exists. Record when independent review is unavailable; do not claim it passed.
+5. **Role qualification:** complete the relevant synthetic role programme and independent grade. Unit tests and synthetic fixtures are not live agent evidence.
+6. **Runtime admission:** only then may the owner issue a short-lived `AI_ORG_PROVIDER_ELIGIBILITY` receipt. Missing, expired, ambiguous or rate-limited routes are skipped. If no eligible free route remains, pause.
+
+The worker receipt binds each route to: provider ID, exact model ID, public HTTPS base URL, supported API format, `free-claude-code@6.19.56`, exact FCC wheel SHA-256, explicit auth requirement, zero-charge and terms assertions, model family, native run/receipt, actual adapter run/receipt, and expiry. The current FCC wheel SHA-256 is `aa8f616be3fa899eb2bb3fb7413921194c07cdf0f5601145381b3b3afe3b791f`.
 
 ## Current implementation boundary
 
-- `governance/AUTONOMY_POLICY.json` is the model-candidate catalogue; it is not runtime proof.
-- `chooseMultiProviderFreeRoute` and its deterministic tests prove selector behavior only.
-- The canonical unattended worker is still Groq-only and does not yet consume a multi-provider eligibility receipt.
-- The worker's standard tool-enabled execution boundary remains held. This provider smoke workflow is manual, owner-only, main-branch-only and synthetic-only.
-- A passing native smoke does **not** qualify the FCC/OpenCode adapter, admit an agent role, enable unattended execution or authorize production.
+- `governance/AUTONOMY_POLICY.json` stores preferred model routes; these are advisory, not runtime proof or an allowlist.
+- The router and eligibility validator accept arbitrary provider/model IDs when current route evidence and required credentials exist.
+- The canonical read-only synthetic worker resolves any qualified route, builds a private FCC custom-provider configuration, verifies the exact pinned FCC wheel and performs a local adapter tool-call preflight.
+- `AI_ORG_PROVIDER_CREDENTIALS` is an optional Actions secret containing a JSON object from provider ID to API key. No-auth routes omit credentials. The full credential map is held only in a private controller file and is removed before FCC starts; the agent receives no provider credentials.
+- The current worker adapter supports OpenAI Chat, OpenAI Responses and Anthropic Messages over public HTTPS. Other adapters (including OpenCode CLI-only and local Ollama) need separate pinned implementations.
+- Standard tool-enabled execution remains held until controller and write-credential isolation are independently verified. Read-only provider qualification is not proof of autonomous Parent Plus feature delivery.
+- No provider/model substitution may bypass qualification. No paid inference, paid fallback, subscription login, automatic upgrade or credit purchase is permitted.
 
-## Manual GitHub Actions secrets
+## Manual smoke workflow credentials
 
-- `NVIDIA_NIM_API_KEY`: existing NVIDIA Developer Program key for the free API-catalog endpoint.
-- `OPEN_ROUTER_KEY`: existing OpenRouter key for exact `:free` variants; do not add credits.
-- Kilo: no key is used by the anonymous free-model smoke.
-- OpenCode: a separate Console/CLI credential is required; do not create it if the account flow requires credits, paid subscription or a payment method until the free-only path is independently confirmed.
+The existing owner-triggered diagnostic workflow has separate provider-specific modes and secrets for its native smoke. These are implementation details of that diagnostic workflow, not the global model policy. The canonical worker uses the generic `AI_ORG_PROVIDER_CREDENTIALS` secret map instead.
+
+- NVIDIA diagnostic mode may use the existing NVIDIA developer key only where the verified free entitlement and data terms permit.
+- OpenRouter diagnostic mode may use its existing key only for exact zero-priced models; do not add credits.
+- Kilo's anonymous free-model smoke uses no API key.
+- OpenCode CLI credentials are not to be created if the account flow requires payment, credits or a paid subscription.
 
 Never put credentials in issues, pull requests, artifacts or chat. Store them only as repository Actions secrets.
 
-## Groq account confirmation required before its existing smoke can run
-
-The repository currently has the secret names `AI_ORG_GROQ_QUALIFICATION_KEY` and `GROQ_API_KEY`; their values are not readable and must never be exposed. The owner-created `AI_ORG_SMOKE_ADMISSION` variable is provisional. The admission validator now requires explicit owner assertions `accountTier: "Free"`, `freeTierConfirmed: true`, `paidUpgrade: false` and `autoRecharge: false`. Until those fields are present and correct, the Groq smoke fails closed before any inference. The Groq console's Developer tier is pay-as-you-go; do not upgrade or add payment details for this pilot.
-
-
-## Native smoke evidence (1 Dec 2026)
+## Historical native smoke evidence (1 December 2026 UTC)
 
 | Provider/model | Result | What it proves | What it does not prove |
 |---|---|---|---|
@@ -79,7 +79,10 @@ The repository currently has the secret names `AI_ORG_GROQ_QUALIFICATION_KEY` an
 | OpenRouter / `google/gemma-4-31b-it:free`; `baidu/ernie-5.5-flash-preview:free` | BLOCKED | Both exact candidates passed live zero-price catalogue checks | Both inference requests returned HTTP 429; no tool-call evidence. No retry or credit purchase was attempted |
 | Kilo / `nvidia/nemotron-3.5-super-vl:free` | PASS | Exact model identity; zero input/output price in the live Kilo catalogue; one required tool call; 407 tokens | FCC/OpenCode adapter, role quality or unattended admission |
 
-Evidence sources:
+The later bounded Course Pilot #8 also recorded successful Kilo native and FCC adapter qualification, but its full pilot did not complete: Iris exceeded the session context budget. Preserve that run as evidence of provider/adapter progress, not a successful feature delivery.
+
+## Historical provider evidence references
+
 - Kilo live catalogue/API: https://kilo.ai/docs/gateway/models-and-providers
 - Kilo anonymous free access and rate limits: https://kilo.ai/docs/gateway/authentication
 - Kilo Nemotron 3.5 Super VL model ID and tool support: https://kilo.ai/models/nvidia-nemotron-3-5-super-vl-free
