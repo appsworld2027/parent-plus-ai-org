@@ -1,5 +1,6 @@
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { buildFccEnvironment } from "./provider-adapter.mjs";
+import { pathToFileURL } from "node:url";
 
 function parseCredentials(raw) {
   if (!raw) return {};
@@ -39,7 +40,7 @@ export function prepareWorkerProviderFromFiles(routeId, eligibilityPath, outputP
   chmodSync(outputPath, 0o600);
   return prepared.metadata;
 }
-if (process.argv[1] && import.meta.url === new URL("file://" + process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const [routeId, eligibilityPath, outputPath] = process.argv.slice(2);
     if (!routeId || !eligibilityPath || !outputPath) throw new Error("Usage: prepare-worker-provider.mjs <provider/model> <eligibility.json> <private-env-file>");
