@@ -348,3 +348,35 @@ test('controller-preloaded receipt authorizes exact Replace without exposing or 
   assert.throws(()=>executeBoundedTool({root,read:[],write:['doc.md'],preloadedRead:['doc.md']},{tool:'Read',path:'doc.md'}),/Path denied by exact task allowlist/);
  }finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test('Kilo native failures expose only sanitized phase, status and bounded retry metadata',async()=>{
+ const privateText='PRIVATE_PROVIDER_BODY_OR_CAUSE';
+ const cases=[
+  ['catalogue_http','PROVIDER_RATE_LIMITED',429,1,()=>new Response(privateText,{status:429,headers:{'retry-after':'17'}})],
+  ['inference_http','PROVIDER_RATE_LIMITED',429,2,()=>new Response(privateText,{status:429,headers:{'retry-after':'17'}})],
+  ['inference_http','KILO_HTTP_ERROR',503,2,()=>new Response(privateText,{status:503})],
+  ['catalogue_fetch','KILO_TRANSPORT_FAILED',undefined,1,()=>{throw Error(privateText)}],
+  ['inference_fetch','KILO_TRANSPORT_FAILED',undefined,2,()=>{throw Error(privateText)}],
+  ['inference_read','KILO_TRANSPORT_FAILED',200,2,()=>({ok:true,status:200,text:async()=>{throw Error(privateText)}})],
+  ['catalogue_json','KILO_RESPONSE_INVALID',200,1,()=>new Response(privateText)],
+  ['inference_json','KILO_RESPONSE_INVALID',200,2,()=>new Response(privateText)],
+  ['inference_identity','KILO_RESPONSE_INVALID',200,2,()=>response({model:privateText})],
+  ['inference_choices','KILO_RESPONSE_INVALID',200,2,()=>response({model,choices:[]})],
+  ['inference_usage','KILO_RESPONSE_INVALID',200,2,()=>response({model,choices:[{}]})]
+ ];
+ for(const [reason,code,status,expectedCalls,fail] of cases){
+  let calls=0;
+  const transport=createNativeKiloTransport({qualifiedModels:[model],fetchImpl:async()=>{
+   calls++;return calls===expectedCalls?fail():response(catalog());
+  }});
+  await assert.rejects(()=>transport(body),error=>{
+   assert.equal(error.code,code);assert.equal(error.details.reason,reason);
+   assert.equal(error.details.provider,'kilo');assert.equal(error.details.model,model);
+   assert.equal(error.details.httpStatus,status);assert.equal(error.status,status);
+   assert.equal(error.details.retryAfterSeconds,status===429?17:undefined);
+   assert.doesNotMatch(error.message+JSON.stringify(error.details),new RegExp(privateText));
+   return true;
+  });
+  assert.equal(calls,expectedCalls);
+ }
+});
