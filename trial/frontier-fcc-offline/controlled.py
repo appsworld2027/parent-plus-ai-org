@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROUTES={
     "groq":("openai/gpt-oss-120b","qwen/qwen3.8-27b"),
-    "kilo":("nvidia/nemotron-3.5-super-vl:free","baidu/ernie-5.5-flash-preview:free"),
+    "kilo":(),  # Exact Kilo model IDs are selected per run and verified against the live catalogue.
 }
 ENDPOINTS={
     "groq":"https://api.groq.com/openai/v1",
@@ -33,10 +33,15 @@ def exact_json(raw):
             out[k]=v
         return out
     return json.loads(raw,object_pairs_hook=unique)
+def is_kilo_free_model(model):
+    return isinstance(model,str) and len(model)<=200 and __import__("re").fullmatch(r"[a-z0-9][a-z0-9._/-]{1,180}:free",model) is not None
+def model_is_valid(provider_name,model):
+    if provider_name=="groq":return model in ROUTES["groq"]
+    if provider_name=="kilo":return is_kilo_free_model(model)
+    return False
 def validate_request(raw,model,provider_name="groq"):
-    models=ROUTES.get(provider_name)
     body=exact_json(raw)
-    if not models or model not in models or body.get("model")!=model or body.get("messages")!=[{"role":"user","content":PROMPT}] or body.get("stream") is not True:
+    if not model_is_valid(provider_name,model) or body.get("model")!=model or body.get("messages")!=[{"role":"user","content":PROMPT}] or body.get("stream") is not True:
         raise ValueError("unexpected provider/model/prompt/stream")
     tools=body.get("tools")
     if not isinstance(tools,list) or len(tools)!=1 or tools[0].get("type")!="function" or tools[0].get("function",{}).get("name")!="report_ready":
@@ -194,7 +199,7 @@ def verify_zero_price_catalog(catalog,model):
     pricing=item.get("pricing",{})
     if not zero_price(pricing.get("prompt")) or not zero_price(pricing.get("completion")):raise ValueError("provider model input/output price is not zero")
     params=item.get("supported_parameters")
-    if isinstance(params,list) and not {"tools","tool_choice"}.issubset(set(params)):raise ValueError("provider catalogue does not advertise required tool calling")
+    if not isinstance(params,list) or not {"tools","tool_choice"}.issubset(set(params)):raise ValueError("provider catalogue does not advertise required tool calling")
     return {"prompt":str(pricing.get("prompt")),"completion":str(pricing.get("completion"))}
 def verify_kilo_catalog(model):
     req=urllib.request.Request(ENDPOINTS["kilo"]+"/models",method="GET",headers={"Accept":"application/json","User-Agent":PROBE_USER_AGENT})
@@ -277,7 +282,7 @@ def relay_handler(model):
             except Exception:self.send(encode({"error":"relay rejected"}),400)
     return Relay
 def inside(model,provider_name="groq"):
-    if provider_name not in ROUTES or model not in ROUTES[provider_name] or {p.name for p in pathlib.Path("/sys/class/net").iterdir()}!={"lo"} or os.getuid()==0 or any(k in os.environ for k in ("GROQ_API_KEY","AI_ORG_GROQ_QUALIFICATION_KEY","GITHUB_TOKEN","GH_TOKEN","NVIDIA_NIM_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","OPEN_ROUTER_KEY")):raise RuntimeError("isolation boundary invalid")
+    if provider_name not in ROUTES or not model_is_valid(provider_name,model) or {p.name for p in pathlib.Path("/sys/class/net").iterdir()}!={"lo"} or os.getuid()==0 or any(k in os.environ for k in ("GROQ_API_KEY","AI_ORG_GROQ_QUALIFICATION_KEY","KILO_API_KEY","GITHUB_TOKEN","GH_TOKEN","NVIDIA_NIM_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","OPEN_ROUTER_KEY")):raise RuntimeError("isolation boundary invalid")
     relay=ThreadingHTTPServer(("127.0.0.1",18766),relay_handler(model))
     threading.Thread(target=relay.serve_forever,daemon=True).start()
     home=tempfile.mkdtemp(prefix="fcc-controlled-")
@@ -305,9 +310,12 @@ def inside(model,provider_name="groq"):
             try:p.wait(timeout=5)
             except subprocess.TimeoutExpired:p.kill();p.wait(timeout=5)
             relay.shutdown()
-def negative_controls(provider_name="groq"):
-    models=ROUTES[provider_name]
-    model=models[0]
+def negative_controls(provider_name="groq",model=None):
+    if provider_name not in ROUTES:raise ValueError("unknown provider")
+    if model is None:
+        if not ROUTES[provider_name]:raise ValueError("exact model required for dynamic provider")
+        model=ROUTES[provider_name][0]
+    if not model_is_valid(provider_name,model):raise ValueError("invalid model for provider")
     wrong_model="not-approved/model"
     good={"model":model,"messages":[{"role":"user","content":PROMPT}],"stream":True,"max_tokens":512,"tools":[TOOL]}
     validate_request(encode(good),model,provider_name)
@@ -345,8 +353,11 @@ def negative_controls(provider_name="groq"):
         raise AssertionError("negative control not rejected")
     return len(defects)
 def selected_models(provider_name,requested_model=None):
-    models=ROUTES.get(provider_name)
-    if not models:raise ValueError("unknown provider")
+    if provider_name not in ROUTES:raise ValueError("unknown provider")
+    if provider_name=="kilo":
+        if not is_kilo_free_model(requested_model):raise ValueError("one exact Kilo :free model ID is required")
+        return (requested_model,)
+    models=ROUTES[provider_name]
     if requested_model is None:return models
     if requested_model not in models:raise ValueError("requested model is not in the exact provider allowlist")
     return (requested_model,)
@@ -361,7 +372,7 @@ def host(image,mode,provider_name="groq",requested_model=None):
     source=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
     if mode=="actual" and source!=os.environ.get("GITHUB_SHA"):raise ValueError("exact source mismatch")
     # The live workflow validates owner/main and the host owns any provider credential. The container receives none.
-    negatives=negative_controls(provider_name)
+    negatives=negative_controls(provider_name,models[0])
     results=[]
     for model in models:
         record={"attempts":0}
