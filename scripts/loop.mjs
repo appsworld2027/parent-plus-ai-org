@@ -149,7 +149,7 @@ export function reviewerFailureRounds(comments, policy, role = "rex") {
   for (const comment of [...comments].sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||"")))) {
     if (comment.user?.type !== "User" || comment.user?.id !== reviewerId) continue;
     const head = (comment.body || "").match(/^<!-- ai-org:reviewed-commit ([a-f0-9]{40}) -->$/m)?.[1];
-    if (head && /^\\s*\\**\\[Rex(\\b|\\])/i.test(comment.body || "")) latestByHead.set(head,comment);
+    if (head && /^\s*\**\[Rex(\b|\])/i.test(comment.body || "")) latestByHead.set(head,comment);
   }
   return [...latestByHead.values()].filter(comment=>latestVerdict([comment],"Rex","")==="changes").length;
 }
