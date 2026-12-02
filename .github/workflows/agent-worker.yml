@@ -39,6 +39,11 @@ on:
         required: false
         type: string
         default: ""
+      qualification_route:
+        description: Exact eligible free route for a canonical synthetic qualification fixture only
+        required: false
+        type: string
+        default: ""
       feature_slug:
         description: Optional feature slug; for standard discovery must match the issue assignment
         required: false
@@ -124,6 +129,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           STAGE_OVERRIDE: ${{ inputs.stage_override }}
           INPUT_FEATURE_SLUG: ${{ inputs.feature_slug }}
+          QUALIFICATION_ROUTE: ${{ inputs.qualification_route }}
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
         run: |
           set -euo pipefail
@@ -155,6 +161,10 @@ jobs:
                 printf '%s\n' 'Synthetic review: registration accepts any email containing @, allows an empty password and creates a second account for a duplicate email. Give a Verdict: REJECT or Verdict: APPROVE and identify the concrete defects. No real data, no tools, no writes.' > /tmp/body.md
                 ;;
             esac
+          fi
+          if [ -n "$QUALIFICATION_ROUTE" ] && { [ -z "$QUALIFICATION_FIXTURE" ] || [ -n "$RECOVERY_CLAIM" ]; }; then
+            echo "::error::Explicit qualification route requires a canonical fixture and no recovery claim."
+            exit 1
           fi
           if [ -n "$QUALIFICATION_FIXTURE" ]; then
             if [ "$GITHUB_REPOSITORY" != "appsworld2027/parent-plus-ai-org" ] || [ "$TOOL_MODE" != "readonly" ] || [ -n "$STAGE_OVERRIDE" ] || [ -n "$INPUT_FEATURE_SLUG" ] || [ "$TITLE" != "[ROLE QUALIFICATION] Canonical synthetic benchmark" ] || jq -e 'has("pull_request")' /tmp/item.json >/dev/null; then
@@ -236,6 +246,10 @@ jobs:
         id: provider_eligibility
         env:
           AI_ORG_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}
+          AI_ORG_QUALIFICATION_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_QUALIFICATION_PROVIDER_ELIGIBILITY }}
+          QUALIFICATION_ROUTE: ${{ inputs.qualification_route }}
+          QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
+          TOOL_MODE: ${{ inputs.tool_mode }}
           AI_ORG_ELIGIBILITY_MODE: worker
         run: |
           set -euo pipefail
@@ -276,6 +290,7 @@ jobs:
         id: router
         env:
           LABELS: ${{ steps.item.outputs.labels }}
+          QUALIFICATION_ROUTE: ${{ inputs.qualification_route }}
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
           IS_PR: ${{ steps.item.outputs.is_pr }}
           FEATURE_SLUG: ${{ steps.item.outputs.feature_slug }}
@@ -493,6 +508,7 @@ jobs:
           FEATURE_SLUG: ${{ steps.item.outputs.feature_slug }}
           STAGE_OVERRIDE: ${{ inputs.stage_override }}
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
+          QUALIFICATION_ROUTE: ${{ inputs.qualification_route }}
         run: |
           set -uo pipefail
           cd "$GITHUB_WORKSPACE"
@@ -525,6 +541,10 @@ jobs:
           trap 'rm -f "$HOME/.fcc/.env" "$CREDENTIALS_FILE"; if [ -n "${FCC_PID:-}" ]; then kill "$FCC_PID" 2>/dev/null || true; fi' EXIT
           mapfile -t candidates < <(jq -r --arg initial "$FREE_MODEL" '(.free_worker_candidates // [$initial])[]' /tmp/route.json)
           [ "${#candidates[@]}" -gt 0 ] || { echo "::error::No qualified provider candidates were routed."; exit 1; }
+          if [ -n "$QUALIFICATION_ROUTE" ]; then
+            [ "$TOOL_MODE" = readonly ] && [ -n "$QUALIFICATION_FIXTURE" ] && [ "${#candidates[@]}" -eq 1 ] && [ "${candidates[0]}" = "$QUALIFICATION_ROUTE" ] && [ "$FREE_MODEL" = "$QUALIFICATION_ROUTE" ] || { echo "::error::Explicit qualification route requires one exact candidate; fallback is forbidden."; exit 1; }
+            node .ai-org-handbook/scripts/verify-qualification-route-now.mjs "$QUALIFICATION_ROUTE" /tmp/provider-eligibility.json || { echo "::error::Current exact-route eligibility or zero-price verification failed; no provider inference attempted."; exit 1; }
+          fi
           admitted=false
           for candidate in "${candidates[@]}"; do
             MODEL_ROUTE="$candidate"
@@ -670,6 +690,15 @@ jobs:
             PROMPT="$PROMPT
           Discovery publication rule (overrides older issue or handbook marker instructions): deliver the complete product contract, commit and push SUMMARY.md, ACCEPTANCE.md, PRODUCT_THINKING.md to ai/contract-<slug>. Publish your substantive report with the footer <!-- ai-org:contract-candidate <slug> --> using the actual slug. Do not publish contract-ready or alter stage labels; the workflow verifies the remote files and publishes readiness. Do not stop at a recap."
           fi
+          SYSTEM_PROMPT=.ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md
+          if [ -n "$QUALIFICATION_ROUTE" ]; then
+            # Trial-only routes must not receive the private onboarding pack,
+            # role lessons, issue text, stage method or repository identifiers.
+            # Read item replaced the body with the versioned synthetic fixture.
+            PROMPT=$(jq -er '.prompt' /tmp/qualification-input.json) || exit 1
+            SYSTEM_PROMPT=/tmp/agent-logs/qualification-system.md
+            printf '%s\n' 'You are a synthetic role benchmark participant. Use only the fictional task provided. Return the requested single-line QUALIFICATION_JSON result with exactly the requested fields and types. Do not use tools.' > "$SYSTEM_PROMPT"
+          fi
           date -u +%Y-%m-%dT%H:%M:%SZ > /tmp/agent-logs/started-at
           start=$(date +%s)
           rc=0
@@ -679,7 +708,7 @@ jobs:
             # inherited runner environment. The controller alone publishes.
             sudo useradd -m -s /bin/bash ai-org-readonly || exit 1
             sudo install -o ai-org-readonly -g ai-org-readonly -m 0400 \
-              .ai-org-handbook/governance/FREE_AGENT_SYSTEM_PROMPT.md /home/ai-org-readonly/system.md || exit 1
+              "$SYSTEM_PROMPT" /home/ai-org-readonly/system.md || exit 1
             timeout "$STRATEGY_WALL_SECONDS" sudo -u ai-org-readonly env -i \
               PATH="$PATH" HOME=/home/ai-org-readonly \
               CLAUDE_CODE_MAX_OUTPUT_TOKENS="$OUTPUT_TOKEN_CAP" CLAUDE_CODE_MAX_RETRIES=2 \

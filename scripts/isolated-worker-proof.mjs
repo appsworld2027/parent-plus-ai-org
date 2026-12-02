@@ -61,19 +61,29 @@ try{
     return {id:f.id,fixtureHash:fixtureHash(f),promptHash:prepareFixture(f.id).promptHash,report,artifactSha256:sha(report),
       route:{action:'run',engine:'free',role:f.role,stage:f.stage,free_provider:'groq',free_model:model,free_worker_candidates:[model]}};
   });
-  const envelope={schema:'isolated-worker-replay/v1',mode:'deterministic-no-provider',commit,workerArtifact:artifact,workerArtifactSha256:sha(artifact),cases};
-  const submission=join(temp,'submission.json'),raw=JSON.stringify(envelope);
-  writeFileSync(submission,raw,{mode:0o444});
-  const review={image,kind:'review',scripts:join(root,'scripts'),governance:join(root,'governance'),submission};
-  assert.equal(invokeIsolated({...review,probe:true}).role,'review');
-  const grade=invokeIsolated(review);
-  assert.equal(grade.commit,commit);assert.equal(grade.submissionSha256,sha(raw));assert.equal(grade.workerArtifactSha256,sha(artifact));
-  assert.equal(grade.positiveControls,33);assert.equal(grade.negativeControls,165);assert.equal(grade.trustedQualifications,0);assert.equal(grade.liveModelCalls,0);
-  // Only the trusted controller stages the immutable, independently graded result.
   const stageRoot=join(temp,'controller-stage');mkdirSync(stageRoot,{mode:0o700});
   const baseSha=initSyntheticStage(stageRoot,baseline);
-  const staging={root:stageRoot,baseSha,sourceSha:commit,relativePath:'answer.json',baseline,candidate:artifact,submissionRaw:raw,grade};
+  // Synthetic authorization issued by the controller, never the worker/model.
+  const authorization={schema:'isolated-controller-authorization/v1',mode:'deterministic-no-provider',issueNumber:'1',assignmentRevision:sha('synthetic authorized replacement v1'),claimId:'1',runId:process.env.GITHUB_RUN_ID||'1',attempt:process.env.GITHUB_RUN_ATTEMPT||'1',sourceSha:commit,baseSha,path:'answer.json',baselineSha256:sha(baseline)};
+  const authorizationRaw=JSON.stringify(authorization),authorizationFile=join(temp,'authorization.json');
+  writeFileSync(authorizationFile,authorizationRaw,{mode:0o444});
+  const envelope={authorizationSha256:sha(authorizationRaw),schema:'isolated-worker-replay/v1',mode:'deterministic-no-provider',commit,workerArtifact:artifact,workerArtifactSha256:sha(artifact),cases};
+  const submission=join(temp,'submission.json'),raw=JSON.stringify(envelope);
+  writeFileSync(submission,raw,{mode:0o444});
+  const review={image,kind:'review',scripts:join(root,'scripts'),governance:join(root,'governance'),submission,authorization:authorizationFile};
+  assert.equal(invokeIsolated({...review,probe:true}).role,'review');
+  const grade=invokeIsolated(review);
+  assert.equal(grade.commit,commit);assert.equal(grade.authorizationSha256,sha(authorizationRaw));assert.equal(grade.submissionSha256,sha(raw));assert.equal(grade.workerArtifactSha256,sha(artifact));
+  assert.equal(grade.positiveControls,33);assert.equal(grade.negativeControls,165);assert.equal(grade.trustedQualifications,0);assert.equal(grade.liveModelCalls,0);
+  // Only the trusted controller stages the immutable, independently graded result.
+  const staging={root:stageRoot,baseSha,sourceSha:commit,relativePath:'answer.json',baseline,candidate:artifact,submissionRaw:raw,grade,authorizationRaw};
   const expectReject=(overrides,pattern)=>assert.throws(()=>stageSyntheticCommit({...staging,...overrides}),pattern);
+  expectReject({authorizationRaw:undefined},/authorization is missing/);
+  for(const [key,value] of Object.entries({assignmentRevision:'0'.repeat(64),claimId:'2',runId:'2',attempt:'2'})){
+    const altered=JSON.stringify({...authorization,[key]: authorization[key]===value?'3':value});
+    expectReject({authorizationRaw:altered},/binding invalid/);
+  }
+  expectReject({authorizationRaw:authorizationRaw.replace('"claimId":"1"','"claimId":"1","claimId":"1"')},/noncanonical/);
   expectReject({baseSha:'0'.repeat(40)},/Base changed/);
   expectReject({relativePath:'.github/workflows/quality.yml'},/scope denied/);
   expectReject({candidate:artifact+'tamper'},/binding invalid/);
@@ -87,12 +97,16 @@ try{
   expectReject({},/without a remote/);
   execFileSync('/usr/bin/git',['-C',stageRoot,'remote','remove','origin']);
   const staged=stageSyntheticCommit(staging);assert.equal(staged.liveWriteAuthorized,false);
-  assert.equal(staged.candidateSha256,sha(artifact));assert.equal(staged.baseSha,baseSha);
+  assert.equal(staged.candidateSha256,sha(artifact));assert.equal(staged.authorizationSha256,sha(authorizationRaw));assert.equal(staged.claimId,authorization.claimId);assert.equal(staged.runId,authorization.runId);assert.equal(staged.attempt,authorization.attempt);assert.equal(staged.baseSha,baseSha);
   assert.notEqual(staged.headSha,baseSha);
   expectReject({},/Base changed/);
+  // Judge must reject even a rehashed submission that changes the trusted authorization.
+  chmodSync(submission,0o644);const wrongAuthorization={...envelope,authorizationSha256:'0'.repeat(64)};
+  writeFileSync(submission,JSON.stringify(wrongAuthorization));chmodSync(submission,0o444);
+  assert.throws(()=>invokeIsolated(review));
   // Independently reject a tampered submission, including rehashing its wrong objective answer.
   chmodSync(submission,0o644);const wrong=structuredClone(envelope);wrong.cases[0].report='QUALIFICATION_JSON:{}';wrong.cases[0].artifactSha256=sha(wrong.cases[0].report);
   writeFileSync(submission,JSON.stringify(wrong));chmodSync(submission,0o444);
   assert.throws(()=>invokeIsolated(review));
-  console.log('ISOLATED_WORKER_PROOF '+JSON.stringify({commit,image,workerBoundary:'passed',reviewBoundary:'passed',toolNegativeControls:6,observedTools:session.toolEvents.map(e=>({tool:e.tool,ok:e.ok,artifactSha256:e.artifactSha256})),grade,staged,stagingNegativeControls:9,tamperedSubmissionRejected:true,liveModelCalls:0,standardWorkerAdmitted:false}));
+  console.log('ISOLATED_WORKER_PROOF '+JSON.stringify({commit,image,workerBoundary:'passed',reviewBoundary:'passed',toolNegativeControls:6,observedTools:session.toolEvents.map(e=>({tool:e.tool,ok:e.ok,artifactSha256:e.artifactSha256})),grade,staged,stagingNegativeControls:15,authorizationSubstitutionRejected:true,tamperedSubmissionRejected:true,liveModelCalls:0,standardWorkerAdmitted:false}));
 }finally{rmSync(temp,{recursive:true,force:true})}
