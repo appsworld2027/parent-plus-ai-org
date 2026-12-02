@@ -47,8 +47,9 @@ let phase = 'free-model qualification';
 async function session(role,stage,model,task,read) {
   const {prompt,receipt} = prepareStageMethod({stage,role});
   const result = await runDirectSession({
-    model,prompt:prompt+'\n'+task,policy:{root:'/task',read,write:[]},execute,transport,
-    allowWrite:false,maxRounds:6,completionLimit:4500,tokenBudget:24000,maxToolCallsPerRound:1
+    model,prompt:prompt+'\n'+task,policy:{root:'/task',read,write:[]},execute,
+    transport:body=>transport(body.messages.at(-1)?.role==='tool'?{...body,tool_choice:'none'}:body),
+    allowWrite:false,maxRounds:4,completionLimit:3500,tokenBudget:24000,maxToolCallsPerRound:1
   });
   const readPaths = [...new Set(result.toolEvents.filter(event => event.ok && event.tool === 'Read').map(event => event.path))];
   if (!read.every(path=>readPaths.includes(path))) throw Error('Required artifact was not read');
@@ -120,12 +121,9 @@ try {
   if(red.exitCode!==1 || !red.log.includes('ERR_MODULE_NOT_FOUND') || !red.log.includes('/candidate/community.mjs')) throw Error('Acceptance did not fail for missing implementation');
 
   phase = 'builder';
-  const buildPacket = 'BUILD_CONTEXT.md';
-  writeFileSync(join(workspace,buildPacket),readFileSync(join(workspace,brief),'utf8')+'\n\n'+
-    readFileSync(join(artifacts,'ACCEPTANCE.md'),'utf8'),{mode:0o444,flag:'wx'});
   const implementation = await session('dev-coder','ai:build',builder,
-    'Read BUILD_CONTEXT.md once. The locked test is red because the module does not exist. Return one fenced javascript code block containing the complete community.mjs module for the exact API in the packet. No I/O or dependencies. Return only the code block.',
-    [buildPacket]);
+    'Read BRIEF.md once. The locked tests are red because the module does not exist. Implement only the exact synthetic API in the brief in under 120 lines. Return exactly one fenced javascript code block containing the whole module. No I/O or dependencies.',
+    [brief]);
   const code = implementation.trim().match(/```(?:javascript|js|mjs)?\s*\n([\s\S]+?)\n```/i)?.[1];
   if(!code?.trim()) throw Error('Builder did not return a complete JavaScript module');
   writeFileSync(join(workspace,'community.mjs'),code+'\n',{mode:0o444,flag:'wx'});
@@ -149,7 +147,7 @@ try {
   record.status='PASS';
 } catch(error) {
   record.failure={phase,code:typeof error?.code==='string'?error.code:'PILOT_STAGE_FAILED',httpStatus:error?.status??error?.details?.httpStatus??null};
-  for (const key of ['finishReason','toolCallCount','maxToolCallsPerRound','roundLimitReached']) {
+  for (const key of ['finishReason','toolCallCount','maxToolCallsPerRound','roundLimitReached','sessionTokens','tokenBudget','round']) {
     if (error?.details?.[key] !== undefined) record.failure[key]=error.details[key];
   }
   process.exitCode=1;
