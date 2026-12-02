@@ -313,7 +313,7 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
       out.free_fallback_chain = mp.fallbackChain;
       out.free_fallback_used = mp.fallbackUsed;
       out.free_model_role = reviewerSeat ? "independent-reviewer" : "builder";
-    } else if (legacyPolicyRouting === true && (supervisedTrial === true || syntheticQualification === true || syntheticSmoke === true)) {
+    } else if (legacyPolicyRouting === true) {
       const evaluation = supervisedTrial === true || syntheticQualification === true || (syntheticSmoke === true && stage === "ai:discovery");
       const { selected, overrideRejected } = choosePolicyModel({ reviewerSeat, evaluation, freeProviders, requestedModel: freeModel });
       out.free_model_override_rejected = overrideRejected;
@@ -331,7 +331,7 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
       out.free_provider = selected.split("/")[0];
       out.free_model_role = reviewerSeat ? "independent-reviewer" : "builder";
     } else {
-      return {...out,action:"pause",reason:"A current provider eligibility receipt with exact qualified routes is required. Legacy fixed-model routing is disabled for canonical workers."};
+      out.action="pause";\n      out.reason="A current provider eligibility receipt with exact qualified routes is required. Legacy fixed-model routing is disabled for canonical workers.";
     }
   }
   const strategy = selectExecutionStrategy({engine:out.engine,stage:out.stage,model:out.free_model});
