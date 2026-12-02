@@ -34,6 +34,7 @@ const put = (name,data) => writeFileSync(join(artifacts,name),typeof data === 's
 const brief = 'BRIEF.md';
 writeFileSync(join(workspace,brief),readFileSync(join(root,'trial/coach-community',brief)),{mode:0o444});
 const record = {ideaId:'IDEA-20261202-ce18fc98',source:expected,aiOrgCommit:env.GITHUB_SHA,scope:'synthetic community domain pilot',status:'HOLD',requests:0,stages:[]};
+const reviewOnly=env.COACH_COMMUNITY_RESUME_REVIEW==='true';
 const docs = ['PRD.md','USER_JOURNEYS.md','ACCEPTANCE.md','QA_SCENARIOS.md','DECISIONS.md'];
 const helper = join(env.RUNNER_TEMP,'coach-community-bounded-tool.mjs');
 const lockedTests = join(env.RUNNER_TEMP,'coach-community-acceptance.mjs');
@@ -48,7 +49,7 @@ async function session(role,stage,model,task,read) {
   const {prompt,receipt} = prepareStageMethod({stage,role});
   const result = await runDirectSession({
     model,prompt:prompt+'\n'+task,policy:{root:'/task',read,write:[]},execute,
-    transport:body=>transport(body.messages.at(-1)?.role==='tool'?{...body,tool_choice:'none'}:body),
+    transport,
     allowWrite:false,maxRounds:4,completionLimit:3500,tokenBudget:24000,maxToolCallsPerRound:1
   });
   const readPaths = [...new Set(result.toolEvents.filter(event => event.ok && event.tool === 'Read').map(event => event.path))];
@@ -69,10 +70,11 @@ function acceptance() {
 }
 
 try {
-  const smoke = await runProviderSmoke({provider:'kilo',modelIds:[builder,reviewer],sourceSha:env.GITHUB_SHA});
+  const modelIds=reviewOnly?[reviewer]:[builder,reviewer];
+  const smoke = await runProviderSmoke({provider:'kilo',modelIds,sourceSha:env.GITHUB_SHA});
   put('PROVIDER_SMOKE.json',smoke);
-  if(!smoke.allPassed || smoke.results.length!==2) throw Error('Both exact zero-price model probes are required');
-  const native = createNativeKiloTransport({qualifiedModels:[builder,reviewer]});
+  if(!smoke.allPassed || smoke.results.length!==modelIds.length) throw Error('Every selected exact zero-price model probe must pass');
+  const native = createNativeKiloTransport({qualifiedModels:modelIds});
   transport = body => {
     if(++record.requests>25) throw Error('Pilot request budget exhausted');
     return native(body);
@@ -120,27 +122,43 @@ try {
   put('ACCEPTANCE_RED.log',red.log);
   if(red.exitCode!==1 || !red.log.includes('ERR_MODULE_NOT_FOUND') || !red.log.includes('/candidate/community.mjs')) throw Error('Acceptance did not fail for missing implementation');
 
-  phase = 'builder';
-  const method = prepareStageMethod({stage:'ai:build',role:'dev-coder'});
-  const buildContext = readFileSync(join(workspace,brief),'utf8');
-  const built = await transport({
-    model:builder,temperature:0,max_completion_tokens:3500,reasoning:{max_tokens:256},
-    messages:[
-      {role:'system',content:method.prompt},
-      {role:'user',content:buildContext+'\nThe locked acceptance is red because the module does not exist. Return the complete JavaScript ES module in a single fenced javascript block. Implement only the exact API in the brief. No I/O or dependencies.'}
-    ]
-  });
-  const choice=built.body.choices[0];
-  const implementation=choice?.message?.content;
-  if(choice?.finish_reason!=='stop' || typeof implementation!=='string' || !implementation.trim() ||
-     choice.message.tool_calls?.length || built.body.usage.total_tokens>12000) {
-    record.builderResponse={finishReason:choice?.finish_reason??null,contentPresent:typeof implementation==='string'&&!!implementation.trim(),tokens:built.body.usage.total_tokens};
-    throw Error('Builder response did not satisfy the artifact contract');
+  let code;
+  if (reviewOnly) {
+    phase = 'verify tested candidate checkpoint';
+    const checkpoint=join(env.RUNNER_TEMP,'coach-community-tested');
+    const receipt=JSON.parse(readFileSync(join(checkpoint,'PILOT_EVIDENCE.json'),'utf8'));
+    const artifact=readFileSync(join(checkpoint,'community.mjs'),'utf8');
+    if(receipt.ideaId!==record.ideaId || receipt.source?.commit!==expected.commit ||
+       receipt.aiOrgCommit!=='0eaec6ca40598d05876274df9344ec3c8c1dac82' ||
+       receipt.failure?.phase!=='independent review' || receipt.stages?.[0]?.model!==builder ||
+       digest(artifact)!=='8a9194e7fb703b09c6c49efb9809f1b36e219bdb584739c31626d82b0a771b05') {
+      throw Error('Wrong tested candidate checkpoint');
+    }
+    code=artifact.slice(0,-1);
+    record.buildCheckpoint={run:46798183039,stage:receipt.stages[0],sha256:digest(artifact)};
+  } else {
+    phase = 'builder';
+    const method = prepareStageMethod({stage:'ai:build',role:'dev-coder'});
+    const buildContext = readFileSync(join(workspace,brief),'utf8');
+    const built = await transport({
+      model:builder,temperature:0,max_completion_tokens:3500,reasoning:{max_tokens:256},
+      messages:[
+        {role:'system',content:method.prompt},
+        {role:'user',content:buildContext+'\nThe locked acceptance is red because the module does not exist. Return the complete JavaScript ES module in a single fenced javascript block. Implement only the exact API in the brief. No I/O or dependencies.'}
+      ]
+    });
+    const choice=built.body.choices[0];
+    const implementation=choice?.message?.content;
+    if(choice?.finish_reason!=='stop' || typeof implementation!=='string' || !implementation.trim() ||
+       choice.message.tool_calls?.length || built.body.usage.total_tokens>12000) {
+      record.builderResponse={finishReason:choice?.finish_reason??null,contentPresent:typeof implementation==='string'&&!!implementation.trim(),tokens:built.body.usage.total_tokens};
+      throw Error('Builder response did not satisfy the artifact contract');
+    }
+    record.stages.push({role:'dev-coder',stage:'ai:build',model:builder,tokens:built.body.usage.total_tokens,
+      controllerContextSha256:digest(buildContext),method:method.receipt});
+    code = implementation.trim().match(/```(?:javascript|js|mjs)?\s*\n([\s\S]+?)\n```/i)?.[1];
+    if(!code?.trim()) throw Error('Builder did not return a complete JavaScript module');
   }
-  record.stages.push({role:'dev-coder',stage:'ai:build',model:builder,tokens:built.body.usage.total_tokens,
-    controllerContextSha256:digest(buildContext),method:method.receipt});
-  const code = implementation.trim().match(/```(?:javascript|js|mjs)?\s*\n([\s\S]+?)\n```/i)?.[1];
-  if(!code?.trim()) throw Error('Builder did not return a complete JavaScript module');
   writeFileSync(join(workspace,'community.mjs'),code+'\n',{mode:0o444,flag:'wx'});
   put('community.mjs',code+'\n');
   const candidateHash=digest(readFileSync(join(workspace,'community.mjs')));
@@ -162,7 +180,7 @@ try {
   record.status='PASS';
 } catch(error) {
   record.failure={phase,code:typeof error?.code==='string'?error.code:'PILOT_STAGE_FAILED',httpStatus:error?.status??error?.details?.httpStatus??null};
-  for (const key of ['finishReason','toolCallCount','maxToolCallsPerRound','roundLimitReached','sessionTokens','tokenBudget','round']) {
+  for (const key of ['finishReason','toolCallCount','maxToolCallsPerRound','roundLimitReached','sessionTokens','tokenBudget','round','retryAfterSeconds']) {
     if (error?.details?.[key] !== undefined) record.failure[key]=error.details[key];
   }
   process.exitCode=1;
