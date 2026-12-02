@@ -10,6 +10,7 @@ import { DEFAULT_PRODUCT_DOCS_FOLDER, normalizeProductDocsFolder, resolveProduct
 import { discoveryFeatureSlug, isWorkflowBot, verifiedContractReady } from "./verify-discovery-output.mjs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { createHash } from "node:crypto";
 import { selectDeliveryItems, verifyScopedChanges } from "./delivery-lanes.mjs";
 import {selectExecutionStrategy,resolveFeatureLoop} from "./execution-strategy.mjs";
 import { existsSync, readFileSync } from "node:fs";
@@ -468,36 +469,37 @@ function buildReviewProgress(pr, slug, prComments, policy) {
     if (run("git", ["rev-parse", `origin/${pr.headRefName}`]) !== pr.headRefOid)
       return {ok:false,reason:"PR head moved during progress verification"};
     const contractPath = `${cfg().docsFolder}/${slug}/ACCEPTANCE.md`;
-    const contract = run("git", ["show", `origin/${pr.baseRefName}:${contractPath}`]);
+    const contract = execFileSync("git", ["show", `origin/${pr.baseRefName}:${contractPath}`], {encoding:"buffer",maxBuffer:64<<20});
     const contractSha256 = createHash("sha256").update(contract).digest("hex");
     const acceptanceTreeSha = run("git", ["rev-parse", `origin/${pr.baseRefName}:${cfg().loop.lockedPaths}`]);
     return reviewRepairProgress(prComments, {
       policy, role:"rex", head:pr.headRefOid, contractSha256, acceptanceTreeSha,
       changedBetween:(before,after)=>{
         run("git", ["merge-base", "--is-ancestor", before, after]);
-        const paths=run("git", ["diff", "--name-only", "-z", before, after]).split("\\0").filter(Boolean);
+        const paths=run("git", ["diff", "--name-only", "-z", before, after]).split("\0").filter(Boolean);
         return paths.some(path=>!path.startsWith(`${cfg().docsFolder}/${slug}/handoffs/`));
       }
     });
   } catch (error) {
-    return {ok:false,reason:`source fingerprints unavailable (${String(error?.message||"git verification failed").split("\\n")[0]})`};
+    return {ok:false,reason:`source fingerprints unavailable (${String(error?.message||"git verification failed").split("\n")[0]})`};
   }
 }
 function advanceBuildPR(pr) {
   const L = labelsOf(pr), slug = slugOfBranch(pr.baseRefName);
   if (!slug) return;
   const prComments = comments(pr.number);
-  const all = [...prComments, ...referencedIssues(pr.body).flatMap((n) => { try { return comments(n); } catch { return []; } })];
   const policy = cfg().loop.aiVerdictReviewerIds;
   const eligible = verdictEvidence(prComments, policy, "rex", pr.headRefOid, [prAuthorId(pr.number)]);
   const verdict = latestVerdict(eligible, "Rex", headDate(pr.headRefOid));
   const rounds = reviewerFailureRounds(prComments, policy, "rex");
-  if (L.includes("ai:fix") && verdict === "changes" && rounds >= cfg().loop.maxFixRounds &&
-      !all.some((c) => (c.body || "").includes(MARK.blocked))) {
+  if (L.includes("ai:fix") && verdict === "changes" && rounds >= cfg().loop.maxFixRounds) {
+    const blockedMarker = `<!-- ai-org:review-repair-blocked ${pr.headRefOid} -->`;
+    if (prComments.some(c=>isWorkflowBot(c)&&(c.body||"").startsWith(blockedMarker)))
+      return log(`#${pr.number}: this exact revision is already paused for reviewer diagnosis`);
     const progress = buildReviewProgress(pr, slug, prComments, policy);
     if (!progress.ok) {
       label(pr.number, ["ai:blocked"], ["ai:fix","ai:review"]);
-      return comment(pr.number, `<!-- ${MARK.blocked} -->\n**[Kiran — Project Manager]** Repair paused after ${rounds} independent review findings rounds: ${progress.reason}. No further automatic repair is admitted without a new diagnosis. The locked contract, tests and independent review remain unchanged.`);
+      return comment(pr.number, `${blockedMarker}\n<!-- ${MARK.blocked} -->\n**[Kiran — Project Manager]** Repair paused after ${rounds} independent review findings rounds: ${progress.reason}. No further automatic repair is admitted without a new diagnosis. The locked contract, tests and independent review remain unchanged.`);
     }
     const admitted = `<!-- ai-org:review-progress-admitted ${pr.headRefOid} -->`;
     if (!prComments.some(c=>isWorkflowBot(c)&&(c.body||"").startsWith(admitted))) {
@@ -505,11 +507,10 @@ function advanceBuildPR(pr) {
     }
   }
   if (L.some((l) => INNER.includes(l))) return log(`#${pr.number}: inner loop still running (${L.join(",") || "no label"})`);
-  if (all.some((c) => (c.body || "").includes(MARK.blocked))) return log(`#${pr.number}: previously blocked; diagnosis required before resuming`);
   if (verdict !== "approve") return log(`#${pr.number}: waiting for Rex on ${pr.headRefOid.slice(0, 7)}`);
   const g = gate(pr.headRefName, pr.headRefOid);
   if (g === "pending") return log(`#${pr.number}: checks pending`);
-  if (g === "fail") { label(pr.number, ["ai:fix"]); comment(pr.number, `**[Sam — Release]** CI failed on ${pr.headRefOid.slice(0, 7)} after review. Back to Dev (\`ai:fix\`).`); return wake(pr.number); }
+  if (g === "fail") { label(pr.number, ["ai:fix"]); comment(pr.number, `**[Sam — Release]** CI failed on ${pr.headRefOid.slice(0, 7)} after review. Back to Dev (`ai:fix`).`); return wake(pr.number); }
   if (!lock(pr.baseRefName, pr.headRefName, pr.headRefOid, L).ok) { label(pr.number, ["ai:fix"]); comment(pr.number, "**[Sam — Release]** contract-lock failed: this PR touched locked acceptance tests. Revert those changes (`ai:fix`)."); return wake(pr.number); }
   const scope = deliveryScopeGate(pr, slug);
   if (!scope.ok) {
