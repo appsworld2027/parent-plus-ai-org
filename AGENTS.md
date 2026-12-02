@@ -64,25 +64,21 @@ Machine-readable autonomy, execution, release and escalation authority lives in 
 - Use delegated authority to resolve decisions and access needs within AI Org. Escalate paid inference decisions, verified external gates requiring a human, or material blockers that agents cannot resolve with delegated access. Continue unaffected work.
 - Follow enforced platform permissions, protected paths, external repository owner rules, and feature-contract and release gates. Record the exact gate and evidence if it blocks work.
 
-## 1C. Model routing — free models only
-**Founder decision: all AI Org background agents use free models only.**
-- The only unattended inference provider is the Groq free tier through Free Claude Code (FCC). FCC is an adapter; it does not make the underlying model a Claude model or consume a Claude subscription.
-- Builder/default model: `groq/openai/gpt-oss-120b`. Independent QA/reviewer model: `groq/qwen/qwen3.8-27b`. These are distinct model families so the reviewer is not the builder model.
-- The `model` field in `org/agents/*.md` is a reasoning-effort tier only. Generated Claude-compatible role cards must use `model: inherit`; the provider and exact model come exclusively from the approved runtime router. Never add vendor model aliases or Codex agent definitions.
-- The router and worker enforce `allowedEngines: ["free"]`. Claude subscription, Codex subscription, OpenAI API, Anthropic API and paid fallbacks are not agent execution routes. A missing key, provider outage, unsupported model or exhausted free quota pauses work; there is no paid fallback, automatic account upgrade or purchase.
-- Keep the Groq account on its free tier. Provider limits can change; respect 429 responses and `Retry-After`. Never create multiple accounts or route around published limits.
-- Hosted model requests may contain the task and source-code context needed for development. Never send API keys, passwords, production credentials, customer data, child personal data or unrelated private records. Do not use the agent provider for end-user runtime inference.
-- Groq states that it does not train its own models on customer inputs/outputs; its Trust Center says inputs/outputs may be retained for up to 30 days in limited reliability or abuse-monitoring cases unless Zero Data Retention (ZDR) is enabled. Enable Global ZDR before broad use with confidential source code; do not send secrets or personal data regardless.
-- NVIDIA NIM Developer API access remains limited to development/testing/evaluation under its trial terms; it is not the unattended product-build provider. Keep NVIDIA trials synthetic and separate from real product delivery.
-- Free models are selected by graded trials on our own engineering tasks, not leaderboard rank. Tests, acceptance gates and independent review decide quality. After repeated failure, mark the item blocked with evidence.
-- Scripts, not models, do tests, builds, formatting, counting and status collection.
-- Record the model that actually ran when the runtime reports it; otherwise write Unknown.
-- These routes apply to every unattended AI Org agent. Founder conversations and any separately chosen interactive tool are not agent execution routes.
+## 1C. Model routing — provider-agnostic, free-only
+**Founder decision: AI Org agents may discover, evaluate and use any genuinely free model from any provider. There is no provider allowlist or model allowlist. Paid inference is the only model-use prohibition.**
+- Provider and model preferences are advisory starting points, not execution restrictions. Agents should continuously discover better free models and may switch providers/models when quality, reasoning, tool use, speed, reliability or availability improves.
+- Fallback may use any other qualified zero-charge route. Never fall back to paid inference, paid credits, a paid subscription, automatic upgrade or a route that can charge after a free quota is exhausted.
+- Every provider/model/adapter route must have current evidence for zero-charge entitlement, provider terms/data permission, exact upstream model identity, tool calling and the actual adapter. This is an evidence gate, not a provider allowlist. A missing or invalid receipt pauses only the affected route; it must not block discovery or qualification of other providers.
+- Independent QA/review should use a different model family from the builder when a qualified alternative exists. Record when that cannot be achieved rather than silently claiming independent review.
+- The current unattended GitHub worker is a legacy Groq-only implementation. This is an implementation migration gap, not the founder's model policy. Do not describe Groq as the only permitted provider. The provider-neutral adapter migration must replace this runtime limitation before non-Groq routes can execute unattended.
+- The `model` field in `org/agents/*.md` is a reasoning-effort tier only. Generated Claude-compatible role cards must use `model: inherit`; the provider and exact model come from the runtime router. Never add paid model aliases or subscription-backed execution.
+- Hosted model requests may contain only the task and source-code context needed for development. Never send API keys, passwords, production credentials, customer data, child personal data or unrelated private records. Do not use the agent provider for end-user runtime inference.
+- Scripts, not models, do tests, builds, formatting, counting and status collection. Record the actual provider/model, adapter, usage, retries and quality results where available; otherwise mark the measurement Unknown.
 
-| Work class | Default free model | Quality control |
+| Work class | Selection preference | Quality control |
 |---|---|---|
-| Discovery, planning, implementation and test authoring | Groq GPT-OSS 120B | Acceptance criteria, deterministic tests and bounded repair |
-| Independent QA, challenge and code review | Groq Qwen 3.8 27B | Different model family from the builder |
+| Discovery, planning, architecture and implementation | Best qualified free model for the task; preferences advisory | Acceptance criteria, deterministic tests and bounded repair |
+| Independent QA, challenge and code review | Best qualified free model from a different family | Independent verdict, exact-head evidence and defect-linked tests |
 
 ## 2. Autonomy policy (founder decision, valid until 2027-01-20)
 A product repo's own owner rules on branches, merges, releases and data take precedence over this section.
