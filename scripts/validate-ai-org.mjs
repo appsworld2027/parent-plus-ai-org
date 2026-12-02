@@ -55,6 +55,20 @@ if (automations.automations?.length !== 2) fail("Expected two portable automatio
 
 const autonomy = JSON.parse(readFileSync(at("governance/AUTONOMY_POLICY.json")));
 const providerPolicy = autonomy.execution?.providerPolicy;
+const modelFreedom = autonomy.execution?.modelFreedom;
+if (modelFreedom?.providerSelection !== "provider-agnostic" ||
+    !Array.isArray(modelFreedom.providerAllowlist) || modelFreedom.providerAllowlist.length !== 0 ||
+    !Array.isArray(modelFreedom.modelAllowlist) || modelFreedom.modelAllowlist.length !== 0 ||
+    modelFreedom.discoverProviders !== true || modelFreedom.discoverModels !== true ||
+    modelFreedom.preferencesAreAdvisory !== true ||
+    modelFreedom.paidInferenceAllowed !== false || modelFreedom.paidFallbackAllowed !== false) {
+  fail("Founder model policy must remain provider/model agnostic and free-only");
+}
+const modelFreedomSpec = readFileSync(at("governance/MODEL_PROVIDER_AGNOSTIC_ROUTING.md"), "utf8");
+if (!modelFreedomSpec.includes("There is no provider allowlist or model allowlist") ||
+    !modelFreedomSpec.includes("current unattended GitHub worker is still a legacy Groq-only runtime")) {
+  fail("Provider-agnostic model routing specification is missing or inconsistent");
+}
 if (providerPolicy?.eligibilityRequired !== true ||
     providerPolicy?.eligibilityVariable !== "AI_ORG_PROVIDER_ELIGIBILITY" ||
     providerPolicy?.billingGuard !== "provider-enforced-no-charge" ||
