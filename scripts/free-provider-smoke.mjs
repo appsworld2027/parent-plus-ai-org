@@ -187,7 +187,7 @@ export async function runProviderSmoke({ provider, apiKey = "", fetchImpl = fetc
   } else {
     const selected = modelIds === undefined ? config.models : modelIds;
     if (!Array.isArray(selected) || selected.length !== 1 || typeof selected[0] !== "string" ||
-        selected[0].length > 200 || /[\\s]/.test(selected[0]))
+        selected[0].length > 200 || /\s/.test(selected[0]))
       throw new Error("Supply exactly one explicit provider model ID");
     candidates = [{ id:selected[0], pricing:null, toolsListed:null }];
   }
