@@ -1,0 +1,62 @@
+name: Coach Plus community synthetic pilot
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type COACH COMMUNITY SYNTHETIC PILOT ONLY
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coach-community-synthetic-pilot
+  cancel-in-progress: false
+
+jobs:
+  pilot:
+    if: >-
+      github.repository == 'appsworld2027/parent-plus-ai-org' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      inputs.confirm == 'COACH COMMUNITY SYNTHETIC PILOT ONLY'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Verify pinned Coach Plus pilot source
+        run: |
+          set -euo pipefail
+          registered="$(node scripts/synthetic-pilot-source.mjs coach-community)"
+          repository="$(jq -er .repository <<< "$registered")"
+          branch="$(jq -er .branch <<< "$registered")"
+          commit="$(jq -er .commit <<< "$registered")"
+          git clone --depth 1 --no-tags --single-branch --branch "$branch" "https://github.com/$repository.git" "$RUNNER_TEMP/coach-community-source"
+          test "$(git -C "$RUNNER_TEMP/coach-community-source" rev-parse HEAD)" = "$commit"
+      - name: Pin credential-free isolated worker image
+        run: |
+          set -euo pipefail
+          docker pull node:22-alpine
+          image="$(docker image inspect --format '{{.Id}}' node:22-alpine)"
+          [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf 'AI_ORG_ISOLATION_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
+      - name: Run Maya, bounded builder, locked tests and independent reviewer
+        env:
+          COACH_COMMUNITY_CONFIRM: ${{ inputs.confirm }}
+        run: node scripts/coach-community-pilot.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: coach-community-pilot-${{ github.run_id }}
+          path: ${{ runner.temp }}/coach-community-evidence/
+          if-no-files-found: warn
+          retention-days: 30
