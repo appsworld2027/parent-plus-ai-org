@@ -84,7 +84,7 @@ test("worker receipts bracket model execution and verification",()=>{
   assert.ok(steps[pos("Pause (no verified free engine connected)")].run.includes("state=blocked"));
 });
 
-test("standard recovery requires a Groq credential, not an NVIDIA evaluation credential",()=>{
+test("standard recovery requires a current provider eligibility receipt",()=>{
   assert.equal(recoveryCapacity({hasProviderEligibility:false,runs:[],currentRunId:"123"}).allow,false);
   assert.equal(recoveryCapacity({hasProviderEligibility:true,runs:[],currentRunId:"123"}).allow,true);
 });
