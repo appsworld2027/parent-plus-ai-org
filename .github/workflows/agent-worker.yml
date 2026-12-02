@@ -368,7 +368,12 @@ jobs:
           curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
-          uv tool install "free-claude-code==6.19.56" >/dev/null
+          mkdir -p "$RUNNER_TEMP/fcc-wheel"
+          python -m pip download --no-deps --only-binary=:all: --dest "$RUNNER_TEMP/fcc-wheel" "free-claude-code==6.19.56" >/dev/null
+          wheel=$(find "$RUNNER_TEMP/fcc-wheel" -maxdepth 1 -type f -name 'free_claude_code-6.19.56-*.whl' -print -quit)
+          [ -n "$wheel" ] || { echo "::error::Pinned FCC wheel download is missing."; exit 1; }
+          printf '%s  %s\n' 'aa8f616be3fa899eb2bb3fb7413921194c07cdf0f5601145381b3b3afe3b791f' "$wheel" | sha256sum -c -
+          uv tool install "$wheel" >/dev/null
           npm install -g @anthropic-ai/claude-code@2.1.332 >/dev/null
           fcc-server --version
           claude --version
