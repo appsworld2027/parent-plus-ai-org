@@ -66,6 +66,9 @@ if (modelFreedom?.providerSelection !== "provider-agnostic" ||
   fail("Founder model policy must remain provider/model agnostic and free-only");
 }
 const modelFreedomSpec = readFileSync(at("governance/MODEL_PROVIDER_AGNOSTIC_ROUTING.md"), "utf8");
+if (!existsSync(at("scripts/provider-adapter.mjs"))) {
+  fail("Provider-neutral FCC adapter builder is missing");
+}
 if (!modelFreedomSpec.includes("There is no provider allowlist or model allowlist") ||
     !modelFreedomSpec.includes("current unattended GitHub worker is still a legacy Groq-only runtime")) {
   fail("Provider-agnostic model routing specification is missing or inconsistent");
