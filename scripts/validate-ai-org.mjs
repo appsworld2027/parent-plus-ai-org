@@ -66,6 +66,9 @@ if (modelFreedom?.providerSelection !== "provider-agnostic" ||
   fail("Founder model policy must remain provider/model agnostic and free-only");
 }
 const modelFreedomSpec = readFileSync(at("governance/MODEL_PROVIDER_AGNOSTIC_ROUTING.md"), "utf8");
+if (!existsSync(at("governance/PROVIDER_ELIGIBILITY_RECEIPT_SCHEMA.md"))) {
+  fail("Generic provider eligibility receipt schema is missing");
+}
 if (!existsSync(at("scripts/provider-adapter.mjs"))) {
   fail("Provider-neutral FCC adapter builder is missing");
 }
