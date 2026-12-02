@@ -22,7 +22,6 @@
     "allowPaidFallback": false,
     "requirePrivateRepositoriesForConfidentialCode": true,
     "requireApprovedProviderForConfidentialCode": false,
-    "freeProvider": "groq",
     "freeModels": {
       "builder": "groq/openai/gpt-oss-120b",
       "builderPreferred": "groq/openai/gpt-oss-120b",
@@ -30,10 +29,6 @@
       "nvidiaEvaluationBuilder": "nvidia/nvidia/nemotron-3-ultra-550b-a55b"
     },
     "maxConcurrentDeliveryLanes": 2,
-    "freeProviders": [
-      "nvidia",
-      "groq"
-    ],
     "providerPolicy": {
       "mode": "free-only",
       "paidFallback": false,
