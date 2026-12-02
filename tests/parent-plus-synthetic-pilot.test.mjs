@@ -56,7 +56,7 @@ test('pilot policy and workflow are synthetic-only, owner-triggered and write-is
 });
 
 test('pilot agents receive role-scoped context instead of the full product read set',()=>{
- assert.match(runner,/const ROLE_READS=Object\\.freeze/);
+ assert.match(runner,/const ROLE_READS=Object\.freeze/);
  assert.ok(runner.includes("read:ROLE_READS.design"));
  assert.ok(runner.includes("read:ROLE_READS.database"));
  assert.ok(runner.includes("read:ROLE_READS.integration"));
@@ -66,7 +66,7 @@ test('pilot agents receive role-scoped context instead of the full product read 
  assert.ok(runner.includes("read:ROLE_READS.build"));
  assert.ok(runner.includes("read:ROLE_READS.independentReview"));
  assert.doesNotMatch(runner,/read:CONFIG\\.(?:readPaths|reviewPaths)/);
- assert.match(runner,/read=\\[\\]/);
+ assert.match(runner,/read=\[\]/);
  assert.ok(runner.includes("design:['src/ui/prototypeTheme.ts','src/ui/Typography.tsx']"));
 });
  
