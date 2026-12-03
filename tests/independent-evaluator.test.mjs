@@ -88,9 +88,32 @@ test("independent-evaluator: inspects actual produced artifact with distinct fam
 
   let step = 0;
   try {
+    let unexpectedCalls = 0;
+    const paused = createExecutionReceipt({
+      ...executionInput, artifacts: [], status: "paused", pauseReason: "token-budget",
+    }, { signingKey });
+    const trusted = { sourceSha: "a".repeat(40), taskDigest: sha("Implement mul(a, b)") };
+    const preReviewCases = [
+      [paused, trusted, /execution is not completed/i],
+      [execReceipt, { ...trusted, taskDigest: sha("a different builder task") }, /taskDigest mismatch/i],
+      [execReceipt, { ...trusted, sourceSha: "b".repeat(40) }, /sourceSha mismatch/i],
+      [execReceipt, {}, /expected execution context/i],
+    ];
+    for (const [receipt, expectedExecution, message] of preReviewCases) {
+      const result = await evaluateExecutionIndependently({
+        executionReceipt: receipt, expectedExecution, task: "Review original deliverable",
+        routes: ROUTES, credentials: { groq: "test-key" }, workspaceRoot: workspace, signingKey,
+        requireExecutionSignature: true, userOptions: { allowUserEngines: false },
+        adapterOptions: { fetchImpl: async () => { unexpectedCalls++; throw new Error("Unexpected evaluator call"); } },
+      });
+      assert.equal(result.ok, false);
+      assert.match(result.reason, message);
+    }
+    assert.equal(unexpectedCalls, 0, "invalid or paused receipts must not call the evaluator");
     const evaluation = await evaluateExecutionIndependently({
       executionReceipt: execReceipt,
-      task: "Implement mul(a, b)",
+      expectedExecution: trusted,
+      task: "Review the builder's mul deliverable",
       acceptanceCriteria: ["mul(3, 4) === 12"],
       workspaceRoot: workspace,
       routes: ROUTES,
@@ -184,11 +207,11 @@ test("independent-evaluator: inspects actual produced artifact with distinct fam
       ...pair, evaluationReceipt: { ...evaluation.evaluationReceipt, controllerSignature: null },
       caseId: "Q-016", fixture: "dev-v1", expectedJob,
     }), /missing evaluation controller signature/i);
-    const paused = createExecutionReceipt({
+    const pausedForAdmission = createExecutionReceipt({
       ...executionInput, status: "paused", pauseReason: "token-budget",
     }, { signingKey });
     assert.throws(() => admitQualificationCase(admissionPath, {
-      ...pair, executionReceipt: paused, caseId: "Q-016", fixture: "dev-v1", expectedJob,
+      ...pair, executionReceipt: pausedForAdmission, caseId: "Q-016", fixture: "dev-v1", expectedJob,
     }), /execution is not completed/i);
     const failedGate = createEvaluationReceipt({
       executionReceipt: execReceipt, evaluatorRunId: "201", evaluatorProvider: "groq",

@@ -279,6 +279,7 @@ export async function executeLiveObservedAssignment({
       minScore,
       signingKey,
       requireExecutionSignature: Boolean(signingKey),
+      expectedExecution: { sourceSha, taskDigest: sha(task) },
     });
   }
 
