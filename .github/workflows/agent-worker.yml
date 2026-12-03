@@ -765,7 +765,17 @@ jobs:
           fi
           # Provider-independent infrastructure termination is an execution boundary, not task completion.
           if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then touch /tmp/agent-logs/worker-capacity-interrupted; fi
-          RESULT=$(node .ai-org-handbook/scripts/classify-worker-result.mjs "$rc" /tmp/agent-logs/agent.jsonl /tmp/agent-logs/agent.stderr "$TOOL_MODE")
+          RESULT=""
+          if [ "$TOOL_MODE" = standard ] && [ -s /tmp/agent-logs/execution-receipt.json ] && [ -s /tmp/agent-logs/worker-result.json ]; then
+            RESULT=$(jq -ce --argjson rc "$rc" '
+              select(.exitCode == $rc and
+                (($rc == 0 and .kind == "completed") or ($rc == 1 and (.kind == "paused" or .kind == "failed" or .kind == "blocked"))))
+              | if .kind == "paused" then .kind = "execution-boundary" else . end
+            ' /tmp/agent-logs/worker-result.json) || RESULT=""
+          fi
+          if [ -z "$RESULT" ]; then
+            RESULT=$(node .ai-org-handbook/scripts/classify-worker-result.mjs "$rc" /tmp/agent-logs/agent.jsonl /tmp/agent-logs/agent.stderr "$TOOL_MODE")
+          fi
           rc=$(jq -er '.exitCode' <<< "$RESULT")
           KIND=$(jq -er '.kind' <<< "$RESULT")
           printf '%s\n' "$RESULT" > /tmp/agent-logs/worker-result.json
@@ -1073,7 +1083,10 @@ jobs:
             if [[ "${RUNTIME_TARGET:-}" =~ ^([a-f0-9]{40}:[a-f0-9]{40}|issue:[1-9][0-9]*:[a-f0-9]{64})$ ]]; then printf '<!-- ai-org:runtime-target %s -->\n' "$RUNTIME_TARGET"; fi
             if [[ "$RECOVERY_CLAIM" =~ ^[1-9][0-9]*$ ]]; then printf '<!-- ai-org:runtime-recovery-claim %s -->\n' "$RECOVERY_CLAIM"; fi
             printf '<!-- %s -->\n' "$MARKER"
-            ACTUAL_MODEL=$(jq -r '.free_model // empty' /tmp/route.json 2>/dev/null || true)
+            ACTUAL_MODEL=$(jq -er '.payload.model | (.provider + "/" + .observedModel) | select(test("^[a-z0-9][a-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._:/+-]*$"))' /tmp/agent-logs/execution-receipt.json 2>/dev/null || true)
+            if [ -z "$ACTUAL_MODEL" ]; then
+              ACTUAL_MODEL=$(jq -r '.free_model // empty' /tmp/route.json 2>/dev/null || true)
+            fi
             [ -n "$ACTUAL_MODEL" ] || ACTUAL_MODEL="$FREE_MODEL"
             printf '%s\n' "**[$AGENT_NAME — $AGENT_ROLE] Run did not complete on approved free route ($ACTUAL_MODEL). Logs: $RUN_URL (artifact agent-logs-$NUMBER-${{ github.run_attempt }})." ""
             echo "$SUMMARY"

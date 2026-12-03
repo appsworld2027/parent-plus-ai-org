@@ -414,6 +414,19 @@ test("Maya captures issue and contract history before credential-isolated execut
   assert.doesNotMatch(execution.run, /discovery-comments-before|verify-discovery-output\.mjs snapshot/);
 });
 
+test("standard worker pause takes precedence over the CLI transcript classifier", () => {
+  const workflow = parseDocument(read("../.github/workflows/agent-worker.yml")).toJS();
+  const steps = workflow.jobs.agent.steps;
+  const worker = steps.find(step => step.name?.startsWith("Run agent with the selected free provider"));
+  const classifier = worker.run.slice(worker.run.indexOf('RESULT=""'), worker.run.indexOf('rc=$(jq -er'));
+  assert.ok(classifier.includes('execution-receipt.json'));
+  assert.ok(classifier.includes('.exitCode == $rc'));
+  assert.ok(classifier.includes('.kind = "execution-boundary"'));
+  assert.ok(classifier.indexOf('.kind = "execution-boundary"') < classifier.indexOf('classify-worker-result.mjs'));
+  const report = steps.find(step => step.name === "Report a failed run");
+  assert.match(report.run, /\.payload\.model.*\.observedModel/);
+});
+
 test("launch-critical changes get automatic exact-main quality verification",()=>{
   const d=parseDocument(read("../.github/workflows/quality.yml")).toJS();
   assert.ok(d.on.push.branches.includes("main"));
