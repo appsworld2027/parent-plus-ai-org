@@ -4,7 +4,7 @@ const html=readFileSync("/opt/iris/reminder-board.html","utf8");
 const send=(r,status,body)=>r.fulfill({status,contentType:"application/json",body:JSON.stringify(body)});
 export async function runReminderBoardUi(browser){
  const checks={},origin="http://127.0.0.1:4173",users={alice:{tenant:"a",role:"owner"},"viewer-a":{tenant:"a",role:"viewer"},bob:{tenant:"b",role:"owner"}};
- const rows={a:[],b:[]};let seq=0,external=0;
+ const rows={a:[],b:[]};let seq=0,external=0,phase="route-setup";
  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"}),page=await context.newPage();
  const check=async(id,fn)=>{try{await fn();checks[id]={pass:true}}catch{checks[id]={pass:false,reason:"browser assertion failed"}}};
  const ready=()=>page.locator("#status").filter({hasText:"Ready"}).waitFor({state:"visible",timeout:5000});
@@ -36,7 +36,7 @@ export async function runReminderBoardUi(browser){
   await send(r,404,{state:"missing"});
  });
  try{
-  await page.goto(origin+"/",{waitUntil:"domcontentloaded"});await ready();
+  phase="navigation";await page.goto(origin+"/",{waitUntil:"domcontentloaded"});phase="initial-ready";await ready();phase="journeys";
   await check("RB01-create-and-tenant-cache-isolation",async()=>{
    const title="Alice synthetic reminder";
    await page.getByLabel("Reminder title").fill(title);await page.getByLabel("Due date and time").fill("2026-12-10T10:00");
@@ -80,6 +80,7 @@ export async function runReminderBoardUi(browser){
    assert.ok(w.scroll<=w.client+1);
   });
   await check("RB07-no-external-network",async()=>assert.equal(external,0));
- }finally{await context.close()}
+ }catch{throw new Error(phase==="navigation"||phase==="initial-ready"?"REMINDER_BOARD_UI_INITIAL_LOAD_FAILED":"REMINDER_BOARD_UI_CONTROLLER_FAILED")}
+ finally{await context.close()}
  return {checks,networkAttempts:external};
 }
