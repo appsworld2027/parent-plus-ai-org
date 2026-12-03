@@ -84,7 +84,7 @@ export async function runReminderBoardUi(browser){
    assert.ok(w.scroll<=w.client+1);
   });
   await check("RB07-no-external-network",async()=>{assert.equal(external,0);assert.equal(routeErrors,0);assert.equal(pageErrors,0)});
- }catch{throw new Error(phase==="navigation"?"REMINDER_BOARD_UI_NAVIGATION_FAILED":phase==="ready"?"REMINDER_BOARD_UI_READY_TIMEOUT":"REMINDER_BOARD_UI_CONTROLLER_FAILED")}
+ }catch(error){const code=String(error?.message??"");if(/^REMINDER_BOARD_UI_(NAVIGATION_FAILED|READY_TIMEOUT|SCRIPT_ERROR|ROUTE_ERROR|SESSION_DENIED|LIST_DENIED|NO_API_CALL)$/.test(code))throw error;throw new Error("REMINDER_BOARD_UI_CONTROLLER_FAILED")}
  finally{try{await context.close()}catch{}}
  return {checks,networkAttempts:external};
 }
