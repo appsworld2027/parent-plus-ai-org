@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash,randomUUID } from 'node:crypto';
 const exec=promisify(execFile), hash=x=>createHash('sha256').update(x).digest('hex');
 const seccomp=fileURLToPath(new URL('../fixtures/frontier/iris-runner/seccomp_profile.json',import.meta.url));
-export const IRIS_CHECKS=Object.freeze(['I01-loading-empty','I02-create-confirmation','I03-edit-version','I04-invalid','I05-stale-recovery','I06-denied','I07-offline','I08-load-retry','I09-narrow-keyboard','I10-no-external-request']);
+export const IRIS_CHECKS=Object.freeze(['I01-loading-empty','I02-create-confirmation','I03-edit-version','I04-invalid','I05-stale-recovery','I06-denied','I07-offline','I08-load-retry','I09-narrow-keyboard','I10-no-external-request','RB01-create-and-tenant-cache-isolation','RB02-viewer-write-denied','RB03-offline-queue-retry','RB04-complete-reminder','RB05-notification-retry-after','RB06-responsive-mobile','RB07-no-external-network']);
 const imagePattern=/^sha256:[a-f0-9]{64}$/;
 const BASE_SECCOMP_SHA='cc3e61cabda6bbc1e53e54d27ba4d55a9d3be829b6dd1a596f4a7b31b1cc7849';
 // Chromium chroots its zygote inside an unprivileged child user namespace.
