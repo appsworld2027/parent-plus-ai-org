@@ -4,11 +4,13 @@ const html=readFileSync("/opt/iris/reminder-board.html","utf8");
 const send=(r,status,body)=>r.fulfill({status,contentType:"application/json",body:JSON.stringify(body)});
 export async function runReminderBoardUi(browser){
  const checks={},origin="http://127.0.0.1:4173",users={alice:{tenant:"a",role:"owner"},"viewer-a":{tenant:"a",role:"viewer"},bob:{tenant:"b",role:"owner"}};
- const rows={a:[],b:[]};let seq=0,external=0,phase="route-setup";
+ const rows={a:[],b:[]};let seq=0,external=0,routeErrors=0,pageErrors=0,phase="route-setup";
  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"}),page=await context.newPage();
  const check=async(id,fn)=>{try{await fn();checks[id]={pass:true}}catch{checks[id]={pass:false,reason:"browser assertion failed"}}};
  const ready=()=>page.locator("#status").filter({hasText:"Ready"}).waitFor({state:"visible",timeout:5000});
+ page.on("pageerror",()=>{pageErrors++});
  await page.route("**/*",async r=>{
+  try{
   const req=r.request(),u=new URL(req.url());
   if(u.origin!==origin){external++;await r.abort();return}
   const user=users[req.headers()["x-demo-user"]||""],tenant=user?.tenant,path=u.pathname,method=req.method();
@@ -34,9 +36,11 @@ export async function runReminderBoardUi(browser){
   }
   if(path==="/api/notifications/dispatch"){await send(r,200,{state:"paused",retryAfterSeconds:8,delivered:0});return}
   await send(r,404,{state:"missing"});
+  }catch{routeErrors++;try{await send(r,500,{state:"mock_controller_error"})}catch{}}
  });
  try{
-  phase="navigation";try{await page.goto(origin+"/",{waitUntil:"domcontentloaded"})}catch{throw new Error("REMINDER_BOARD_UI_NAVIGATION_FAILED")}phase="ready";try{await ready()}catch{throw new Error("REMINDER_BOARD_UI_READY_TIMEOUT")}phase="journeys";
+  phase="navigation";try{await page.goto(origin+"/",{waitUntil:"domcontentloaded"})}catch{throw new Error("REMINDER_BOARD_UI_NAVIGATION_FAILED")}
+  phase="ready";try{await ready()}catch{throw new Error("REMINDER_BOARD_UI_READY_TIMEOUT")}phase="journeys";
   await check("RB01-create-and-tenant-cache-isolation",async()=>{
    const title="Alice synthetic reminder";
    await page.getByLabel("Reminder title").fill(title);await page.getByLabel("Due date and time").fill("2026-12-10T10:00");
@@ -79,8 +83,8 @@ export async function runReminderBoardUi(browser){
    const w=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,client:document.documentElement.clientWidth}));
    assert.ok(w.scroll<=w.client+1);
   });
-  await check("RB07-no-external-network",async()=>assert.equal(external,0));
- }catch{throw new Error(phase==="navigation"||phase==="initial-ready"?"REMINDER_BOARD_UI_INITIAL_LOAD_FAILED":"REMINDER_BOARD_UI_CONTROLLER_FAILED")}
- finally{await context.close()}
+  await check("RB07-no-external-network",async()=>{assert.equal(external,0);assert.equal(routeErrors,0);assert.equal(pageErrors,0)});
+ }catch{throw new Error(phase==="navigation"?"REMINDER_BOARD_UI_NAVIGATION_FAILED":phase==="ready"?"REMINDER_BOARD_UI_READY_TIMEOUT":"REMINDER_BOARD_UI_CONTROLLER_FAILED")}
+ finally{try{await context.close()}catch{}}
  return {checks,networkAttempts:external};
 }
