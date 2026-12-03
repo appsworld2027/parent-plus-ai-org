@@ -32,7 +32,7 @@ export async function founderCommand(command, args = {}, { cli = gh, sleep = wai
     receipt = JSON.parse(cli([
       'api', '--method', 'POST', '-H', 'X-GitHub-Api-Version: 2026-03-10',
       `repos/${repository}/actions/workflows/${workflow}/dispatches`, '--input', '-',
-    ], { input: JSON.stringify({ ref: 'main', inputs, return_run_details: true }) }));
+    ], { input: JSON.stringify({ ref: 'main', inputs }) }));
   } catch {
     return { ...base, status: 'unknown', reason: 'No exact dispatch receipt received. Verify before retrying; the request might already have been accepted.' };
   }

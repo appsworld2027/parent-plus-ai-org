@@ -28,7 +28,7 @@ test('polls only the run returned by the dispatch, never the newest concurrent r
   assert.equal(result.sessionId, 's');
   assert.equal(result.responseId, 'r');
   const [dispatch, ...polls] = harness.calls;
-  assert.deepEqual(JSON.parse(dispatch[1].input), { ref: 'main', return_run_details: true, inputs: { idea: 'Synthetic idea' } });
+  assert.deepEqual(JSON.parse(dispatch[1].input), { ref: 'main', inputs: { idea: 'Synthetic idea' } });
   assert.equal(polls.length, 2);
   assert.ok(polls.every(([a]) => a[0] === 'run' && a[1] === 'view' && a[2] === '42'));
   assert.equal(JSON.stringify(result).includes('Synthetic idea'), false);
