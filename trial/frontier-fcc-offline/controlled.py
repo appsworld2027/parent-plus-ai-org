@@ -6,13 +6,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROUTES={
     "groq":("openai/gpt-oss-120b","qwen/qwen3.8-27b"),
+    "openrouter":(),
     "kilo":(),  # Exact Kilo model IDs are selected per run and verified against the live catalogue.
 }
 ENDPOINTS={
     "groq":"https://api.groq.com/openai/v1",
     "kilo":"https://ai-gateway.kilo.ai/api/v1",
+    "openrouter":"https://openrouter.ai/api/v1",
 }
-KEY_ENVS={"groq":"AI_ORG_GROQ_QUALIFICATION_KEY","kilo":None}
+KEY_ENVS={"groq":"AI_ORG_GROQ_QUALIFICATION_KEY","kilo":None,"openrouter":"OPEN_ROUTER_KEY"}
 MODELS=ROUTES["groq"]
 CATALOG_BYTES=10*1024*1024
 PROBE_USER_AGENT="ai-org-controlled-probe/1.0"
@@ -33,11 +35,11 @@ def exact_json(raw):
             out[k]=v
         return out
     return json.loads(raw,object_pairs_hook=unique)
-def is_kilo_free_model(model):
+def is_catalog_free_model(model):
     return isinstance(model,str) and len(model)<=200 and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*(?:/[A-Za-z0-9][A-Za-z0-9._+-]*)+:free",model) is not None
 def model_is_valid(provider_name,model):
     if provider_name=="groq":return model in ROUTES["groq"]
-    if provider_name=="kilo":return is_kilo_free_model(model)
+    if provider_name in ("kilo","openrouter"):return is_catalog_free_model(model)
     return False
 def validate_request(raw,model,provider_name="groq"):
     body=exact_json(raw)
@@ -51,8 +53,9 @@ def validate_request(raw,model,provider_name="groq"):
     # Host reconstructs every outbound field. No raw untrusted content, URL, headers or tool fields go to the provider.
     outbound={"model":model,"messages":[{"role":"user","content":PROMPT}],"stream":True,"stream_options":{"include_usage":True},
         "temperature":0,"tools":[TOOL],"tool_choice":"required"}
-    outbound["max_tokens" if provider_name=="kilo" else "max_completion_tokens"]=CAP
-    if provider_name=="kilo":outbound["n"]=1
+    outbound["max_tokens" if provider_name in ("kilo","openrouter") else "max_completion_tokens"]=CAP
+    if provider_name in ("kilo","openrouter"):outbound["n"]=1
+    if provider_name=="openrouter":outbound["provider"]={"allow_fallbacks":False,"max_price":{"prompt":0,"completion":0,"request":0}}
     if model=="openai/gpt-oss-120b":outbound["reasoning_effort"]="medium"
     return outbound
 def make_sse(model):
@@ -168,8 +171,8 @@ SAFE_ERROR_CODES={
     "exact free model absent from provider catalogue":"exact_model_missing",
     "provider model input/output price is not zero":"nonzero_price",
     "provider catalogue does not advertise required tool calling":"tool_support_missing",
-    "Kilo model catalogue HTTP error":"catalogue_http_error",
-    "Kilo model catalogue exceeded cap":"catalogue_response_too_large",
+    "Provider model catalogue HTTP error":"catalogue_http_error",
+    "Provider model catalogue exceeded cap":"catalogue_response_too_large",
     "provider HTTP error":"provider_http_error",
     "provider response exceeded cap":"provider_response_too_large",
     "invalid bounded response":"invalid_stream_body",
@@ -200,19 +203,19 @@ def verify_zero_price_catalog(catalog,model):
     params=item.get("supported_parameters")
     if not isinstance(params,list) or not {"tools","tool_choice"}.issubset(set(params)):raise ValueError("provider catalogue does not advertise required tool calling")
     return {"prompt":str(pricing.get("prompt")),"completion":str(pricing.get("completion"))}
-def verify_kilo_catalog(model):
-    req=urllib.request.Request(ENDPOINTS["kilo"]+"/models",method="GET",headers={"Accept":"application/json","User-Agent":PROBE_USER_AGENT})
+def verify_provider_catalog(provider_name,model):
+    req=urllib.request.Request(ENDPOINTS[provider_name]+"/models",method="GET",headers={"Accept":"application/json","User-Agent":PROBE_USER_AGENT})
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     with opener.open(req,timeout=30) as r:
-        if r.status!=200:raise ValueError("Kilo model catalogue HTTP error")
+        if r.status!=200:raise ValueError("Provider model catalogue HTTP error")
         raw=r.read(CATALOG_BYTES+1)
-    if len(raw)>CATALOG_BYTES:raise ValueError("Kilo model catalogue exceeded cap")
+    if len(raw)>CATALOG_BYTES:raise ValueError("Provider model catalogue exceeded cap")
     return verify_zero_price_catalog(exact_json(raw.decode("utf-8")),model)
 def provider(payload,key,provider_name="groq",actual=False):
     if not actual:return make_sse(payload["model"]),None
     if provider_name not in ENDPOINTS:raise ValueError("provider not approved")
     billing=None
-    if provider_name=="kilo":billing=verify_kilo_catalog(payload["model"])
+    if provider_name in ("kilo","openrouter"):billing=verify_provider_catalog(provider_name,payload["model"])
     headers={"Content-Type":"application/json","Accept":"text/event-stream","User-Agent":PROBE_USER_AGENT}
     if key:headers["Authorization"]="Bearer "+key
     req=urllib.request.Request(ENDPOINTS[provider_name]+"/chat/completions",data=encode(payload),method="POST",headers=headers)
@@ -245,7 +248,7 @@ def host_handler(model,key,provider_name,actual,record,lock):
                 payload=validate_request(raw,model,provider_name)
                 result,billing=provider(payload,key,provider_name,actual)
                 record["catalogPricing"]=billing
-                record["billingEvidence"]="exact-free-model-catalog-zero" if provider_name=="kilo" else "provider-endpoint-entitlement-requires-owner-verification"
+                record["billingEvidence"]="exact-free-model-catalog-zero" if provider_name in ("kilo","openrouter") else "provider-endpoint-entitlement-requires-owner-verification"
                 record["providerResponseSha256"]=sha(result)
                 record["streamDiagnostic"]=inspect_sse(result,model)
                 observed=record["streamDiagnostic"].get("observedModels",[])
@@ -353,8 +356,8 @@ def negative_controls(provider_name="groq",model=None):
     return len(defects)
 def selected_models(provider_name,requested_model=None):
     if provider_name not in ROUTES:raise ValueError("unknown provider")
-    if provider_name=="kilo":
-        if not is_kilo_free_model(requested_model):raise ValueError("one exact Kilo :free model ID is required")
+    if provider_name in ("kilo","openrouter"):
+        if not is_catalog_free_model(requested_model):raise ValueError("one exact :free model ID is required")
         return (requested_model,)
     models=ROUTES[provider_name]
     if requested_model is None:return models
