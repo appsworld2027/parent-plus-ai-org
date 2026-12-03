@@ -150,7 +150,16 @@ export async function runStandardWorker({
   const receiptPath = join(artifactDir, "execution-receipt.json");
   writeFileSync(receiptPath, JSON.stringify(brokerResult.receipt, null, 2) + "\n", { mode: 0o600 });
   const reportPath = join(artifactDir, "standard-report.md");
-  writeFileSync(reportPath, brokerResult.finalText + "\n", { mode: 0o600 });
+  const pauseReport = [
+    "Execution paused before completion; no final agent deliverable was produced.",
+    `Reason: ${brokerResult.pauseReason || "unknown"}.`,
+    `Observed route: ${brokerResult.receipt.payload.model.provider}/${brokerResult.receipt.payload.model.observedModel}.`,
+    `Usage: ${brokerResult.receipt.payload.usage.totalTokens ?? "unknown"} tokens.`,
+    `Tool calls: ${brokerResult.receipt.payload.toolAudit.callCount}; writes: ${brokerResult.receipt.payload.toolAudit.writes.length}.`,
+    "Do not treat this attempt as completed. Reconcile the exact receipt and resume with a bounded packet.",
+  ].join("\n");
+  const reportText = brokerResult.finalText || (brokerResult.status === "paused" ? pauseReport : "");
+  writeFileSync(reportPath, reportText + "\n", { mode: 0o600 });
 
   if (brokerResult.status === "completed") {
     checkpointStore.clear(cpKey);
@@ -159,6 +168,7 @@ export async function runStandardWorker({
   return {
     ok: brokerResult.status === "completed",
     status: brokerResult.status,
+    pauseReason: brokerResult.pauseReason || "",
     route: brokerResult.route,
     finalText: brokerResult.finalText,
     receipt: brokerResult.receipt,
@@ -208,9 +218,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       signingKey: process.env.AI_ORG_RECEIPT_HMAC_KEY || "",
     });
 
+    const workerResult = { exitCode: result.ok ? 0 : 1, kind: result.ok ? "completed" : result.status };
+    if (result.status === "paused") workerResult.pauseReason = result.pauseReason || "unknown";
     writeFileSync(
       join(artifactDir, "worker-result.json"),
-      JSON.stringify({ exitCode: result.ok ? 0 : 1, kind: result.ok ? "completed" : result.status }) + "\n",
+      JSON.stringify(workerResult) + "\n",
       { mode: 0o600 }
     );
     if (!result.ok) process.exitCode = 1;
