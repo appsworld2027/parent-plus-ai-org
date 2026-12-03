@@ -92,9 +92,8 @@ export async function founderCommand(command, args = {}, { cli = gh, sleep = wai
 
   const url = run.url;
   const runId = run.databaseId;
-  let details = run;
-  while (details.status !== 'completed' && now() < deadline) {
-    await sleep(Math.min(intervalMs, Math.max(0, deadline - now())));
+  let details;
+  while (now() <= deadline) {
     try {
       const candidate = JSON.parse(cli([
         'run', 'view', String(runId), '--repo', repository,
@@ -104,9 +103,11 @@ export async function founderCommand(command, args = {}, { cli = gh, sleep = wai
     } catch {
       // Keep the exact run ID; never switch to a newer run.
     }
+    if (details?.status === 'completed' || now() >= deadline) break;
+    await sleep(Math.min(intervalMs, Math.max(0, deadline - now())));
   }
 
-  if (details.status !== 'completed') {
+  if (!details || details.status !== 'completed') {
     return { ...dispatched, status: 'pending', runId, url, evidence: { workflowRun: url }, reason: 'The exact intake run did not complete before the bounded timeout.' };
   }
 
