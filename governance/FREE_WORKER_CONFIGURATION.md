@@ -39,3 +39,5 @@ These IDs are illustrative preferences, not approved or exclusive routes. A pref
 `builderModel` must be the exact builder route actually used for the current feature, not a general preference. Reviewers pause if that route is missing from the current eligibility receipt or its family cannot be verified. `preferenceRank` is an owner-supplied ordering, not an independently measured model-quality score. Automated task-specific quality scoring is not yet enabled; it requires trusted role-qualification evidence.
 
 The variable also accepts the literal JSON values `false` (disable switching) and `true` (automatic switching with no explicit model preferences).
+
+A configured `builderModel` is also an advisory builder preference after explicit stage, role, manifest, and task-class preferences. An observed builder route takes precedence for review. Stage and role preferences do not establish builder identity.

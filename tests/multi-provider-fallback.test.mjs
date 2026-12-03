@@ -286,6 +286,22 @@ test("worker settings order qualified fallbacks, honour stage precedence and sup
   assert.deepEqual(workerModelCandidates({...params,reviewerSeat:true,settings:{models:{"ai:build":backup}}}).candidates,[]);
 });
 
+test("builderModel preference is applied and anchors a distinct-family reviewer when no observed builderModel is supplied",()=>{
+  const builder="future-builder/vendor/model-a", reviewer="future-reviewer/vendor/model-b";
+  const eligibleModels=[builder,reviewer];
+  const eligibleRoutes=[
+    {id:builder,provider:"future-builder",modelId:"vendor/model-a",modelFamily:"family-a",preferenceRank:0},
+    {id:reviewer,provider:"future-reviewer",modelId:"vendor/model-b",modelFamily:"family-b",preferenceRank:1},
+  ];
+  const build=workerModelCandidates({stage:"ai:build",role:"dev-coder",eligibleModels,eligibleRoutes,settings:{builderModel:builder}});
+  assert.deepEqual(build.candidates,[builder,reviewer]);
+  const review=workerModelCandidates({stage:"ai:review",role:"rex-reviewer",reviewerSeat:true,eligibleModels,eligibleRoutes,settings:{builderModel:builder}});
+  assert.deepEqual(review.candidates,[reviewer]);
+  const effort=workerModelCandidates({stage:"ai:build",role:"dev-coder",eligibleModels,eligibleRoutes,settings:{builderModel:builder+"@high"}});
+  assert.equal(effort.candidates[0],builder+"@high");
+  assert.deepEqual(workerModelCandidates({stage:"ai:build",role:"dev-coder",eligibleModels,eligibleRoutes,settings:{enabled:false,builderModel:"openai/paid-model"}}).candidates,[]);
+});
+
 test("disabling fallback never lets an independent reviewer use the builder family", () => {
   const reviewer = "groq/qwen/qwen3.8-27b";
   const builder = "groq/openai/gpt-oss-120b";
