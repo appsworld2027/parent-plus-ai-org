@@ -113,12 +113,13 @@ class ReminderBoardTests(unittest.TestCase):
 
     def test_legacy_schema_migration_preserves_existing_rows(self):
         import sqlite3
-        conn = sqlite3.connect(self.db)
+        legacy_db = str(Path(self.tmp.name) / "legacy.sqlite")
+        conn = sqlite3.connect(legacy_db)
         conn.execute("CREATE TABLE reminders (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, title TEXT NOT NULL)")
         conn.execute("INSERT INTO reminders VALUES ('legacy-1','tenant-a','Legacy reminder')")
         conn.commit()
         conn.close()
-        migrated = BoardStore(self.db)
+        migrated = BoardStore(legacy_db)
         record = migrated.get("alice", "legacy-1")[1]["record"]
         self.assertEqual(record["title"], "Legacy reminder")
         self.assertEqual(record["version"], 1)
@@ -132,6 +133,9 @@ class ReminderBoardTests(unittest.TestCase):
             self.assertIn(text, html)
         self.assertIn("localStorage", html)
         self.assertIn("idempotencyKey", html)
+        self.assertIn('localStorage.getItem("reminder-board-cache:"+state.user)', html)
+        self.assertIn('localStorage.getItem("reminder-board-queue:"+state.user)', html)
+        self.assertNotIn('localStorage.getItem("reminder-board-cache")', html)
         self.assertNotIn("https://", html)
 
 
