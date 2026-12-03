@@ -61,7 +61,8 @@ jobs:
   agent:
     if: >-
       vars.UNATTENDED_AGENTS == 'on' &&
-      (github.repository == 'appsworld2027/parent-plus-ai-org' || github.event.repository.private == true)
+      (github.repository == 'appsworld2027/parent-plus-ai-org' || github.event.repository.private == true) &&
+      (github.repository != 'appsworld2027/parent-plus-ai-org' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 95
     concurrency:
@@ -113,7 +114,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: appsworld2027/parent-plus-ai-org
-          ref: ${{ inputs.handbook_ref }}
+          ref: ${{ github.repository == 'appsworld2027/parent-plus-ai-org' && github.sha || inputs.handbook_ref }}
           path: .ai-org-handbook
           token: ${{ github.token }}
           ssh-key: ${{ github.repository != 'appsworld2027/parent-plus-ai-org' && steps.handbook_visibility.outputs.private == 'true' && secrets.AI_ORG_HANDBOOK_SSH_KEY || '' }}
@@ -282,22 +283,20 @@ jobs:
           STAGE_OVERRIDE: ${{ inputs.stage_override }}
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
           REPAIR_ADMISSION: ${{ steps.review_repair_admission.outputs.admitted }}
-          PRIVATE_REPO: ${{ github.event.repository.private == true }}
         run: |
           set -euo pipefail
           if [ "${REPAIR_ADMISSION:-}" = "false" ]; then
             echo "admitted=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Admit read-only synthetic qualification/smoke OR standard execution when
-          # controller-isolated standard-worker + tool-broker are present.
+          # File presence is not controller admission. Until a trusted controller
+          # issues a source-bound execution receipt, this reusable workflow admits
+          # only the isolated read-only synthetic qualification/smoke path.
           if [ "$GITHUB_REPOSITORY" = "appsworld2027/parent-plus-ai-org" ] && [ "$TOOL_MODE" = "readonly" ] && { [ -n "$QUALIFICATION_FIXTURE" ] || [[ "$STAGE_OVERRIDE" =~ ^ai:(discovery|review)$ ]]; }; then
-            echo "admitted=true" >> "$GITHUB_OUTPUT"
-          elif [ "$TOOL_MODE" = "standard" ] && [ -z "$QUALIFICATION_FIXTURE" ] && [ -z "$STAGE_OVERRIDE" ] && { [ "$GITHUB_REPOSITORY" = "appsworld2027/parent-plus-ai-org" ] || [ "${PRIVATE_REPO:-false}" = "true" ]; } && [ -f ".ai-org-handbook/scripts/standard-worker.mjs" ] && [ -f ".ai-org-handbook/scripts/tool-broker.mjs" ]; then
             echo "admitted=true" >> "$GITHUB_OUTPUT"
           else
             echo "admitted=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Tool-enabled standard execution is held pending isolated controller/write-credential verification. No inference permitted."
+            echo "::warning::Tool-enabled standard execution is held pending trusted controller admission and write-credential isolation. No inference permitted."
           fi
 
       - name: Route
