@@ -32,6 +32,11 @@ function issueRevision(item,comments,stage){
  return {target:"issue:"+item.number+":"+hash([stage,revision]),sourceAt,acceptedAt};
 }
 export function issueTarget(item,comments,stage){return issueRevision(item,comments,stage).target;}
+export function distinctReviewerId(manifest){
+ const policy=manifest?.loop?.aiVerdictReviewerIds??{};
+ const reviewerId=policy.rex;
+ return Number.isSafeInteger(reviewerId)&&Object.values(policy).filter(id=>id===reviewerId).length===1?reviewerId:null;
+}
 // A legacy successful completion has no assignment target. Only a later, controller-accepted
 // founder command bound to this exact issue/stage target can authorize its replacement.
 function legacyRevisionAuthorized(comments,last,{issue,stage,target}){
@@ -108,10 +113,11 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
   const [file,stage,mode,run,attempt,target="",itemFile,recoveryClaim=""]=process.argv.slice(2),repo=process.env.GITHUB_REPOSITORY;
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo??""))throw Error("Missing repository");
-  const item=JSON.parse(readFileSync(itemFile,"utf8")), manifest=JSON.parse(readFileSync(".ai-org/manifest.json","utf8"));
-  const reviewerId=manifest.loop?.aiVerdictReviewerIds?.rex;
-  const distinct=Object.values(manifest.loop?.aiVerdictReviewerIds??{}).filter(id=>id===reviewerId).length===1;
-  const result=selectPriorAttempt(JSON.parse(readFileSync(file,"utf8")),{stage,mode,run,attempt,target,issue:item.number,authorId:item.user?.id,reviewerId:distinct?reviewerId:null,recoveryClaim},(id,n)=>JSON.parse(execFileSync("gh",["api",`repos/${repo}/actions/runs/${id}/attempts/${n}`],{encoding:"utf8",timeout:15000})));
+  const item=JSON.parse(readFileSync(itemFile,"utf8"));
+  let manifest={};
+  try{manifest=JSON.parse(readFileSync(".ai-org/manifest.json","utf8"));}catch(e){if(e.code!=="ENOENT")throw e;}
+  const reviewerId=distinctReviewerId(manifest);
+  const result=selectPriorAttempt(JSON.parse(readFileSync(file,"utf8")),{stage,mode,run,attempt,target,issue:item.number,authorId:item.user?.id,reviewerId,recoveryClaim},(id,n)=>JSON.parse(execFileSync("gh",["api",`repos/${repo}/actions/runs/${id}/attempts/${n}`],{encoding:"utf8",timeout:15000})));
   process.stdout.write(result.evidence);
   if(result.disposition==="HOLD"){console.error("Recovery HOLD: "+result.problems.join("; "));process.exitCode=2;}
  }catch(e){console.error(String(e.message));process.exitCode=1;}
