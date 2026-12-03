@@ -446,7 +446,7 @@ test("launch-critical changes get automatic exact-main quality verification",()=
   assert.equal(d.jobs.quality.steps[0].with.ref,"${{ github.event.pull_request.head.sha || github.sha }}");
 });
 
-test("execute the real worker boundary shell without any provider call; standard requires isolation and external/fixture tasks fail closed",()=>{
+test("execute the real worker boundary shell without any provider call; standard stays held until trusted controller admission",()=>{
   const doc=parseDocument(read("../.github/workflows/agent-worker.yml")).toJS();
   const step=doc.jobs.agent.steps.find(s=>s.id==="execution_boundary");
   const root=mkdtempSync(join(tmpdir(),"worker-boundary-"));
@@ -467,16 +467,16 @@ test("execute the real worker boundary shell without any provider call; standard
       assert.equal(result.status,0,result.stderr);
       assert.equal(readFileSync(out,"utf8").trim(),"admitted="+expected);
     }
-    // With isolated standard-worker + tool-broker scripts, trusted standard runs are admitted while fixtures/external repos stay denied
+    // Placeholder scripts are not proof of a trusted controller; standard remains held.
     mkdirSync(join(root,".ai-org-handbook/scripts"),{recursive:true});
     writeFileSync(join(root,".ai-org-handbook/scripts/standard-worker.mjs"),"// isolated\n");
     writeFileSync(join(root,".ai-org-handbook/scripts/tool-broker.mjs"),"// broker\n");
     for(const [repo,mode,fixture,override,priv,expected] of [
-      ["appsworld2027/parent-plus-ai-org","standard","","","false","true"],
+      ["appsworld2027/parent-plus-ai-org","standard","","","false","false"],
       ["appsworld2027/parent-plus-ai-org","standard","dev-v1","","false","false"],
       ["appsworld2027/parent-plus-ai-org","standard","","ai:build","false","false"],
       ["appsworld2027/other","standard","","","false","false"],
-      ["appsworld2027/private-product","standard","","","true","true"]
+      ["appsworld2027/private-product","standard","","","true","false"]
     ]){
       const out=join(root,Math.random().toString(36).slice(2));
       const result=spawnSync("bash",["-c",step.run],{cwd:root,encoding:"utf8",env:{PATH:process.env.PATH,GITHUB_REPOSITORY:repo,TOOL_MODE:mode,QUALIFICATION_FIXTURE:fixture,STAGE_OVERRIDE:override,PRIVATE_REPO:priv,GITHUB_OUTPUT:out}});
@@ -484,6 +484,10 @@ test("execute the real worker boundary shell without any provider call; standard
       assert.equal(readFileSync(out,"utf8").trim(),"admitted="+expected);
     }
   }finally{rmSync(root,{recursive:true,force:true});}
+  const selfRepoGuard=String(doc.jobs.agent.if || "");
+  assert.match(selfRepoGuard,/github\.repository != 'appsworld2027\/parent-plus-ai-org' \|\| github\.ref == 'refs\/heads\/main'/);
+  const handbookCheckout=doc.jobs.agent.steps.find(step=>step.uses==="actions/checkout@v5" && step.with?.path===".ai-org-handbook");
+  assert.equal(handbookCheckout.with.ref,"${{ github.repository == 'appsworld2027/parent-plus-ai-org' && github.sha || inputs.handbook_ref }}");
   const item=doc.jobs.agent.steps.find(s=>s.id==="item");
   assert.match(item.run,/A labelled issue is not evidence that its body is synthetic/);
   assert.match(item.run,/Synthetic reminder inventory:/);
