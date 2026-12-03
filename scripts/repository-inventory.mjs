@@ -17,6 +17,12 @@ function references(ref,path){
  const r=spawnSync('git',['grep','-I','-l','-F','-e',path,'-e',path.split('/').at(-1),ref,'--','.github/workflows','scripts','package.json','org','governance'],{encoding:'utf8',maxBuffer:4*1024*1024});
  if(![0,1].includes(r.status))throw Error('git grep failed');return r.stdout.split('\n').filter(Boolean).map(x=>x.slice(x.indexOf(':')+1)).filter(x=>x!==path&&(!x.startsWith('governance/')||x.endsWith('.json')||x.endsWith('.yml')));
 }
+export function resolveCanonicalRefs(refMap){
+ const main=refMap.get('main');
+ const integration=refMap.get('integration/all-branches-20261130')??null;
+ if(!main)throw Error('canonical main ref missing');
+ return {main,integration};
+}
 export function summarize({branches,actions}){return {branches:branches.length,mainAncestors:branches.filter(x=>x.mainAncestor).length,integrationAncestors:branches.filter(x=>x.integrationAncestor).length,candidateAncestors:branches.filter(x=>x.candidateAncestor).length,registered:actions.length,active:actions.filter(x=>x.state==='active').length,disabled:actions.filter(x=>x.state!=='active').length,dispositions:Object.fromEntries([...new Set(actions.map(x=>x.disposition))].map(d=>[d,actions.filter(a=>a.disposition===d).length]))};}
 
 export function compareAddedLines(diff,candidate){
@@ -48,11 +54,10 @@ function main(){
  const read=p=>JSON.parse(readFileSync(p,'utf8'));
  const workflows=pages(read(wfFile),'workflows'),prs=pages(read(prFile)),runs=[...pages(read(queuedFile),'workflow_runs'),...pages(read(runningFile),'workflow_runs')];
  const refs=git('for-each-ref','--format=%(refname:strip=3)%09%(objectname)','refs/remotes/origin').split('\n').filter(Boolean).map(line=>line.split('\t')).filter(([name])=>name!=='HEAD');
- const refMap=new Map(refs),main=refMap.get('main'),integration=refMap.get('integration/all-branches-20261130'),candidate=git('rev-parse','HEAD');
- if(!main||!integration)throw Error('canonical refs missing');
+ const refMap=new Map(refs),{main,integration}=resolveCanonicalRefs(refMap),candidate=git('rev-parse','HEAD');
  const tree=ref=>new Set(git('ls-tree','-r','--name-only',ref).split('\n'));
  const mt=tree(main),ct=tree(candidate);
- const branches=refs.map(([name,head])=>({name,head,mainAncestor:ancestor(head,main),integrationAncestor:ancestor(head,integration),candidateAncestor:ancestor(head,candidate),openPRs:prs.filter(p=>p.head.ref===name||p.base.ref===name).map(p=>p.number)}));
+ const branches=refs.map(([name,head])=>({name,head,mainAncestor:ancestor(head,main),integrationAncestor:integration?ancestor(head,integration):null,candidateAncestor:ancestor(head,candidate),openPRs:prs.filter(p=>p.head.ref===name||p.base.ref===name).map(p=>p.number)}));
  const actions=workflows.map(w=>{const row={id:w.id,path:w.path,name:w.name,state:w.state,main:mt.has(w.path),candidate:ct.has(w.path),activeRuns:runs.filter(r=>r.workflow_id===w.id).map(r=>r.id),references:[]};if(!row.main||!row.candidate)row.references=[...new Set([...references(main,w.path),...references(candidate,w.path)])];return {...row,disposition:workflowDisposition(row)};});
  const summary={...summarize({branches,actions}),main,integration,candidate,openPRs:prs.map(p=>p.number),mainFiles:[...mt].filter(p=>/^\.github\/workflows\/[^/]+\.ya?ml$/.test(p)).length,candidateFiles:[...ct].filter(p=>/^\.github\/workflows\/[^/]+\.ya?ml$/.test(p)).length};
  console.log('REPO_SUMMARY '+JSON.stringify(summary));
