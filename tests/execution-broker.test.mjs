@@ -209,46 +209,66 @@ test("execution-broker: executes bounded read -> edit -> test loop and emits sig
   }
 });
 
-test("execution broker tries the next qualified free route when the first model is rate limited", async () => {
-  const root = mkdtempSync(join(tmpdir(), "free-fallback-"));
-  const primary = SAMPLE_ROUTES[0];
-  const fallback = {
-    ...SAMPLE_ROUTES[1],
-    id: "openrouter/qwen/qwen3.8-27b:free",
-    provider: "openrouter",
-    modelId: "qwen/qwen3.8-27b:free",
-    baseUrl: "https://openrouter.ai/api/v1",
-  };
-  const calls = [];
-  try {
-    const result = await runExecutionBroker({
-      task: "Discuss reminder options",
-      stage: "ai:discovery",
-      role: "maya-ai-pm",
-      routes: [primary, fallback, SAMPLE_ROUTES[2]],
-      credentials: { groq: "test-groq", openrouter: "test-openrouter" },
-      userOptions: { allowUserEngines: false, requestedModel: primary.id },
-      toolPolicy: { workspaceRoot: root, artifactRoot: root },
-      adapterOptions: {
-        maxTransientRetries: 0,
-        fetchImpl: async (url, options) => {
-          calls.push({ host: new URL(url).hostname, authorization: options.headers.Authorization });
-          if (calls.length === 1) return new Response("limited", { status: 429 });
-          return Response.json({
-            model: fallback.modelId,
-            choices: [{ message: { content: "Maya proposes two reminder options." }, finish_reason: "stop" }],
-          });
+for (const failAfterTool of [false, true]) {
+  test(`execution broker switches free routes ${failAfterTool ? "after a completed tool turn" : "on the first turn"}`, async () => {
+    const root = mkdtempSync(join(tmpdir(), "free-fallback-"));
+    const primary = SAMPLE_ROUTES[0];
+    const fallback = {
+      ...SAMPLE_ROUTES[1],
+      id: "openrouter/qwen/qwen3.8-27b:free",
+      provider: "openrouter",
+      modelId: "qwen/qwen3.8-27b:free",
+      baseUrl: "https://openrouter.ai/api/v1",
+    };
+    const calls = [];
+    writeFileSync(join(root, "decision.md"), "Founder chose a one-day snooze.");
+    try {
+      const result = await runExecutionBroker({
+        task: "Discuss reminder options",
+        stage: "ai:discovery",
+        role: "maya-ai-pm",
+        routes: [primary, fallback, SAMPLE_ROUTES[2]],
+        credentials: { groq: "test-groq", openrouter: "test-openrouter" },
+        userOptions: { allowUserEngines: false, requestedModel: primary.id },
+        toolPolicy: { workspaceRoot: root, artifactRoot: root, allowExploration: true, readGlobs: ["**/*"] },
+        adapterOptions: {
+          maxTransientRetries: 0,
+          fetchImpl: async (url, options) => {
+            calls.push({ host: new URL(url).hostname, authorization: options.headers.Authorization });
+            if (failAfterTool && calls.length === 1) {
+              return Response.json({
+                model: primary.modelId,
+                choices: [{ message: { tool_calls: [{
+                  id: "read-decision", function: { name: "read_file", arguments: '{"path":"decision.md"}' },
+                }] }, finish_reason: "tool_calls" }],
+              });
+            }
+            if (calls.length === (failAfterTool ? 2 : 1)) return new Response("limited", { status: 429 });
+            if (failAfterTool) {
+              const messages = JSON.parse(options.body).messages;
+              assert.match(messages.find(message => message.role === "tool").content, /Founder chose a one-day snooze/);
+            }
+            return Response.json({
+              model: fallback.modelId,
+              choices: [{ message: { content: "Maya proposes two reminder options." }, finish_reason: "stop" }],
+            });
+          },
         },
-      },
-    });
-    assert.deepEqual(calls, [
-      { host: "api.groq.com", authorization: "Bearer test-groq" },
-      { host: "openrouter.ai", authorization: "Bearer test-openrouter" },
-    ]);
-    assert.equal(result.status, "completed");
-    assert.equal(result.route.id, fallback.id);
-    assert.equal(result.receipt.payload.model.provider, "openrouter");
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+      });
+      assert.deepEqual(calls, [
+        ...(failAfterTool ? [{ host: "api.groq.com", authorization: "Bearer test-groq" }] : []),
+        { host: "api.groq.com", authorization: "Bearer test-groq" },
+        { host: "openrouter.ai", authorization: "Bearer test-openrouter" },
+      ]);
+      assert.equal(result.status, "completed");
+      assert.equal(result.route.id, fallback.id);
+      assert.equal(result.receipt.payload.model.provider, "openrouter");
+      assert.equal(result.audit.callCount, failAfterTool ? 1 : 0);
+      assert.deepEqual(result.receipt.payload.model.routeTransitions, [{
+        from: primary.id, to: fallback.id, round: failAfterTool ? 1 : 0, reason: "quota",
+      }]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}

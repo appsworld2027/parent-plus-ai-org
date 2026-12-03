@@ -253,6 +253,18 @@ jobs:
           AI_ORG_ELIGIBILITY_MODE: worker
         run: |
           set -euo pipefail
+          # Only this authorized synthetic pilot consumes the canonical registry.
+          # Read the file from Git's checked-out commit, never the caller workspace or working tree.
+          if [ "$GITHUB_REPOSITORY" = "appsworld2027/disposable-pilot-repo" ] &&
+             [ "$TOOL_MODE" = "standard" ] && [ -z "$QUALIFICATION_ROUTE" ] &&
+             [ -z "$QUALIFICATION_FIXTURE" ] &&
+             registry=$(git -C .ai-org-handbook show HEAD:governance/PILOT_PROVIDER_REGISTRY.json 2>/dev/null) &&
+             AI_ORG_PROVIDER_ELIGIBILITY="$registry" node .ai-org-handbook/scripts/course-pilot/eligibility.mjs /tmp/provider-eligibility.json > /tmp/provider-registry.log 2>&1; then
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+            echo "reason=Current canonical synthetic pilot registry validated." >> "$GITHUB_OUTPUT"
+            echo "Provider eligibility: canonical synthetic pilot registry." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if node .ai-org-handbook/scripts/course-pilot/eligibility.mjs /tmp/provider-eligibility.json > /tmp/provider-eligibility.log 2>&1; then
             echo "eligible=true" >> "$GITHUB_OUTPUT"
             echo "reason=Owner-supplied no-charge and adapter receipt schema validated; underlying evidence must be independently established." >> "$GITHUB_OUTPUT"

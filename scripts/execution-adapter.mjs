@@ -92,7 +92,9 @@ export function createExecutionAdapter({ fetchImpl = fetch, cliRunner = null, ma
           await sleep(500);
           continue;
         }
-        throw new Error(`Provider transport failed: ${err?.message || "network error"}`);
+        throw Object.assign(new Error(`Provider transport failed: ${err?.message || "network error"}`), {
+          code: "PROVIDER_TRANSPORT",
+        });
       }
       const rawText = await res.text();
       if (Buffer.byteLength(rawText, "utf8") > MAX_RESPONSE_BYTES) {
