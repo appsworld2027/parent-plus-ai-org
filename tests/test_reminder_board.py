@@ -2,12 +2,16 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from http.server import ThreadingHTTPServer
+from threading import Thread
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = ROOT / "fixtures" / "reminder-board"
 import sys
 sys.path.insert(0, str(APP_DIR))
-from app import BoardStore, DEMO_USERS  # noqa: E402
+from app import BoardHandler, BoardStore, DEMO_USERS  # noqa: E402
 
 
 DUE = "2026-12-02T10:00:00Z"
@@ -125,6 +129,47 @@ class ReminderBoardTests(unittest.TestCase):
         self.assertEqual(record["version"], 1)
         self.assertFalse(record["completed"])
         self.assertTrue(record["dueAt"])
+
+    def test_concurrent_same_request_creates_exactly_one_reminder(self):
+        payload = self.payload("parallel-create")
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(lambda _: self.board.create("alice", payload), range(8)))
+        self.assertEqual(sum(status == 201 for status, _ in results), 1)
+        self.assertEqual(sum(status == 200 for status, _ in results), 7)
+        self.assertEqual(len(self.board.list("alice")["records"]), 1)
+
+    def test_http_journey_health_session_create_list_complete_and_tenant_denial(self):
+        BoardHandler.store = self.board
+        server = ThreadingHTTPServer(("127.0.0.1", 0), BoardHandler)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = "http://127.0.0.1:" + str(server.server_port)
+
+        def request(path, user=None, method="GET", body=None):
+            headers = {}
+            if user:
+                headers["X-Demo-User"] = user
+            data = None
+            if body is not None:
+                headers["Content-Type"] = "application/json"
+                data = __import__("json").dumps(body).encode()
+            req = Request(base + path, data=data, headers=headers, method=method)
+            with urlopen(req, timeout=3) as response:
+                return response.status, __import__("json").loads(response.read())
+
+        self.assertEqual(request("/healthz")[1]["mode"], "synthetic-only")
+        self.assertEqual(request("/api/session", "alice")[1]["tenant"], "tenant-a")
+        status, created = request("/api/reminders", "alice", "POST", self.payload("http-create"))
+        self.assertEqual(status, 201)
+        rid = created["record"]["id"]
+        self.assertEqual(len(request("/api/reminders", "alice")[1]["records"]), 1)
+        status, completed = request("/api/reminders/" + rid + "/complete", "alice", "POST",
+                                    {"expectedVersion": 1, "idempotencyKey": "http-complete"})
+        self.assertEqual(status, 200)
+        self.assertTrue(completed["record"]["completed"])
+        self.assertEqual(request("/api/reminders", "bob")[1]["records"], [])
 
     def test_founder_ui_exposes_accessible_states_and_offline_retry(self):
         html = (APP_DIR / "index.html").read_text(encoding="utf-8")
