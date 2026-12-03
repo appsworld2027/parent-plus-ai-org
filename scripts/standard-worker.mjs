@@ -32,7 +32,7 @@ export function buildRoutesFromEligibility(eligibility = {}, routeInfo = {}) {
       apiFormat: r.apiFormat || "openai_chat",
       billingMode: "free-zero-charge",
       apiKeyRequired: r.apiKeyRequired !== false,
-      trialOnly: r.trialOnly === true,
+      trialOnly: r.trialOnly === true || r.qualificationOnly === true,
       dataClass: r.dataClass || "public-source-and-synthetic-only",
       routeReceiptHash: r.nativeReceiptSha256 || r.receiptSha256 || "",
       available: true,
@@ -181,7 +181,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       ? JSON.parse(readFileSync(credentialsFile, "utf8"))
       : {};
     const task = readFileSync(promptFile, "utf8");
-    const routes = buildRoutesFromEligibility(eligibility, routeInfo);
+    const candidateIds = new Set(routeInfo.free_worker_candidates || []);
+    const routes = buildRoutesFromEligibility(eligibility, routeInfo).filter(route =>
+      candidateIds.has(route.id) && route.trialOnly !== true &&
+      (!route.apiKeyRequired || Boolean(credentials[route.provider])));
 
     const result = await runStandardWorker({
       task,

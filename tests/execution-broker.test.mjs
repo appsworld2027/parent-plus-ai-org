@@ -208,3 +208,47 @@ test("execution-broker: executes bounded read -> edit -> test loop and emits sig
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("execution broker tries the next qualified free route when the first model is rate limited", async () => {
+  const root = mkdtempSync(join(tmpdir(), "free-fallback-"));
+  const primary = SAMPLE_ROUTES[0];
+  const fallback = {
+    ...SAMPLE_ROUTES[1],
+    id: "openrouter/qwen/qwen3.8-27b:free",
+    provider: "openrouter",
+    modelId: "qwen/qwen3.8-27b:free",
+    baseUrl: "https://openrouter.ai/api/v1",
+  };
+  const calls = [];
+  try {
+    const result = await runExecutionBroker({
+      task: "Discuss reminder options",
+      stage: "ai:discovery",
+      role: "maya-ai-pm",
+      routes: [primary, fallback, SAMPLE_ROUTES[2]],
+      credentials: { groq: "test-groq", openrouter: "test-openrouter" },
+      userOptions: { allowUserEngines: false, requestedModel: primary.id },
+      toolPolicy: { workspaceRoot: root, artifactRoot: root },
+      adapterOptions: {
+        maxTransientRetries: 0,
+        fetchImpl: async (url, options) => {
+          calls.push({ host: new URL(url).hostname, authorization: options.headers.Authorization });
+          if (calls.length === 1) return new Response("limited", { status: 429 });
+          return Response.json({
+            model: fallback.modelId,
+            choices: [{ message: { content: "Maya proposes two reminder options." }, finish_reason: "stop" }],
+          });
+        },
+      },
+    });
+    assert.deepEqual(calls, [
+      { host: "api.groq.com", authorization: "Bearer test-groq" },
+      { host: "openrouter.ai", authorization: "Bearer test-openrouter" },
+    ]);
+    assert.equal(result.status, "completed");
+    assert.equal(result.route.id, fallback.id);
+    assert.equal(result.receipt.payload.model.provider, "openrouter");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
