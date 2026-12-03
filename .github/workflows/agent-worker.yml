@@ -476,6 +476,21 @@ jobs:
           fcc-server --version
           claude --version
 
+      - name: Capture discovery baseline
+        if: steps.router.outputs.action == 'run' && steps.router.outputs.engine == 'free' && steps.execution_boundary.outputs.admitted == 'true' && inputs.tool_mode == 'standard' && steps.router.outputs.stage == 'ai:discovery'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.helper
+          GIT_CONFIG_VALUE_0: "!gh auth git-credential"
+          FEATURE_SLUG: ${{ steps.item.outputs.feature_slug }}
+        run: |
+          set -euo pipefail
+          ASSIGNED_SLUG=$(node .ai-org-handbook/scripts/verify-discovery-output.mjs slug /tmp/item.json) || { echo "::error::Discovery feature assignment unavailable"; touch /tmp/agent-logs/incomplete; exit 1; }
+          [ "$FEATURE_SLUG" = "$ASSIGNED_SLUG" ] || { echo "::error::Discovery feature slug mismatch"; touch /tmp/agent-logs/incomplete; exit 1; }
+          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/discovery-comments-before.json || { echo "::error::Discovery baseline comments unavailable"; exit 1; }
+          node .ai-org-handbook/scripts/verify-discovery-output.mjs snapshot "$FEATURE_SLUG" > /tmp/discovery-contract-before.json || { echo "::error::Discovery baseline contract unavailable"; touch /tmp/agent-logs/incomplete; exit 1; }
+
       - name: Record model-execution boundary
         if: steps.router.outputs.action == 'run'
         env:
@@ -693,10 +708,6 @@ jobs:
             fi
           fi
           if [ "$TOOL_MODE" = "standard" ] && [ "$STAGE" = "ai:discovery" ]; then
-            ASSIGNED_SLUG=$(node .ai-org-handbook/scripts/verify-discovery-output.mjs slug /tmp/item.json) || { echo "::error::Discovery feature assignment unavailable"; touch /tmp/agent-logs/incomplete; exit 1; }
-            [ "$FEATURE_SLUG" = "$ASSIGNED_SLUG" ] || { echo "::error::Discovery feature slug mismatch"; touch /tmp/agent-logs/incomplete; exit 1; }
-            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/discovery-comments-before.json || { echo "::error::Discovery baseline comments unavailable"; exit 1; }
-            node .ai-org-handbook/scripts/verify-discovery-output.mjs snapshot "$FEATURE_SLUG" > /tmp/discovery-contract-before.json || { echo "::error::Discovery baseline contract unavailable"; touch /tmp/agent-logs/incomplete; exit 1; }
             PROMPT="$PROMPT
           Discovery publication rule (overrides older issue or handbook marker instructions): deliver the complete product contract, commit and push SUMMARY.md, ACCEPTANCE.md, PRODUCT_THINKING.md to ai/contract-<slug>. Publish your substantive report with the footer <!-- ai-org:contract-candidate <slug> --> using the actual slug. Do not publish contract-ready or alter stage labels; the workflow verifies the remote files and publishes readiness. Do not stop at a recap."
           fi
