@@ -55,7 +55,10 @@ class BoardStore:
                     db.execute(f"ALTER TABLE reminders ADD COLUMN {name} {definition}")
             db.execute("""CREATE TABLE IF NOT EXISTS requests(
                 tenant_id TEXT NOT NULL,idempotency_key TEXT NOT NULL,request_hash TEXT NOT NULL,response_json TEXT NOT NULL,
-                PRIMARY KEY(tenant_id,idempotency_key))""")
+                response_status INTEGER NOT NULL DEFAULT 200,PRIMARY KEY(tenant_id,idempotency_key))""")
+            request_columns = {r["name"] for r in db.execute("PRAGMA table_info(requests)")}
+            if "response_status" not in request_columns:
+                db.execute("ALTER TABLE requests ADD COLUMN response_status INTEGER NOT NULL DEFAULT 200")
             db.execute("""CREATE TABLE IF NOT EXISTS notification_outbox(
                 tenant_id TEXT NOT NULL,reminder_id TEXT NOT NULL,idempotency_key TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'queued',attempts INTEGER NOT NULL DEFAULT 0,
@@ -85,18 +88,19 @@ class BoardStore:
 
     @staticmethod
     def check_key(db, tenant, key, request_digest):
-        row = db.execute("SELECT request_hash,response_json FROM requests WHERE tenant_id=? AND idempotency_key=?",
+        row = db.execute("SELECT request_hash,response_json,response_status FROM requests WHERE tenant_id=? AND idempotency_key=?",
                          (tenant, key)).fetchone()
         if row is None:
             return None
         if row["request_hash"] != request_digest:
             return 409, {"state": "conflict", "code": "idempotency_conflict"}
-        return 200, json.loads(row["response_json"])
+        return row["response_status"], json.loads(row["response_json"])
 
     @staticmethod
-    def save_key(db, tenant, key, request_digest, body):
-        db.execute("INSERT INTO requests VALUES(?,?,?,?)",
-                   (tenant, key, request_digest, json.dumps(body, sort_keys=True)))
+    def save_key(db, tenant, key, request_digest, body, response_status=200):
+        replay_status = 200 if 200 <= response_status < 300 else response_status
+        db.execute("INSERT INTO requests(tenant_id,idempotency_key,request_hash,response_json,response_status) VALUES(?,?,?,?,?)",
+                   (tenant, key, request_digest, json.dumps(body, sort_keys=True), replay_status)
 
     @staticmethod
     def validate_title(value):
@@ -172,7 +176,7 @@ class BoardStore:
                        (tenant, rid, notify_key, created))
             row = db.execute("SELECT * FROM reminders WHERE tenant_id=? AND id=?", (tenant, rid)).fetchone()
             body = {"state": "ok", "record": self.record(row)}
-            self.save_key(db, tenant, key, req_hash, body)
+            self.save_key(db, tenant, key, req_hash, body, 201)
             db.execute("COMMIT")
             return 201, body
         except Exception:
@@ -220,7 +224,7 @@ class BoardStore:
                            (title, due_at, int(payload["completed"]), updated_at, tenant, reminder_id, version))
                 updated = db.execute("SELECT * FROM reminders WHERE tenant_id=? AND id=?", (tenant, reminder_id)).fetchone()
                 status, body = 200, {"state": "ok", "record": self.record(updated)}
-            self.save_key(db, tenant, key, req_hash, body)
+            self.save_key(db, tenant, key, req_hash, body, status)
             db.execute("COMMIT")
             return status, body
         except Exception:
@@ -254,8 +258,18 @@ class BoardStore:
                              (user["tenant_id"], at)).fetchone()
             if row is None:
                 return 200, {"state": "idle", "delivered": 0, "attempts": 0}
-            key, tries = row["idempotency_key"], row["attempts"] + 1
+            key = row["idempotency_key"]
             payload_hash = digest({"tenant": user["tenant_id"], "reminder": row["reminder_id"]})
+            receipt = db.execute("SELECT payload_hash FROM provider_receipts WHERE idempotency_key=?", (key,)).fetchone()
+            if receipt:
+                db.execute("UPDATE notification_outbox SET status='sent',last_error=NULL WHERE tenant_id=? AND idempotency_key=?",
+                           (user["tenant_id"],key))
+                return 200, {"state":"sent","delivered":1,"attempts":row["attempts"]}
+            if row["attempts"] >= 3:
+                db.execute("UPDATE notification_outbox SET status='failed',last_error='retry_budget_exhausted' WHERE tenant_id=? AND idempotency_key=?",
+                           (user["tenant_id"],key))
+                return 200, {"state":"failed","delivered":0,"attempts":row["attempts"]}
+            tries = row["attempts"] + 1
             if mode == "rate_limit":
                 retry_at = (datetime.fromisoformat(at.replace("Z","+00:00")) + timedelta(seconds=8)).isoformat().replace("+00:00","Z")
                 db.execute("UPDATE notification_outbox SET status='paused',attempts=?,next_attempt_at=?,last_error='http_429' WHERE tenant_id=? AND idempotency_key=?",
