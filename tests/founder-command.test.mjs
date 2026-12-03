@@ -40,7 +40,11 @@ test('correlates the exact unique run, not a newer concurrent founder intake', a
   assert.equal(dispatch[0][0], 'workflow');
   assert.equal(dispatch[0][1], 'run');
   assert.ok(dispatch[0].includes('request_id=' + requestId));
-  assert.deepEqual(JSON.parse(list[0][0] === 'run' ? JSON.stringify({ok:true}) : '{}'), {ok:true});
+  assert.equal(list[0][0][0], 'run');
+  assert.equal(list[0][0][1], 'list');
+  assert.ok(list[0][0].includes('--event'));
+  assert.ok(list[0][0].includes('workflow_dispatch'));
+  assert.ok(list[0][0].includes('displayTitle'));
   assert.equal(view[0][0], 'run');
   assert.equal(view[0][1], 'view');
   assert.equal(view[0][2], '42');
