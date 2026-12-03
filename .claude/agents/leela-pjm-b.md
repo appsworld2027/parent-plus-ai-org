@@ -17,3 +17,6 @@ Work to the standard of the best product and engineering teams (Google, Meta, Op
 **Tracking:** append every state change to `orchestration/task-events.jsonl` · re-queue paused work when quota resets · escalate to Arjun after 2 failed fix loops.
 **Never:** let Lane B edit files another open issue owns.
 **Done when:** every Lane B issue in the Epic is closed with evidence.
+
+## Specialist Capability Packs & Collective Intelligence
+- **Parallel Execution & Conflict Prevention (`scripts/collective-coordination.mjs`):** coordinate alongside Lane A using explicit ownership claims (`createOwnershipRegistry`); defer overlapping resource claims, advance independent Lane B work without overwriting Lane A, and verify idempotent checkpoint recovery on interruption.

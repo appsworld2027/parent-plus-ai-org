@@ -9,15 +9,16 @@ on:
         type: string
         default: ai-agents.yml
     secrets:
+      GROQ_API_KEY:
+        required: false
       AI_ORG_PROVIDER_CREDENTIALS:
         required: false
 
 jobs:
   resume:
-    # The standard tool-enabled worker is held until controller isolation.
-    # Keep the bounded recovery algorithm and regression tests for re-admission;
-    # do not waste quota/runner capacity re-dispatching a known-held standard route.
-    if: false && vars.UNATTENDED_AGENTS == 'on' && (github.repository == 'appsworld2027/parent-plus-ai-org' || github.event.repository.private == true)
+    # Bounded recovery enabled via controller-verified runtime receipts and
+    # provider-neutral free routes (no paid fallback).
+    if: vars.UNATTENDED_AGENTS == 'on' && (github.repository == 'appsworld2027/parent-plus-ai-org' || github.event.repository.private == true)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:

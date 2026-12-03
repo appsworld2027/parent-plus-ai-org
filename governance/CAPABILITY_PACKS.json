@@ -1,0 +1,101 @@
+{
+  "schema": "ai-org-capability-packs/v1",
+  "packs": [
+    {
+      "id": "market-research",
+      "name": "Market Research & Competitive Intelligence",
+      "allowedRoles": ["maya-ai-pm", "arjun-cpto"],
+      "triggerKeywords": ["competitor", "market", "pricing", "monetization", "alternative", "positioning", "differentiation", "discovery"],
+      "requiredDeliverables": [
+        "existingAlternatives",
+        "differentiationThesis",
+        "viabilityAndMonetization"
+      ],
+      "promptProtocol": "Conduct structured competitive and market analysis: compare at least 2 real/comparable alternatives, state evidence vs assumptions, assess differentiation and business viability, and avoid fabricated market data."
+    },
+    {
+      "id": "ux-research",
+      "name": "UX Research & Usability Testing",
+      "allowedRoles": ["iris-design", "maya-ai-pm", "quinn-qa"],
+      "triggerKeywords": ["usability", "journey", "onboarding", "friction", "ux", "user flow", "prototype", "feedback"],
+      "requiredDeliverables": [
+        "userJourneys",
+        "frictionPoints",
+        "usabilityValidationPlan"
+      ],
+      "promptProtocol": "Map end-to-end user journeys, identify cognitive load and drop-off friction points, validate task completion steps, and incorporate usability feedback."
+    },
+    {
+      "id": "accessibility-visual",
+      "name": "Accessibility (WCAG AA) & Visual Regression",
+      "allowedRoles": ["iris-design", "quinn-qa", "dev-coder"],
+      "triggerKeywords": ["accessibility", "a11y", "wcag", "keyboard", "screen reader", "contrast", "responsive", "visual", "layout", "ui"],
+      "requiredDeliverables": [
+        "keyboardAndFocusOrder",
+        "contrastAndSemantics",
+        "responsiveAndVisualDiff"
+      ],
+      "promptProtocol": "Verify keyboard navigation, focus visibility, ARIA landmarks, color contrast (>=4.5:1 normal text), responsive viewports (mobile+desktop), and browser-rendered visual regression."
+    },
+    {
+      "id": "security-privacy",
+      "name": "Security & Privacy Engineering",
+      "allowedRoles": ["arjun-cpto", "tara-database", "ravi-integration", "rex-reviewer", "quinn-qa", "dev-coder"],
+      "triggerKeywords": ["auth", "permission", "tenant", "rls", "secret", "privacy", "pii", "security", "token", "idor", "xss", "sql"],
+      "requiredDeliverables": [
+        "trustBoundaries",
+        "authzAndTenantIsolation",
+        "negativeSecurityTests"
+      ],
+      "promptProtocol": "Audit authentication, authorization, cross-tenant isolation, input validation, secret handling, and PII exposure; verify negative security tests fail closed."
+    },
+    {
+      "id": "performance-scalability",
+      "name": "Performance & Scalability Engineering",
+      "allowedRoles": ["arjun-cpto", "dev-coder", "tara-database", "quinn-qa"],
+      "triggerKeywords": ["performance", "latency", "cache", "index", "pagination", "n+1", "load", "scale", "throughput"],
+      "requiredDeliverables": [
+        "bottleneckAnalysis",
+        "cachingAndQueryPlan",
+        "loadAndLatencyBudget"
+      ],
+      "promptProtocol": "Identify N+1 queries, unbounded scans, memory growth, and missing caches/indexes; specify measurable latency budgets and regression tests."
+    },
+    {
+      "id": "sre-observability",
+      "name": "SRE & Production Observability",
+      "allowedRoles": ["sam-release", "arjun-cpto", "ravi-integration"],
+      "triggerKeywords": ["deploy", "rollback", "health", "monitor", "telemetry", "alert", "slo", "smoke", "incident", "recovery"],
+      "requiredDeliverables": [
+        "healthAndSmokeProbes",
+        "structuredLoggingAndMetrics",
+        "rollbackTriggerAndRunbook"
+      ],
+      "promptProtocol": "Verify exact-commit deployment health, structured logs/telemetry without secret leakage, smoke checks, failure detection thresholds, and reversible rollback triggers."
+    },
+    {
+      "id": "product-analytics",
+      "name": "Product Analytics & Experimentation",
+      "allowedRoles": ["maya-ai-pm", "iris-design", "dev-coder"],
+      "triggerKeywords": ["metric", "funnel", "conversion", "retention", "analytics", "experiment", "a/b", "kpi", "guardrail"],
+      "requiredDeliverables": [
+        "northStarAndGuardrailMetrics",
+        "eventTrackingSchema",
+        "experimentEvaluationPlan"
+      ],
+      "promptProtocol": "Define measurable outcome metrics, guardrail metrics against regressions, explicit event names/properties, and decision thresholds."
+    },
+    {
+      "id": "tech-docs-dx",
+      "name": "Technical Documentation & Developer Experience",
+      "allowedRoles": ["arjun-cpto", "ravi-integration", "dev-coder", "sam-release"],
+      "triggerKeywords": ["adr", "openapi", "contract", "readme", "migration guide", "sdk", "docs", "developer"],
+      "requiredDeliverables": [
+        "contractAndSchemaDocs",
+        "adrOrRunbook",
+        "reproducibleExamples"
+      ],
+      "promptProtocol": "Produce accurate, contract-matched technical documentation, ADRs, API/error contracts, and verified setup/verification commands."
+    }
+  ]
+}

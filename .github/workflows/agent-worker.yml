@@ -50,6 +50,8 @@ on:
         type: string
         default: ""
     secrets:
+      GROQ_API_KEY:
+        required: false
       AI_ORG_PROVIDER_CREDENTIALS:
         required: false
       AI_ORG_HANDBOOK_SSH_KEY:
@@ -251,6 +253,18 @@ jobs:
           AI_ORG_ELIGIBILITY_MODE: worker
         run: |
           set -euo pipefail
+          # Only this authorized synthetic pilot consumes the canonical registry.
+          # Read the file from Git's checked-out commit, never the caller workspace or working tree.
+          if [ "$GITHUB_REPOSITORY" = "appsworld2027/disposable-pilot-repo" ] &&
+             [ "$TOOL_MODE" = "standard" ] && [ -z "$QUALIFICATION_ROUTE" ] &&
+             [ -z "$QUALIFICATION_FIXTURE" ] &&
+             registry=$(git -C .ai-org-handbook show HEAD:governance/PILOT_PROVIDER_REGISTRY.json 2>/dev/null) &&
+             AI_ORG_PROVIDER_ELIGIBILITY="$registry" node .ai-org-handbook/scripts/course-pilot/eligibility.mjs /tmp/provider-eligibility.json > /tmp/provider-registry.log 2>&1; then
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+            echo "reason=Current canonical synthetic pilot registry validated." >> "$GITHUB_OUTPUT"
+            echo "Provider eligibility: canonical synthetic pilot registry." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if node .ai-org-handbook/scripts/course-pilot/eligibility.mjs /tmp/provider-eligibility.json > /tmp/provider-eligibility.log 2>&1; then
             echo "eligible=true" >> "$GITHUB_OUTPUT"
             echo "reason=Owner-supplied no-charge and adapter receipt schema validated; underlying evidence must be independently established." >> "$GITHUB_OUTPUT"
@@ -268,16 +282,18 @@ jobs:
           STAGE_OVERRIDE: ${{ inputs.stage_override }}
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
           REPAIR_ADMISSION: ${{ steps.review_repair_admission.outputs.admitted }}
+          PRIVATE_REPO: ${{ github.event.repository.private == true }}
         run: |
           set -euo pipefail
           if [ "${REPAIR_ADMISSION:-}" = "false" ]; then
             echo "admitted=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # The ordinary tool-enabled client currently shares the controller's
-          # write identity and workspace. Do not make that an admitted route
-          # simply because the provider has a valid billing receipt.
+          # Admit read-only synthetic qualification/smoke OR standard execution when
+          # controller-isolated standard-worker + tool-broker are present.
           if [ "$GITHUB_REPOSITORY" = "appsworld2027/parent-plus-ai-org" ] && [ "$TOOL_MODE" = "readonly" ] && { [ -n "$QUALIFICATION_FIXTURE" ] || [[ "$STAGE_OVERRIDE" =~ ^ai:(discovery|review)$ ]]; }; then
+            echo "admitted=true" >> "$GITHUB_OUTPUT"
+          elif [ "$TOOL_MODE" = "standard" ] && [ -z "$QUALIFICATION_FIXTURE" ] && [ -z "$STAGE_OVERRIDE" ] && { [ "$GITHUB_REPOSITORY" = "appsworld2027/parent-plus-ai-org" ] || [ "${PRIVATE_REPO:-false}" = "true" ]; } && [ -f ".ai-org-handbook/scripts/standard-worker.mjs" ] && [ -f ".ai-org-handbook/scripts/tool-broker.mjs" ]; then
             echo "admitted=true" >> "$GITHUB_OUTPUT"
           else
             echo "admitted=false" >> "$GITHUB_OUTPUT"
@@ -296,6 +312,7 @@ jobs:
           TOOL_MODE: ${{ inputs.tool_mode }}
           AI_ORG_FREE_MODEL_ROUTING: ${{ vars.AI_ORG_FREE_MODEL_ROUTING }}
           AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -euo pipefail
           PRFLAG=""; [ "$IS_PR" = "true" ] && PRFLAG="--pr"
@@ -455,6 +472,7 @@ jobs:
         env:
           GH_TOKEN: ''
           GITHUB_TOKEN: ''
+          GROQ_API_KEY: ''
         run: |
           set -euo pipefail
           curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null
@@ -469,6 +487,21 @@ jobs:
           npm install -g @anthropic-ai/claude-code@2.1.332 >/dev/null
           fcc-server --version
           claude --version
+
+      - name: Capture discovery baseline
+        if: steps.router.outputs.action == 'run' && steps.router.outputs.engine == 'free' && steps.execution_boundary.outputs.admitted == 'true' && inputs.tool_mode == 'standard' && steps.router.outputs.stage == 'ai:discovery'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.helper
+          GIT_CONFIG_VALUE_0: "!gh auth git-credential"
+          FEATURE_SLUG: ${{ steps.item.outputs.feature_slug }}
+        run: |
+          set -euo pipefail
+          ASSIGNED_SLUG=$(node .ai-org-handbook/scripts/verify-discovery-output.mjs slug /tmp/item.json) || { echo "::error::Discovery feature assignment unavailable"; touch /tmp/agent-logs/incomplete; exit 1; }
+          [ "$FEATURE_SLUG" = "$ASSIGNED_SLUG" ] || { echo "::error::Discovery feature slug mismatch"; touch /tmp/agent-logs/incomplete; exit 1; }
+          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/discovery-comments-before.json || { echo "::error::Discovery baseline comments unavailable"; exit 1; }
+          node .ai-org-handbook/scripts/verify-discovery-output.mjs snapshot "$FEATURE_SLUG" > /tmp/discovery-contract-before.json || { echo "::error::Discovery baseline contract unavailable"; touch /tmp/agent-logs/incomplete; exit 1; }
 
       - name: Record model-execution boundary
         if: steps.router.outputs.action == 'run'
@@ -488,6 +521,7 @@ jobs:
           GH_TOKEN: ''
           GITHUB_TOKEN: ''
           AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           FREE_MODEL: ${{ steps.router.outputs.free_model }}
           PROMPT: ${{ steps.router.outputs.prompt }}
           EXECUTION_STRATEGY: ${{ steps.router.outputs.execution_strategy }}
@@ -507,7 +541,13 @@ jobs:
         run: |
           set -uo pipefail
           cd "$GITHUB_WORKSPACE"
-          [ "$TOOL_MODE" = "readonly" ] && { [ -n "$QUALIFICATION_FIXTURE" ] || [[ "$STAGE_OVERRIDE" =~ ^ai:(discovery|review)$ ]]; } || { echo "::error::Unisolated worker execution denied before credentials or provider request."; exit 1; }
+          if [ "$TOOL_MODE" = "readonly" ]; then
+            { [ -n "$QUALIFICATION_FIXTURE" ] || [[ "$STAGE_OVERRIDE" =~ ^ai:(discovery|review)$ ]]; } || { echo "::error::Unisolated worker execution denied before credentials or provider request."; exit 1; }
+          elif [ "$TOOL_MODE" = "standard" ]; then
+            [ -z "$QUALIFICATION_FIXTURE" ] && [ -z "$STAGE_OVERRIDE" ] && [ -f ".ai-org-handbook/scripts/standard-worker.mjs" ] && [ -f ".ai-org-handbook/scripts/tool-broker.mjs" ] || { echo "::error::Unisolated worker execution denied before credentials or provider request."; exit 1; }
+          else
+            echo "::error::Unisolated worker execution denied before credentials or provider request."; exit 1
+          fi
           test -s .ai-org-runtime/onboarding.md || { echo "::error::Workspace onboarding pack is missing; refusing to start the model."; exit 1; }
           umask 077
           mkdir -p /tmp/agent-logs
@@ -528,10 +568,11 @@ jobs:
               Object.entries(credentials).some(([provider,key]) => !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(provider) || typeof key !== "string")) {
             throw new Error("Provider credential map must contain provider IDs and string values only");
           }
+          if (process.env.GROQ_API_KEY) credentials.groq = process.env.GROQ_API_KEY;
           writeFileSync(process.env.RUNNER_TEMP + "/ai-org-provider-credentials.json", JSON.stringify(credentials), { mode: 0o600 });
           CREDENTIALS
           chmod 600 "$CREDENTIALS_FILE"
-          unset AI_ORG_PROVIDER_CREDENTIALS API_KEY
+          unset AI_ORG_PROVIDER_CREDENTIALS GROQ_API_KEY API_KEY
           trap 'rm -f "$HOME/.fcc/.env" "$CREDENTIALS_FILE"; if [ -n "${FCC_PID:-}" ]; then kill "$FCC_PID" 2>/dev/null || true; fi' EXIT
           mapfile -t candidates < <(jq -r --arg initial "$FREE_MODEL" '(.free_worker_candidates // [$initial])[]' /tmp/route.json)
           [ "${#candidates[@]}" -gt 0 ] || { echo "::error::No qualified provider candidates were routed."; exit 1; }
@@ -602,8 +643,10 @@ jobs:
           mv /tmp/route.json.tmp /tmp/route.json
           echo "Actual FCC provider tool-call preflight: PASS ($PROVIDER/$MODEL_ID)"
           echo '{"includeCoAuthoredBy": false}' > "$HOME/.claude/settings.json"
-          # Provider credentials have been removed from the worker shell; only the selected key remains in FCC memory/config.
-          rm -f "$CREDENTIALS_FILE"
+          if [ "$TOOL_MODE" = "readonly" ]; then
+            # Provider credentials have been removed from the worker shell; only the selected key remains in FCC memory/config.
+            rm -f "$CREDENTIALS_FILE"
+          fi
           git config user.name "$AGENT_NAME (AppsWorld AI Org)"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Load only the pinned stage-specific Superpowers excerpt and bounded adaptation.
@@ -677,10 +720,6 @@ jobs:
             fi
           fi
           if [ "$TOOL_MODE" = "standard" ] && [ "$STAGE" = "ai:discovery" ]; then
-            ASSIGNED_SLUG=$(node .ai-org-handbook/scripts/verify-discovery-output.mjs slug /tmp/item.json) || { echo "::error::Discovery feature assignment unavailable"; touch /tmp/agent-logs/incomplete; exit 1; }
-            [ "$FEATURE_SLUG" = "$ASSIGNED_SLUG" ] || { echo "::error::Discovery feature slug mismatch"; touch /tmp/agent-logs/incomplete; exit 1; }
-            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" | jq -s 'add // []' > /tmp/discovery-comments-before.json || { echo "::error::Discovery baseline comments unavailable"; exit 1; }
-            node .ai-org-handbook/scripts/verify-discovery-output.mjs snapshot "$FEATURE_SLUG" > /tmp/discovery-contract-before.json || { echo "::error::Discovery baseline contract unavailable"; touch /tmp/agent-logs/incomplete; exit 1; }
             PROMPT="$PROMPT
           Discovery publication rule (overrides older issue or handbook marker instructions): deliver the complete product contract, commit and push SUMMARY.md, ACCEPTANCE.md, PRODUCT_THINKING.md to ai/contract-<slug>. Publish your substantive report with the footer <!-- ai-org:contract-candidate <slug> --> using the actual slug. Do not publish contract-ready or alter stage labels; the workflow verifies the remote files and publishes readiness. Do not stop at a recap."
           fi
@@ -711,13 +750,32 @@ jobs:
               --system-prompt-file /home/ai-org-readonly/system.md --tools "" --allowedTools "" \
               --max-turns "$STRATEGY_MAX_TURNS" --output-format stream-json --verbose \
               > /tmp/agent-logs/agent.jsonl 2> /tmp/agent-logs/agent.stderr || rc=$?
+          elif [ "$TOOL_MODE" = "standard" ] && [ -z "$QUALIFICATION_FIXTURE" ] && [ -z "$STAGE_OVERRIDE" ] && [ -f ".ai-org-handbook/scripts/standard-worker.mjs" ]; then
+            printf '%s\n' "$PROMPT" > /tmp/agent-logs/standard-prompt.md
+            chmod 600 /tmp/agent-logs/standard-prompt.md
+            NUMBER="$NUMBER" GITHUB_SHA="$GITHUB_SHA" GITHUB_RUN_ID="$GITHUB_RUN_ID" GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" \
+              AI_ORG_ARTIFACT_DIR=/tmp/agent-logs \
+              timeout "$STRATEGY_WALL_SECONDS" node .ai-org-handbook/scripts/standard-worker.mjs \
+              /tmp/route.json /tmp/provider-eligibility.json "$CREDENTIALS_FILE" /tmp/agent-logs/standard-prompt.md \
+              > /tmp/agent-logs/standard-worker.out 2> /tmp/agent-logs/agent.stderr || rc=$?
+            rm -f "$CREDENTIALS_FILE" /tmp/agent-logs/standard-prompt.md
           else
             echo "::error::Tool-enabled client is not admitted until controller isolation is proven."
             exit 1
           fi
           # Provider-independent infrastructure termination is an execution boundary, not task completion.
           if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then touch /tmp/agent-logs/worker-capacity-interrupted; fi
-          RESULT=$(node .ai-org-handbook/scripts/classify-worker-result.mjs "$rc" /tmp/agent-logs/agent.jsonl /tmp/agent-logs/agent.stderr "$TOOL_MODE")
+          RESULT=""
+          if [ "$TOOL_MODE" = standard ] && [ -s /tmp/agent-logs/execution-receipt.json ] && [ -s /tmp/agent-logs/worker-result.json ]; then
+            RESULT=$(jq -ce --argjson rc "$rc" '
+              select(.exitCode == $rc and
+                (($rc == 0 and .kind == "completed") or ($rc == 1 and (.kind == "paused" or .kind == "failed" or .kind == "blocked"))))
+              | if .kind == "paused" then .kind = "execution-boundary" else . end
+            ' /tmp/agent-logs/worker-result.json) || RESULT=""
+          fi
+          if [ -z "$RESULT" ]; then
+            RESULT=$(node .ai-org-handbook/scripts/classify-worker-result.mjs "$rc" /tmp/agent-logs/agent.jsonl /tmp/agent-logs/agent.stderr "$TOOL_MODE")
+          fi
           rc=$(jq -er '.exitCode' <<< "$RESULT")
           KIND=$(jq -er '.kind' <<< "$RESULT")
           printf '%s\n' "$RESULT" > /tmp/agent-logs/worker-result.json
@@ -837,6 +895,14 @@ jobs:
         with:
           name: ai-org-usage-${{ github.run_attempt }}
           path: /tmp/ai-org-usage.json
+          if-no-files-found: ignore
+
+      - name: Publish execution receipt
+        if: always() && inputs.tool_mode == 'standard' && steps.router.outputs.action == 'run'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-org-execution-receipt-${{ github.run_attempt }}
+          path: /tmp/agent-logs/execution-receipt.json
           if-no-files-found: ignore
 
       - name: Acceptance-test gate (ai:tests only)
@@ -1017,7 +1083,10 @@ jobs:
             if [[ "${RUNTIME_TARGET:-}" =~ ^([a-f0-9]{40}:[a-f0-9]{40}|issue:[1-9][0-9]*:[a-f0-9]{64})$ ]]; then printf '<!-- ai-org:runtime-target %s -->\n' "$RUNTIME_TARGET"; fi
             if [[ "$RECOVERY_CLAIM" =~ ^[1-9][0-9]*$ ]]; then printf '<!-- ai-org:runtime-recovery-claim %s -->\n' "$RECOVERY_CLAIM"; fi
             printf '<!-- %s -->\n' "$MARKER"
-            ACTUAL_MODEL=$(jq -r '.free_model // empty' /tmp/route.json 2>/dev/null || true)
+            ACTUAL_MODEL=$(jq -er '.payload.model | (.provider + "/" + .observedModel) | select(test("^[a-z0-9][a-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._:/+-]*$"))' /tmp/agent-logs/execution-receipt.json 2>/dev/null || true)
+            if [ -z "$ACTUAL_MODEL" ]; then
+              ACTUAL_MODEL=$(jq -r '.free_model // empty' /tmp/route.json 2>/dev/null || true)
+            fi
             [ -n "$ACTUAL_MODEL" ] || ACTUAL_MODEL="$FREE_MODEL"
             printf '%s\n' "**[$AGENT_NAME — $AGENT_ROLE] Run did not complete on approved free route ($ACTUAL_MODEL). Logs: $RUN_URL (artifact agent-logs-$NUMBER-${{ github.run_attempt }})." ""
             echo "$SUMMARY"

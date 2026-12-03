@@ -191,7 +191,7 @@ test("tool-call diagnostics expose only safe structural failure details", () => 
   assert.equal(Object.hasOwn(result, "content"), false);
 });
 
-test("Kilo FCC adapter workflow is owner-only, main-only, synthetic-only and uses no credential", () => {
+test("FCC adapter workflow scopes the OpenRouter credential to its owner-only live probe", () => {
   const raw = readFileSync(new URL("../.github/workflows/kilo-fcc-smoke.yml", import.meta.url), "utf8");
   const workflow = parseDocument(raw).toJS();
   assert.deepEqual(workflow.permissions, { contents: "read" });
@@ -203,8 +203,12 @@ test("Kilo FCC adapter workflow is owner-only, main-only, synthetic-only and use
   assert.match(raw, /github\.ref == 'refs\/heads\/main'/);
   assert.match(raw, /github\.actor == github\.repository_owner/);
   assert.match(raw, /github\.triggering_actor == github\.repository_owner/);
-  assert.match(raw, /host "\$CONTROLLED_FCC_IMAGE" actual kilo/);
-  assert.doesNotMatch(raw, /secrets\.|GROQ_API_KEY|NVIDIA_NIM_API_KEY|OPEN_ROUTER_KEY|OPENROUTER_API_KEY/);
+  assert.deepEqual(workflow.on.workflow_dispatch.inputs.provider.options, ["kilo", "openrouter"]);
+  assert.equal(workflow.on.workflow_dispatch.inputs.provider.default, "kilo");
+  const [, offline, live] = workflow.jobs["controlled-adapter"].steps;
+  assert.equal(Object.hasOwn(offline.env, "OPEN_ROUTER_KEY"), false);
+  assert.match(live.env.OPEN_ROUTER_KEY, /inputs.provider == 'openrouter' && secrets.OPEN_ROUTER_KEY/);
+  assert.match(live.run, /actual "\$FREE_PROVIDER" "\$FREE_MODEL"/);
 });
 
 

@@ -1,0 +1,96 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { runStandardWorker, buildRoutesFromEligibility } from "../scripts/standard-worker.mjs";
+import { verifyExecutionReceipt } from "../scripts/execution-receipts.mjs";
+
+const sha = (x) => createHash("sha256").update(x).digest("hex");
+
+test("standard-worker: executes isolated standard task, clears checkpoint, and writes verified receipt", async () => {
+  const root = mkdtempSync(join(tmpdir(), "std-worker-"));
+  const workspace = join(root, "repo");
+  const artifacts = join(root, "artifacts");
+  mkdirSync(join(workspace, "src"), { recursive: true });
+  mkdirSync(join(workspace, "tests"), { recursive: true });
+  const before = "export const ok = false;\n";
+  writeFileSync(join(workspace, "src/feature.js"), before);
+  writeFileSync(join(workspace, "tests/feature.test.js"), "import assert from 'node:assert/strict';\nimport { ok } from '../src/feature.js';\nassert.equal(ok, true);\n");
+
+  const routes = buildRoutesFromEligibility({
+    eligibleRoutes: [{
+      id: "groq/openai/gpt-oss-120b",
+      provider: "groq",
+      modelId: "openai/gpt-oss-120b",
+      modelFamily: "gpt-oss",
+      apiFormat: "openai_chat",
+      apiKeyRequired: true,
+      nativeReceiptSha256: sha("native"),
+    }],
+  });
+
+  const signingKey = "std-worker-key";
+  let turn = 0;
+  try {
+    const res = await runStandardWorker({
+      task: "Set ok = true in src/feature.js and verify tests/feature.test.js",
+      stage: "ai:build",
+      role: "dev-coder",
+      itemNumber: "88",
+      runId: "700",
+      attempt: 1,
+      sourceSha: "c".repeat(40),
+      workspaceRoot: workspace,
+      artifactDir: artifacts,
+      routes,
+      credentials: { groq: "groq-secret" },
+      signingKey,
+      adapterOptions: {
+        fetchImpl: async () => {
+          turn++;
+          if (turn === 1) {
+            return new Response(JSON.stringify({
+              id: "s1",
+              model: "openai/gpt-oss-120b",
+              choices: [{ index: 0, finish_reason: "tool_calls", message: { role: "assistant", tool_calls: [{ id: "t1", type: "function", function: { name: "read_file", arguments: JSON.stringify({ path: "src/feature.js" }) } }] } }],
+              usage: { prompt_tokens: 20, completion_tokens: 10, total_tokens: 30 },
+            }), { status: 200 });
+          }
+          if (turn === 2) {
+            return new Response(JSON.stringify({
+              id: "s2",
+              model: "openai/gpt-oss-120b",
+              choices: [{ index: 0, finish_reason: "tool_calls", message: { role: "assistant", tool_calls: [{ id: "t2", type: "function", function: { name: "edit_file", arguments: JSON.stringify({ path: "src/feature.js", oldText: "false", newText: "true", expectedSha256: sha(before) }) } }] } }],
+              usage: { prompt_tokens: 25, completion_tokens: 15, total_tokens: 40 },
+            }), { status: 200 });
+          }
+          if (turn === 3) {
+            return new Response(JSON.stringify({
+              id: "s3",
+              model: "openai/gpt-oss-120b",
+              choices: [{ index: 0, finish_reason: "tool_calls", message: { role: "assistant", tool_calls: [{ id: "t3", type: "function", function: { name: "run_command", arguments: JSON.stringify({ executable: process.execPath, args: ["tests/feature.test.js"] }) } }] } }],
+              usage: { prompt_tokens: 30, completion_tokens: 10, total_tokens: 40 },
+            }), { status: 200 });
+          }
+          return new Response(JSON.stringify({
+            id: "s4",
+            model: "openai/gpt-oss-120b",
+            choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "Updated src/feature.js and tests/feature.test.js passed." } }],
+            usage: { prompt_tokens: 35, completion_tokens: 15, total_tokens: 50 },
+          }), { status: 200 });
+        },
+      },
+    });
+
+    assert.equal(res.ok, true);
+    assert.equal(res.status, "completed");
+    assert.equal(readFileSync(join(workspace, "src/feature.js"), "utf8"), "export const ok = true;\n");
+    assert.equal(existsSync(res.receiptPath), true);
+    const saved = JSON.parse(readFileSync(res.receiptPath, "utf8"));
+    assert.equal(verifyExecutionReceipt(saved, { expectedSourceSha: "c".repeat(40), signingKey, requireSignature: true }).ok, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

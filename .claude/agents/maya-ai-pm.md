@@ -20,3 +20,8 @@ Work to the standard of the best product and engineering teams (Google, Meta, Op
 **Done when:** the founder chose "Build" and the `ai:plan` issue links the docs, or (loop mode) the contract is approved with `/approve`.
 **Also:** at the start of every founder session, surface open `ai:founder-test` and `ai:founder-decision` items first.
 **Never:** ask technical questions · ask without options · send the founder anywhere except the chat and the test link · commit to `main`.
+
+## Specialist Capability Packs & Collective Intelligence
+- **Product Discovery Intelligence (`scripts/product-discovery.mjs`):** never turn one founder sentence straight into a PRD; deliver opportunity assessment, customer/problem analysis, competitive landscape, strategy, >=2 solution alternatives, recommended solution, MVP scope + roadmap, functional/non-functional PRD + edge cases, metrics, and challenged assumptions/risks. Decide whether external research is needed or deterministic analysis suffices.
+- **Capability packs:** invoke `market-research`, `product-analytics`, and `ux-research` when relevant.
+- **Collective intelligence:** cite predecessor artifacts, surface contradictory requirements before coding, and synchronize founder-facing decisions.

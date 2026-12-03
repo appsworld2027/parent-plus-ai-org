@@ -8,6 +8,10 @@ import { readFileSync, appendFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { realpathSync } from "node:fs";
 import { selectExecutionStrategy, strategyPrompt } from "./execution-strategy.mjs";
+import { selectIntelligentModel } from "./model-selector.mjs";
+import { selectCapabilityPacks, renderCapabilityPackPrompt } from "./capability-packs.mjs";
+
+export { selectIntelligentModel };
 
 const AUTONOMY_POLICY = JSON.parse(readFileSync(fileURLToPath(new URL("../governance/AUTONOMY_POLICY.json", import.meta.url)), "utf8"));
 
@@ -483,7 +487,58 @@ export function buildPrompt({ agent, number, isPR, repo, stage = "", toolMode = 
     ...(toolMode !== "readonly" && stage === "ai:tests-review" ? ["", challengeBrief(number)] : []),
     ...(toolMode !== "readonly" && stage === "ai:tests-signoff" ? ["", signoffBrief(number)] : []),
     ...(toolMode !== "readonly" && (stage === "ai:build" || stage === "ai:fix") && !isPR ? ["", buildBrief(number)] : []),
-  ].join("\n").replaceAll(/docs\/product(?=\/|\.)/g, docsFolder);
+    ...(toolMode !== "readonly" ? ["", renderCapabilityPackPrompt(selectCapabilityPacks({ role: agent.slug, stage }))] : []),
+  ].filter((line, idx, arr) => !(line === "" && arr[idx - 1] === "")).join("\n").replaceAll(/docs\/product(?=\/|\.)/g, docsFolder);
+}
+
+export function routeWithUserOptions({
+  labels = [],
+  body = "",
+  isPR = false,
+  routes = [],
+  userOptions = {},
+  builderRoute = null,
+  dataClass = "public-source-and-synthetic-only",
+} = {}) {
+  const stage = STAGE_ORDER.find((s) => labels.includes(s));
+  if (!stage) return { action: "skip", reason: "no ai:* stage label" };
+  if (NO_AGENT.includes(stage)) return { action: "skip", stage, reason: `${stage} waits for a founder or a project manager` };
+
+  let role = STAGE_ROLE[stage];
+  if (stage === "ai:build" || stage === "ai:fix") {
+    const owner = (body.match(/^\s*Owner:\s*(\w+)/im) || [])[1]?.toLowerCase();
+    if (owner === "tara") role = "tara-database";
+    if (owner === "ravi") role = "ravi-integration";
+  }
+
+  const selection = selectIntelligentModel({
+    role,
+    stage,
+    routes,
+    userOptions,
+    builderRoute,
+    dataClass,
+  });
+
+  if (!selection.ok || !selection.selected) {
+    return { action: "pause", stage, role, seat: STAGE_SEAT[stage] || "", reason: selection.reason };
+  }
+
+  return {
+    action: "run",
+    stage,
+    role,
+    seat: STAGE_SEAT[stage] || "",
+    engine: selection.selected.engine || "free",
+    provider: selection.selected.provider,
+    model: selection.selected.id,
+    modelFamily: selection.selected.modelFamily || "",
+    billingMode: selection.selected.billingMode || "free-zero-charge",
+    fallbackChain: selection.fallbackChain.map((r) => r.id),
+    overridden: Boolean(selection.overridden),
+    breaksIndependence: Boolean(selection.breaksIndependence),
+    reason: selection.reason,
+  };
 }
 
 export const PAUSE_MARKER = "<!-- ai-org:paused -->";
@@ -525,7 +580,7 @@ if (isMain(import.meta.url)) {
       if(!credentials||typeof credentials!=="object"||Array.isArray(credentials))throw Error("Invalid provider credential map");
       const providers={};
       for(const route of eligibility.eligibleRoutes||[]) {
-        const key=credentials[route.provider];
+        const key=credentials[route.provider]||(route.provider==="groq"?process.env.GROQ_API_KEY:"");
         if(route.apiKeyRequired===false||(typeof key==="string"&&key.length>0))providers[route.provider]=true;
       }
       return providers;

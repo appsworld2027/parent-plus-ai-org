@@ -311,7 +311,7 @@ test("task-class preferences and receipt ranking choose eligible routes without 
   const pinned=workerModelCandidates({stage:"ai:build",role:"dev-coder",reviewerSeat:false,eligibleModels:ids,eligibleRoutes:routes,settings:{enabled:false,taskClasses:{"software-engineering":[a.id,b.id]}}});
   assert.deepEqual(pinned.candidates,[a.id]);
 });
- 
+
 test("configured actual builder route is used to enforce reviewer family independence",()=>{
   const builder={id:"future-builder/vendor/build-model",provider:"future-builder",modelFamily:"family-build",preferenceRank:0};
   const reviewer={id:"future-reviewer/vendor/review-model",provider:"future-reviewer",modelFamily:"family-review",preferenceRank:1};
@@ -322,7 +322,7 @@ test("configured actual builder route is used to enforce reviewer family indepen
   assert.deepEqual(blocked.candidates,[]);
   assert.match(blocked.reason,/exact actual builder route/);
 });
- 
+
 test("router dynamically selects newly discovered providers and keeps reviewer families independent",()=>{
   const builder={id:"future-builder/vendor/model-a",provider:"future-builder",modelFamily:"family-a",preferenceRank:0};
   const reviewer={id:"future-reviewer/vendor/model-b",provider:"future-reviewer",modelFamily:"family-b",preferenceRank:1};

@@ -1,10 +1,16 @@
-name: Kilo FCC adapter smoke
+name: Free provider FCC adapter smoke
 
 on:
   workflow_dispatch:
     inputs:
+      provider:
+        description: Exact provider for the synthetic adapter qualification
+        required: true
+        default: kilo
+        type: choice
+        options: [kilo, openrouter]
       model:
-        description: "Exact Kilo :free model ID. The controller verifies its live zero-price catalogue entry and tool support before inference."
+        description: "Exact :free model ID. The controller verifies its live zero-price catalogue entry and tool support before inference."
         required: true
         type: string
         default: recursive/flint-v1.0:free
@@ -27,16 +33,18 @@ jobs:
           persist-credentials: false
       - name: Build and calibrate the isolated FCC adapter before provider calls
         env:
-          KILO_MODEL: ${{ inputs.model }}
+          FREE_MODEL: ${{ inputs.model }}
+          FREE_PROVIDER: ${{ inputs.provider }}
         run: |
           set -euo pipefail
           docker build --pull -t controlled-fcc:kilo trial/frontier-fcc-offline
           IMAGE="$(docker image inspect --format '{{.Id}}' controlled-fcc:kilo)"
-          python3 trial/frontier-fcc-offline/controlled.py host "$IMAGE" offline kilo "$KILO_MODEL"
+          python3 trial/frontier-fcc-offline/controlled.py host "$IMAGE" offline "$FREE_PROVIDER" "$FREE_MODEL"
           echo "CONTROLLED_FCC_IMAGE=$IMAGE" >> "$GITHUB_ENV"
-      - name: Execute the fixed synthetic tool task through Kilo and Free Claude Code
+      - name: Execute the fixed synthetic tool task through Free Claude Code
         env:
-          KILO_MODEL: ${{ inputs.model }}
+          FREE_MODEL: ${{ inputs.model }}
+          FREE_PROVIDER: ${{ inputs.provider }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF: ${{ github.ref }}
@@ -45,14 +53,15 @@ jobs:
           GITHUB_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
           GITHUB_SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          OPEN_ROUTER_KEY: ${{ inputs.provider == 'openrouter' && secrets.OPEN_ROUTER_KEY || '' }}
           FCC_PROOF_REPORT: ${{ runner.temp }}/kilo-fcc-proof.json
         run: |
           set -euo pipefail
-          python3 trial/frontier-fcc-offline/controlled.py host "$CONTROLLED_FCC_IMAGE" actual kilo "$KILO_MODEL"
+          python3 trial/frontier-fcc-offline/controlled.py host "$CONTROLLED_FCC_IMAGE" actual "$FREE_PROVIDER" "$FREE_MODEL"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: kilo-fcc-adapter-proof
+          name: ${{ inputs.provider }}-fcc-adapter-proof
           path: ${{ runner.temp }}/kilo-fcc-proof.json
           if-no-files-found: warn
           retention-days: 14

@@ -66,4 +66,3 @@ Preserve its exact classifier and test bytes: process exits 124/137 classified b
 6. Switching can be disabled. With switching enabled, alternate eligible routes may be tried only before task execution begins; uncertain partial writes are not replayed.
 7. This is not yet benchmark-scored model intelligence. No empirical "best model for coding/reasoning/review" claim is permitted until trusted role/task qualification is admitted.
 8. Standard tool-enabled execution remains held pending independent controller and write-credential isolation. Provider-neutral selection is implemented for the read-only synthetic path, not yet proven for real autonomous product delivery.
-
