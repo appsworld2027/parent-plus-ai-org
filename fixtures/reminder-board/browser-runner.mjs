@@ -4,7 +4,7 @@ const html=readFileSync("/opt/iris/reminder-board.html","utf8");
 const send=(r,status,body)=>r.fulfill({status,contentType:"application/json",body:JSON.stringify(body)});
 export async function runReminderBoardUi(browser){
  const checks={},origin="http://127.0.0.1:4173",users={alice:{tenant:"a",role:"owner"},"viewer-a":{tenant:"a",role:"viewer"},bob:{tenant:"b",role:"owner"}};
- const rows={a:[],b:[]};let seq=0,external=0,routeErrors=0,pageErrors=0,phase="route-setup";
+ const rows={a:[],b:[]};let seq=0,external=0,routeErrors=0,pageErrors=0,sessionStatus=0,listStatus=0,phase="route-setup";
  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"}),page=await context.newPage();
  const check=async(id,fn)=>{try{await fn();checks[id]={pass:true}}catch{checks[id]={pass:false,reason:"browser assertion failed"}}};
  const ready=()=>page.locator("#status").filter({hasText:"Ready"}).waitFor({state:"visible",timeout:5000});
@@ -15,11 +15,11 @@ export async function runReminderBoardUi(browser){
   if(u.origin!==origin){external++;await r.abort();return}
   const user=users[req.headers()["x-demo-user"]||""],tenant=user?.tenant,path=u.pathname,method=req.method();
   if(path==="/"&&method==="GET"){await r.fulfill({status:200,contentType:"text/html",body:html});return}
-  if(path==="/api/session"){await send(r,user?200:403,user?{state:"ok",user:req.headers()["x-demo-user"],tenant,role:user.role}:{state:"denied"});return}
+  if(path==="/api/session"){sessionStatus=user?200:403;await send(r,sessionStatus,user?{state:"ok",user:req.headers()["x-demo-user"],tenant,role:user.role}:{state:"denied"});return}
   if(path==="/api/reminders"&&method==="GET"){
    let records=user?[...rows[tenant]]:[];
    const f=u.searchParams.get("filter");if(f==="completed")records=records.filter(x=>x.completed);if(f==="pending")records=records.filter(x=>!x.completed);
-   await send(r,user?200:403,{state:user?"ok":"denied",records});return
+   listStatus=user?200:403;await send(r,listStatus,{state:user?"ok":"denied",records});return
   }
   if(path==="/api/reminders"&&method==="POST"){
    const b=req.postDataJSON();if(!user||user.role!=="owner"){await send(r,403,{state:"denied",code:"permission_denied"});return}
@@ -40,7 +40,7 @@ export async function runReminderBoardUi(browser){
  });
  try{
   phase="navigation";try{await page.goto(origin+"/",{waitUntil:"domcontentloaded"})}catch{throw new Error("REMINDER_BOARD_UI_NAVIGATION_FAILED")}
-  phase="ready";try{await ready()}catch{throw new Error("REMINDER_BOARD_UI_READY_TIMEOUT")}phase="journeys";
+  phase="ready";try{await ready()}catch{if(pageErrors)throw new Error("REMINDER_BOARD_UI_SCRIPT_ERROR");if(routeErrors)throw new Error("REMINDER_BOARD_UI_ROUTE_ERROR");if(sessionStatus===403)throw new Error("REMINDER_BOARD_UI_SESSION_DENIED");if(listStatus===403)throw new Error("REMINDER_BOARD_UI_LIST_DENIED");if(sessionStatus===0)throw new Error("REMINDER_BOARD_UI_NO_API_CALL");throw new Error("REMINDER_BOARD_UI_READY_TIMEOUT")}phase="journeys";
   await check("RB01-create-and-tenant-cache-isolation",async()=>{
    const title="Alice synthetic reminder";
    await page.getByLabel("Reminder title").fill(title);await page.getByLabel("Due date and time").fill("2026-12-10T10:00");
