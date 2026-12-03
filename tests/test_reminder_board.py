@@ -203,6 +203,28 @@ class ReminderBoardTests(unittest.TestCase):
         self.assertTrue(completed["record"]["completed"])
         self.assertEqual(request("/api/reminders", "bob")[1]["records"], [])
 
+    def test_restart_recovers_unknown_effect_and_idempotent_create(self):
+        payload = self.payload("restart-create")
+        status, created = self.board.create("alice", payload, now=NOW)
+        self.assertEqual(status, 201)
+        self.assertEqual(self.board.dispatch_notifications("alice", mode="timeout_after", now=NOW)[1]["state"], "unknown")
+        recovered = BoardStore(self.db)
+        status, replay = recovered.create("alice", payload, now=NOW)
+        self.assertEqual((status, replay), (200, created))
+        self.assertEqual(recovered.dispatch_notifications("alice", mode="success", now=NOW)[1]["state"], "sent")
+        self.assertEqual(recovered.notification_delivery_count(), 1)
+        self.assertEqual(recovered.list("bob")["records"], [])
+        self.assertEqual(recovered.dispatch_notifications("alice", mode="success", now=NOW)[1]["state"], "idle")
+
+    def test_restart_honors_persisted_retry_after(self):
+        self.board.create("alice", self.payload("restart-429"), now=NOW)
+        self.assertEqual(self.board.dispatch_notifications("alice", mode="rate_limit", now=NOW)[1]["state"], "paused")
+        recovered = BoardStore(self.db)
+        self.assertEqual(recovered.dispatch_notifications("alice", mode="success", now="2026-12-03T10:00:07Z")[1]["state"], "idle")
+        self.assertEqual(recovered.notification_delivery_count(), 0)
+        self.assertEqual(recovered.dispatch_notifications("alice", mode="success", now="2026-12-03T10:00:08Z")[1]["state"], "sent")
+        self.assertEqual(recovered.notification_delivery_count(), 1)
+
     def test_founder_ui_exposes_accessible_states_and_offline_retry(self):
         html = (APP_DIR / "index.html").read_text(encoding="utf-8")
         for text in ("role=\"status\"", "role=\"alert\"", "aria-live", "Retry sync",
