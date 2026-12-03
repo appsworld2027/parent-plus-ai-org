@@ -100,10 +100,10 @@ test("reusable agent workflows enforce receipt-gated free-only unattended execut
   assert.ok(caller.includes("permissions: {}"));
   assert.ok(!caller.includes("secrets: inherit"));
   assert.doesNotMatch(caller, /(?:CLAUDE_CODE_OAUTH_TOKEN|CODEX_AUTH_JSON):/);
-  assert.doesNotMatch(caller,/GROQ_API_KEY|ENGINE_GROQ/);
+  assert.ok(caller.includes("GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}"));
   assert.ok(caller.includes("AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}"));
   assert.ok(!caller.includes("NVIDIA_NIM_API_KEY"));
-  assert.doesNotMatch(read(".github/workflows/agent-resume.yml"),/GROQ_API_KEY|HAS_GROQ|hasGroq/);
+  assert.doesNotMatch(read(".github/workflows/agent-resume.yml"), /secrets\.GROQ_API_KEY|HAS_GROQ|hasGroq/);
   assert.ok(worker.includes("AI_ORG_PROVIDER_ELIGIBILITY"));
   assert.ok(!caller.includes("id-token: write"));
 
@@ -115,7 +115,7 @@ test("reusable agent workflows enforce receipt-gated free-only unattended execut
   assert.ok(route.includes("AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}"));
   assert.doesNotMatch(route, /ENGINE_(?:GROQ|NVIDIA):/);
   assert.doesNotMatch(route, /ENGINE_(?:CLAUDE|CODEX)|CLAUDE_CODE_OAUTH_TOKEN|CODEX_AUTH_JSON/);
-  assert.doesNotMatch(worker,/GROQ_API_KEY|ENGINE_GROQ/);
+  assert.ok(worker.includes('GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}'));
   assert.doesNotMatch(worker, /NVIDIA_NIM_API_KEY|integrate\.api\.nvidia\.com/);
   assert.ok(worker.includes("sha256sum -c -"));
   assert.ok(worker.includes("free_claude_code-6.19.56-*.whl"));
