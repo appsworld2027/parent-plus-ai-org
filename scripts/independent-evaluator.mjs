@@ -39,13 +39,27 @@ export async function evaluateExecutionIndependently({
   signingKey = "",
   requireExecutionSignature = false,
   strictIndependence = true,
+  // Supplied separately by the controller when it knows the actual builder
+  // job. Evaluator instructions are not a substitute for the original task.
+  expectedExecution,
 } = {}) {
+  if (expectedExecution !== undefined && (!expectedExecution ||
+      !/^[0-9a-f]{40}$/.test(expectedExecution.sourceSha || "") ||
+      !/^[0-9a-f]{64}$/.test(expectedExecution.taskDigest || ""))) {
+    return { ok: false, reason: "Expected execution context must include an exact source commit and task digest" };
+  }
   const verified = verifyExecutionReceipt(executionReceipt, {
     signingKey,
     requireSignature: requireExecutionSignature,
+    expectedSourceSha: expectedExecution?.sourceSha,
+    expectedTaskDigest: expectedExecution?.taskDigest,
   });
   if (!verified.ok) {
     return { ok: false, reason: `Execution receipt verification failed: ${verified.reason}` };
+  }
+
+  if (verified.payload.status !== "completed") {
+    return { ok: false, reason: "Execution is not completed" };
   }
 
   // Deterministic artifact check on disk before inviting any evaluator model
