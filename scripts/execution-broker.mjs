@@ -64,10 +64,11 @@ export async function runExecutionBroker({
     throw new Error(selection.reason || "No eligible model route selected");
   }
 
-  const route = selection.selected;
-  const apiKey = route.apiKeyRequired
-    ? (credentials[route.provider] || route.apiKey || "")
-    : "";
+  const candidates = selection.fallbackChain.filter(candidate =>
+    candidate.id === selection.selected.id ||
+    (selection.selected.engine === "free" && candidate.engine === "free" && candidate.billingMode === "free-zero-charge"));
+  let route = candidates[0];
+  let routeIndex = 0;
   const adapter = createExecutionAdapter(adapterOptions);
   const broker = createToolBroker(toolPolicy, toolCapabilities);
   const schemas = broker.toolSchemas();
@@ -114,22 +115,31 @@ export async function runExecutionBroker({
       ? [...messages, { role: "user", content: "Final turn: stop calling tools and provide your complete verified final response." }]
       : messages;
 
-    onEvent?.({ type: "model_turn_started", round, model: route.id, finalizing });
-
     let response;
-    try {
-      response = await adapter.invoke({
-        route,
-        apiKey,
-        messages: roundMessages,
-        tools: roundTools,
-        maxTokens: maxTokensPerTurn,
-        reasoningEffort: userOptions.reasoningEffort || route.reasoningEffort || "",
-      });
-    } catch (err) {
-      status = err?.status === 429 || err?.status >= 500 ? "paused" : "failed";
-      onEvent?.({ type: "model_turn_failed", round, status, error: err?.message });
-      throw Object.assign(new Error(err?.message || "Model invocation failed"), { status: err?.status, executionStatus: status });
+    while (!response) {
+      onEvent?.({ type: "model_turn_started", round, model: route.id, finalizing });
+      try {
+        response = await adapter.invoke({
+          route,
+          apiKey: route.apiKeyRequired ? (credentials[route.provider] || route.apiKey || "") : "",
+          messages: roundMessages,
+          tools: roundTools,
+          maxTokens: maxTokensPerTurn,
+          reasoningEffort: userOptions.reasoningEffort || route.reasoningEffort || "",
+        });
+      } catch (err) {
+        const transient = err?.status === 429 || (err?.status >= 500 && err?.status < 600);
+        status = transient ? "paused" : "failed";
+        onEvent?.({ type: "model_turn_failed", round, status, error: err?.message });
+        // Later turns may contain tool effects or provider-specific conversation state.
+        // Preserve the recovery path once the first response has been accepted.
+        if (!transient || round !== 0 || routeIndex + 1 >= candidates.length ||
+            Date.now() - startedAtMs >= wallTimeoutMs) {
+          throw Object.assign(new Error(err?.message || "Model invocation failed"), { status: err?.status, executionStatus: status });
+        }
+        route = candidates[++routeIndex];
+        observedModel = route.modelId;
+      }
     }
 
     observedModel = response.observedModel || observedModel;
