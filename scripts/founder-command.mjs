@@ -1,49 +1,78 @@
-import {execFileSync} from 'node:child_process';
-import {randomUUID} from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 
-const command = process.argv[2];
-const args = Object.fromEntries(process.argv.slice(3).map(x=>{const [k,...v]=x.split('=');return [k.replace(/^--/,''),v.join('=')]}));
-const repo = args.repo ?? 'appsworld2027/parent-plus-ai-org';
-const trace = {command, conversationId:args.conversationId ?? randomUUID(), sessionId:args.sessionId ?? null, responseId:args.responseId ?? null, startedAt:new Date().toISOString()};
-const workflows = {discover:'founder-intake.yml',decision:'ai-pm-discovery.yml',approve:'approve-decision.yml',plan:'product-planning.yml',route:'route-approved-plan.yml',test:'multi-agent-qa.yml',status:'daily-report.yml'};
-if (!workflows[command]) { console.error(`Unknown command. Use: ${Object.keys(workflows).join(', ')}`); process.exit(2); }
-const inputs={};
-for(const k of ['idea','idea_id','decision','product_repo','feature_id','test_id','discovery_answers']) if(args[k]) inputs[k]=args[k];
-const argv=['workflow','run',workflows[command],'--repo',repo];
-for(const [k,v] of Object.entries(inputs)) argv.push('-f',`${k}=${v}`);
-const json = (args) => JSON.parse(execFileSync('gh', args, {encoding:'utf8'}));
-const wait = args.wait !== 'false';
-const timeoutMs = Math.max(10000, Number(args.timeoutMs ?? 120000));
-const intervalMs = Math.max(1000, Number(args.intervalMs ?? 3000));
-const dispatchedAt = Date.now();
-try { execFileSync('gh',argv,{stdio:'inherit'}); } catch { console.error(JSON.stringify({...trace,status:'blocked',reason:'GitHub CLI could not dispatch the requested backend workflow'})); process.exit(1); }
+const repository = 'appsworld2027/parent-plus-ai-org';
+const workflow = 'founder-intake.yml';
+const retired = new Set(['decision', 'approve', 'plan', 'route', 'test', 'status']);
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const bounded = (value, fallback, min, max) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
+const gh = (args, options) => execFileSync('gh', args, { encoding: 'utf8', timeout: 15000, ...options });
 
-const base = {...trace, workflow:workflows[command], inputs};
-if (!wait) { console.log(JSON.stringify({...base,status:'dispatched'})); process.exit(0); }
-
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-const createdAfterDispatch = (run) => Date.parse(run.createdAt ?? 0) >= dispatchedAt - 5000;
-let run;
-const deadline = Date.now() + timeoutMs;
-while (!run && Date.now() < deadline) {
+export async function founderCommand(command, args = {}, { cli = gh, sleep = wait, now = Date.now } = {}) {
+  const start = now();
+  const trace = {
+    command, conversationId: args.conversationId ?? randomUUID(),
+    sessionId: args.sessionId ?? args.session_id ?? null,
+    responseId: args.responseId ?? args.response_id ?? null,
+    startedAt: new Date(start).toISOString(),
+  };
+  if (retired.has(command)) return { ...trace, status: 'blocked', reason: 'This legacy workflow was retired. Use the canonical AI Org issue and worker flow.' };
+  if (command !== 'discover' || typeof args.idea !== 'string' || !args.idea.trim() || (args.repo && args.repo !== repository)) {
+    return { ...trace, status: 'blocked', reason: 'Use discover with a public or synthetic idea in the canonical AI Org repository.' };
+  }
+  const inputs = { idea: args.idea.trim() };
+  if (args.product_repo) inputs.product_repo = args.product_repo;
+  const base = { ...trace, workflow };
+  let receipt;
   try {
-    const runs = json(['run','list','--repo',repo,'--workflow',workflows[command],'--event','workflow_dispatch','--limit','10','--json','databaseId,createdAt,status,conclusion,url,headSha,attempt']);
-    run = runs.filter(createdAfterDispatch).sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))[0];
-  } catch { /* transient GitHub CLI/API failure; retry within the bounded window */ }
-  if (!run) await sleep(intervalMs);
-}
-if (!run) {
-  console.log(JSON.stringify({...base,status:'pending',reason:'Workflow dispatched but a run ID was not observable before timeout',timeoutMs}));
-  process.exit(0);
+    receipt = JSON.parse(cli([
+      'api', '--method', 'POST', '-H', 'X-GitHub-Api-Version: 2026-03-10',
+      `repos/${repository}/actions/workflows/${workflow}/dispatches`, '--input', '-',
+    ], { input: JSON.stringify({ ref: 'main', inputs, return_run_details: true }) }));
+  } catch {
+    return { ...base, status: 'unknown', reason: 'No exact dispatch receipt received. Verify before retrying; the request might already have been accepted.' };
+  }
+  const runId = receipt?.workflow_run_id;
+  const url = `https://github.com/${repository}/actions/runs/${runId}`;
+  if (!Number.isSafeInteger(runId) || runId <= 0 || receipt.html_url !== url) {
+    return { ...base, status: 'unknown', reason: 'The dispatch receipt did not identify an exact run. Verify before retrying.' };
+  }
+  const dispatched = { ...base, runId, url, evidence: { workflowRun: url } };
+  if (args.wait === 'false') return { ...dispatched, status: 'dispatched' };
+  const timeoutMs = bounded(args.timeoutMs, 120000, 10000, 120000);
+  const intervalMs = bounded(args.intervalMs, 3000, 1000, 10000);
+  let details;
+  const deadline = now() + timeoutMs;
+  do {
+    try {
+      const candidate = JSON.parse(cli(['run', 'view', String(runId), '--repo', repository, '--json', 'databaseId,status,conclusion,url,headSha,attempt,jobs']));
+      if (candidate?.databaseId === runId && candidate.url === url) details = candidate;
+    } catch { /* exact run may not be visible yet */ }
+    if (details?.status === 'completed' || now() >= deadline) break;
+    await sleep(Math.min(intervalMs, deadline - now()));
+  } while (now() < deadline);
+  if (details?.status !== 'completed') return { ...dispatched, status: 'pending', reason: 'The exact run has not completed or its evidence is not visible yet.' };
+  const jobs = (Array.isArray(details.jobs) ? details.jobs : []).map(({ name, status, conclusion }) => ({ name, status, conclusion }));
+  const intake = jobs.find(job => job.name === 'intake');
+  const status = details.conclusion !== 'success' ? 'failed' : intake?.status === 'completed' && intake.conclusion === 'success' ? 'completed' : 'blocked';
+  return {
+    ...dispatched, status, conclusion: details.conclusion ?? null,
+    headSha: details.headSha ?? null, attempt: details.attempt ?? null, jobs,
+    discovery: 'not started',
+    ...(status === 'blocked' ? { reason: 'Workflow passed, but the intake job was skipped or has no successful execution receipt.' } : {}),
+  };
 }
 
-let details = run;
-while (details.status !== 'completed' && Date.now() < deadline) {
-  await sleep(intervalMs);
-  try { details = json(['run','view',String(run.databaseId),'--repo',repo,'--json','databaseId,createdAt,status,conclusion,url,headSha,attempt,jobs']); } catch { /* keep polling */ }
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const args = Object.fromEntries(process.argv.slice(3).map(value => {
+    const index = value.indexOf('=');
+    return [value.slice(2, index < 0 ? undefined : index), index < 0 ? '' : value.slice(index + 1)];
+  }));
+  const result = await founderCommand(process.argv[2], args);
+  console.log(JSON.stringify(result));
+  if (['failed', 'blocked', 'unknown'].includes(result.status)) process.exitCode = 1;
 }
-const status = details.status === 'completed' ? (details.conclusion === 'success' ? 'completed' : 'failed') : 'pending';
-const jobs = (details.jobs ?? []).map(job => ({name:job.name,status:job.status,conclusion:job.conclusion}));
-const blockers = jobs.filter(job => job.conclusion && !['success','skipped'].includes(job.conclusion)).map(job => `${job.name}: ${job.conclusion}`);
-console.log(JSON.stringify({...base,status,runId:details.databaseId,url:details.url,conclusion:details.conclusion ?? null,headSha:details.headSha ?? null,attempt:details.attempt ?? null,jobs,blockers,evidence:{workflowRun:details.url}}));
-process.exit(status === 'failed' ? 1 : 0);
