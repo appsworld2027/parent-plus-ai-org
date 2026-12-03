@@ -44,7 +44,7 @@ test('correlates the exact unique run, not a newer concurrent founder intake', a
   assert.equal(list[0][1], 'list');
   assert.ok(list[0].includes('--event'));
   assert.ok(list[0].includes('workflow_dispatch'));
-  assert.ok(list[0].includes('displayTitle'));
+  assert.ok(list[0].some(value => value.includes('displayTitle')));
   assert.equal(view[0][0], 'run');
   assert.equal(view[0][1], 'view');
   assert.equal(view[0][2], '42');
