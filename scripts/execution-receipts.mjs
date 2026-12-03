@@ -71,6 +71,7 @@ export function createExecutionReceipt(input = {}, { signingKey = "" } = {}) {
       modelFamily: input.modelFamily || "",
       billingMode: input.billingMode,
       routeReceiptHash: input.routeReceiptHash || "",
+      ...(input.routeTransitions?.length ? { routeTransitions: input.routeTransitions } : {}),
     },
     usage: {
       inputTokens: Number.isFinite(input.usage?.inputTokens) ? input.usage.inputTokens : null,

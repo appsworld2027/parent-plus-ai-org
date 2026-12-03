@@ -69,6 +69,7 @@ export async function runExecutionBroker({
     (selection.selected.engine === "free" && candidate.engine === "free" && candidate.billingMode === "free-zero-charge"));
   let route = candidates[0];
   let routeIndex = 0;
+  const routeTransitions = [];
   const adapter = createExecutionAdapter(adapterOptions);
   const broker = createToolBroker(toolPolicy, toolCapabilities);
   const schemas = broker.toolSchemas();
@@ -128,16 +129,28 @@ export async function runExecutionBroker({
           reasoningEffort: userOptions.reasoningEffort || route.reasoningEffort || "",
         });
       } catch (err) {
-        const transient = err?.status === 429 || (err?.status >= 500 && err?.status < 600);
+        const transient = err?.status === 429 || (err?.status >= 500 && err?.status < 600) ||
+          err?.code === "PROVIDER_TRANSPORT";
         status = transient ? "paused" : "failed";
         onEvent?.({ type: "model_turn_failed", round, status, error: err?.message });
-        // Later turns may contain tool effects or provider-specific conversation state.
-        // Preserve the recovery path once the first response has been accepted.
-        if (!transient || round !== 0 || routeIndex + 1 >= candidates.length ||
-            Date.now() - startedAtMs >= wallTimeoutMs) {
+        // The broker only dispatches tools after a complete response. A failed
+        // inference can reuse this turn's existing messages, including tool
+        // results, without running those tools again. Later turns require the
+        // same portable tool-message format on both routes.
+        const nextIndex = transient && Date.now() - startedAtMs < wallTimeoutMs
+          ? candidates.findIndex((candidate, index) => index > routeIndex &&
+              (round === 0 || ((route.apiFormat || "openai_chat") === "openai_chat" &&
+                (candidate.apiFormat || "openai_chat") === "openai_chat")))
+          : -1;
+        if (nextIndex < 0) {
           throw Object.assign(new Error(err?.message || "Model invocation failed"), { status: err?.status, executionStatus: status });
         }
-        route = candidates[++routeIndex];
+        const nextRoute = candidates[nextIndex];
+        const transition = { from: route.id, to: nextRoute.id, round, reason: err.status === 429 ? "quota" : err.code === "PROVIDER_TRANSPORT" ? "transport" : "provider-unavailable" };
+        routeTransitions.push(transition);
+        onEvent?.({ type: "model_route_changed", ...transition });
+        routeIndex = nextIndex;
+        route = nextRoute;
         observedModel = route.modelId;
       }
     }
@@ -227,6 +240,7 @@ export async function runExecutionBroker({
     modelFamily: route.modelFamily || "",
     billingMode: route.billingMode || (route.engine === "free" ? "free-zero-charge" : "user-subscription"),
     routeReceiptHash: route.routeReceiptHash || "",
+    routeTransitions,
     usage: {
       inputTokens: totalInput || null,
       outputTokens: totalOutput || null,
