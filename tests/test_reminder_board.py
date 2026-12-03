@@ -90,7 +90,7 @@ class ReminderBoardTests(unittest.TestCase):
         self.assertEqual(self.board.list("alice")["records"], [])
 
     def test_notification_429_preserves_retry_after_without_delivery(self):
-        _, created = self.board.create("alice", self.payload("notify-429"))
+        _, created = self.board.create("alice", self.payload("notify-429"), now=NOW)
         status, result = self.board.dispatch_notifications("alice", mode="rate_limit", now=NOW)
         self.assertEqual(status, 200)
         self.assertEqual(result["state"], "paused")
@@ -99,7 +99,7 @@ class ReminderBoardTests(unittest.TestCase):
         self.assertEqual(self.board.notification_delivery_count(), 0)
 
     def test_timeout_after_effect_retries_same_key_without_duplicate_delivery(self):
-        _, created = self.board.create("alice", self.payload("notify-timeout"))
+        _, created = self.board.create("alice", self.payload("notify-timeout"), now=NOW)
         first_status, first = self.board.dispatch_notifications("alice", mode="timeout_after", now=NOW)
         second_status, second = self.board.dispatch_notifications("alice", mode="success", now=NOW)
         self.assertEqual(first_status, 200)
@@ -109,11 +109,18 @@ class ReminderBoardTests(unittest.TestCase):
         self.assertEqual(self.board.notification_delivery_count(), 1)
 
     def test_malformed_success_response_never_marks_notification_sent(self):
-        _, created = self.board.create("alice", self.payload("notify-malformed"))
+        _, created = self.board.create("alice", self.payload("notify-malformed"), now=NOW)
         status, result = self.board.dispatch_notifications("alice", mode="malformed", now=NOW)
         self.assertEqual(status, 200)
         self.assertEqual(result["state"], "failed")
         self.assertEqual(self.board.notification_delivery_count(), 0)
+
+    def test_duplicate_notification_provider_effect_is_idempotent(self):
+        self.board.create("alice", self.payload("notify-duplicate"), now=NOW)
+        status, result = self.board.dispatch_notifications("alice", mode="duplicate", now=NOW)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["state"], "sent")
+        self.assertEqual(self.board.notification_delivery_count(), 1)
 
     def test_legacy_schema_migration_preserves_existing_rows(self):
         import sqlite3
