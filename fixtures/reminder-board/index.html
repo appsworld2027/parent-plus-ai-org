@@ -38,7 +38,6 @@ const $=id=>document.getElementById(id),state={user:"alice",filter:"all",records
 const key=()=>crypto.randomUUID?crypto.randomUUID():"req-"+Date.now()+"-"+Math.random().toString(16).slice(2);
 const status=(text)=>{$("status").textContent=text},alertText=text=>$("alert").textContent=text;
 async function api(path,options={}){
- if(!navigator.onLine)throw new TypeError("offline");
  const response=await fetch(path,{...options,headers:{"Content-Type":"application/json","X-Demo-User":state.user,...(options.headers||{})}});
  let body={};try{body=await response.json()}catch{}
  if(!response.ok){const error=new Error(body.code||"request_failed");error.status=response.status;error.body=body;throw error}return body;
@@ -82,7 +81,6 @@ $("cancel").onclick=clearEdit;
 document.querySelectorAll("[data-filter]").forEach(button=>button.onclick=()=>{state.filter=button.dataset.filter;document.querySelectorAll("[data-filter]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));load()});
 $("demo-user").onchange=e=>{saveQueue();state.user=e.target.value;state.queue=JSON.parse(localStorage.getItem("reminder-board-queue:"+state.user)||"[]");state.records=JSON.parse(localStorage.getItem("reminder-board-cache:"+state.user)||"[]");saveQueue();clearEdit();render();load()};
 $("retry-sync").onclick=async()=>{
- if(!navigator.onLine){status("Still offline — pending changes retained");return}
  const remaining=[];
  for(const item of state.queue){if(item.blocked){remaining.push(item);continue}
  try{await api(item.path,{method:item.method,body:JSON.stringify(item.body)})}
