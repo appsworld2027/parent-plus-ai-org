@@ -20,6 +20,9 @@ function isMain(url) { try { return !!process.argv[1] && realpathSync(process.ar
 
 const AGENTS_DIR = fileURLToPath(new URL("../org/agents/", import.meta.url));
 
+// The adopted controller/qualification hold cannot be released by a provider receipt or file presence.
+export const STANDARD_EXECUTION_HOLD_REASON = "Standard execution held: trusted role admission and independently verified controller/write-credential isolation are not established. No inference attempted.";
+
 export const STAGE_ROLE = {
   "ai:discovery": "maya-ai-pm",
   "ai:plan": "arjun-cpto",
@@ -213,7 +216,7 @@ export function exactQualificationCandidate({requested, reviewerSeat, builderMod
   return match.id;
 }
 
-export function route({ labels = [], body = "", isPR = false, engines = { free: false }, freeModel = "", allowed = ALLOWED_ENGINES, supervisedTrial = false, syntheticSmoke = false, syntheticQualification = false, freeProviders = {}, multiProviderFallback = false, legacyPolicyRouting = false, builderModel = "", eligibleModels = null, workerRouting = null, qualificationRoute = "", dataClass = "public-source-and-synthetic-only" } = {}) {
+export function route({ labels = [], body = "", isPR = false, engines = { free: false }, freeModel = "", allowed = ALLOWED_ENGINES, supervisedTrial = false, syntheticSmoke = false, syntheticQualification = false, freeProviders = {}, multiProviderFallback = false, legacyPolicyRouting = false, builderModel = "", eligibleModels = null, workerRouting = null, qualificationRoute = "", dataClass = "public-source-and-synthetic-only", runtimeMode = null } = {}) {
   const policyAllowed = new Set(ALLOWED_ENGINES);
   engines = Object.fromEntries(ENGINES.map((e) => [e, policyAllowed.has(e) && allowed.includes(e) && !!engines[e]]));
   freeProviders = Object.fromEntries(Object.entries(freeProviders || {}).filter(([provider,available]) => /^[a-z0-9][a-z0-9._-]{0,63}$/.test(provider) && available === true));
@@ -226,6 +229,12 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
     const owner = (body.match(/^\s*Owner:\s*(\w+)/im) || [])[1]?.toLowerCase();
     if (owner === "tara") role = "tara-database";
     if (owner === "ravi") role = "ravi-integration";
+  }
+
+  // Pure routing previews omit runtimeMode; the actual worker CLI always supplies it.
+  // Until the canonical trusted controller implements admission, only readonly may route.
+  if (runtimeMode !== null && runtimeMode !== "readonly") {
+    return { action: "pause", stage, role, seat: STAGE_SEAT[stage] || "", reason: STANDARD_EXECUTION_HOLD_REASON };
   }
 
   const wanted = ENGINES.find((e) => labels.includes(`engine:${e}`)) || null;
@@ -544,7 +553,10 @@ export function routeWithUserOptions({
 }
 
 export const PAUSE_MARKER = "<!-- ai-org:paused -->";
-export function pauseComment({ agent, stage }) {
+export function pauseComment({ agent, stage, reason = "" }) {
+  if (reason === STANDARD_EXECUTION_HOLD_REASON) {
+    return `${PAUSE_MARKER}\n**[${agent.name} — ${agent.role}] Paused.** ${reason} The item at ${stage} remains queued; it cannot advance until the controller gate is independently verified.`;
+  }
   return `${PAUSE_MARKER}\n**[${agent.name} — ${agent.role}] Paused.** This item is at ${stage}, but no approved free engine or usable free quota is available. Paid engines and paid fallback are disabled.\n\nThe task remains queued until the free route is available. Nothing is lost.`;
 }
 
@@ -565,7 +577,7 @@ if (isMain(import.meta.url)) {
       }; })()
     : null;
   const r = route({
-    workerRouting,qualificationRoute:process.env.QUALIFICATION_ROUTE || "",labels, isPR, body: bodyFile && existsSync(bodyFile) ? readFileSync(bodyFile, "utf8") : "",
+    runtimeMode: toolMode, workerRouting,qualificationRoute:process.env.QUALIFICATION_ROUTE || "",labels, isPR, body: bodyFile && existsSync(bodyFile) ? readFileSync(bodyFile, "utf8") : "",
     freeModel: process.env.FREE_MODEL_OVERRIDE || "", supervisedTrial: process.env.SUPERVISED_SYNTHETIC_TRIAL === "1",
     dataClass: process.env.AI_ORG_DATA_CLASS || "public-source-and-synthetic-only",
     // The dedicated manual smoke workflow validates the issue title and read-only stage before routing.
@@ -593,7 +605,7 @@ if (isMain(import.meta.url)) {
     const agent = agentInfo(r.role);
     Object.assign(out, { agent_name: agent.name, agent_role: agent.role, model: agent.model });
     if (r.action === "run") out.prompt = buildPrompt({ agent, number: arg("number"), isPR, repo: arg("repo"), stage: r.stage, toolMode, featureSlug: process.env.FEATURE_SLUG || "", docsFolder: readProductDocsFolder(), executionStrategy: selectExecutionStrategy({engine:r.engine,stage:r.stage,model:r.free_model}), qualificationMode: toolMode === "readonly" && Boolean(qualificationFixture) });
-    if (r.action === "pause") out.pause_comment = pauseComment({ agent, stage: r.stage });
+    if (r.action === "pause") out.pause_comment = pauseComment({ agent, stage: r.stage, reason: r.reason });
   }
   console.log(JSON.stringify({ ...out, prompt: out.prompt ? "(set)" : undefined, pause_comment: out.pause_comment ? "(set)" : undefined }));
   if (process.env.GITHUB_OUTPUT) {

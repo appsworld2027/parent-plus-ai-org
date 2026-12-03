@@ -8,6 +8,13 @@ import { pathToFileURL } from "node:url";
 import { runExecutionBroker } from "./execution-broker.mjs";
 import { policyForStage } from "./tool-broker.mjs";
 import { createRecoveryStore, reconcileRecoveryState } from "./recovery-engine.mjs";
+import { STANDARD_EXECUTION_HOLD_REASON } from "./agent-router.mjs";
+
+function assertStandardRuntimeAdmission() {
+  // There is no trusted controller/admission implementation on current main.
+  // A caller-provided ledger (or a present script) cannot confer this authority.
+  throw new Error(STANDARD_EXECUTION_HOLD_REASON);
+}
 
 const PROVIDER_BASE_URLS = Object.freeze({
   groq: "https://api.groq.com/openai/v1",
@@ -75,20 +82,16 @@ export async function runStandardWorker({
   credentials = {},
   userOptions = {},
   admissionPath = "",
-  requireAdmittedRole = false,
+  requireAdmittedRole = true,
   signingKey = "",
   adapterOptions = {},
   toolCapabilities = {},
   maxRounds = 16,
 } = {}) {
-  if (requireAdmittedRole && admissionPath && existsSync(admissionPath)) {
-    const ledger = JSON.parse(readFileSync(admissionPath, "utf8"));
-    const admittedForRole = (ledger.cases || []).some(
-      (c) => c.state === "admitted" && String(c.fixture || "").startsWith(role.split("-")[0])
-    );
-    if (!admittedForRole) {
-      throw new Error(`Role ${role} has no admitted qualification case yet`);
-    }
+  // Only deterministic controller tests may expressly opt out and inject their transport.
+  // Real CLI/runtime paths cannot opt out; no default live transport is reachable.
+  if (requireAdmittedRole !== false || typeof adapterOptions.fetchImpl !== "function") {
+    assertStandardRuntimeAdmission();
   }
 
   mkdirSync(artifactDir, { recursive: true });
@@ -179,6 +182,7 @@ export async function runStandardWorker({
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   (async () => {
+    assertStandardRuntimeAdmission(); // before reading task, routes, or credential files
     const routeFile = process.argv[2] || "/tmp/route.json";
     const eligibilityFile = process.argv[3] || "/tmp/provider-eligibility.json";
     const credentialsFile = process.argv[4] || "";

@@ -36,6 +36,7 @@ test("standard-worker: executes isolated standard task, clears checkpoint, and w
   let turn = 0;
   try {
     const res = await runStandardWorker({
+      requireAdmittedRole: false, // deterministic injected transport only
       task: "Set ok = true in src/feature.js and verify tests/feature.test.js",
       stage: "ai:build",
       role: "dev-coder",
@@ -117,6 +118,7 @@ test("standard-worker: writes a truthful controller pause report when token budg
   let calls = 0;
   try {
     const result = await runStandardWorker({
+      requireAdmittedRole: false, // deterministic injected transport only
       task: "Read docs/context.md and prepare a concise discovery note.",
       stage: "ai:discovery",
       role: "maya-ai-pm",
