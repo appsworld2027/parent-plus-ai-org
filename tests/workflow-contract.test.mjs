@@ -420,10 +420,16 @@ test("standard worker pause takes precedence over the CLI transcript classifier"
   const worker = steps.find(step => step.name?.startsWith("Run agent with the selected free provider"));
   const classifier = worker.run.slice(worker.run.indexOf('RESULT=""'), worker.run.indexOf('rc=$(jq -er'));
   assert.ok(classifier.includes('execution-receipt.json'));
-  assert.ok(classifier.includes('.exitCode == $rc'));
-  assert.ok(classifier.includes('.kind = "execution-boundary"'));
-  assert.ok(classifier.indexOf('.kind = "execution-boundary"') < classifier.indexOf('classify-worker-result.mjs'));
+  assert.ok(classifier.includes('.payload.runId == $run'));
+  assert.ok(classifier.includes('.payload.sourceSha == $sha'));
+  assert.ok(classifier.includes('.payload.status == $kind'));
+  assert.ok(classifier.includes('$rc != 124'));
+  assert.ok(classifier.indexOf('.payload.status == $kind') < classifier.indexOf('classify-worker-result.mjs'));
+  assert.doesNotMatch(classifier, /\.kind = "execution-boundary"/);
+  assert.match(worker.run, /paused\)\s+pause_reason=/);
+  assert.match(worker.run, /\.payload\.toolAudit\.writes/);
   const report = steps.find(step => step.name === "Report a failed run");
+  assert.match(report.run, /MARKER="ai-org:paused"/);
   assert.match(report.run, /\.payload\.model.*\.observedModel/);
 });
 
