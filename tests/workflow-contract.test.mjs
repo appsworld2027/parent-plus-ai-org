@@ -422,10 +422,14 @@ test("standard worker pause takes precedence over the CLI transcript classifier"
   assert.ok(classifier.includes('execution-receipt.json'));
   assert.ok(classifier.includes('.payload.runId == $run'));
   assert.ok(classifier.includes('.payload.sourceSha == $sha'));
+  assert.ok(classifier.includes('.payload.attempt == $attempt'));
+  assert.ok(classifier.includes('.payload.stage == $stage'));
   assert.ok(classifier.includes('.payload.status == $kind'));
-  assert.ok(classifier.includes('$rc != 124'));
+  assert.ok(classifier.includes('$rc == 1 or $rc == 2'));
+  assert.ok(classifier.includes('requireSignature: true'));
   assert.ok(classifier.indexOf('.payload.status == $kind') < classifier.indexOf('classify-worker-result.mjs'));
   assert.doesNotMatch(classifier, /\.kind = "execution-boundary"/);
+  assert.equal(worker.env.AI_ORG_RECEIPT_HMAC_KEY, "${{ secrets.AI_ORG_RECEIPT_HMAC_KEY }}");
   assert.match(worker.run, /paused\)\s+pause_reason=/);
   assert.match(worker.run, /\.payload\.toolAudit\.writes/);
   const report = steps.find(step => step.name === "Report a failed run");
