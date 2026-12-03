@@ -2,7 +2,7 @@
 // Decides which agent (and engine) should act on an issue/PR, based on its ai:* stage label.
 // Pure logic + a small CLI used by .github/workflows/agent-worker.yml.
 // CLI: node agent-router.mjs --labels "ai:build" [--pr] [--body-file f] [--number N] [--repo o/r]
-//      env ENGINE_FREE / ENGINE_GROQ / ENGINE_NVIDIA = "true" when that engine's secret exists.
+//      ENGINE_FREE is true only after the current generic provider-eligibility receipt is validated.
 import { DEFAULT_PRODUCT_DOCS_FOLDER, normalizeProductDocsFolder, readProductDocsFolder } from "./product-docs.mjs";
 import { readFileSync, appendFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -101,7 +101,7 @@ export function chooseMultiProviderFreeRoute({
   const eligible=new Set(Array.isArray(eligibleModels)?eligibleModels:routeOrder);
   const builderBase=typeof builderModel==="string"?builderModel.split("@")[0]:"";
   const builderFamily=families[builderBase]||"";
-  const candidates=[...new Set([...preferences,...routeOrder])].filter(id=>{
+  const candidates=[...new Set([...routeOrder,...preferences])].filter(id=>{
     const provider=id.split("/")[0];
     return eligible.has(id)&&eligibleProviders?.[provider]===true&&
       (!reviewerSeat||(builderFamily&&id!==builderBase&&families[id]&&families[id]!==builderFamily));
@@ -136,36 +136,52 @@ export function choosePolicyModel({ policy = FREE_ROUTING, reviewerSeat = false,
 }
 const REVIEW_ROLES = ["quinn-qa", "rex-reviewer"];
 
+export const STAGE_TASK_CLASS = Object.freeze({
+  "ai:discovery":"product-reasoning","ai:plan":"architecture","ai:lane-a":"delivery-planning","ai:lane-b":"delivery-planning",
+  "ai:design":"ux-design","ai:database":"database-engineering","ai:integration":"integration-engineering",
+  "ai:tests":"test-authoring","ai:tests-review":"independent-review","ai:tests-signoff":"architecture-review",
+  "ai:build":"software-engineering","ai:qa":"quality-assurance","ai:review":"code-review","ai:fix":"debugging","ai:release-ops":"release-engineering"
+});
 export function workerModelCandidates({stage,role,reviewerSeat,requestedModel,settings,eligibleModels,eligibleRoutes=[],builderModel=""}) {
   const catalogue=resolveMultiProviderFallbackCatalog();
-  if(typeof settings==="boolean") settings={enabled:settings};
-  if(settings&&(typeof settings!=="object"||Array.isArray(settings)||Object.keys(settings).some(key=>!["enabled","models","builderModel"].includes(key))))
-    throw Error("Invalid AI_ORG_FREE_MODEL_ROUTING settings");
-  const {enabled=true,models={},builderModel:configuredBuilderModel=""}=settings||{};
-  if(typeof enabled!=="boolean"||!models||typeof models!=="object"||Array.isArray(models)||(configuredBuilderModel&&typeof configuredBuilderModel!=="string"))
-    throw Error("Invalid AI_ORG_FREE_MODEL_ROUTING settings");
-  const validKeys=new Set([...Object.keys(STAGE_ROLE),...Object.values(STAGE_ROLE)]);
+  if(typeof settings==="boolean")settings={enabled:settings};
+  const allowedSettings=new Set(["enabled","models","builderModel","taskClasses"]);
+  if(settings&&(typeof settings!=="object"||Array.isArray(settings)||Object.keys(settings).some(key=>!allowedSettings.has(key))))throw Error("Invalid AI_ORG_FREE_MODEL_ROUTING settings");
+  const {enabled=true,models={},builderModel:configuredBuilderModel="",taskClasses={}}=settings||{};
+  if(typeof enabled!=="boolean"||!models||typeof models!=="object"||Array.isArray(models)||!taskClasses||typeof taskClasses!=="object"||Array.isArray(taskClasses)||(configuredBuilderModel!==""&&typeof configuredBuilderModel!=="string"))throw Error("Invalid AI_ORG_FREE_MODEL_ROUTING settings");
+  const validKeys=new Set([...Object.keys(STAGE_ROLE),...Object.values(STAGE_ROLE)]),taskKeys=new Set(Object.values(STAGE_TASK_CLASS));
   const validRoute=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(id);
-  if(Object.entries(models).some(([key,value])=>!validKeys.has(key)||!validRoute(value)))
-    throw Error("Invalid advisory role/stage model preference in AI_ORG_FREE_MODEL_ROUTING");
-  const qualificationOnly = new Set((eligibleRoutes||[]).filter(x=>x.qualificationOnly===true).map(x=>x.id));
+  const asList=value=>value===undefined||value===null?[]:Array.isArray(value)?value:[value];
+  const validPreference=value=>{if(typeof value!=="string")return false;const [base,effort,extra]=value.split("@");return validRoute(base)&&(effort===undefined||(extra===undefined&&["off","low","medium","high","xhigh","max"].includes(effort)));};
+  if(Object.entries(models).some(([key,value])=>!validKeys.has(key)||!asList(value).length||!asList(value).every(validPreference))||Object.entries(taskClasses).some(([key,value])=>!taskKeys.has(key)||!asList(value).length||!asList(value).every(validPreference)))throw Error("Invalid advisory role, stage or task-class model preference in AI_ORG_FREE_MODEL_ROUTING");
+  if(configuredBuilderModel&&!validPreference(configuredBuilderModel))throw Error("builderModel must identify the exact previously selected builder route");
+  const qualificationOnly=new Set((eligibleRoutes||[]).filter(x=>x.qualificationOnly===true).map(x=>x.id));
   const eligible=new Set((Array.isArray(eligibleModels)?eligibleModels:(eligibleRoutes||[]).map(x=>x.id)).filter(id=>!qualificationOnly.has(id)));
-  const families={...catalogue.modelFamilies};
-  for(const item of eligibleRoutes||[])if(item?.id&&item.modelFamily)families[item.id]=item.modelFamily;
+  const families={...catalogue.modelFamilies};for(const item of eligibleRoutes||[])if(item?.id&&item.modelFamily)families[item.id]=item.modelFamily;
   const chain=reviewerSeat?catalogue.reviewerFallbackChain:catalogue.builderFallbackChain;
-  const configured=models[stage]||models[role]||"",requested=typeof requestedModel==="string"?requestedModel:"";
   const orderedRoutes=(eligibleRoutes||[]).slice().sort((a,b)=>(a.preferenceRank??1000)-(b.preferenceRank??1000)).map(x=>x.id);
-  const preferred=configured||requested||(enabled?(chain.find(id=>eligible.has(id))||orderedRoutes[0]||chain[0]):chain[0]);
-  const [base,effort,extra]=preferred.split("@");
-  const validEffort=effort===undefined||(extra===undefined&&["off","low","medium","high","xhigh","max"].includes(effort));
-  const validPreferred=validRoute(base)&&validEffort,requestedQualified=validPreferred&&eligible.has(base);
-  const actualBuilderModel=builderModel;
-  const builderBase=actualBuilderModel?actualBuilderModel.split("@")[0]:"";
-  const builderFamily=families[builderBase]||"";
-  const candidates=[...new Set([base,...chain,...orderedRoutes])].filter(Boolean).filter(id=>eligible.has(id))
-    .filter(id=>!reviewerSeat||(builderFamily&&id!==builderBase&&families[id]&&families[id]!==builderFamily));
-  const result=enabled?candidates:candidates.filter(id=>id===base);
-  return {candidates:result.map(id=>id===base&&effort?id+"@"+effort:id),overrideRejected:Boolean(requested&&!requestedQualified)};
+  const configured=asList(models[stage]??models[role]),taskClass=STAGE_TASK_CLASS[stage]||"general",taskPreferences=asList(taskClasses[taskClass]);
+  const requested=typeof requestedModel==="string"&&requestedModel?[requestedModel]:[];
+  const preferenceEntries=[
+    ...configured.map(value=>({value,source:"user-role-stage-preference"})),
+    ...requested.map(value=>({value,source:"product-manifest-preference"})),
+    ...taskPreferences.map(value=>({value,source:"user-task-class-preference"})),
+    ...orderedRoutes.map(value=>({value,source:"eligible-route-preference-rank"})),
+    ...chain.map(value=>({value,source:"legacy-bootstrap-preference"}))
+  ];
+  const parsed=preferenceEntries.filter(entry=>validPreference(entry.value)).map(entry=>{
+    const [base,effort]=entry.value.split("@");
+    return {base,effort:effort||"",source:entry.source};
+  });
+  const unique=new Map();for(const item of parsed)if(!unique.has(item.base))unique.set(item.base,item);
+  const builderPreference=builderModel||configuredBuilderModel,builderBase=builderPreference?builderPreference.split("@")[0]:"",builderFamily=families[builderBase]||"";
+  if(reviewerSeat&&(!builderBase||!eligible.has(builderBase)||!builderFamily))return {candidates:[],overrideRejected:Boolean(requested.length),taskClass,selectionSource:"blocked",reason:"Independent review requires the exact actual builder route in AI_ORG_FREE_MODEL_ROUTING.builderModel or the authenticated builder receipt; a default preference is not sufficient."};
+  const candidates=[...unique.values()].filter(item=>eligible.has(item.base)).filter(item=>!reviewerSeat||(item.base!==builderBase&&families[item.base]&&families[item.base]!==builderFamily));
+  const primary=configured[0]||requested[0]||taskPreferences[0]||orderedRoutes[0]||chain[0]||"",primaryBase=primary.split("@")[0];
+  const result=enabled?candidates:candidates.filter(item=>item.base===primaryBase).slice(0,1);
+  const requestedBase=requested[0]?.split("@")[0]||"",resultBases=new Set(result.map(item=>item.base)),overrideRejected=Boolean(requestedBase&&!resultBases.has(requestedBase));
+  const selectionSource=result[0]?.source||"no-eligible-route";
+  return {candidates:result.map(item=>item.effort?item.base+"@"+item.effort:item.base),overrideRejected,taskClass,selectionSource,reason:result.length?"":"No eligible route satisfies the requested preference and reviewer-family constraints."};
 }
 
 export function agentInfo(slug, dir = AGENTS_DIR) {
@@ -176,9 +192,6 @@ export function agentInfo(slug, dir = AGENTS_DIR) {
   return { slug, name: meta.name, role: meta.role, model: meta.model };
 }
 
-// Qualification retries must measure one exact, eligible route, never whichever
-// provider happens to win a fallback. Known family identities cannot be
-// overridden by a conflicting receipt or by advisory preferences.
 export function exactQualificationCandidate({requested, reviewerSeat, builderModel, eligibleModels, eligibleRoutes, freeProviders}) {
   if (typeof requested !== "string" || !/^[a-z0-9][a-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(requested)) return "";
   const catalog = resolveMultiProviderFallbackCatalog();
@@ -198,7 +211,7 @@ export function exactQualificationCandidate({requested, reviewerSeat, builderMod
   return match.id;
 }
 
-export function route({ labels = [], body = "", isPR = false, engines = { free: false }, freeModel = "", allowed = ALLOWED_ENGINES, supervisedTrial = false, syntheticSmoke = false, syntheticQualification = false, freeProviders = { groq: true, nvidia: false }, multiProviderFallback = false, builderModel = "", eligibleModels = null, workerRouting = null, qualificationRoute = "", dataClass = "public-source-and-synthetic-only" } = {}) {
+export function route({ labels = [], body = "", isPR = false, engines = { free: false }, freeModel = "", allowed = ALLOWED_ENGINES, supervisedTrial = false, syntheticSmoke = false, syntheticQualification = false, freeProviders = {}, multiProviderFallback = false, legacyPolicyRouting = false, builderModel = "", eligibleModels = null, workerRouting = null, qualificationRoute = "", dataClass = "public-source-and-synthetic-only" } = {}) {
   const policyAllowed = new Set(ALLOWED_ENGINES);
   engines = Object.fromEntries(ENGINES.map((e) => [e, policyAllowed.has(e) && allowed.includes(e) && !!engines[e]]));
   freeProviders = Object.fromEntries(Object.entries(freeProviders || {}).filter(([provider,available]) => /^[a-z0-9][a-z0-9._-]{0,63}$/.test(provider) && available === true));
@@ -256,26 +269,30 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
       out.free_worker_candidates = [exact];
     } else if (workerRouting) {
       const rawRoutes = workerRouting.eligibleRoutes || [];
+      if(!rawRoutes.length)return {action:"pause",stage,role,reason:"The current provider eligibility receipt must include exact qualified route metadata; model-name-only receipts cannot be routed."};
       const permittedRoutes = rawRoutes.filter(routePermittedForDataClass);
       const permittedSet = new Set(permittedRoutes.map(r => r.id));
       const permittedModels = (workerRouting.eligibleModels || []).filter(id =>
         rawRoutes.length ? permittedSet.has(id) : dataClass === "public-source-and-synthetic-only");
       const effectiveBuilder = builderModel;
-      const { candidates,overrideRejected }=workerModelCandidates({
+      const selection=workerModelCandidates({
         stage,role,reviewerSeat,requestedModel:freeModel,settings:workerRouting.settings,
         eligibleModels:permittedModels,eligibleRoutes:permittedRoutes,builderModel:effectiveBuilder
       });
+      const { candidates,overrideRejected }=selection;
       const availableCandidates=candidates.filter(candidate=>freeProviders[candidate.split("@")[0].split("/")[0]]===true);
       const selectedProvider=availableCandidates[0]?.split("@")[0].split("/")[0]||"";
       if(!availableCandidates.length) {
-        return {action:"pause",stage,role,reason:"No qualified zero-charge route has the required provider credential available."};
+        return {action:"pause",stage,role,reason:selection.reason||"No qualified zero-charge route has the required provider credential available."};
       }
       out.free_model=availableCandidates[0];
       out.free_provider=selectedProvider;
       out.free_model_role=reviewerSeat ? "independent-reviewer" : "builder";
       out.free_model_override_rejected=overrideRejected;
       out.free_worker_candidates=availableCandidates;
-    } else if (multiProviderFallback === true) {
+      out.free_model_task_class=selection.taskClass;
+      out.free_model_selection_source=selection.selectionSource;
+    } else if (multiProviderFallback === true && (supervisedTrial === true || syntheticQualification === true || syntheticSmoke === true)) {
       const mp = chooseMultiProviderFreeRoute({
         reviewerSeat,
         builderModel,
@@ -290,8 +307,8 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
           stage,
           role,
           reason: reviewerSeat
-            ? "Independent review requires an eligible distinct-family free model across Groq/NVIDIA/OpenRouter/Kilo."
-            : "No eligible free provider route is available across Groq/NVIDIA/OpenCode/OpenRouter/Kilo.",
+            ? "Independent review requires an eligible different-family free model from the current provider receipt."
+            : "No eligible zero-charge free provider route is available in the current provider receipt.",
         };
       }
       out.free_model = mp.selected;
@@ -300,7 +317,7 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
       out.free_fallback_chain = mp.fallbackChain;
       out.free_fallback_used = mp.fallbackUsed;
       out.free_model_role = reviewerSeat ? "independent-reviewer" : "builder";
-    } else {
+    } else if (legacyPolicyRouting === true) {
       const evaluation = supervisedTrial === true || syntheticQualification === true || (syntheticSmoke === true && stage === "ai:discovery");
       const { selected, overrideRejected } = choosePolicyModel({ reviewerSeat, evaluation, freeProviders, requestedModel: freeModel });
       out.free_model_override_rejected = overrideRejected;
@@ -310,13 +327,16 @@ export function route({ labels = [], body = "", isPR = false, engines = { free: 
           stage,
           role,
           reason: reviewerSeat
-            ? "Independent review requires the approved Groq reviewer model; connect GROQ_API_KEY."
+            ? "Independent review requires an exact, qualified different-family free route and the actual builder model receipt."
             : "No approved free provider key is connected for the assigned agent seat."
         };
       }
       out.free_model = selected;
       out.free_provider = selected.split("/")[0];
       out.free_model_role = reviewerSeat ? "independent-reviewer" : "builder";
+    } else {
+      out.action="pause";
+      out.reason="A current provider eligibility receipt with exact qualified routes is required. Legacy fixed-model routing is disabled for canonical workers.";
     }
   }
   const strategy = selectExecutionStrategy({engine:out.engine,stage:out.stage,model:out.free_model});
@@ -562,10 +582,6 @@ if (isMain(import.meta.url)) {
       for(const route of eligibility.eligibleRoutes||[]) {
         const key=credentials[route.provider]||(route.provider==="groq"?process.env.GROQ_API_KEY:"");
         if(route.apiKeyRequired===false||(typeof key==="string"&&key.length>0))providers[route.provider]=true;
-      }
-      if(!(eligibility.eligibleRoutes||[]).length) {
-        providers.groq=process.env.ENGINE_GROQ==="true";
-        providers.nvidia=process.env.ENGINE_NVIDIA==="true";
       }
       return providers;
     })(),

@@ -1,5 +1,4 @@
-# Standard recovery uses only the approved Groq free route.
-# NVIDIA is evaluation-only and cannot wake ordinary delivery. No paid fallback.
+# Standard recovery remains held pending isolated controller execution and current provider-neutral eligibility. No paid fallback.
 name: Agent resume
 
 on:
@@ -27,8 +26,9 @@ jobs:
       cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
-      HAS_GROQ: ${{ (secrets.GROQ_API_KEY != '' || secrets.AI_ORG_PROVIDER_CREDENTIALS != '') && vars.AI_ORG_PROVIDER_ELIGIBILITY != '' }}
       WORKFLOW: ${{ inputs.dispatch_workflow }}
+      AI_ORG_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}
+      HAS_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY != '' }}
     steps:
       - name: Re-dispatch resumable items from trusted runtime receipts
         run: |
@@ -42,8 +42,8 @@ jobs:
           // bounded recovery claim per sweep; normal independent lanes are unaffected.
           export const MAX_DISPATCHES_PER_SWEEP = 1;
           const ACTIVE_RUN_STATES = new Set(['requested','waiting','pending','queued','in_progress']);
-          export function recoveryCapacity({hasGroq,runs,currentRunId}={}) {
-            if (hasGroq !== true) return {allow:false,reason:'approved standard Groq route unavailable'};
+          export function recoveryCapacity({hasProviderEligibility,runs,currentRunId}={}) {
+            if (hasProviderEligibility !== true) return {allow:false,reason:'current provider eligibility receipt unavailable'};
             if (!Array.isArray(runs) || !/^[1-9]\d*$/.test(String(currentRunId))) return {allow:false,reason:'active-run evidence unavailable'};
             for (const r of runs) {
               if (!Number.isSafeInteger(r?.id) || r.id < 1 || !(ACTIVE_RUN_STATES.has(r.status) || r.status === 'completed'))
@@ -99,8 +99,8 @@ jobs:
           }
           // END RECOVERY POLICY
 
-          if (process.env.HAS_GROQ !== "true") {
-            console.log("No approved standard Groq route connected - nothing to resume. NVIDIA trial credentials cannot wake standard delivery.");
+          if (process.env.HAS_PROVIDER_ELIGIBILITY !== "true") {
+            console.log("No current provider eligibility receipt is configured - nothing to resume. The worker will verify the exact provider/model route and zero-charge evidence before execution.");
             process.exit(0);
           }
           const repo = process.env.GITHUB_REPOSITORY;
@@ -137,7 +137,7 @@ jobs:
               // Repo-scoped recovery gate; this is not a cross-repository global quota lock.
               // Reconcile active worker status immediately before claiming an eligible item.
               let capacity;
-              try { capacity=recoveryCapacity({hasGroq:true,runs:activeRuns(),currentRunId:process.env.GITHUB_RUN_ID}); }
+              try { capacity=recoveryCapacity({hasProviderEligibility:true,runs:activeRuns(),currentRunId:process.env.GITHUB_RUN_ID}); }
               catch { capacity={allow:false,reason:'active-run evidence unavailable'}; }
               if (!capacity.allow) { holds++; console.log('Held recovery sweep: '+capacity.reason); break; }
               // Count the claim attempt even if the network outcome is uncertain.

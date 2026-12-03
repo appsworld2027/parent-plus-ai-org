@@ -16,9 +16,9 @@ function parseCredentials(raw) {
 function dotenvValue(value) {
   return "'" + String(value).replace(/\\/g,"\\\\").replace(/'/g,"\\'").replace(/\r/g,"\\r").replace(/\n/g,"\\n") + "'";
 }
-export function prepareWorkerProvider({ route, credentials = {}, legacyGroqKey = "" }) {
+export function prepareWorkerProvider({ route, credentials = {} }) {
   if (!route || typeof route !== "object" || !route.id) throw new Error("Qualified provider route is required");
-  const apiKey = route.apiKeyRequired === false ? "" : (credentials[route.provider] || (route.provider === "groq" ? legacyGroqKey : ""));
+  const apiKey = route.apiKeyRequired === false ? "" : credentials[route.provider];
   if (route.apiKeyRequired !== false && (typeof apiKey !== "string" || !apiKey.trim())) {
     throw new Error("No credential is configured for the selected free provider");
   }
@@ -54,7 +54,7 @@ export function prepareWorkerProviderFromFiles(routeId, eligibilityPath, outputP
     });
   }
   const credentials = credentialsPath ? parseCredentials(readFileSync(credentialsPath, "utf8")) : parseCredentials(env.AI_ORG_PROVIDER_CREDENTIALS);
-  const prepared = prepareWorkerProvider({ route, credentials, legacyGroqKey: credentialsPath ? "" : (env.GROQ_API_KEY || "") });
+  const prepared = prepareWorkerProvider({ route, credentials });
   writeFileSync(outputPath, prepared.contents, { mode: 0o600, flag: "w" });
   chmodSync(outputPath, 0o600);
   return prepared.metadata;

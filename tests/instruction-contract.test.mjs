@@ -103,6 +103,7 @@ test("reusable agent workflows enforce receipt-gated free-only unattended execut
   assert.ok(caller.includes("GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}"));
   assert.ok(caller.includes("AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}"));
   assert.ok(!caller.includes("NVIDIA_NIM_API_KEY"));
+  assert.doesNotMatch(read(".github/workflows/agent-resume.yml"), /secrets\.GROQ_API_KEY|HAS_GROQ|hasGroq/);
   assert.ok(worker.includes("AI_ORG_PROVIDER_ELIGIBILITY"));
   assert.ok(!caller.includes("id-token: write"));
 
