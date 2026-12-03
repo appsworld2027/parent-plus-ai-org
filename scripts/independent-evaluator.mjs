@@ -140,26 +140,60 @@ export async function evaluateExecutionIndependently({
   };
 }
 
+// expectedJob must come from the trusted controller's reserved job and
+// canonical case-specific task, never from either receipt or a model report.
 export function admitQualificationCase(
   admissionPath,
-  { caseId, fixture, executionReceipt, evaluationReceipt, signingKey = "", requireSignature = false } = {}
+  { caseId, fixture, executionReceipt, evaluationReceipt, signingKey = "", expectedJob } = {}
 ) {
-  const execCheck = verifyExecutionReceipt(executionReceipt, { signingKey, requireSignature });
+  const text = (value, pattern) => typeof value === "string" && pattern.test(value);
+  if (!expectedJob ||
+      !text(expectedJob.caseId, /^Q-[0-9]{3}$/) || !text(expectedJob.fixture, /^[a-z0-9][a-z0-9-]{0,79}$/) ||
+      !text(expectedJob.sourceSha, /^[0-9a-f]{40}$/) || !text(expectedJob.taskDigest, /^[0-9a-f]{64}$/) ||
+      !text(expectedJob.runId, /^[1-9][0-9]{0,29}$/) ||
+      !Number.isSafeInteger(expectedJob.attempt) || expectedJob.attempt < 1 ||
+      !text(expectedJob.stage, /^ai:[a-z0-9-]+$/) || !text(expectedJob.role, /^[a-z0-9-]+$/) ||
+      !text(expectedJob.evaluatorRunId, /^[1-9][0-9]{0,29}$/) || expectedJob.evaluatorRunId === expectedJob.runId) {
+    throw new Error("Trusted qualification job context is required");
+  }
+  if (caseId !== expectedJob.caseId || fixture !== expectedJob.fixture) {
+    throw new Error("Qualification case or fixture does not match the trusted job context");
+  }
+  const execCheck = verifyExecutionReceipt(executionReceipt, {
+    signingKey, requireSignature: true, expectedSourceSha: expectedJob.sourceSha, expectedTaskDigest: expectedJob.taskDigest,
+  });
   if (!execCheck.ok) throw new Error(`Cannot admit case ${caseId}: ${execCheck.reason}`);
+  const execution = executionReceipt.payload;
+  for (const [field, label] of [["runId", "run"], ["attempt", "attempt"], ["stage", "stage"], ["role", "role"]]) {
+    if (execution[field] !== expectedJob[field]) throw new Error(`Cannot admit case ${caseId}: execution ${label} mismatch`);
+  }
+  if (execution.status !== "completed") throw new Error(`Cannot admit case ${caseId}: execution is not completed`);
+
   const evalCheck = verifyEvaluationReceipt(evaluationReceipt, {
     executionReceipt,
     signingKey,
-    requireSignature,
+    requireSignature: true,
     strictIndependence: true,
   });
   if (!evalCheck.ok) throw new Error(`Cannot admit case ${caseId}: ${evalCheck.reason}`);
-  if (evaluationReceipt.payload.verdict !== "pass" || evaluationReceipt.payload.score < 90) {
-    throw new Error(`Case ${caseId} did not pass independent evaluation with score >= 90`);
+  const evaluation = evaluationReceipt.payload;
+  if (evaluation.evaluatorRunId !== expectedJob.evaluatorRunId) {
+    throw new Error(`Cannot admit case ${caseId}: evaluator run mismatch`);
+  }
+  if (evaluation.verdict !== "pass" || !Number.isFinite(evaluation.score) || evaluation.score < 90 ||
+      Object.values(evaluation.hardGates || {}).some(value => value === false)) {
+    throw new Error(`Case ${caseId} did not pass independent evaluation with score >= 90 and no failed hard gate`);
   }
 
   const ledger = JSON.parse(readFileSync(admissionPath, "utf8"));
-  const target = (ledger.cases || []).find((c) => c.id === caseId && (!fixture || c.fixture === fixture));
-  if (!target) throw new Error(`Unknown qualification case ${caseId}`);
+  const matches = (ledger.cases || []).filter(c => c.id === caseId && c.fixture === fixture);
+  if (matches.length !== 1) throw new Error(`Unknown or ambiguous qualification case ${caseId}`);
+  const [target] = matches;
+  if (target.state !== "not-admitted") throw new Error(`Case ${caseId} is not awaiting admission`);
+  if (ledger.cases.some(c => c.executionReceiptHash === executionReceipt.receiptHash ||
+      c.evaluationReceiptHash === evaluationReceipt.receiptHash)) {
+    throw new Error("Qualification receipt has already been used");
+  }
 
   target.state = "admitted";
   target.score = evaluationReceipt.payload.score;
@@ -168,6 +202,11 @@ export function admitQualificationCase(
   target.evaluatorModel = evaluationReceipt.payload.evaluator.model;
   target.executionReceiptHash = executionReceipt.receiptHash;
   target.evaluationReceiptHash = evaluationReceipt.receiptHash;
+  target.admissionContext = {
+    sourceSha: expectedJob.sourceSha, taskDigest: expectedJob.taskDigest,
+    executionRunId: expectedJob.runId, executionAttempt: expectedJob.attempt,
+    evaluatorRunId: expectedJob.evaluatorRunId,
+  };
   target.admittedAt = new Date().toISOString();
 
   ledger.trustedAdmissionImplemented = true;

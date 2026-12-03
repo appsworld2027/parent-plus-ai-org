@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { runExecutionBroker } from "./execution-broker.mjs";
-import { evaluateExecutionIndependently, admitQualificationCase } from "./independent-evaluator.mjs";
+import { evaluateExecutionIndependently } from "./independent-evaluator.mjs";
 import { evaluateRoleVariantMatrix } from "./qa-intelligence.mjs";
 
 const sha256 = (x) => createHash("sha256").update(x).digest("hex");
@@ -19,8 +19,11 @@ export async function runRoleQualificationSuite({
   adapterOptions = {},
   signingKey = "",
   minScore = 90,
-  admitOnPass = true,
+  admitOnPass = false,
 } = {}) {
+  // The simulated matrix uses fixture-generated task/run identifiers and does
+  // not have independently verified hosted job context.
+  if (admitOnPass !== false) throw new Error("The synthetic qualification matrix cannot admit roles");
   const ledger = JSON.parse(readFileSync(admissionPath, "utf8"));
   const cases = Array.isArray(ledger.cases) ? ledger.cases : [];
   const slotResults = [];
@@ -115,17 +118,6 @@ export async function runRoleQualificationSuite({
         evalRes.evaluationReceipt?.payload?.evaluator?.independentFamilyVerified === true &&
         !Object.values(evalRes.evaluationReceipt?.payload?.hardGates || {}).some((v) => v === false)
       );
-
-      if (admitOnPass && evalRes.ok && hardGatesPassed && evalRes.score >= minScore) {
-        admitQualificationCase(admissionPath, {
-          caseId: c.id,
-          fixture: fixtureName,
-          executionReceipt: execRes.receipt,
-          evaluationReceipt: evalRes.evaluationReceipt,
-          signingKey,
-          requireSignature: Boolean(signingKey),
-        });
-      }
 
       slotResults.push({
         id: c.id,
