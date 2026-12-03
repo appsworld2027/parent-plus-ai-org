@@ -94,3 +94,74 @@ test("standard-worker: executes isolated standard task, clears checkpoint, and w
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+
+test("standard-worker: writes a truthful controller pause report when token budget ends before final response", async () => {
+  const root = mkdtempSync(join(tmpdir(), "std-worker-pause-"));
+  const workspace = join(root, "repo");
+  const artifacts = join(root, "artifacts");
+  mkdirSync(join(workspace, "docs"), { recursive: true });
+  writeFileSync(join(workspace, "docs/context.md"), "Founder chose a one-day reminder snooze.");
+  const routes = buildRoutesFromEligibility({
+    eligibleRoutes: [{
+      id: "groq/openai/gpt-oss-120b",
+      provider: "groq",
+      modelId: "openai/gpt-oss-120b",
+      modelFamily: "gpt-oss",
+      apiFormat: "openai_chat",
+      apiKeyRequired: true,
+      nativeReceiptSha256: sha("native"),
+    }],
+  });
+  let calls = 0;
+  try {
+    const result = await runStandardWorker({
+      task: "Read docs/context.md and prepare a concise discovery note.",
+      stage: "ai:discovery",
+      role: "maya-ai-pm",
+      itemNumber: "89",
+      runId: "701",
+      attempt: 1,
+      sourceSha: "d".repeat(40),
+      workspaceRoot: workspace,
+      artifactDir: artifacts,
+      routes,
+      credentials: { groq: "test-groq-key" },
+      maxRounds: 4,
+      signingKey: "std-worker-pause-key",
+      adapterOptions: {
+        fetchImpl: async () => {
+          calls++;
+          return Response.json({
+            model: "openai/gpt-oss-120b",
+            choices: [{
+              message: { tool_calls: [{
+                id: "read-context",
+                type: "function",
+                function: { name: "read_file", arguments: JSON.stringify({ path: "docs/context.md" }) },
+              }] },
+              finish_reason: "tool_calls",
+            }],
+            usage: { prompt_tokens: 57390, completion_tokens: 1114, total_tokens: 58504 },
+          });
+        },
+      },
+    });
+    assert.equal(calls, 1);
+    assert.equal(result.ok, false);
+    assert.equal(result.status, "paused");
+    assert.equal(result.pauseReason, "token-budget");
+    assert.equal(result.receipt.payload.pauseReason, "token-budget");
+    assert.equal(verifyExecutionReceipt(result.receipt, {
+      expectedSourceSha: "d".repeat(40),
+      signingKey: "std-worker-pause-key",
+      requireSignature: true,
+    }).ok, true);
+    const report = readFileSync(result.reportPath, "utf8");
+    assert.match(report, /paused before completion/);
+    assert.match(report, /Reason: token-budget/);
+    assert.match(report, /no final agent deliverable was produced/i);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

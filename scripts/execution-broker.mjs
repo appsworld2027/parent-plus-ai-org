@@ -99,14 +99,17 @@ export async function runExecutionBroker({
   let observedModel = route.modelId;
   let finalText = "";
   let status = "failed";
+  let pauseReason = "";
 
   for (let round = 0; round < maxRounds; round++) {
     if (Date.now() - startedAtMs > wallTimeoutMs) {
       status = "paused";
+      pauseReason = "wall-timeout";
       break;
     }
     if (totalTokens + maxTokensPerTurn > tokenBudget && round > 0) {
       status = "paused";
+      pauseReason = "token-budget";
       break;
     }
 
@@ -156,6 +159,7 @@ export async function runExecutionBroker({
     }
 
     observedModel = response.observedModel || observedModel;
+    pauseReason = "";
     if (Number.isFinite(response.usage?.inputTokens)) totalInput += response.usage.inputTokens;
     if (Number.isFinite(response.usage?.outputTokens)) totalOutput += response.usage.outputTokens;
     if (Number.isFinite(response.usage?.totalTokens)) totalTokens += response.usage.totalTokens;
@@ -256,6 +260,7 @@ export async function runExecutionBroker({
     },
     finalResponseSha256: sha256(finalText),
     status,
+    pauseReason: status === "paused" ? (pauseReason || "unknown") : "",
     startedAt,
     completedAt: new Date(completedAtMs).toISOString(),
     durationMs: completedAtMs - startedAtMs,
@@ -263,6 +268,7 @@ export async function runExecutionBroker({
 
   return {
     status,
+    pauseReason: status === "paused" ? (pauseReason || "unknown") : "",
     route,
     selection,
     capabilityPacks: capabilityPacks.map((p) => p.id),
