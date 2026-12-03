@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { runStandardWorker, buildRoutesFromEligibility } from "../scripts/standard-worker.mjs";
 import { verifyExecutionReceipt } from "../scripts/execution-receipts.mjs";
+import "./standard-worker-admission.test.mjs";
 
 const sha = (x) => createHash("sha256").update(x).digest("hex");
 
