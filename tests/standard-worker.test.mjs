@@ -152,6 +152,11 @@ test("standard-worker: writes a truthful controller pause report when token budg
     assert.equal(result.status, "paused");
     assert.equal(result.pauseReason, "token-budget");
     assert.equal(result.receipt.payload.pauseReason, "token-budget");
+    assert.equal(verifyExecutionReceipt(result.receipt, {
+      expectedSourceSha: "d".repeat(40),
+      signingKey: "std-worker-pause-key",
+      requireSignature: true,
+    }).ok, true);
     const report = readFileSync(result.reportPath, "utf8");
     assert.match(report, /paused before completion/);
     assert.match(report, /Reason: token-budget/);
