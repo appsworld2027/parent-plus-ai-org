@@ -54,3 +54,19 @@ test("workflow preserves scope across execution boundaries and pauses any qualif
   assert.match(worker, /transient-quota\)[\s\S]+?if \[ "\$TOOL_MODE" = "readonly" \]; then\s+touch \/tmp\/agent-logs\/provider-probe-retryable/);
   assert.doesNotMatch(worker, /(?:groq|nvidia)-probe-retryable|hourly resume workflow will retry/i);
 });
+
+
+test("standard worker preserves structured pause receipts instead of misclassifying them as missing JSONL", () => {
+  const worker = readFileSync(new URL("../.github/workflows/agent-worker.yml", import.meta.url), "utf8");
+  const broker = readFileSync(new URL("../scripts/execution-broker.mjs", import.meta.url), "utf8");
+  const standard = readFileSync(new URL("../scripts/standard-worker.mjs", import.meta.url), "utf8");
+  assert.match(worker, /\.payload\.runId == \$run/);
+  assert.match(worker, /\.payload\.sourceSha == \$sha/);
+  assert.match(worker, /\.payload\.status == \$kind/);
+  assert.match(worker, /paused\)\s+pause_reason=/);
+  assert.match(worker, /\.payload\.toolAudit\.writes/);
+  assert.match(worker, /MARKER="ai-org:paused"/);
+  assert.match(broker, /pauseReason = "token-budget"/);
+  assert.match(standard, /workerResult\.pauseReason = result\.pauseReason/);
+  assert.match(standard, /Execution paused before completion/);
+});
