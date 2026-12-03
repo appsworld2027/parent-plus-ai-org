@@ -209,6 +209,56 @@ test("execution-broker: executes bounded read -> edit -> test loop and emits sig
   }
 });
 
+test("execution-broker: preserves token-budget pause reason and audit without claiming completion", async () => {
+  const root = mkdtempSync(join(tmpdir(), "token-budget-pause-"));
+  writeFileSync(join(root, "decision.md"), "Founder selected a one-day reminder snooze.");
+  let calls = 0;
+  try {
+    const result = await runExecutionBroker({
+      task: "Read decision.md and prepare a concise discovery note.",
+      stage: "ai:discovery",
+      role: "maya-ai-pm",
+      routes: [SAMPLE_ROUTES[0]],
+      credentials: { groq: "test-groq-key" },
+      userOptions: { allowUserEngines: false, requestedModel: SAMPLE_ROUTES[0].id },
+      toolPolicy: { workspaceRoot: root, artifactRoot: root, allowExploration: true, readGlobs: ["**/*"] },
+      maxRounds: 4,
+      maxTokensPerTurn: 4096,
+      tokenBudget: 60000,
+      signingKey: "pause-receipt-key",
+      adapterOptions: {
+        fetchImpl: async () => {
+          calls++;
+          return Response.json({
+            model: SAMPLE_ROUTES[0].modelId,
+            choices: [{
+              message: { tool_calls: [{
+                id: "read-decision",
+                type: "function",
+                function: { name: "read_file", arguments: JSON.stringify({ path: "decision.md" }) },
+              }] },
+              finish_reason: "tool_calls",
+            }],
+            usage: { prompt_tokens: 57390, completion_tokens: 1114, total_tokens: 58504 },
+          });
+        },
+      },
+    });
+
+    assert.equal(calls, 1);
+    assert.equal(result.status, "paused");
+    assert.equal(result.pauseReason, "token-budget");
+    assert.equal(result.receipt.payload.status, "paused");
+    assert.equal(result.receipt.payload.pauseReason, "token-budget");
+    assert.equal(result.receipt.payload.usage.totalTokens, 58504);
+    assert.equal(result.finalText, "");
+    assert.equal(result.audit.callCount, 1);
+    assert.equal(result.audit.writes.length, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 for (const failAfterTool of [false, true]) {
   test(`execution broker switches free routes ${failAfterTool ? "after a completed tool turn" : "on the first turn"}`, async () => {
     const root = mkdtempSync(join(tmpdir(), "free-fallback-"));
