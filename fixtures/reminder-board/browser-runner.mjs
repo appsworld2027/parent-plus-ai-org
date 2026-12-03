@@ -39,6 +39,8 @@ export async function runReminderBoardUi(browser){
   }catch{routeErrors++;try{await send(r,500,{state:"mock_controller_error"})}catch{}}
  });
  try{
+  // Emulate an online browser for the controller-owned intercepted API; the outer container remains network-none.
+  await context.setOffline(false);
   phase="navigation";try{await page.goto(origin+"/",{waitUntil:"domcontentloaded"})}catch{throw new Error("REMINDER_BOARD_UI_NAVIGATION_FAILED")}
   phase="ready";try{await ready()}catch{if(pageErrors)throw new Error("REMINDER_BOARD_UI_SCRIPT_ERROR");if(routeErrors)throw new Error("REMINDER_BOARD_UI_ROUTE_ERROR");if(sessionStatus===403)throw new Error("REMINDER_BOARD_UI_SESSION_DENIED");if(listStatus===403)throw new Error("REMINDER_BOARD_UI_LIST_DENIED");if(sessionStatus===0)throw new Error("REMINDER_BOARD_UI_NO_API_CALL");throw new Error("REMINDER_BOARD_UI_READY_TIMEOUT")}phase="journeys";
   await check("RB01-create-and-tenant-cache-isolation",async()=>{
