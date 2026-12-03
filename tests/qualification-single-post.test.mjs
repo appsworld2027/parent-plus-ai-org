@@ -64,3 +64,24 @@ test("oversized response does not produce evidence", async () => {
   await assert.rejects(gate.fetch(target, init()), /response too large/);
   assert.equal(gate.evidence(), null);
 });
+
+test("provider errors discard large bodies and headers before the adapter sees them", async () => {
+  let calls = 0;
+  let cancelled = 0;
+  const gate = exactOnePost(route, async () => {
+    calls++;
+    const errorBody = new ReadableStream({
+      start(controller) { controller.enqueue(new Uint8Array(1024 * 1024 + 1)); },
+      cancel() { cancelled++; }
+    });
+    return new Response(errorBody, { status: 429, headers: { "x-private": "never-forward" } });
+  });
+  const visible = await gate.fetch(target, init());
+  assert.equal(visible.status, 429);
+  assert.equal(await visible.text(), "Qualification provider returned HTTP 429");
+  assert.equal(visible.headers.has("x-private"), false);
+  assert.equal(cancelled, 1);
+  assert.equal(gate.evidence(), null);
+  await assert.rejects(gate.fetch(target, init()), /No fallback, retries/);
+  assert.equal(calls, 1);
+});

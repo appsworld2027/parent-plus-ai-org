@@ -51,14 +51,22 @@ export function exactOnePost(route, fetchImpl) {
       }
       const request = JSON.parse(init.body);
       if (request.model !== modelId || ["tools", "functions", "function_call", "tool_choice", "parallel_tool_calls"].some(key => Object.hasOwn(request, key)) ||
-          request.stream === true) throw Error("Unapproved model, tool request or streaming mode");
+          (request.stream !== undefined && request.stream !== false) ||
+          (request.n !== undefined && request.n !== 1)) throw Error("Unapproved model, tool request or response mode");
       if (provider === "openrouter" && (request.provider?.allow_fallbacks !== false ||
           ["prompt", "completion", "request"].some(key => request.provider?.max_price?.[key] !== 0))) {
         throw Error("OpenRouter hard no-charge controls are required");
       }
       sent = true;
       const response = await fetchImpl(url, init);
-      if (!response.ok) return response;
+      if (!response.ok) {
+        // The generic adapter reads errors as text. Never pass through provider
+        // error bodies or headers: they can be arbitrarily large or sensitive.
+        await response.body?.cancel().catch(() => {});
+        const status = response.status;
+        if (!Number.isInteger(status) || status < 400 || status > 599) throw Error("Unexpected provider HTTP status");
+        return new Response("Qualification provider returned HTTP " + status, { status });
+      }
       const body = await responseBytes(response);
       const wire = JSON.parse(body.toString("utf8"));
       const choice = Array.isArray(wire?.choices) && wire.choices.length === 1 ? wire.choices[0] : null;
