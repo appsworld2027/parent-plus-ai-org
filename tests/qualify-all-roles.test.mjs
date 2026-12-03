@@ -32,7 +32,7 @@ const ROUTES = [
   },
 ];
 
-test("qualify-all-roles: runs all 33 role-variant slots through broker + independent evaluator and admits passing ledger", async () => {
+test("qualify-all-roles: runs all 33 role-variant slots through broker + independent evaluator without mutating the admission ledger", async () => {
   const root = mkdtempSync(join(tmpdir(), "qual-suite-"));
   const srcLedger = readFileSync(new URL("../governance/ROLE_QUALIFICATION_ADMISSION.json", import.meta.url), "utf8");
   const tempAdmission = join(root, "ROLE_QUALIFICATION_ADMISSION.json");
@@ -46,7 +46,6 @@ test("qualify-all-roles: runs all 33 role-variant slots through broker + indepen
       credentials: { groq: "test-key" },
       userOptions: { allowUserEngines: false },
       signingKey,
-      admitOnPass: true,
       adapterOptions: {
         fetchImpl: async (_url, init) => {
           const body = JSON.parse(init.body);
@@ -83,9 +82,11 @@ test("qualify-all-roles: runs all 33 role-variant slots through broker + indepen
     assert.equal(res.ok, true);
     assert.equal(res.matrixSummary.totalSlots, 33);
     assert.equal(res.matrixSummary.passingSlots, 33);
-    const updated = JSON.parse(readFileSync(tempAdmission, "utf8"));
-    assert.equal(updated.trustedAdmissionImplemented, true);
-    assert.equal(updated.cases.filter((c) => c.state === "admitted").length, 33);
+    assert.equal(readFileSync(tempAdmission, "utf8"), srcLedger, "synthetic success must not admit roles");
+    await assert.rejects(runRoleQualificationSuite({
+      admissionPath: tempAdmission, admitOnPass: true,
+    }), /synthetic qualification matrix cannot admit roles/);
+    assert.equal(readFileSync(tempAdmission, "utf8"), srcLedger, "explicit admission is rejected before writes");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { createExecutionReceipt, verifyEvaluationReceipt } from "../scripts/execution-receipts.mjs";
+import { createExecutionReceipt, createEvaluationReceipt, verifyEvaluationReceipt } from "../scripts/execution-receipts.mjs";
 import { evaluateExecutionIndependently, admitQualificationCase } from "../scripts/independent-evaluator.mjs";
 
 const sha = (x) => createHash("sha256").update(x).digest("hex");
@@ -48,11 +48,14 @@ test("independent-evaluator: inspects actual produced artifact with distinct fam
     programme: 82,
     mode: "objective-screen-only",
     trustedAdmissionImplemented: false,
-    cases: [{ id: "Q-016", fixture: "dev-v1", state: "not-admitted" }],
+    cases: [
+      { id: "Q-016", fixture: "dev-v1", state: "not-admitted" },
+      { id: "Q-017", fixture: "ravi-v1", state: "not-admitted" },
+    ],
   }, null, 2));
 
   const signingKey = "eval-signing-key";
-  const execReceipt = createExecutionReceipt({
+  const executionInput = {
     receiptId: "exec-200-1",
     runId: "200",
     attempt: 1,
@@ -80,7 +83,8 @@ test("independent-evaluator: inspects actual produced artifact with distinct fam
     verification: { testsPassed: true, checks: [{ name: "unit", ok: true }] },
     finalResponseSha256: sha("done"),
     status: "completed",
-  }, { signingKey });
+  };
+  const execReceipt = createExecutionReceipt(executionInput, { signingKey });
 
   let step = 0;
   try {
@@ -143,16 +147,69 @@ test("independent-evaluator: inspects actual produced artifact with distinct fam
     assert.equal(evaluation.evaluationReceipt.payload.evaluator.independentFamilyVerified, true);
     assert.equal(verifyEvaluationReceipt(evaluation.evaluationReceipt, { executionReceipt: execReceipt, signingKey, requireSignature: true }).ok, true);
 
+    // The job knows these independently of the two receipt files.
+    const expectedJob = {
+      caseId: "Q-016", fixture: "dev-v1", sourceSha: "a".repeat(40),
+      taskDigest: sha("Implement mul(a, b)"), runId: "200", attempt: 1,
+      stage: "ai:build", role: "dev-coder", evaluatorRunId: "201",
+    };
+    const pair = { executionReceipt: execReceipt, evaluationReceipt: evaluation.evaluationReceipt, signingKey };
+    const baseline = readFileSync(admissionPath, "utf8");
+    const wrongCase = { ...expectedJob, caseId: "Q-017", fixture: "ravi-v1", taskDigest: sha("A different qualification") };
+    assert.throws(() => admitQualificationCase(admissionPath, {
+      ...pair, caseId: "Q-017", fixture: "ravi-v1", expectedJob: wrongCase,
+    }), /taskDigest mismatch/i);
+    for (const [delta, reason] of [
+      [{ sourceSha: "b".repeat(40) }, /sourceSha mismatch/i],
+      [{ runId: "203" }, /execution run/i],
+      [{ attempt: 2 }, /execution attempt/i],
+      [{ stage: "ai:qa" }, /execution stage/i],
+      [{ role: "quinn-qa" }, /execution role/i],
+      [{ evaluatorRunId: "204" }, /evaluator run/i],
+      [{ caseId: "Q-017" }, /case or fixture/i],
+      [{ fixture: "ravi-v1" }, /case or fixture/i],
+    ]) {
+      assert.throws(() => admitQualificationCase(admissionPath, {
+        ...pair, caseId: "Q-016", fixture: "dev-v1", expectedJob: { ...expectedJob, ...delta },
+      }), reason);
+    }
+    assert.throws(() => admitQualificationCase(admissionPath, {
+      ...pair, caseId: "Q-016", fixture: "dev-v1",
+    }), /trusted qualification job context/i);
+    assert.throws(() => admitQualificationCase(admissionPath, {
+      ...pair, executionReceipt: { ...execReceipt, controllerSignature: null },
+      caseId: "Q-016", fixture: "dev-v1", expectedJob,
+    }), /missing required controller signature/i);
+    assert.throws(() => admitQualificationCase(admissionPath, {
+      ...pair, evaluationReceipt: { ...evaluation.evaluationReceipt, controllerSignature: null },
+      caseId: "Q-016", fixture: "dev-v1", expectedJob,
+    }), /missing evaluation controller signature/i);
+    const paused = createExecutionReceipt({
+      ...executionInput, status: "paused", pauseReason: "token-budget",
+    }, { signingKey });
+    assert.throws(() => admitQualificationCase(admissionPath, {
+      ...pair, executionReceipt: paused, caseId: "Q-016", fixture: "dev-v1", expectedJob,
+    }), /execution is not completed/i);
+    const failedGate = createEvaluationReceipt({
+      executionReceipt: execReceipt, evaluatorRunId: "201", evaluatorProvider: "groq",
+      evaluatorModel: "qwen/qwen3.8-27b", evaluatorModelFamily: "qwen",
+      verdict: "pass", score: 100, hardGates: { testsPassed: false },
+    }, { signingKey });
+    assert.throws(() => admitQualificationCase(admissionPath, {
+      ...pair, evaluationReceipt: failedGate, caseId: "Q-016", fixture: "dev-v1", expectedJob,
+    }), /failed hard gate/i);
+    assert.equal(readFileSync(admissionPath, "utf8"), baseline, "rejected pairs cannot mutate the ledger");
+
     const admitted = admitQualificationCase(admissionPath, {
-      caseId: "Q-016",
-      fixture: "dev-v1",
-      executionReceipt: execReceipt,
-      evaluationReceipt: evaluation.evaluationReceipt,
-      signingKey,
+      ...pair, caseId: "Q-016", fixture: "dev-v1", expectedJob,
     });
     assert.equal(admitted.trustedAdmissionImplemented, true);
     assert.equal(admitted.cases[0].state, "admitted");
     assert.equal(admitted.cases[0].score, 96);
+    assert.deepEqual(admitted.cases[0].admissionContext, {
+      sourceSha: expectedJob.sourceSha, taskDigest: expectedJob.taskDigest,
+      executionRunId: "200", executionAttempt: 1, evaluatorRunId: "201",
+    });
 
     // Tampered disk artifact fails deterministic integrity before model inspection
     writeFileSync(join(workspace, "src/math.js"), "export const mul = () => 0;\n");
