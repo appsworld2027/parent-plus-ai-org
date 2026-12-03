@@ -4,7 +4,7 @@ const html=readFileSync("/opt/iris/reminder-board.html","utf8");
 const send=(r,status,body)=>r.fulfill({status,contentType:"application/json",body:JSON.stringify(body)});
 export async function runReminderBoardUi(browser){
  const checks={},origin="http://127.0.0.1:4173",users={alice:{tenant:"a",role:"owner"},"viewer-a":{tenant:"a",role:"viewer"},bob:{tenant:"b",role:"owner"}};
- const rows={a:[],b:[]};let seq=0,external=0,routeErrors=0,pageErrors=0,sessionStatus=0,listStatus=0,phase="route-setup";
+ const rows={a:[],b:[]};let offline=false,seq=0,external=0,routeErrors=0,pageErrors=0,sessionStatus=0,listStatus=0,phase="route-setup";
  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"}),page=await context.newPage();
  const check=async(id,fn)=>{try{await fn();checks[id]={pass:true}}catch{checks[id]={pass:false,reason:"browser assertion failed"}}};
  const ready=()=>page.locator("#status").filter({hasText:"Ready"}).waitFor({state:"visible",timeout:15000});
@@ -15,6 +15,7 @@ export async function runReminderBoardUi(browser){
   if(u.origin!==origin){external++;await r.abort();return}
   const user=users[req.headers()["x-demo-user"]||""],tenant=user?.tenant,path=u.pathname,method=req.method();
   if(path==="/"&&method==="GET"){await r.fulfill({status:200,contentType:"text/html",body:html});return}
+  if(offline&&path.startsWith("/api/")){await r.abort("internetdisconnected");return}
   if(path==="/api/session"){sessionStatus=user?200:403;await send(r,sessionStatus,user?{state:"ok",user:req.headers()["x-demo-user"],tenant,role:user.role}:{state:"denied"});return}
   if(path==="/api/reminders"&&method==="GET"){
    let records=user?[...rows[tenant]]:[];
@@ -60,13 +61,13 @@ export async function runReminderBoardUi(browser){
    assert.equal(await page.getByLabel("Reminder title").inputValue(),"Viewer draft");
   });
   await check("RB03-offline-queue-retry",async()=>{
-   await page.getByLabel("Demo user").selectOption("alice");await ready();await context.setOffline(true);
+   await page.getByLabel("Demo user").selectOption("alice");await ready();offline=true;await context.setOffline(true);
    const title="Offline queued reminder";
    await page.getByLabel("Reminder title").fill(title);await page.getByLabel("Due date and time").fill("2026-12-12T10:00");
    await page.getByRole("button",{name:"Save reminder"}).click();
    await page.locator("#status").filter({hasText:"Offline — saved locally, not synced."}).waitFor();
    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("reminder-board-queue:alice")||"[]").length),1);
-   await context.setOffline(false);await page.getByRole("button",{name:"Retry sync"}).click();
+   offline=false;await context.setOffline(false);await page.getByRole("button",{name:"Retry sync"}).click();
    await page.locator("#status").filter({hasText:"All queued changes synced"}).waitFor();
    await page.locator("#list").getByText(title,{exact:true}).waitFor();
   });
