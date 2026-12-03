@@ -115,6 +115,31 @@ class ReminderBoardTests(unittest.TestCase):
         self.assertEqual(result["state"], "failed")
         self.assertEqual(self.board.notification_delivery_count(), 0)
 
+    def test_stale_idempotent_replay_preserves_conflict_status(self):
+        _, created = self.board.create("alice", self.payload("replay-create"), now=NOW)
+        rid = created["record"]["id"]
+        self.board.update("alice", rid, {
+            "title": "Current title", "dueAt": FUTURE, "completed": False,
+            "expectedVersion": 1, "idempotencyKey": "first-edit",
+        }, now=NOW)
+        stale_payload = {
+            "title": "Stale title", "dueAt": DUE, "completed": False,
+            "expectedVersion": 1, "idempotencyKey": "stale-replay",
+        }
+        first_status, first = self.board.update("alice", rid, stale_payload, now=NOW)
+        retry_status, retry = self.board.update("alice", rid, stale_payload, now=NOW)
+        self.assertEqual(first_status, 409)
+        self.assertEqual(retry_status, 409)
+        self.assertEqual(retry["code"], "stale")
+        self.assertEqual(self.board.get("alice", rid)[1]["record"]["title"], "Current title")
+
+    def test_notification_retry_budget_is_bounded(self):
+        self.board.create("alice", self.payload("retry-budget"), now=NOW)
+        results = [self.board.dispatch_notifications("alice", mode="timeout_before", now=NOW) for _ in range(4)]
+        self.assertEqual([result[1]["state"] for result in results], ["unknown", "unknown", "unknown", "failed"])
+        self.assertEqual(results[-1][1]["attempts"], 3)
+        self.assertEqual(self.board.notification_delivery_count(), 0)
+
     def test_duplicate_notification_provider_effect_is_idempotent(self):
         self.board.create("alice", self.payload("notify-duplicate"), now=NOW)
         status, result = self.board.dispatch_notifications("alice", mode="duplicate", now=NOW)
