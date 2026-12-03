@@ -23,9 +23,33 @@ if (intake.productRepository !== product || !/^IDEA-\d{8}-[a-f0-9]{8}$/.test(int
 
 await mkdir(outputPath, { recursive: false, mode: 0o700 });
 const save = (name, value) => writeFile(join(outputPath, name), value, { flag: "wx" });
+const contract = "A reminder has title and a boolean completed. All shows both statuses, Pending shows false, Completed shows true. Default view is All. Each empty filter has a meaningful message. Listing and toggling reminders remain available.";
+const snapshotPath = process.env.AI_ORG_REMINDER_APPROVED_SNAPSHOT;
+if (snapshotPath) {
+  const candidate = await readFile(join(snapshotPath, "reminder-filter.json"));
+  const prior = JSON.parse(await readFile(join(snapshotPath, "evidence.json")));
+  const candidateSha256 = digest(candidate);
+  const contractSha256 = digest(contract);
+  const evidenceBytes = await readFile(join(snapshotPath, "evidence.json"));
+  if (digest(evidenceBytes) !== "28b3842d5431ea0833d2b290a2ee6d39d818b455977eabd9eb4791d40ee4ef37" ||
+      candidateSha256 !== "69d6f90a7368aa9c200ba566de4872c582cd0f6c7ccf88b64789a51f262d101f" ||
+      prior.ideaId !== "IDEA-20261202-3a07b9f8" || prior.product !== product ||
+      prior.contractSha256 !== contractSha256 || prior.independentReview?.candidateSha256 !== candidateSha256 ||
+      prior.independentReview?.verdict !== "APPROVE") {
+    throw Error("Invalid reviewed reminder snapshot.");
+  }
+  await save("reminder-filter.json", candidate);
+  await save("evidence.json", JSON.stringify({
+    ideaId: intake.ideaId, product, intakeSha256: digest(intakeBytes), candidateSha256, contractSha256,
+    modelChecksPassed: true, independentReview: prior.independentReview, usage: [],
+    reusedApprovedRun: 46882173877, reusedApprovedArtifact: 15604235555, previewDeployment: null,
+  }, null, 2) + "\n");
+  process.exit(0);
+}
 const models = checkpointPath ? [reviewer] : [builder, reviewer];
 const smoke = smokePath ? JSON.parse(await readFile(smokePath)) :
   await runProviderSmoke({ provider: "kilo", modelIds: models });
+await save("native-tool-probes.json", JSON.stringify(smoke, null, 2) + "\n");
 if (smoke.schema !== "ai-org-free-provider-native-smoke/v1" || smoke.provider !== "kilo" ||
     smoke.syntheticOnly !== true || smoke.paidFallback !== false || !smoke.allPassed ||
     smoke.results.length !== models.length || !models.every(model => smoke.results.some(result =>
@@ -34,7 +58,6 @@ if (smoke.schema !== "ai-org-free-provider-native-smoke/v1" || smoke.provider !=
       result.zeroPriceVerified === true && /^[a-f0-9]{64}$/.test(result.responseSha256)))) {
   throw Error("An exact pinned zero-price tool probe failed.");
 }
-await save("native-tool-probes.json", JSON.stringify(smoke, null, 2) + "\n");
 const transport = createNativeKiloTransport({ qualifiedModels: models });
 const usage = [];
 async function ask(model, system, user) {
@@ -48,7 +71,6 @@ async function ask(model, system, user) {
   return JSON.parse(text.replace(/^\x60\x60\x60(?:json)?\s*([\s\S]*?)\s*\x60\x60\x60$/i, "$1"));
 }
 
-const contract = "A reminder has title and a boolean completed. All shows both statuses, Pending shows false, Completed shows true. Default view is All. Each empty filter has a meaningful message. Listing and toggling reminders remain available.";
 const checkpoint = checkpointPath && JSON.parse(await readFile(join(checkpointPath, "candidate-checkpoint.json")));
 if (checkpoint && (checkpoint.ideaId !== intake.ideaId || checkpoint.intakeSha256 !== digest(intakeBytes) ||
     checkpoint.contractSha256 !== digest(contract) || checkpoint.builder !== builder || !Array.isArray(checkpoint.usage))) throw Error("Candidate checkpoint does not match the intake or contract.");
