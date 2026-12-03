@@ -65,7 +65,7 @@ export async function evaluateIrisHtml(html,{image}={}){
       diagnostic='incomplete-receipt';
       try{
         const receipt=JSON.parse(stdout);
-        const allowed=['sandbox-unavailable','sandbox-boundary-violation','browser-runtime-unavailable','runtime-filesystem','browser-launch-failure','controller-failure','reminder-board-ui-initial-load','reminder-board-ui-controller'];
+        const allowed=['sandbox-unavailable','sandbox-boundary-violation','browser-runtime-unavailable','runtime-filesystem','browser-launch-failure','controller-failure','reminder-board-ui-initial-load','reminder-board-ui-controller','reminder-board-ui-navigation','reminder-board-ui-ready-timeout'];
         if(exitCode===2&&receipt.schema===1&&receipt.infrastructureFailure===true&&receipt.browserSandboxRequested===true&&allowed.includes(receipt.failure))diagnostic=receipt.failure;
       }catch{}
       if(exitCode===125)diagnostic='container-start-failure';

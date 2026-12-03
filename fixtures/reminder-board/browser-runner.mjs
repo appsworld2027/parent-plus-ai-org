@@ -36,7 +36,7 @@ export async function runReminderBoardUi(browser){
   await send(r,404,{state:"missing"});
  });
  try{
-  phase="navigation";await page.goto(origin+"/",{waitUntil:"domcontentloaded"});phase="initial-ready";await ready();phase="journeys";
+  phase="navigation";try{await page.goto(origin+"/",{waitUntil:"domcontentloaded"})}catch{throw new Error("REMINDER_BOARD_UI_NAVIGATION_FAILED")}phase="ready";try{await ready()}catch{throw new Error("REMINDER_BOARD_UI_READY_TIMEOUT")}phase="journeys";
   await check("RB01-create-and-tenant-cache-isolation",async()=>{
    const title="Alice synthetic reminder";
    await page.getByLabel("Reminder title").fill(title);await page.getByLabel("Due date and time").fill("2026-12-10T10:00");

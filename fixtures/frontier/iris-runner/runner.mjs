@@ -138,6 +138,6 @@ try{
 }catch(e){
  // Launch errors are controller-owned. Never emit candidate-influenced raw messages.
  const m=String(e?.message??'');
- const failure=m==='REMINDER_BOARD_UI_INITIAL_LOAD_FAILED'?'reminder-board-ui-initial-load':m==='REMINDER_BOARD_UI_CONTROLLER_FAILED'?'reminder-board-ui-controller':browser?'controller-failure':/outer sandbox boundary violation/.test(m)?'sandbox-boundary-violation':/No usable sandbox|namespace|Operation not permitted|zygote/i.test(m)?'sandbox-unavailable':/read-only|permission denied|EACCES|crashpad/i.test(m)?'runtime-filesystem':/executable|missing dependencies|not found/i.test(m)?'browser-runtime-unavailable':'browser-launch-failure';
+ const failure=m==='REMINDER_BOARD_UI_NAVIGATION_FAILED'?'reminder-board-ui-navigation':m==='REMINDER_BOARD_UI_READY_TIMEOUT'?'reminder-board-ui-ready-timeout':m==='REMINDER_BOARD_UI_CONTROLLER_FAILED'?'reminder-board-ui-controller':browser?'controller-failure':/outer sandbox boundary violation/.test(m)?'sandbox-boundary-violation':/No usable sandbox|namespace|Operation not permitted|zygote/i.test(m)?'sandbox-unavailable':/read-only|permission denied|EACCES|crashpad/i.test(m)?'runtime-filesystem':/executable|missing dependencies|not found/i.test(m)?'browser-runtime-unavailable':'browser-launch-failure';
  console.log(JSON.stringify({schema:1,infrastructureFailure:true,browserSandboxRequested:true,failure}));process.exitCode=2;
 }finally{if(browser)await browser.close()}
