@@ -1,0 +1,85 @@
+{
+  "schema": "ai-org-multi-provider-eligibility/v1",
+  "paidFallback": false,
+  "providers": [
+    {
+      "provider": "groq",
+      "adapter": "free-claude-code@6.19.56",
+      "adapterArtifactSha256": "aa8f616be3fa899eb2bb3fb7413921194c07cdf0f5601145381b3b3afe3b791f",
+      "baseUrl": "https://api.groq.com/openai/v1",
+      "apiFormat": "openai_chat",
+      "apiKeyRequired": true,
+      "billingGuard": "provider-enforced-no-charge",
+      "paidFallback": false,
+      "zeroChargeVerified": true,
+      "termsVerified": true,
+      "dataClass": "public-source-and-synthetic-only",
+      "privateOrCustomerData": false,
+      "verifiedAt": "2026-12-01T04:52:38Z",
+      "expiresAt": "2026-12-08T04:52:38Z",
+      "billingEvidence": "https://console.groq.com/docs/billing-faqs",
+      "termsEvidence": "https://console.groq.com/docs/your-data",
+      "routes": [
+        {
+          "id": "groq/openai/gpt-oss-120b",
+          "modelFamily": "gpt-oss",
+          "observedIdentity": "openai/gpt-oss-120b",
+          "toolArtifactVerified": true,
+          "syntheticQualificationPassed": true,
+          "receiptSha256": "dfde38f7b8351afc99e67573b673b4d1289611f8789ab8fba2973f83c9d54c64",
+          "run": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578583639",
+          "adapterQualificationPassed": true,
+          "adapterObservedIdentity": "openai/gpt-oss-120b",
+          "adapterReceiptSha256": "3090d45687f70706558dbec28d4a385f6df0601e4efb2ba4c19f4da69e872a1c",
+          "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578587451"
+        },
+        {
+          "id": "groq/qwen/qwen3.8-27b",
+          "modelFamily": "qwen",
+          "observedIdentity": "qwen/qwen3.8-27b",
+          "toolArtifactVerified": true,
+          "syntheticQualificationPassed": true,
+          "receiptSha256": "56bbc6005f05ac9a0db0bffba39b0c33045250989e547bf732c392db70107b6e",
+          "run": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578583639",
+          "adapterQualificationPassed": true,
+          "adapterObservedIdentity": "qwen/qwen3.8-27b",
+          "adapterReceiptSha256": "325b93eb954e861a3c5e0acb325055c65bd8566d2ac011caf71654ba1b653b25",
+          "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/46578587451"
+        }
+      ]
+    },
+    {
+      "provider": "openrouter",
+      "adapter": "free-claude-code@6.19.56",
+      "adapterArtifactSha256": "aa8f616be3fa899eb2bb3fb7413921194c07cdf0f5601145381b3b3afe3b791f",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "apiFormat": "openai_chat",
+      "apiKeyRequired": true,
+      "billingGuard": "provider-enforced-no-charge",
+      "paidFallback": false,
+      "zeroChargeVerified": true,
+      "termsVerified": true,
+      "dataClass": "public-source-and-synthetic-only",
+      "privateOrCustomerData": false,
+      "verifiedAt": "2026-12-03T03:26:56Z",
+      "expiresAt": "2026-12-08T04:52:38Z",
+      "billingEvidence": "https://openrouter.ai/docs/api_reference/limits",
+      "termsEvidence": "https://openrouter.ai/docs/guides/privacy/data-collection",
+      "routes": [
+        {
+          "id": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+          "modelFamily": "nemotron",
+          "observedIdentity": "nvidia/nemotron-3.5-super-vl:free",
+          "toolArtifactVerified": true,
+          "syntheticQualificationPassed": true,
+          "receiptSha256": "0f8c01d0e5a6c908c711f4609f2bfd10ae7a5106a1b836296f729d18eb2afbc5",
+          "run": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/47026409235",
+          "adapterQualificationPassed": true,
+          "adapterObservedIdentity": "nvidia/nemotron-3.5-super-vl:free",
+          "adapterReceiptSha256": "f8db0a451bf390ce23a53ddaad1145a6cb771bc569863d1fadfc24b17b9d1e38",
+          "adapterRun": "https://github.com/appsworld2027/parent-plus-ai-org/actions/runs/47027597754"
+        }
+      ]
+    }
+  ]
+}

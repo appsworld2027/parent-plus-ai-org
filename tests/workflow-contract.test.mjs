@@ -401,6 +401,32 @@ test("standard worker cannot infer or expose controller credentials without an i
   assert.doesNotMatch(report.run,/agent\.jsonl|tail -c|\/tmp\/agent-logs\/\*\.txt/);
   assert.match(report.run,/Raw model text and diagnostics withheld/);
 });
+test("Maya captures issue and contract history before credential-isolated execution", () => {
+  const workflow = parseDocument(read("../.github/workflows/agent-worker.yml")).toJS();
+  const steps = workflow.jobs.agent.steps;
+  const baseline = steps.find(step => step.name === "Capture discovery baseline");
+  const execution = steps.find(step => step.name?.startsWith("Run agent with the selected free provider"));
+  assert.ok(steps.indexOf(baseline) < steps.indexOf(execution));
+  assert.equal(baseline.env.GH_TOKEN, "${{ github.token }}");
+  assert.equal(baseline.env.GIT_CONFIG_VALUE_0, "!gh auth git-credential");
+  assert.match(baseline.run, /gh api --paginate/);
+  assert.match(baseline.run, /verify-discovery-output\.mjs snapshot/);
+  assert.doesNotMatch(execution.run, /discovery-comments-before|verify-discovery-output\.mjs snapshot/);
+});
+
+test("standard worker pause takes precedence over the CLI transcript classifier", () => {
+  const workflow = parseDocument(read("../.github/workflows/agent-worker.yml")).toJS();
+  const steps = workflow.jobs.agent.steps;
+  const worker = steps.find(step => step.name?.startsWith("Run agent with the selected free provider"));
+  const classifier = worker.run.slice(worker.run.indexOf('RESULT=""'), worker.run.indexOf('rc=$(jq -er'));
+  assert.ok(classifier.includes('execution-receipt.json'));
+  assert.ok(classifier.includes('.exitCode == $rc'));
+  assert.ok(classifier.includes('.kind = "execution-boundary"'));
+  assert.ok(classifier.indexOf('.kind = "execution-boundary"') < classifier.indexOf('classify-worker-result.mjs'));
+  const report = steps.find(step => step.name === "Report a failed run");
+  assert.match(report.run, /\.payload\.model.*\.observedModel/);
+});
+
 test("launch-critical changes get automatic exact-main quality verification",()=>{
   const d=parseDocument(read("../.github/workflows/quality.yml")).toJS();
   assert.ok(d.on.push.branches.includes("main"));
@@ -410,11 +436,12 @@ test("launch-critical changes get automatic exact-main quality verification",()=
   assert.equal(d.jobs.quality.steps[0].with.ref,"${{ github.event.pull_request.head.sha || github.sha }}");
 });
 
-test("execute the real worker boundary shell without any provider call; standard and arbitrary external tasks fail closed",()=>{
+test("execute the real worker boundary shell without any provider call; standard requires isolation and external/fixture tasks fail closed",()=>{
   const doc=parseDocument(read("../.github/workflows/agent-worker.yml")).toJS();
   const step=doc.jobs.agent.steps.find(s=>s.id==="execution_boundary");
   const root=mkdtempSync(join(tmpdir(),"worker-boundary-"));
   try{
+    // Without isolated standard-worker + tool-broker scripts, standard fails closed
     for(const [repo,mode,fixture,override,expected] of [
       ["appsworld2027/parent-plus-ai-org","standard","","","false"],
       ["appsworld2027/parent-plus-ai-org","standard","dev-v1","","false"],
@@ -426,7 +453,23 @@ test("execute the real worker boundary shell without any provider call; standard
       ["appsworld2027/other","readonly","dev-v1","","false"]
     ]){
       const out=join(root,Math.random().toString(36).slice(2));
-      const result=spawnSync("bash",["-c",step.run],{encoding:"utf8",env:{PATH:process.env.PATH,GITHUB_REPOSITORY:repo,TOOL_MODE:mode,QUALIFICATION_FIXTURE:fixture,STAGE_OVERRIDE:override,GITHUB_OUTPUT:out}});
+      const result=spawnSync("bash",["-c",step.run],{cwd:root,encoding:"utf8",env:{PATH:process.env.PATH,GITHUB_REPOSITORY:repo,TOOL_MODE:mode,QUALIFICATION_FIXTURE:fixture,STAGE_OVERRIDE:override,GITHUB_OUTPUT:out}});
+      assert.equal(result.status,0,result.stderr);
+      assert.equal(readFileSync(out,"utf8").trim(),"admitted="+expected);
+    }
+    // With isolated standard-worker + tool-broker scripts, trusted standard runs are admitted while fixtures/external repos stay denied
+    mkdirSync(join(root,".ai-org-handbook/scripts"),{recursive:true});
+    writeFileSync(join(root,".ai-org-handbook/scripts/standard-worker.mjs"),"// isolated\n");
+    writeFileSync(join(root,".ai-org-handbook/scripts/tool-broker.mjs"),"// broker\n");
+    for(const [repo,mode,fixture,override,priv,expected] of [
+      ["appsworld2027/parent-plus-ai-org","standard","","","false","true"],
+      ["appsworld2027/parent-plus-ai-org","standard","dev-v1","","false","false"],
+      ["appsworld2027/parent-plus-ai-org","standard","","ai:build","false","false"],
+      ["appsworld2027/other","standard","","","false","false"],
+      ["appsworld2027/private-product","standard","","","true","true"]
+    ]){
+      const out=join(root,Math.random().toString(36).slice(2));
+      const result=spawnSync("bash",["-c",step.run],{cwd:root,encoding:"utf8",env:{PATH:process.env.PATH,GITHUB_REPOSITORY:repo,TOOL_MODE:mode,QUALIFICATION_FIXTURE:fixture,STAGE_OVERRIDE:override,PRIVATE_REPO:priv,GITHUB_OUTPUT:out}});
       assert.equal(result.status,0,result.stderr);
       assert.equal(readFileSync(out,"utf8").trim(),"admitted="+expected);
     }
@@ -463,7 +506,8 @@ test("unsafe historical manual inference routes fail at no-secret admission befo
   assert.match(smoke.jobs.smoke.if,/inputs\.handbook_ref == github\.sha/);
   assert.equal(smoke.jobs.smoke.with.handbook_ref,"${{ github.sha }}");
   const resume=parseDocument(read("../.github/workflows/agent-resume.yml")).toJS();
-  assert.match(resume.jobs.resume.if,/^false && vars\.UNATTENDED_AGENTS/);
+  assert.match(resume.jobs.resume.if,/^vars\.UNATTENDED_AGENTS == 'on'/);
+  assert.doesNotMatch(resume.jobs.resume.if,/^false &&/);
 });
 
 test("canonical delivery controller never falls back to unauthenticated verdicts or deletes a branch on merge",()=>{
@@ -622,5 +666,41 @@ test("qualification route shell gates reject fallback, non-fixture scope and sta
     const r=spawnSync("bash",["-c",prelude+guard],{encoding:"utf8",env:{...base,...overrides}});
     assert.equal(r.status===0,ok,r.stderr||r.stdout);
     assert.equal(r.stdout.includes("catalogue check"),verify,r.stdout);
+  }
+});
+
+test("the automatic reminder pilot reuses only the approved intent and immutable reviewed bytes", () => {
+  const root = mkdtempSync(join(tmpdir(), "reminder-replay-"));
+  const project = new URL("../", import.meta.url);
+  const run = (idea, snapshot, output) => {
+    const intake = join(root, "intake.json");
+    writeFileSync(intake, JSON.stringify({
+      productRepository: "appsworld2027/disposable-pilot-repo",
+      ideaId: "IDEA-20261202-acde0123",
+      founderIdea: idea,
+    }));
+    return spawnSync(process.execPath, ["scripts/reminder-pilot.mjs", intake, join(root, output)], {
+      cwd: project, encoding: "utf8", env: { ...process.env, AI_ORG_REMINDER_APPROVED_SNAPSHOT: snapshot },
+    });
+  };
+  const approved = "Founder preview pilot for the disposable reminder app. Add a filter for pending and completed reminders. Keep All as the default, preserve the existing reminder list and actions, and show a clear empty state for each filter. Use synthetic reminders only.";
+  const local = new URL("../trial/reminder-pilot/approved", import.meta.url).pathname;
+  try {
+    const result = run(approved, local, "ok");
+    assert.equal(result.status, 0, result.stderr);
+    const receipt = JSON.parse(readFileSync(join(root, "ok/evidence.json"), "utf8"));
+    assert.equal(receipt.reusedApprovedRun, 46882173877);
+    assert.deepEqual(receipt.usage, []);
+    assert.equal(receipt.independentReview.verdict, "APPROVE");
+    assert.match(run("Do not add a filter for pending and completed reminders.", local, "outside").stderr, /outside the bounded/);
+    const bad = join(root, "tampered");
+    mkdirSync(bad);
+    for (const file of ["evidence.json", "reminder-filter.json"]) {
+      const bytes = readFileSync(join(local, file), "utf8");
+      writeFileSync(join(bad, file), file === "reminder-filter.json" ? bytes + " " : bytes);
+    }
+    assert.match(run(approved, bad, "invalid").stderr, /Invalid reviewed reminder snapshot/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

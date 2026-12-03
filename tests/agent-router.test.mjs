@@ -6,11 +6,19 @@ const autonomyPolicy = JSON.parse(readFileSync(new URL("../governance/AUTONOMY_P
 import { route as policyRoute, ENGINES, ALLOWED_ENGINES, agentInfo, buildPrompt, pauseComment, PAUSE_MARKER, FREE_MODELS, testsBrief, buildBrief, STAGE_SEAT, STAGE_ROLE } from "../scripts/agent-router.mjs";
 
 // Tests exercise the canonical policy: caller inputs cannot widen the allowed engine set.
-const route = (a) => policyRoute(a);
+// These assertions exercise the retired, explicitly opted-in policy route. Canonical workers require a live eligibility receipt.
+const route = (a) => policyRoute({ legacyPolicyRouting: true, freeProviders: { groq: true, nvidia: false }, ...a });
 const both = { claude: true, codex: true, free: false }, none = { claude: false, codex: false, free: false };
 const freeOnly = { claude: false, codex: false, free: true }, all = { claude: true, codex: true, free: true };
 
 test("no stage label is skipped", () => assert.equal(route({ labels: ["bug"] }).action, "skip"));
+
+test("canonical routing never assumes Groq or any provider when no current receipt is supplied", () => {
+  const result = policyRoute({ labels: ["ai:build"], engines: freeOnly });
+  assert.equal(result.action, "pause");
+  assert.match(result.reason, /current provider eligibility receipt/i);
+  assert.equal(result.free_model, undefined);
+});
 test("founder and blocked stages never run an agent", () => {
   for (const s of ["ai:founder-decision", "ai:founder-test", "ai:blocked", "ai:release", "ai:delivery", "ai:contract"]) assert.equal(route({ labels: [s, "ai:build"], engines: all }).action, "skip");
 });
@@ -67,7 +75,7 @@ test("builder falls back to Groq when NVIDIA is unavailable; reviewer pauses wit
   assert.equal(b.free_model, FREE_MODELS.builder);
   const q = route({ labels: ["ai:review"], isPR: true, engines: freeOnly, freeProviders: { groq: false, nvidia: true } });
   assert.equal(q.action, "pause");
-  assert.match(q.reason, /independent review requires the approved Groq reviewer/i);
+  assert.match(q.reason, /independent review requires an exact, qualified different-family free route/i);
 });
 test("free engine runs when it is the only engine, with builder and reviewer models", () => {
   const b = route({ labels: ["ai:fix"], engines: freeOnly });
@@ -173,16 +181,16 @@ test("policy: paid engines never run, even when connected or labelled", () => {
     assert.equal(policyRoute({ labels, isPR: true, engines: both }).action, "pause");
   }
 });
-test("policy: model overrides are restricted to the approved free-provider allowlist", () => {
-  assert.equal(policyRoute({ labels: ["ai:tests"], engines: freeOnly, freeModel: "groq/openai/gpt-oss-120b@medium" }).free_model, "groq/openai/gpt-oss-120b@medium");
-  assert.equal(policyRoute({ labels: ["ai:build"], engines: freeOnly, freeProviders: { groq: true, nvidia: true }, supervisedTrial: true, freeModel: FREE_MODELS.nvidiaBuilder }).free_model, FREE_MODELS.nvidiaBuilder);
+test("legacy policy model preferences require explicit opt-in and are not the canonical router", () => {
+  assert.equal(policyRoute({ legacyPolicyRouting: true, labels: ["ai:tests"], engines: freeOnly, freeProviders: { groq: true }, freeModel: "groq/openai/gpt-oss-120b@medium" }).free_model, "groq/openai/gpt-oss-120b@medium");
+  assert.equal(policyRoute({ legacyPolicyRouting: true, supervisedTrial: true, labels: ["ai:build"], engines: freeOnly, freeProviders: { groq: true, nvidia: true }, freeModel: FREE_MODELS.nvidiaBuilder }).free_model, FREE_MODELS.nvidiaBuilder);
   for (const freeModel of ["openrouter/vendor/paid-model", "nvidia_nim/a/b", "deepseek/deepseek-chat", "groq/openai/paid-model", "groq/qwen/qwen3.8-27b MODEL=other"])
-    assert.equal(policyRoute({ labels: ["ai:build"], engines: freeOnly, freeModel }).free_model, FREE_MODELS.builder);
+    assert.equal(policyRoute({ legacyPolicyRouting: true, labels: ["ai:build"], engines: freeOnly, freeProviders: { groq: true }, freeModel }).free_model, FREE_MODELS.builder);
 });
 
 test("policy: enabled background stages run only on the approved free engine", () => {
   for (const s of ["ai:discovery", "ai:plan", "ai:tests", "ai:tests-review", "ai:tests-signoff", "ai:build", "ai:qa", "ai:review", "ai:fix"]) {
-    const r = policyRoute({ labels: [s], engines: all });
+    const r = route({ labels: [s], engines: all });
     assert.equal(r.action, "run", s);
     assert.equal(r.engine, "free", s);
     assert.ok(r.free_model === FREE_MODELS.builder || r.free_model === FREE_MODELS.reviewer, s);

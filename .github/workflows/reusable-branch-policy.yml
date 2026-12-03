@@ -1,0 +1,62 @@
+name: Reusable Zero Unmerged Branch Policy
+
+on:
+  workflow_call:
+    inputs:
+      max_branches_per_tool:
+        description: Maximum remote branches allowed per AI tool (including merged refs)
+        required: false
+        type: number
+        default: 3
+      repository:
+        description: Target owner/repo to audit (defaults to caller repository)
+        required: false
+        type: string
+        default: ""
+      current_branch:
+        description: Branch under validation (defaults to pull_request head or push ref)
+        required: false
+        type: string
+        default: ""
+      event_name:
+        description: Caller GitHub event name
+        required: false
+        type: string
+        default: ""
+      ref_type:
+        description: Caller GitHub ref type
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  branch-policy:
+    name: Zero Unmerged Branch Policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout AI Org branch policy checker
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: appsworld2027/parent-plus-ai-org
+          ref: ${{ github.repository == 'appsworld2027/parent-plus-ai-org' && (github.event.pull_request.head.sha || github.sha) || 'main' }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/branch-policy.mjs
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+
+      - name: Validate tool branch naming and remote branch limits
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          POLICY_REPOSITORY: ${{ inputs.repository || github.repository }}
+          POLICY_CURRENT_BRANCH: ${{ inputs.current_branch || github.head_ref || (github.ref_name == 'main' && '' || github.ref_name) }}
+          POLICY_EVENT_NAME: ${{ inputs.event_name || github.event_name }}
+          POLICY_REF_TYPE: ${{ inputs.ref_type || github.ref_type }}
+          MAX_BRANCHES_PER_TOOL: ${{ inputs.max_branches_per_tool }}
+        run: node scripts/branch-policy.mjs

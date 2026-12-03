@@ -58,10 +58,10 @@ test("workflow serializes recovery and supports every routed stage",()=>{
   assert.equal(MAX_DISPATCHES_PER_SWEEP,1);
   assert.ok(script.includes("attempted>=MAX_DISPATCHES_PER_SWEEP"));
   assert.ok(script.indexOf("attempted++") < script.indexOf('receipt("claimed")'));
-  assert.ok(script.indexOf("recoveryCapacity({hasGroq:true") < script.indexOf('receipt("claimed")'));
+  assert.ok(script.indexOf("recoveryCapacity({hasProviderEligibility:true") < script.indexOf('receipt("claimed")'));
   assert.ok(script.includes("sort=updated&direction=asc"));
-  assert.ok(workflow.jobs.resume.env.HAS_GROQ.includes("secrets.GROQ_API_KEY"));
-  assert.ok(!workflow.jobs.resume.env.HAS_GROQ.includes("NVIDIA"));
+  assert.ok(workflow.jobs.resume.env.HAS_PROVIDER_ELIGIBILITY.includes("vars.AI_ORG_PROVIDER_ELIGIBILITY"));
+  assert.doesNotMatch(script,/GROQ_API_KEY|HAS_GROQ|hasGroq/);
   const caller=parseDocument(readFileSync(new URL("../.github/workflows/ai-agents.yml",import.meta.url),"utf8")).toJS();
   assert.equal(caller.jobs.resume.permissions.issues,"write");
   assert.equal(caller.jobs.resume.permissions["pull-requests"],"read");
@@ -84,22 +84,22 @@ test("worker receipts bracket model execution and verification",()=>{
   assert.ok(steps[pos("Pause (no verified free engine connected)")].run.includes("state=blocked"));
 });
 
-test("standard recovery requires a Groq credential, not an NVIDIA evaluation credential",()=>{
-  assert.equal(recoveryCapacity({hasGroq:false,runs:[],currentRunId:"123"}).allow,false);
-  assert.equal(recoveryCapacity({hasGroq:true,runs:[],currentRunId:"123"}).allow,true);
+test("standard recovery requires a current provider eligibility receipt",()=>{
+  assert.equal(recoveryCapacity({hasProviderEligibility:false,runs:[],currentRunId:"123"}).allow,false);
+  assert.equal(recoveryCapacity({hasProviderEligibility:true,runs:[],currentRunId:"123"}).allow,true);
 });
 test("active, queued or waiting worker blocks recovery; the current sweep is not a worker",()=>{
   for(const status of ["requested","waiting","pending","queued","in_progress"]){
-    assert.equal(recoveryCapacity({hasGroq:true,runs:[{id:123,status}],currentRunId:"123"}).allow,true);
-    assert.equal(recoveryCapacity({hasGroq:true,runs:[{id:456,status}],currentRunId:"123"}).allow,false);
+    assert.equal(recoveryCapacity({hasProviderEligibility:true,runs:[{id:123,status}],currentRunId:"123"}).allow,true);
+    assert.equal(recoveryCapacity({hasProviderEligibility:true,runs:[{id:456,status}],currentRunId:"123"}).allow,false);
   }
-  assert.equal(recoveryCapacity({hasGroq:true,runs:[{id:456,status:"completed"}],currentRunId:"123"}).allow,true);
+  assert.equal(recoveryCapacity({hasProviderEligibility:true,runs:[{id:456,status:"completed"}],currentRunId:"123"}).allow,true);
 });
 test("missing, malformed or unfamiliar run evidence closes the gate",()=>{
   for(const runs of [null,{},[{}],[{id:"456",status:"queued"}],[{id:456,status:"unknown"}]]){
-    assert.equal(recoveryCapacity({hasGroq:true,runs,currentRunId:"123"}).allow,false);
+    assert.equal(recoveryCapacity({hasProviderEligibility:true,runs,currentRunId:"123"}).allow,false);
   }
-  assert.equal(recoveryCapacity({hasGroq:true,runs:[],currentRunId:"not-a-run"}).allow,false);
+  assert.equal(recoveryCapacity({hasProviderEligibility:true,runs:[],currentRunId:"not-a-run"}).allow,false);
 });
 
 

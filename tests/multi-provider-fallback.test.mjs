@@ -178,6 +178,7 @@ test("all 11 AI Org roles and 15 active stages route and fall back across eligib
       engines: { free: true, claude: true, codex: true },
       freeProviders: { groq: false, nvidia: true, opencode: true, openrouter: true, kilo: true },
       multiProviderFallback: true,
+      supervisedTrial: true,
       eligibleModels: eligible,
       builderModel: "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
     });
@@ -303,10 +304,39 @@ test("builderModel preference is applied and anchors a distinct-family reviewer 
 
 test("disabling fallback never lets an independent reviewer use the builder family", () => {
   const reviewer = "groq/qwen/qwen3.8-27b";
+  const builder = "groq/openai/gpt-oss-120b";
   const params = { stage:"ai:review", role:"rex-reviewer", reviewerSeat:true,
-    eligibleModels:[reviewer], settings:{enabled:false} };
+    eligibleModels:[reviewer,builder], eligibleRoutes:[{id:reviewer,modelFamily:"qwen"},{id:builder,modelFamily:"gpt-oss"}], settings:{enabled:false} };
   assert.deepEqual(workerModelCandidates({...params,builderModel:reviewer}).candidates, []);
-  assert.deepEqual(workerModelCandidates({...params,builderModel:"groq/openai/gpt-oss-120b"}).candidates, [reviewer]);
+  assert.deepEqual(workerModelCandidates({...params,builderModel:builder}).candidates, [reviewer]);
+});
+
+test("task-class preferences and receipt ranking choose eligible routes without a fixed provider default",()=>{
+  const a={id:"future-a/vendor/model-a",provider:"future-a",modelFamily:"family-a",preferenceRank:2};
+  const b={id:"future-b/vendor/model-b",provider:"future-b",modelFamily:"family-b",preferenceRank:0};
+  const c={id:"future-c/vendor/model-c",provider:"future-c",modelFamily:"family-c",preferenceRank:1};
+  const routes=[a,b,c],ids=routes.map(x=>x.id);
+  const ranked=workerModelCandidates({stage:"ai:build",role:"dev-coder",reviewerSeat:false,eligibleModels:ids,eligibleRoutes:routes,settings:{}});
+  assert.deepEqual(ranked.candidates,[b.id,c.id,a.id]);
+  const task=workerModelCandidates({stage:"ai:build",role:"dev-coder",reviewerSeat:false,eligibleModels:ids,eligibleRoutes:routes,settings:{taskClasses:{"software-engineering":[a.id,b.id]}}});
+  assert.deepEqual(task.candidates,[a.id,b.id,c.id]);
+  assert.equal(task.taskClass,"software-engineering");
+  assert.equal(task.selectionSource,"user-task-class-preference");
+  const explicit=workerModelCandidates({stage:"ai:build",role:"dev-coder",reviewerSeat:false,eligibleModels:ids,eligibleRoutes:routes,settings:{models:{"dev-coder":[c.id,a.id]}}});
+  assert.deepEqual(explicit.candidates,[c.id,a.id,b.id]);
+  const pinned=workerModelCandidates({stage:"ai:build",role:"dev-coder",reviewerSeat:false,eligibleModels:ids,eligibleRoutes:routes,settings:{enabled:false,taskClasses:{"software-engineering":[a.id,b.id]}}});
+  assert.deepEqual(pinned.candidates,[a.id]);
+});
+
+test("configured actual builder route is used to enforce reviewer family independence",()=>{
+  const builder={id:"future-builder/vendor/build-model",provider:"future-builder",modelFamily:"family-build",preferenceRank:0};
+  const reviewer={id:"future-reviewer/vendor/review-model",provider:"future-reviewer",modelFamily:"family-review",preferenceRank:1};
+  const eligibleModels=[builder.id,reviewer.id],eligibleRoutes=[builder,reviewer];
+  const selected=workerModelCandidates({stage:"ai:review",role:"rex-reviewer",reviewerSeat:true,eligibleModels,eligibleRoutes,settings:{builderModel:builder.id,models:{"ai:review":reviewer.id}}});
+  assert.deepEqual(selected.candidates,[reviewer.id]);
+  const blocked=workerModelCandidates({stage:"ai:review",role:"rex-reviewer",reviewerSeat:true,eligibleModels,eligibleRoutes,settings:{builderModel:"future-builder/vendor/not-in-receipt",models:{"ai:review":reviewer.id}}});
+  assert.deepEqual(blocked.candidates,[]);
+  assert.match(blocked.reason,/exact actual builder route/);
 });
 
 test("router dynamically selects newly discovered providers and keeps reviewer families independent",()=>{

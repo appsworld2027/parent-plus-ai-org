@@ -6,6 +6,8 @@ import { canonicalHash, rubric } from "./frontier-admission.mjs";
 import { intakeFrontierArtifact } from "./frontier-casebook.mjs";
 import { prepareFrontierExecution } from "./frontier-execution-preflight.mjs";
 import { checkEligibility } from "./course-pilot/eligibility.mjs";
+import { runExecutionBroker } from "./execution-broker.mjs";
+import { evaluateExecutionIndependently } from "./independent-evaluator.mjs";
 
 export const FCC_PIN=Object.freeze({
   version:"6.19.56",
@@ -215,4 +217,80 @@ export async function observeFrontierExecution({preflightArgs,launchAdapter,upst
     if(attemptStatus==="complete")attemptStatus="rejected-after-response";
     return {status:"blocked",qualified:false,trustedReceipt:false,reason:failure,attemptHistory:history()};
   }finally{closed=true;abort.abort();clearTimeout(timer);}
+}
+
+/**
+ * Live controller-owned execution bridge (P0-A1/A3/A5).
+ * Runs bounded assignment through the provider-neutral execution broker +
+ * controlled tool broker, emits a trusted execution receipt, and optionally
+ * runs independent evaluation on a distinct model family.
+ */
+export async function executeLiveObservedAssignment({
+  task,
+  stage,
+  role,
+  seat = "",
+  runId = "live-1",
+  attempt = 1,
+  sourceSha = "",
+  routes = [],
+  credentials = {},
+  userOptions = {},
+  toolPolicy,
+  toolCapabilities = {},
+  adapterOptions = {},
+  signingKey = "",
+  acceptanceCriteria = [],
+  runIndependentEvaluation = false,
+  evaluatorRunId = "",
+  evaluatorRole = "rex-reviewer",
+  minScore = 90,
+} = {}) {
+  const execution = await runExecutionBroker({
+    task,
+    stage,
+    role,
+    seat,
+    runId,
+    attempt,
+    sourceSha,
+    routes,
+    credentials,
+    userOptions,
+    toolPolicy,
+    toolCapabilities,
+    adapterOptions,
+    signingKey,
+  });
+
+  let evaluation = null;
+  if (runIndependentEvaluation && execution.status === "completed") {
+    evaluation = await evaluateExecutionIndependently({
+      executionReceipt: execution.receipt,
+      task,
+      acceptanceCriteria,
+      workspaceRoot: toolPolicy.workspaceRoot,
+      routes,
+      credentials,
+      userOptions,
+      adapterOptions,
+      evaluatorRunId: evaluatorRunId || `${runId}-eval`,
+      evaluatorRole,
+      minScore,
+      signingKey,
+      requireExecutionSignature: Boolean(signingKey),
+    });
+  }
+
+  return {
+    status: execution.status,
+    trustedReceipt: execution.status === "completed",
+    executionReceipt: execution.receipt,
+    evaluationReceipt: evaluation?.evaluationReceipt || null,
+    evaluationVerdict: evaluation?.verdict || null,
+    evaluationScore: evaluation?.score ?? null,
+    finalText: execution.finalText,
+    route: execution.route,
+    audit: execution.audit,
+  };
 }
