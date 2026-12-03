@@ -66,6 +66,10 @@ test("standard worker preserves structured pause receipts instead of misclassify
   assert.match(worker, /paused\)\s+pause_reason=/);
   assert.match(worker, /\.payload\.toolAudit\.writes/);
   assert.match(worker, /MARKER="ai-org:paused"/);
+  assert.match(worker, /unverified-execution-receipt/);
+  assert.match(worker, /requireSignature: true/);
+  assert.match(worker, /\.payload\.attempt == \$attempt/);
+  assert.match(worker, /\.payload\.stage == \$stage/);
   assert.match(broker, /pauseReason = "token-budget"/);
   assert.match(standard, /workerResult\.pauseReason = result\.pauseReason/);
   assert.match(standard, /Execution paused before completion/);
