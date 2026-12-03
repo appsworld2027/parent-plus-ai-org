@@ -480,6 +480,9 @@ jobs:
         if: steps.router.outputs.action == 'run' && steps.router.outputs.engine == 'free' && steps.execution_boundary.outputs.admitted == 'true' && inputs.tool_mode == 'standard' && steps.router.outputs.stage == 'ai:discovery'
         env:
           GH_TOKEN: ${{ github.token }}
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.helper
+          GIT_CONFIG_VALUE_0: "!gh auth git-credential"
           FEATURE_SLUG: ${{ steps.item.outputs.feature_slug }}
         run: |
           set -euo pipefail

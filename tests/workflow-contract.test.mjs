@@ -401,6 +401,19 @@ test("standard worker cannot infer or expose controller credentials without an i
   assert.doesNotMatch(report.run,/agent\.jsonl|tail -c|\/tmp\/agent-logs\/\*\.txt/);
   assert.match(report.run,/Raw model text and diagnostics withheld/);
 });
+test("Maya captures issue and contract history before credential-isolated execution", () => {
+  const workflow = parseDocument(read("../.github/workflows/agent-worker.yml")).toJS();
+  const steps = workflow.jobs.agent.steps;
+  const baseline = steps.find(step => step.name === "Capture discovery baseline");
+  const execution = steps.find(step => step.name?.startsWith("Run agent with the selected free provider"));
+  assert.ok(steps.indexOf(baseline) < steps.indexOf(execution));
+  assert.equal(baseline.env.GH_TOKEN, "${{ github.token }}");
+  assert.equal(baseline.env.GIT_CONFIG_VALUE_0, "!gh auth git-credential");
+  assert.match(baseline.run, /gh api --paginate/);
+  assert.match(baseline.run, /verify-discovery-output\.mjs snapshot/);
+  assert.doesNotMatch(execution.run, /discovery-comments-before|verify-discovery-output\.mjs snapshot/);
+});
+
 test("launch-critical changes get automatic exact-main quality verification",()=>{
   const d=parseDocument(read("../.github/workflows/quality.yml")).toJS();
   assert.ok(d.on.push.branches.includes("main"));
