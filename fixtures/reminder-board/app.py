@@ -100,7 +100,7 @@ class BoardStore:
     def save_key(db, tenant, key, request_digest, body, response_status=200):
         replay_status = 200 if 200 <= response_status < 300 else response_status
         db.execute("INSERT INTO requests(tenant_id,idempotency_key,request_hash,response_json,response_status) VALUES(?,?,?,?,?)",
-                   (tenant, key, request_digest, json.dumps(body, sort_keys=True), replay_status)
+                   (tenant, key, request_digest, json.dumps(body, sort_keys=True), replay_status))
 
     @staticmethod
     def validate_title(value):
