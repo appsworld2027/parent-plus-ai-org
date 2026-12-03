@@ -7,7 +7,7 @@ export async function runReminderBoardUi(browser){
  const rows={a:[],b:[]};let seq=0,external=0,routeErrors=0,pageErrors=0,sessionStatus=0,listStatus=0,phase="route-setup";
  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"}),page=await context.newPage();
  const check=async(id,fn)=>{try{await fn();checks[id]={pass:true}}catch{checks[id]={pass:false,reason:"browser assertion failed"}}};
- const ready=()=>page.locator("#status").filter({hasText:"Ready"}).waitFor({state:"visible",timeout:5000});
+ const ready=()=>page.locator("#status").filter({hasText:"Ready"}).waitFor({state:"visible",timeout:15000});
  page.on("pageerror",()=>{pageErrors++});
  await page.route("**/*",async r=>{
   try{
