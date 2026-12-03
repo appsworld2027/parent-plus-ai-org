@@ -768,10 +768,21 @@ jobs:
           RESULT=""
           if [ "$TOOL_MODE" = standard ] && [ -s /tmp/agent-logs/execution-receipt.json ] && [ -s /tmp/agent-logs/worker-result.json ]; then
             RESULT=$(jq -ce --argjson rc "$rc" '
-              select(.exitCode == $rc and
-                (($rc == 0 and .kind == "completed") or ($rc == 1 and (.kind == "paused" or .kind == "failed" or .kind == "blocked"))))
-              | if .kind == "paused" then .kind = "execution-boundary" else . end
+              select(
+                ($rc == 0 and .exitCode == 0 and .kind == "completed") or
+                ($rc != 0 and $rc != 124 and $rc != 137 and .exitCode == 1 and
+                  (.kind == "paused" or .kind == "failed" or .kind == "blocked"))
+              )
             ' /tmp/agent-logs/worker-result.json) || RESULT=""
+            if [ -n "$RESULT" ]; then
+              RESULT_KIND=$(jq -r '.kind' <<< "$RESULT")
+              if ! jq -e --arg run "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA" --arg kind "$RESULT_KIND" '
+                .schema == "ai-org-execution-receipt/v1" and
+                .payload.runId == $run and
+                .payload.sourceSha == $sha and
+                .payload.status == $kind
+              ' /tmp/agent-logs/execution-receipt.json >/dev/null; then RESULT=""; fi
+            fi
           fi
           if [ -z "$RESULT" ]; then
             RESULT=$(node .ai-org-handbook/scripts/classify-worker-result.mjs "$rc" /tmp/agent-logs/agent.jsonl /tmp/agent-logs/agent.stderr "$TOOL_MODE")
@@ -780,6 +791,15 @@ jobs:
           KIND=$(jq -er '.kind' <<< "$RESULT")
           printf '%s\n' "$RESULT" > /tmp/agent-logs/worker-result.json
           case "$KIND" in
+            paused)
+              pause_reason=$(jq -r '.payload.pauseReason // "unknown"' /tmp/agent-logs/execution-receipt.json)
+              if jq -e '(.payload.toolAudit.writes // []) | length == 0' /tmp/agent-logs/execution-receipt.json >/dev/null; then
+                printf '%s\n' "$pause_reason" > /tmp/agent-logs/pause-reason
+                touch /tmp/agent-logs/paused
+              else
+                touch /tmp/agent-logs/execution-interrupted
+              fi
+              ;;
             incomplete)
               touch /tmp/agent-logs/incomplete
               echo "::error::Standard agent exited without invoking tools; no stage work proven."
@@ -902,7 +922,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ai-org-execution-receipt-${{ github.run_attempt }}
-          path: /tmp/agent-logs/execution-receipt.json
+          path: |
+            /tmp/agent-logs/execution-receipt.json
+            /tmp/agent-logs/standard-report.md
           if-no-files-found: ignore
 
       - name: Acceptance-test gate (ai:tests only)
@@ -1060,6 +1082,13 @@ jobs:
           elif [ -f /tmp/agent-logs/request-too-large ]; then
             MARKER="ai-org:failed"; STATE="blocked"
             SUMMARY="The approved free model rejected the request size. Preserve requirements, complete source references and verified work; partition remaining relevant context across eligible attempts and reconcile the exact attempt before retrying. No paid fallback was attempted."
+          elif [ -f /tmp/agent-logs/paused ]; then
+            MARKER="ai-org:paused"; STATE="paused"
+            PAUSE_REASON=$(cat /tmp/agent-logs/pause-reason 2>/dev/null || echo unknown)
+            TOKENS=$(jq -r '.payload.usage.totalTokens // "unknown"' /tmp/agent-logs/execution-receipt.json 2>/dev/null || echo unknown)
+            TOOL_CALLS=$(jq -r '.payload.toolAudit.callCount // 0' /tmp/agent-logs/execution-receipt.json 2>/dev/null || echo 0)
+            WRITES=$(jq -r '(.payload.toolAudit.writes // []) | length' /tmp/agent-logs/execution-receipt.json 2>/dev/null || echo 0)
+            SUMMARY="The worker paused before a final agent response (reason: $PAUSE_REASON). Recorded usage: $TOKENS tokens; tool calls: $TOOL_CALLS; writes: $WRITES. The structured receipt is retained. No automatic replay or paid fallback occurred. Resume only after reconciling the exact attempt and using a bounded context packet."
           elif [ -f /tmp/agent-logs/worker-capacity-interrupted ]; then
             MARKER="ai-org:failed"; STATE="blocked"
             SUMMARY="The worker reached an infrastructure execution boundary. No completion is inferred. Reconcile the exact attempt and verified partial artifacts; preserve all remaining scope and resume only with admitted execution authority."
