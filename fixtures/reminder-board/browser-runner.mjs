@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const html=readFileSync("/opt/iris/reminder-board.html","utf8");
+const send=(r,status,body)=>r.fulfill({status,contentType:"application/json",body:JSON.stringify(body)});
+export async function runReminderBoardUi(browser){
+ const checks={},origin="http://127.0.0.1:4173",users={alice:{tenant:"a",role:"owner"},"viewer-a":{tenant:"a",role:"viewer"},bob:{tenant:"b",role:"owner"}};
+ const rows={a:[],b:[]};let seq=0,external=0;
+ const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"}),page=await context.newPage();
+ const check=async(id,fn)=>{try{await fn();checks[id]={pass:true}}catch{checks[id]={pass:false,reason:"browser assertion failed"}}};
+ const ready=()=>page.locator("#status").filter({hasText:"Ready"}).waitFor({state:"visible",timeout:5000});
+ await page.route("**/*",async r=>{
+  const req=r.request(),u=new URL(req.url());
+  if(u.origin!==origin){external++;await r.abort();return}
+  const user=users[req.headers()["x-demo-user"]||""],tenant=user?.tenant,path=u.pathname,method=req.method();
+  if(path==="/"&&method==="GET"){await r.fulfill({status:200,contentType:"text/html",body:html});return}
+  if(path==="/api/session"){await send(r,user?200:403,user?{state:"ok",user:req.headers()["x-demo-user"],tenant,role:user.role}:{state:"denied"});return}
+  if(path==="/api/reminders"&&method==="GET"){
+   let records=user?[...rows[tenant]]:[];
+   const f=u.searchParams.get("filter");if(f==="completed")records=records.filter(x=>x.completed);if(f==="pending")records=records.filter(x=>!x.completed);
+   await send(r,user?200:403,{state:user?"ok":"denied",records});return
+  }
+  if(path==="/api/reminders"&&method==="POST"){
+   const b=req.postDataJSON();if(!user||user.role!=="owner"){await send(r,403,{state:"denied",code:"permission_denied"});return}
+   const record={id:"r"+(++seq),title:b.title.trim(),dueAt:b.dueAt,completed:false,version:1};rows[tenant].push(record);
+   await send(r,201,{state:"ok",record});return
+  }
+  const done=path.match(/^\/api\/reminders\/([^/]+)\/complete$/);
+  if(done&&method==="POST"){
+   const row=rows[tenant]?.find(x=>x.id===decodeURIComponent(done[1]));const b=req.postDataJSON();
+   if(!user||user.role!=="owner"){await send(r,403,{state:"denied",code:"permission_denied"});return}
+   if(!row){await send(r,404,{state:"missing"});return}
+   if(row.version!==b.expectedVersion){await send(r,409,{state:"stale",code:"stale",record:row});return}
+   row.completed=true;row.version++;await send(r,200,{state:"ok",record:row});return
+  }
+  if(path==="/api/notifications/dispatch"){await send(r,200,{state:"paused",retryAfterSeconds:8,delivered:0});return}
+  await send(r,404,{state:"missing"});
+ });
+ try{
+  await page.goto(origin+"/",{waitUntil:"domcontentloaded"});await ready();
+  await check("RB01-create-and-tenant-cache-isolation",async()=>{
+   const title="Alice synthetic reminder";
+   await page.getByLabel("Reminder title").fill(title);await page.getByLabel("Due date and time").fill("2026-12-10T10:00");
+   await page.getByRole("button",{name:"Save reminder"}).click();await page.locator("#list").getByText(title,{exact:true}).waitFor();
+   await page.getByLabel("Demo user").selectOption("bob");await ready();await page.locator("#empty").waitFor();
+   assert.equal(await page.getByText(title,{exact:true}).count(),0);
+   const c=await page.evaluate(()=>({a:localStorage.getItem("reminder-board-cache:alice"),b:localStorage.getItem("reminder-board-cache:bob")}));
+   assert.match(c.a||"",/Alice synthetic reminder/);assert.deepEqual(JSON.parse(c.b||"[]"),[]);
+  });
+  await check("RB02-viewer-write-denied",async()=>{
+   await page.getByLabel("Demo user").selectOption("viewer-a");await ready();
+   await page.getByLabel("Reminder title").fill("Viewer draft");await page.getByLabel("Due date and time").fill("2026-12-11T10:00");
+   await page.getByRole("button",{name:"Save reminder"}).click();
+   await page.locator("#alert").filter({hasText:"Permission denied"}).waitFor();
+   assert.equal(await page.getByLabel("Reminder title").inputValue(),"Viewer draft");
+  });
+  await check("RB03-offline-queue-retry",async()=>{
+   await page.getByLabel("Demo user").selectOption("alice");await ready();await context.setOffline(true);
+   const title="Offline queued reminder";
+   await page.getByLabel("Reminder title").fill(title);await page.getByLabel("Due date and time").fill("2026-12-12T10:00");
+   await page.getByRole("button",{name:"Save reminder"}).click();
+   await page.locator("#status").filter({hasText:"Offline — saved locally, not synced."}).waitFor();
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("reminder-board-queue:alice")||"[]").length),1);
+   await context.setOffline(false);await page.getByRole("button",{name:"Retry sync"}).click();
+   await page.locator("#status").filter({hasText:"All queued changes synced"}).waitFor();
+   await page.locator("#list").getByText(title,{exact:true}).waitFor();
+  });
+  await check("RB04-complete-reminder",async()=>{
+   const row=page.locator("#list li").filter({hasText:"Offline queued reminder"});
+   await row.getByRole("button",{name:"Mark complete"}).click();
+   await row.getByRole("button",{name:"Completed"}).waitFor();
+  });
+  await check("RB05-notification-retry-after",async()=>{
+   await page.getByLabel("Response scenario").selectOption("rate_limit");
+   await page.getByRole("button",{name:"Run mock notification"}).click();
+   await page.locator("#provider-result").filter({hasText:"paused · retry after 8 seconds"}).waitFor();
+  });
+  await check("RB06-responsive-mobile",async()=>{
+   await page.setViewportSize({width:320,height:720});
+   const w=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,client:document.documentElement.clientWidth}));
+   assert.ok(w.scroll<=w.client+1);
+  });
+  await check("RB07-no-external-network",async()=>assert.equal(external,0));
+ }finally{await context.close()}
+ return {checks,networkAttempts:external};
+}

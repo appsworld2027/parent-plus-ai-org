@@ -1,6 +1,7 @@
 // Trusted controller. Candidate HTML is an untrusted document, never a Node module.
 // Only bounded fictional functions cross the browser boundary; no real services.
 import { chromium } from 'playwright';
+import { runReminderBoardUi } from '/opt/iris/reminder-board-ui.mjs';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -130,8 +131,10 @@ try{
    await status(p,/^Saved/i);await visible(record(p,t));assert.equal(s.calls.length,1);
  }));
  await check(ids[9],()=>assert.equal(networkAttempts,0));
+ const board=await runReminderBoardUi(browser);Object.assign(checks,board.checks);networkAttempts+=board.networkAttempts;
+ if(board.networkAttempts>0)checks[ids[9]]={pass:false,reason:'external request attempted'};
  console.log(JSON.stringify({schema:1,checks,networkAttempts,browserSandbox:true}));
- if(!ids.every(id=>checks[id]?.pass===true))process.exitCode=1;
+ if(![...ids,...Object.keys(board.checks)].every(id=>checks[id]?.pass===true))process.exitCode=1;
 }catch(e){
  // Launch errors are controller-owned. Never emit candidate-influenced raw messages.
  const m=browser?'':String(e?.message??'');
