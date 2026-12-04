@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkContractLock, parseNameStatus, parseAddedLines, isContractCommit } from "../scripts/contract-lock.mjs";
+import { evaluateIndependentReview } from "../scripts/independent-review.mjs";
 
 const M = (path) => ({ status: "M", path });
 
@@ -153,7 +154,7 @@ const zeroCoverageButMeaningful = "import assert from 'node:assert/strict';\nass
 const coverage = branches => JSON.stringify({ jest: { coverageThreshold: { global: { branches, lines: 80 } } } }, null, 2) + "\n";
 const floorMissing = JSON.stringify({ jest: { coverageThreshold: { global: { lines: 80 } } } }, null, 2) + "\n";
 
-function driftProbe(t, { delivery = false, prepare = () => {}, mutate, ok, diagnostic }) {
+function driftProbe(t, { delivery = false, independentReviewApproved = false, prepare = () => {}, mutate, ok, diagnostic }) {
   const root = mkdtempSync(join(tmpdir(), "f010-drift-probe-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -192,7 +193,7 @@ function driftProbe(t, { delivery = false, prepare = () => {}, mutate, ok, diagn
   commit("candidate");
   const result = spawnSync(process.execPath, [gate], {
     cwd: root, encoding: "utf8",
-    env: { ...process.env, BASE_REF: base, CONTRACT_LOCK_HEAD: "HEAD", CONTRACT_LOCK_PATHS: "tests/acceptance/", PR_LABELS: delivery ? "ai:delivery" : "", GITHUB_STEP_SUMMARY: "" },
+    env: { ...process.env, BASE_REF: base, CONTRACT_LOCK_HEAD: "HEAD", CONTRACT_LOCK_PATHS: "tests/acceptance/", PR_LABELS: delivery ? "ai:delivery" : "", INDEPENDENT_REVIEW_APPROVED: independentReviewApproved ? "true" : "false", PR_HEAD_SHA: "a".repeat(40), INDEPENDENT_REVIEW_COMMIT_SHA: independentReviewApproved ? "a".repeat(40) : "", INDEPENDENT_REVIEWER: independentReviewApproved ? "independent-reviewer" : "", PR_AUTHOR: "fixture-author", GITHUB_STEP_SUMMARY: "" },
   });
   assert.equal(result.error, undefined);
   assert.match(result.stdout, /contract-lock: (PASS|FAIL)/, result.stderr || "Gate did not reach its decision");
@@ -322,3 +323,164 @@ const moreReviewProbes=[
 for(const delivery of [false,true])for(const probe of moreReviewProbes){
   test("F010 fresh GPT witness "+(delivery?"delivery":"ordinary")+": "+probe.name,t=>driftProbe(t,{...probe,delivery}));
 }
+
+
+// Independent review may authorize only a recognized assertion correction.
+// It cannot waive trivial assertions, parse errors, skips/focus, coverage floors,
+// locked-test deletion, or any other existing guard.
+test("current independent review permits a recognized assertion correction", t => {
+  driftProbe(t, {
+    independentReviewApproved: true,
+    mutate: ({put}) => put(sample, meaningful.replace("assert.equal(actual, 2)", "assert.ok(actual)")),
+    ok: true
+  });
+});
+
+test("independent review does not permit a new trivial assertion", t => {
+  driftProbe(t, {
+    independentReviewApproved: true,
+    mutate: ({put}) => put(sample, meaningful + "assert.ok(true);\n"),
+    ok: false,
+    diagnostic: "Trivial assertion"
+  });
+});
+
+test("independent review does not permit skipped or focused tests", t => {
+  driftProbe(t, {
+    independentReviewApproved: true,
+    mutate: ({put}) => put(sample, meaningful + "test" + ".skip('ignored', () => {});\n"),
+    ok: false,
+    diagnostic: "Test skipped or focused"
+  });
+});
+
+test("independent review does not permit deletion of an assertion-bearing test", t => {
+  driftProbe(t, {
+    independentReviewApproved: true,
+    mutate: ({del}) => del("src/pure.test.js"),
+    ok: false,
+    diagnostic: "src/pure.test.js"
+  });
+});
+
+test("independent review does not permit malformed test syntax", t => {
+  driftProbe(t, {
+    independentReviewApproved: true,
+    mutate: ({put}) => put("src/malformed.test.js", "assert.ok((true);\n"),
+    ok: false,
+    diagnostic: "parse-error"
+  });
+});
+
+const reviewHead = "a".repeat(40);
+const reviewCommit = (author, committer = author) => ({ author: { login: author }, committer: { login: committer } });
+const review = (login, state, options = {}) => ({
+  id: options.id || 1,
+  commit_id: options.commitId || reviewHead,
+  submitted_at: options.submittedAt || "2026-12-04T10:00:00Z",
+  state,
+  user: { login, type: options.type || "User" }
+});
+
+test("independent review accepts a current-head approval from a distinct reviewer", () => {
+  const result = evaluateIndependentReview({
+    reviews: [review("reviewer-one", "APPROVED")],
+    commits: [reviewCommit("pr-author", "commit-author")],
+    headSha: reviewHead,
+    prAuthor: "pr-author"
+  });
+  assert.equal(result.approved, true);
+  assert.equal(result.reviewer, "reviewer-one");
+  assert.equal(result.commitSha, reviewHead);
+});
+
+test("independent review rejects an approval from the PR author", () => {
+  const result = evaluateIndependentReview({
+    reviews: [review("pr-author", "APPROVED")],
+    commits: [],
+    headSha: reviewHead,
+    prAuthor: "pr-author"
+  });
+  assert.equal(result.approved, false);
+});
+
+test("independent review rejects an approval from a PR commit author or committer", () => {
+  const result = evaluateIndependentReview({
+    reviews: [review("commit-author", "APPROVED")],
+    commits: [reviewCommit("pr-author", "commit-author")],
+    headSha: reviewHead,
+    prAuthor: "pr-author"
+  });
+  assert.equal(result.approved, false);
+});
+
+test("independent review rejects an approval on an outdated PR head", () => {
+  const result = evaluateIndependentReview({
+    reviews: [review("reviewer-one", "APPROVED", { commitId: "b".repeat(40) })],
+    commits: [],
+    headSha: reviewHead,
+    prAuthor: "pr-author"
+  });
+  assert.equal(result.approved, false);
+});
+
+test("independent review rejects bot approvals", () => {
+  const result = evaluateIndependentReview({
+    reviews: [review("automation-bot", "APPROVED", { type: "Bot" })],
+    commits: [],
+    headSha: reviewHead,
+    prAuthor: "pr-author"
+  });
+  assert.equal(result.approved, false);
+});
+
+test("a later changes-requested review supersedes the same reviewer's approval", () => {
+  const result = evaluateIndependentReview({
+    reviews: [
+      review("reviewer-one", "APPROVED", { id: 1, submittedAt: "2026-12-04T10:00:00Z" }),
+      review("reviewer-one", "CHANGES_REQUESTED", { id: 2, submittedAt: "2026-12-04T10:01:00Z" })
+    ],
+    commits: [],
+    headSha: reviewHead,
+    prAuthor: "pr-author"
+  });
+  assert.equal(result.approved, false);
+  assert.match(result.reason, /CHANGES_REQUESTED/);
+});
+
+test("a later comment review supersedes an earlier approval until re-approved", () => {
+  const result = evaluateIndependentReview({
+    reviews: [
+      review("reviewer-one", "APPROVED", { id: 1, submittedAt: "2026-12-04T10:00:00Z" }),
+      review("reviewer-one", "COMMENTED", { id: 2, submittedAt: "2026-12-04T10:01:00Z" })
+    ],
+    commits: [],
+    headSha: reviewHead,
+    prAuthor: "pr-author"
+  });
+  assert.equal(result.approved, false);
+});
+
+test("an outstanding independent changes-requested review blocks another approval", () => {
+  const result = evaluateIndependentReview({
+    reviews: [
+      review("reviewer-one", "APPROVED", { id: 1 }),
+      review("reviewer-two", "CHANGES_REQUESTED", { id: 2, submittedAt: "2026-12-04T10:02:00Z" })
+    ],
+    commits: [],
+    headSha: reviewHead,
+    prAuthor: "pr-author"
+  });
+  assert.equal(result.approved, false);
+  assert.match(result.reason, /CHANGES_REQUESTED/);
+});
+
+test("independent review fails closed for a missing or malformed PR head", () => {
+  const result = evaluateIndependentReview({
+    reviews: [review("reviewer-one", "APPROVED")],
+    commits: [],
+    headSha: "not-a-sha",
+    prAuthor: "pr-author"
+  });
+  assert.equal(result.approved, false);
+});
