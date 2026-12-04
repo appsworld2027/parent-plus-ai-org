@@ -720,7 +720,10 @@ test("contract lock accepts only current-head independent review evidence for re
   const workflow = parseDocument(read("../.github/workflows/contract-lock.yml")).toJS();
   const job = workflow.jobs["contract-lock"];
   assert.equal(workflow.on.workflow_call.inputs["require-independent-review"].default, false);
+  assert.equal(workflow.on.workflow_call.inputs["ai-org-ref"].default, "main");
   assert.equal(job.permissions["pull-requests"], "read");
+  const handbook = job.steps.find(step => step.name === "Load AI Org handbook");
+  assert.equal(handbook.with.ref, "${{ inputs.ai-org-ref }}");
   assert.match(job.if, /github\.event_name == 'pull_request_review'/);
   const checkout = job.steps.find(step => step.name?.startsWith("Check out the product PR"));
   assert.equal(checkout.with.ref, "refs/pull/\${{ github.event.pull_request.number }}/merge");
