@@ -25,7 +25,7 @@ At onboarding, meaningful milestones, repeated failures, environment or model ch
 
 ## Mandatory Git branch integration — founder directive, 30 November 2026
 
-[BRANCH_MANAGEMENT.md](BRANCH_MANAGEMENT.md) is a binding organization-wide governance standard for every repository, task, tool and contributor. A task is not complete until all task branches are reconciled, their intended changes integrated into their designated parent and post-merge verification recorded. No release gate, protected branch requirement, or explicit founder branch-deletion approval is waived.
+[BRANCH_MANAGEMENT.md](BRANCH_MANAGEMENT.md) is a binding organization-wide governance standard for every repository, task, tool and contributor. A task is not complete until all task branches are reconciled, their intended changes integrated into their designated parent and post-merge verification recorded. No automated quality/release check, actual platform protection, or explicit branch-retirement condition is waived.
 
 
 ## Founder-approved Parent Plus synthetic pilot exception — 1 December 2026
