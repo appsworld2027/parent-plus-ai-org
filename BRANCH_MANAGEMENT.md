@@ -8,6 +8,10 @@ Use any valid Git branch name. There is no tool-specific prefix requirement and 
 
 The completion requirement remains strict: every working branch must be integrated into its recorded immediate parent and verified before the work is reported complete. Retired branches must never be used as starting points.
 
+## Synthetic pilot source isolation
+
+Each feature pilot uses a dedicated branch or a dedicated pilot repository, with a named pilot branch and an exact commit recorded in `governance/SYNTHETIC_PILOTS.json`. A feature may reuse its dedicated branch across runs after the approved commit is updated. Two pilot features may run in parallel through the baseline workflow, each in its own runner workspace. Keep integration and release branches out of the pilot source registry. A baseline pass records source and test-harness health. Live build and independent review additionally require feature-specific scope and the applicable model admission.
+
 ## 1. Core principle
 
 Whenever you create or open a working branch for a task, you own integration into its designated parent/base. A task is NOT complete merely because code is written, tests pass on the feature branch, changes are committed/pushed, a PR exists, the parent was merged INTO the feature branch or the PR is awaiting approval/merge. The intended changes must be integrated into the parent and verified. Do not transfer integration housekeeping to the founder.
