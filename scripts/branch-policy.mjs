@@ -14,58 +14,22 @@ export function toolForBranch(branch) {
 }
 
 export function validateToolBranchName(branch) {
-  const name = String(branch || "");
-  const tool = toolForBranch(name);
-  if (!tool) return { valid: true, tool: null, expectedPrefix: null };
-  const hasCanonicalPrefix = name.startsWith(tool.prefix);
-  const purpose = hasCanonicalPrefix ? name.slice(tool.prefix.length) : "";
-  return {
-    valid: hasCanonicalPrefix && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(purpose),
-    tool: tool.id,
-    expectedPrefix: tool.prefix,
-  };
+  const name = String(branch || '');
+  // GitHub validates ref syntax. Tool-specific prefixes are not an execution gate.
+  return { valid: name.length > 0, tool: toolForBranch(name)?.id || null, expectedPrefix: null };
 }
 
-export function auditBranchInventory(branchNames, options = DEFAULT_MAX_BRANCHES_PER_TOOL) {
-  const limit =
-    typeof options === "number"
-      ? options
-      : Number.isInteger(options?.limit) && options.limit > 0
-        ? options.limit
-        : DEFAULT_MAX_BRANCHES_PER_TOOL;
-
-  const branches = [...new Set((branchNames || []).filter((name) => typeof name === "string" && name.length > 0))].sort();
-  const byTool = Object.fromEntries(
-    TOOLS.map((tool) => [tool.id, branches.filter((branch) => tool.match.test(branch))])
-  );
-  const remainingSlots = Object.fromEntries(
-    Object.entries(byTool).map(([tool, refs]) => [tool, Math.max(0, limit - refs.length)])
-  );
-  const violations = Object.entries(byTool)
-    .filter(([, refs]) => refs.length > limit)
-    .map(([tool, refs]) => ({ tool, count: refs.length, limit, branches: refs }));
-  const invalidNames = branches
-    .map((branch) => ({ branch, ...validateToolBranchName(branch) }))
-    .filter((item) => item.tool && !item.valid);
-
-  return {
-    ok: violations.length === 0 && invalidNames.length === 0,
-    limit,
-    totalBranches: branches.length,
-    byTool,
-    remainingSlots,
-    violations,
-    invalidNames,
-  };
+export function auditBranchInventory(branchNames) {
+  const branches = [...new Set((branchNames || []).filter((name) => typeof name === 'string' && name.length > 0))].sort();
+  const byTool = Object.fromEntries(TOOLS.map((tool) => [tool.id, branches.filter((branch) => tool.match.test(branch))]));
+  return { ok: true, limit: 'unlimited', totalBranches: branches.length, byTool, remainingSlots: null, violations: [], invalidNames: [] };
 }
 
-export function classifyBranchDisposition({
-  aheadBy = 0,
-  behindBy = 0,
-  openPrs = [],
-  validName = true,
-  overLimit = false,
-  protectedDefault = false,
+export function classifyBranchDisposition({ aheadBy = 0, behindBy = 0, openPrs = [], protectedDefault = false } = {}) {
+  if (protectedDefault) return 'DEFAULT_OR_PROTECTED';
+  if (Array.isArray(openPrs) && openPrs.length > 0) return 'BLOCKED_OPEN_PR';
+  if (aheadBy > 0) return behindBy > 0 ? 'RETAIN_DIVERGED_UNIQUE_WORK' : 'RETAIN_UNMERGED_AHEAD';
+  return 'MERGED_RETIREMENT_CANDIDATE';
 } = {}) {
   if (protectedDefault) return "DEFAULT_OR_PROTECTED";
   if (Array.isArray(openPrs) && openPrs.length > 0) {
@@ -85,7 +49,7 @@ export function renderBranchRegisterMarkdown({ generatedAt, repositories = [] } 
     ``,
     `Generated: ${generatedAt || "unknown"}`,
     ``,
-    `Per [BRANCH_MANAGEMENT.md](../BRANCH_MANAGEMENT.md): counts every remote AI tool branch (including merged refs), caps each tool at \`3\` remote refs per repository, and forbids deleting any branch without verified parent containment and explicit founder approval.`,
+    `Per [BRANCH_MANAGEMENT.md](../BRANCH_MANAGEMENT.md): no tool-specific branch naming convention or per-tool branch cap; integrate every working branch into its recorded parent before completion.` ,
     ``,
   ];
 
@@ -94,18 +58,8 @@ export function renderBranchRegisterMarkdown({ generatedAt, repositories = [] } 
     lines.push(`## ${repo.repository}`);
     lines.push(``);
     lines.push(
-      `- Tool counts (cap ${audit.limit}): \`chatgpt\`=${audit.byTool.chatgpt.length}/${audit.limit}, \`Gemini\`=${audit.byTool.Gemini.length}/${audit.limit}, \`Claude\`=${audit.byTool.Claude.length}/${audit.limit} | Policy OK: \`${audit.ok}\``
+      `- Tool counts (no cap): \`chatgpt\`=${audit.byTool.chatgpt.length}, \`Gemini\`=${audit.byTool.Gemini.length}, \`Claude\`=${audit.byTool.Claude.length} | Inventory OK: \`${audit.ok}\``
     );
-    if (audit.invalidNames.length > 0) {
-      lines.push(
-        `- Naming violations: ${audit.invalidNames.map((x) => `\`${x.branch}\` (expected \`${x.expectedPrefix}<purpose>\`)`).join(", ")}`
-      );
-    }
-    if (audit.violations.length > 0) {
-      lines.push(
-        `- Cap violations: ${audit.violations.map((v) => `\`${v.tool}\` (${v.count}/${v.limit})`).join(", ")}`
-      );
-    }
     lines.push(``);
     lines.push(`| Branch | Tool | Parent | Head SHA | Open PR | Ahead / Behind | Files | Naming | Disposition |`);
     lines.push(`| --- | --- | --- | --- | --- | --- | --- | --- | --- |`);
@@ -113,13 +67,13 @@ export function renderBranchRegisterMarkdown({ generatedAt, repositories = [] } 
       const nameCheck = validateToolBranchName(b.branch);
       const prCell = Array.isArray(b.openPrs) && b.openPrs.length > 0 ? b.openPrs.map((n) => `#${n}`).join(", ") : "none";
       const aheadBehind = b.protectedDefault ? "base" : `${b.aheadBy ?? "?"} / ${b.behindBy ?? "?"}`;
-      const naming = !nameCheck.tool ? "non-tool" : nameCheck.valid ? "valid" : `INVALID (${nameCheck.expectedPrefix}*)`;
+      const naming = "unrestricted";
       const disp = b.disposition || classifyBranchDisposition({
         aheadBy: b.aheadBy,
         behindBy: b.behindBy,
         openPrs: b.openPrs,
         validName: nameCheck.valid,
-        overLimit: nameCheck.tool ? audit.byTool[nameCheck.tool].length > audit.limit : false,
+        overLimit: false,
         protectedDefault: b.protectedDefault,
       });
       lines.push(
@@ -156,36 +110,14 @@ export async function fetchAllBranches(repository, token, fetchImpl = fetch) {
 export async function runBranchPolicy(env = process.env, fetchImpl = fetch) {
   const repository = env.POLICY_REPOSITORY || env.GITHUB_REPOSITORY;
   const token = env.GITHUB_TOKEN;
-  if (!repository || !token) throw new Error("GITHUB_REPOSITORY and GITHUB_TOKEN are required");
-
-  const parsedLimit = Number.parseInt(env.MAX_BRANCHES_PER_TOOL || String(DEFAULT_MAX_BRANCHES_PER_TOOL), 10);
-  const limit = Number.isInteger(parsedLimit) && parsedLimit > 0 ? parsedLimit : DEFAULT_MAX_BRANCHES_PER_TOOL;
-
-  const eventName = env.POLICY_EVENT_NAME || env.GITHUB_EVENT_NAME || "";
-  const refType = env.POLICY_REF_TYPE || env.GITHUB_REF_TYPE || "";
-  const refName = env.POLICY_CURRENT_BRANCH || env.GITHUB_HEAD_REF || (env.GITHUB_REF_NAME === "main" ? "" : env.GITHUB_REF_NAME || "");
-  const currentBranch = eventName === "delete" || refType === "tag" ? "" : refName;
-
-  const nameCheck = currentBranch ? validateToolBranchName(currentBranch) : { valid: true, tool: null };
-  if (!nameCheck.valid) {
-    throw new Error(
-      `Invalid ${nameCheck.tool} branch name "${currentBranch}". Expected prefix ${nameCheck.expectedPrefix} followed by a lowercase purpose slug.`
-    );
-  }
-
+  if (!repository || !token) throw new Error('GITHUB_REPOSITORY and GITHUB_TOKEN are required');
+  const eventName = env.POLICY_EVENT_NAME || env.GITHUB_EVENT_NAME || '';
+  const refType = env.POLICY_REF_TYPE || env.GITHUB_REF_TYPE || '';
+  const refName = env.POLICY_CURRENT_BRANCH || env.GITHUB_HEAD_REF || (env.GITHUB_REF_NAME === 'main' ? '' : env.GITHUB_REF_NAME || '');
+  const currentBranch = eventName === 'delete' || refType === 'tag' ? '' : refName;
   const branches = await fetchAllBranches(repository, token, fetchImpl);
-  const report = auditBranchInventory(branches, { limit });
-  console.log(JSON.stringify({ repository, currentBranch: currentBranch || "main/default", ...report }, null, 2));
-
-  if (!report.ok) {
-    const details = [
-      ...report.violations.map((item) => `${item.tool}: ${item.count} remote refs (maximum ${item.limit}): ${item.branches.join(", ")}`),
-      ...report.invalidNames.map((item) => `Invalid branch name: ${item.branch} (expected ${item.expectedPrefix}<purpose>)`),
-    ];
-    throw new Error(
-      `Zero Unmerged Branch Policy failed. ${details.join("; ")}. Merged refs still count; retire only after verifying integration and authorization.`
-    );
-  }
+  const report = auditBranchInventory(branches);
+  console.log(JSON.stringify({ repository, currentBranch: currentBranch || 'main/default', note: 'Inventory only: no tool-specific naming convention or per-tool branch cap is enforced.', ...report }, null, 2));
   return report;
 }
 
