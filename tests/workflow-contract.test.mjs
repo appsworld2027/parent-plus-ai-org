@@ -44,19 +44,21 @@ test("agent onboarding pack stays inside the workspace and is ignored by Git", (
   assert.ok(!router.includes("FIRST read `/tmp/onboarding.md`"));
 });
 
-test("the canonical background worker routes any qualified zero-charge provider through the pinned FCC adapter", () => {
+test("the canonical background worker can run a configured development provider while reporting eligibility separately", () => {
   const worker = read("../.github/workflows/agent-worker.yml");
   const eligibility = worker.indexOf("- name: Verify provider eligibility before any inference");
   const route = worker.indexOf("- name: Route");
   const run = worker.indexOf("- name: Run agent with the selected free provider");
   assert.ok(eligibility >= 0 && eligibility < route && route < run, "eligibility must precede routing and model execution");
   assert.ok(worker.includes("AI_ORG_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}"));
-  assert.ok(worker.includes("steps.provider_eligibility.outputs.eligible == 'true'"));
+  assert.ok(worker.includes("ENGINE_FREE: ${{ steps.execution_boundary.outputs.admitted == 'true' }}"));
+  assert.ok(worker.includes("Provider eligibility: UNKNOWN. A configured development route may still be attempted; cost and billing are unknown."));
+  assert.ok(worker.includes('AI_ORG_ALLOW_UNVERIFIED_ROUTE: "true"'));
   assert.ok(worker.includes("AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}"));
   assert.ok(!worker.includes("NVIDIA_NIM_API_KEY"));
   assert.ok(!worker.includes("integrate.api.nvidia.com"));
   assert.ok(!worker.includes("nvidia_nim/"));
-  assert.ok(worker.includes("No valid AI_ORG_PROVIDER_ELIGIBILITY receipt"));
+  assert.ok(worker.includes("Provider eligibility is unverified; the configured development route may be attempted and cost is unknown."));
   assert.ok(worker.includes("prepare-worker-provider.mjs"));
   assert.ok(worker.includes("Actual FCC provider tool-call preflight: PASS"));
   assert.ok(worker.includes("free_claude_code-6.19.56-*.whl"));

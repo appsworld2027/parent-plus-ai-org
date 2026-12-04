@@ -69,6 +69,15 @@ test("custom provider supports all API formats supported by FCC", () => {
   }
 });
 
+test("pre-launch development can configure an exact public endpoint without an eligibility receipt", () => {
+  const unverified = { ...route(), billingGuard: "unknown", zeroChargeVerified: false, termsVerified: false,
+    observedIdentity: "unknown", toolCallingQualified: false, adapterQualified: false, adapterObservedIdentity: "unknown" };
+  const built = buildFccCustomProvider(unverified, "test-secret", { allowUnverified: true });
+  assert.equal(built.definition.model_ids[0], unverified.modelId);
+  assert.equal(built.definition.api_keys[0], "test-secret");
+  assert.throws(() => buildFccCustomProvider({ ...unverified, baseUrl: "http://localhost" }, "test-secret", { allowUnverified: true }), /baseUrl/);
+});
+
 test("no-auth providers do not require or accept credentials", () => {
   const noAuth = route({ apiKeyRequired: false });
   assert.deepEqual(buildFccCustomProvider(noAuth).definition.api_keys, []);

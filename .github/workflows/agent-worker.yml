@@ -250,6 +250,7 @@ jobs:
           AI_ORG_ELIGIBILITY_MODE: worker
         run: |
           set -euo pipefail
+          printf '{}\n' > /tmp/provider-eligibility.json
           # Only this authorized synthetic pilot consumes the canonical registry.
           # Read the file from Git's checked-out commit, never the caller workspace or working tree.
           if [ "$GITHUB_REPOSITORY" = "appsworld2027/disposable-pilot-repo" ] &&
@@ -268,9 +269,9 @@ jobs:
             echo "Provider eligibility: OWNER RECEIPT VALIDATED (not independent billing verification)." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "eligible=false" >> "$GITHUB_OUTPUT"
-            echo "reason=No valid AI_ORG_PROVIDER_ELIGIBILITY receipt; provider billing, terms and adapter qualification are unverified. No inference was attempted." >> "$GITHUB_OUTPUT"
-            echo "::warning::Provider eligibility is unverified; the worker will pause before inference."
-            echo "Provider eligibility: UNVERIFIED. No model inference request was attempted." >> "$GITHUB_STEP_SUMMARY"
+            echo "reason=Provider eligibility is unverified; the configured development route may be attempted and cost is unknown." >> "$GITHUB_OUTPUT"
+            echo "::warning::Provider eligibility is unverified; any configured development route reports cost and billing as UNKNOWN."
+            echo "Provider eligibility: UNKNOWN. A configured development route may still be attempted; cost and billing are unknown." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Verify worker execution boundary before routing
@@ -304,7 +305,7 @@ jobs:
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
           IS_PR: ${{ steps.item.outputs.is_pr }}
           FEATURE_SLUG: ${{ steps.item.outputs.feature_slug }}
-          ENGINE_FREE: ${{ steps.provider_eligibility.outputs.eligible == 'true' && steps.execution_boundary.outputs.admitted == 'true' }}
+          ENGINE_FREE: ${{ steps.execution_boundary.outputs.admitted == 'true' }}
           TOOL_MODE: ${{ inputs.tool_mode }}
           AI_ORG_FREE_MODEL_ROUTING: ${{ vars.AI_ORG_FREE_MODEL_ROUTING }}
           AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}
@@ -441,13 +442,11 @@ jobs:
           set -euo pipefail
           if [ "$EXECUTION_BOUNDARY" != "true" ]; then
             printf 'reason=%s\n' "Worker boundary setup failed; inspect workflow logs." >> "$GITHUB_OUTPUT"
-          elif [ "$PROVIDER_ELIGIBILITY" != "true" ]; then
-            printf 'reason=%s\n' "No valid AI_ORG_PROVIDER_ELIGIBILITY receipt; provider billing, terms and actual adapter qualification are unverified. No inference was attempted." >> "$GITHUB_OUTPUT"
           else
             printf 'reason=%s\n' "$ROUTER_REASON" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Pause (no verified free engine connected)
+      - name: Pause (no configured development engine connected)
         if: steps.router.outputs.action == 'pause'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -460,7 +459,7 @@ jobs:
           {
             printf '<!-- ai-org:runtime:v1 state=blocked stage=%s run=%s attempt=%s mode=%s -->\n' "$STAGE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TOOL_MODE"
             printf '%s\n\nRouter: %s\n' "$PAUSE_COMMENT" "$PAUSE_REASON"
-            echo "No automatic retry: provider eligibility and the worker execution boundary must both be satisfied."
+            echo "No automatic retry: configure a provider credential for the selected development route."
           } > /tmp/pause.md
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/pause.md
       - name: Install pinned free adapter and client without provider credentials
@@ -535,6 +534,7 @@ jobs:
           STAGE_OVERRIDE: ${{ inputs.stage_override }}
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
           QUALIFICATION_ROUTE: ${{ inputs.qualification_route }}
+          AI_ORG_ALLOW_UNVERIFIED_ROUTE: "true"
         run: |
           set -uo pipefail
           cd "$GITHUB_WORKSPACE"
@@ -663,7 +663,7 @@ jobs:
           fi
           if [ -z "$QUALIFICATION_FIXTURE" ]; then
             PROMPT="$PROMPT
-            7. Engine facts: you are running on model $FREE_MODEL, served by the $PROVIDER free endpoint through the Free Claude Code compatibility adapter. This is not Claude inference or a paid model. Whenever you name the model or engine that did the work (comments, commits, PRs), state the exact provider and model.
+            7. Engine facts: you are running on model $FREE_MODEL, served by provider $PROVIDER through the Free Claude Code compatibility adapter. Billing, terms and account entitlement are UNKNOWN without current independent evidence. Whenever you name the model or engine that did the work (comments, commits, PRs), state the exact provider and model; do not label its cost as free or paid unless verified.
             8. Normal work: use --body-file for comments and PR bodies. Read-only mode: never write or post comments. Return the final assistant report directly; the workflow publishes it. Preserve all required scope and evidence; avoid only redundant exposition.
             9. Feature slug: $FEATURE_SLUG. Never use literal _none_. If no feature slug is assigned, do not create a handoff.
             10. Do not change issue stage labels or issue state; the workflow owns stage transitions.
@@ -1096,7 +1096,7 @@ jobs:
             SUMMARY="The free-model output ceiling was exhausted. Reconcile the exact attempt; preserve required scope, partition remaining deliverables into coherent sections, checkpoint verified completed sections and resume only after evidence and permissions are reconciled. No paid fallback was attempted."
           elif [ -f /tmp/agent-logs/request-too-large ]; then
             MARKER="ai-org:failed"; STATE="blocked"
-            SUMMARY="The approved free model rejected the request size. Preserve requirements, complete source references and verified work; partition remaining relevant context across eligible attempts and reconcile the exact attempt before retrying. No paid fallback was attempted."
+            SUMMARY="The configured provider rejected the request size. Preserve requirements, complete source references and verified work; partition remaining relevant context across eligible attempts and reconcile the exact attempt before retrying. No fallback was attempted."
           elif [ -f /tmp/agent-logs/unverified-execution-receipt ]; then
             MARKER="ai-org:failed"; STATE="blocked"
             SUMMARY="The standard-worker receipt failed controller hash/signature verification. No completion or resumable pause is admitted. Reconcile the exact attempt and configure the controller signing key before retrying."

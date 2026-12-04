@@ -28,7 +28,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       WORKFLOW: ${{ inputs.dispatch_workflow }}
       AI_ORG_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}
-      HAS_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY != '' }}
     steps:
       - name: Re-dispatch resumable items from trusted runtime receipts
         run: |
@@ -42,8 +41,7 @@ jobs:
           // bounded recovery claim per sweep; normal independent lanes are unaffected.
           export const MAX_DISPATCHES_PER_SWEEP = 1;
           const ACTIVE_RUN_STATES = new Set(['requested','waiting','pending','queued','in_progress']);
-          export function recoveryCapacity({hasProviderEligibility,runs,currentRunId}={}) {
-            if (hasProviderEligibility !== true) return {allow:false,reason:'current provider eligibility receipt unavailable'};
+          export function recoveryCapacity({runs,currentRunId}={}) {
             if (!Array.isArray(runs) || !/^[1-9]\d*$/.test(String(currentRunId))) return {allow:false,reason:'active-run evidence unavailable'};
             for (const r of runs) {
               if (!Number.isSafeInteger(r?.id) || r.id < 1 || !(ACTIVE_RUN_STATES.has(r.status) || r.status === 'completed'))
@@ -99,10 +97,6 @@ jobs:
           }
           // END RECOVERY POLICY
 
-          if (process.env.HAS_PROVIDER_ELIGIBILITY !== "true") {
-            console.log("No current provider eligibility receipt is configured - nothing to resume. The worker will verify the exact provider/model route and zero-charge evidence before execution.");
-            process.exit(0);
-          }
           const repo = process.env.GITHUB_REPOSITORY;
           const workflow = process.env.WORKFLOW;
           if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo ?? "") ||
@@ -137,7 +131,7 @@ jobs:
               // Repo-scoped recovery gate; this is not a cross-repository global quota lock.
               // Reconcile active worker status immediately before claiming an eligible item.
               let capacity;
-              try { capacity=recoveryCapacity({hasProviderEligibility:true,runs:activeRuns(),currentRunId:process.env.GITHUB_RUN_ID}); }
+              try { capacity=recoveryCapacity({runs:activeRuns(),currentRunId:process.env.GITHUB_RUN_ID}); }
               catch { capacity={allow:false,reason:'active-run evidence unavailable'}; }
               if (!capacity.allow) { holds++; console.log('Held recovery sweep: '+capacity.reason); break; }
               // Count the claim attempt even if the network outcome is uncertain.

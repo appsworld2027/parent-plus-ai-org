@@ -2,7 +2,7 @@
 // Decides which agent (and engine) should act on an issue/PR, based on its ai:* stage label.
 // Pure logic + a small CLI used by .github/workflows/agent-worker.yml.
 // CLI: node agent-router.mjs --labels "ai:build" [--pr] [--body-file f] [--number N] [--repo o/r]
-//      ENGINE_FREE is true only after the current generic provider-eligibility receipt is validated.
+//      ENGINE_FREE enables the configured AI Org development route; provider and cost evidence are reported separately.
 import { DEFAULT_PRODUCT_DOCS_FOLDER, normalizeProductDocsFolder, readProductDocsFolder } from "./product-docs.mjs";
 import { readFileSync, appendFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -562,11 +562,11 @@ if (isMain(import.meta.url)) {
   const qualificationFixture = process.env.QUALIFICATION_FIXTURE || "";
   const workerEligibilityFile=process.env.AI_ORG_WORKER_ELIGIBILITY_FILE;
   const workerRouting=workerEligibilityFile && existsSync(workerEligibilityFile)
-    ? (() => { const receipt=JSON.parse(readFileSync(workerEligibilityFile,"utf8")); return {
+    ? (() => { const receipt=JSON.parse(readFileSync(workerEligibilityFile,"utf8")); return (receipt.eligibleRoutes||[]).length ? {
         eligibleModels:receipt.eligibleModels || receipt.routeIds || [],
         eligibleRoutes:receipt.eligibleRoutes || [],
         settings:JSON.parse(process.env.AI_ORG_FREE_MODEL_ROUTING || "{}")
-      }; })()
+      } : null; })()
     : null;
   const r = route({
     runtimeMode: toolMode, workerRouting,qualificationRoute:process.env.QUALIFICATION_ROUTE || "",labels, isPR, body: bodyFile && existsSync(bodyFile) ? readFileSync(bodyFile, "utf8") : "",
@@ -580,11 +580,14 @@ if (isMain(import.meta.url)) {
       process.env.GITHUB_WORKFLOW === "Role qualification (synthetic, read only)" && process.env.GITHUB_EVENT_NAME === "workflow_dispatch" &&
       /^[a-z]+-(?:(?:edge|adversarial)-)?v[1-9][0-9]*$/.test(qualificationFixture),
     engines: { free: process.env.ENGINE_FREE === "true" },
+    legacyPolicyRouting: toolMode === "standard" && process.env.ENGINE_FREE === "true" && !workerRouting,
     freeProviders: (() => {
       const eligibility=workerEligibilityFile&&existsSync(workerEligibilityFile)?JSON.parse(readFileSync(workerEligibilityFile,"utf8")):{};
       const credentials=JSON.parse(process.env.AI_ORG_PROVIDER_CREDENTIALS||"{}");
       if(!credentials||typeof credentials!=="object"||Array.isArray(credentials))throw Error("Invalid provider credential map");
       const providers={};
+      for(const [provider,key] of Object.entries(credentials))if(typeof key==="string"&&key.length>0)providers[provider]=true;
+      if(typeof process.env.GROQ_API_KEY==="string"&&process.env.GROQ_API_KEY.length>0)providers.groq=true;
       for(const route of eligibility.eligibleRoutes||[]) {
         const key=credentials[route.provider]||(route.provider==="groq"?process.env.GROQ_API_KEY:"");
         if(route.apiKeyRequired===false||(typeof key==="string"&&key.length>0))providers[route.provider]=true;

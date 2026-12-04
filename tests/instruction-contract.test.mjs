@@ -113,7 +113,7 @@ test("reusable agent workflows allow public development execution while retainin
   const prepareStart = worker.indexOf("      - name: Prepare the product workspace", routeStart);
   assert.ok(routeStart >= 0 && prepareStart > routeStart);
   const route = worker.slice(routeStart, prepareStart);
-  assert.ok(route.includes("ENGINE_FREE: ${{ steps.provider_eligibility.outputs.eligible == 'true' && steps.execution_boundary.outputs.admitted == 'true' }}"));
+  assert.ok(route.includes("ENGINE_FREE: ${{ steps.execution_boundary.outputs.admitted == 'true' }}"));
   assert.ok(route.includes("AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}"));
   assert.doesNotMatch(route, /ENGINE_(?:GROQ|NVIDIA):/);
   assert.doesNotMatch(route, /ENGINE_(?:CLAUDE|CODEX)|CLAUDE_CODE_OAUTH_TOKEN|CODEX_AUTH_JSON/);
