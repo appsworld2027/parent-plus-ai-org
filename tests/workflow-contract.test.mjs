@@ -714,3 +714,20 @@ test("the automatic reminder pilot reuses only the approved intent and immutable
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+
+test("contract lock accepts only current-head independent review evidence for recognized assertion corrections", () => {
+  const workflow = parseDocument(read("../.github/workflows/contract-lock.yml")).toJS();
+  const job = workflow.jobs["contract-lock"];
+  assert.equal(workflow.on.workflow_call.inputs["require-independent-review"].default, false);
+  assert.equal(job.permissions["pull-requests"], "read");
+  assert.match(job.if, /github\.event_name == 'pull_request_review'/);
+  const checkout = job.steps.find(step => step.name?.startsWith("Check out the product PR"));
+  assert.equal(checkout.with.ref, "refs/pull/\${{ github.event.pull_request.number }}/merge");
+  const review = job.steps.find(step => step.id === "independent_review");
+  assert.equal(review.if, "inputs.require-independent-review");
+  assert.match(review.run, /independent-review\.mjs/);
+  const lock = job.steps.find(step => step.name === "Check locked acceptance tests");
+  assert.match(lock.env.INDEPENDENT_REVIEW_APPROVED, /steps\.independent_review\.outputs\.approved/);
+  assert.equal(lock.env.PR_HEAD_SHA, "\${{ github.event.pull_request.head.sha }}");
+});
