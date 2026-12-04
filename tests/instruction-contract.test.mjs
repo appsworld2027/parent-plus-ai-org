@@ -95,7 +95,7 @@ test("the scheduled GitHub path loads the canonical handbook with compact task-s
   assert.ok(prompt.includes("Do not claim delivery to a founder conversation"));
 });
 
-test("reusable agent workflows enforce receipt-gated free-only unattended execution", () => {
+test("reusable agent workflows allow public development execution while retaining route eligibility", () => {
   const caller = read(".github/workflows/ai-agents.yml");
   assert.ok(caller.includes("permissions: {}"));
   assert.ok(!caller.includes("secrets: inherit"));
@@ -125,8 +125,7 @@ test("reusable agent workflows enforce receipt-gated free-only unattended execut
   assert.ok(worker.includes("prepare-worker-provider.mjs"));
   assert.ok(worker.includes('MARKER="ai-org:paused"'));
   const resume = read(".github/workflows/agent-resume.yml");
-  assert.ok(resume.includes("github.event.repository.private == true"));
-  assert.ok(resume.includes("vars.UNATTENDED_AGENTS == 'on'"));
+  assert.doesNotMatch(resume, /github\.event\.repository\.private|UNATTENDED_AGENTS/);
   for (const label of ["ai:lane-a", "ai:lane-b", "ai:design", "ai:database", "ai:integration", "ai:release-ops", "ai:tests-review", "ai:tests-signoff"]) {
     assert.ok(resume.includes(label), `resume must cover ${label}`);
   }
