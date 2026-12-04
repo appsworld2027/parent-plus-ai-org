@@ -151,10 +151,11 @@ Status words: planned · running · blocked(reason) · done(evidence-link).
 ## 7A. Quality system — applies in EVERY mode (live and background)
 Quality comes from this system, not from role names. No agent and no rule above may skip it.
 
-1. **Contract first (founder approval #1).** Before any build, Maya writes the Feature Contract
-   (`playbooks/feature-contract.md`) at `docs/product/<feature-slug>/ACCEPTANCE.md` in the product repo and gets
-   founder approval. No approved contract, no build. For a bug, one AC describing the correct behaviour is enough;
-   skip founder approval only when the correct behaviour is already clear from an approved contract or the prototype.
+1. **Contract first (no routine founder approval).** Before any build, Maya writes the Feature Contract
+   (`playbooks/feature-contract.md`) at `docs/product/<feature-slug>/ACCEPTANCE.md` in the product repo. Arjun validates
+   technical scope and Maya locks the contract. Proceed without a founder `/approve`; escalate only a material
+   strategy/business-model change or a genuinely ambiguous user outcome. For a bug, one AC describing the correct
+   behaviour is enough.
 2. **Tests before code, by someone else.** Quinn turns every AC into at least one end-to-end test titled with its AC ID,
    in the product's locked acceptance-test folder, in a contract PR labelled `ai:contract`. The tests must FAIL before
    the build exists (proof they test something real). The contract PR stays open, red on purpose. Dev's build PR
@@ -173,9 +174,10 @@ Quality comes from this system, not from role names. No agent and no rule above 
 6. **Definition of Done.** ALL of: (a) every AC has a passing acceptance test; (b) all existing tests, typecheck and
    lint pass in CI; (c) `contract-lock` passes; (d) Rex approved; (e) the preview deployed and was opened successfully;
    (f) the Demo Pack is posted. Anything less is `running` or `blocked(reason)`, never `done`.
-7. **Demo Pack (founder approval #2).** The PR description follows `.github/pull_request_template.md`: preview link,
+7. **Founder test (not a release approval gate).** The PR description follows `.github/pull_request_template.md`: preview link,
    one line per AC with pass/fail and screenshot, decisions made alone, known gaps, and how to test in 3 steps.
-   The founder receives only a 2-minute summary plus the link, via `ai:founder-test`.
+   The founder receives a 2-minute summary plus the link via `ai:founder-test`, tests the real journey and gives feedback.
+   Passing technical release gates does not require a separate `/approve`.
 8. **Escalation rule.** Ask the founder ONLY when (a) a user-visible behaviour is needed that no AC covers, (b) an AC
    cannot be met as written, or (c) money, privacy, child safety or unrecoverable user data is affected.
    Everything else: decide, record it in the Demo Pack under "Decisions I made on my own", continue.
