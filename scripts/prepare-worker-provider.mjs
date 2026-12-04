@@ -16,13 +16,13 @@ function parseCredentials(raw) {
 function dotenvValue(value) {
   return "'" + String(value).replace(/\\/g,"\\\\").replace(/'/g,"\\'").replace(/\r/g,"\\r").replace(/\n/g,"\\n") + "'";
 }
-export function prepareWorkerProvider({ route, credentials = {} }) {
+export function prepareWorkerProvider({ route, credentials = {}, allowUnverified = false }) {
   if (!route || typeof route !== "object" || !route.id) throw new Error("Qualified provider route is required");
   const apiKey = route.apiKeyRequired === false ? "" : credentials[route.provider];
   if (route.apiKeyRequired !== false && (typeof apiKey !== "string" || !apiKey.trim())) {
     throw new Error("No credential is configured for the selected free provider");
   }
-  const env = buildFccEnvironment(route, apiKey);
+  const env = buildFccEnvironment(route, apiKey, { allowUnverified });
   const contents = Object.entries(env).map(([key,value]) => key + "=" + dotenvValue(value)).join("\n") + "\n";
   return {
     contents,
@@ -33,7 +33,27 @@ export function prepareWorkerProvider({ route, credentials = {} }) {
 }
 export function prepareWorkerProviderFromFiles(routeId, eligibilityPath, outputPath, env = process.env, credentialsPath = "") {
   const eligibility = JSON.parse(readFileSync(eligibilityPath, "utf8"));
-  const route = (eligibility.eligibleRoutes || []).find(item => item.id === routeId);
+  let route = (eligibility.eligibleRoutes || []).find(item => item.id === routeId);
+  let allowUnverified = false;
+  if (!route && env.AI_ORG_ALLOW_UNVERIFIED_ROUTE === "true" && env.TOOL_MODE === "standard") {
+    const [provider, ...modelParts] = String(routeId).split("/");
+    const modelId = modelParts.join("/");
+    const endpoints = {
+      groq: "https://api.groq.com/openai/v1",
+      nvidia: "https://integrate.api.nvidia.com/v1",
+      openrouter: "https://openrouter.ai/api/v1",
+      kilo: "https://ai-gateway.kilo.ai/api/v1",
+      gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
+    };
+    if (!endpoints[provider] || !modelId) throw new Error("Unverified route has no supported configured provider endpoint");
+    route = {
+      id: routeId, provider, modelId, baseUrl: endpoints[provider], apiFormat: "openai_chat",
+      adapter: "free-claude-code@6.19.56",
+      adapterArtifactSha256: "aa8f616be3fa899eb2bb3fb7413921194c07cdf0f5601145381b3b3afe3b791f",
+      apiKeyRequired: true, unverified: true,
+    };
+    allowUnverified = true;
+  }
   if (!route) throw new Error("Selected route is absent from the current eligibility receipt");
   if (route.qualificationOnly === true && (eligibility.qualificationRoute !== routeId || env.QUALIFICATION_ROUTE !== routeId ||
       env.TOOL_MODE !== "readonly" || env.GITHUB_REPOSITORY !== "appsworld2027/parent-plus-ai-org" ||
@@ -54,7 +74,7 @@ export function prepareWorkerProviderFromFiles(routeId, eligibilityPath, outputP
     });
   }
   const credentials = credentialsPath ? parseCredentials(readFileSync(credentialsPath, "utf8")) : parseCredentials(env.AI_ORG_PROVIDER_CREDENTIALS);
-  const prepared = prepareWorkerProvider({ route, credentials });
+  const prepared = prepareWorkerProvider({ route, credentials, allowUnverified });
   writeFileSync(outputPath, prepared.contents, { mode: 0o600, flag: "w" });
   chmodSync(outputPath, 0o600);
   return prepared.metadata;

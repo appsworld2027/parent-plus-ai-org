@@ -79,21 +79,18 @@ if (!modelFreedomSpec.includes("There is no provider allowlist or model allowlis
     !modelFreedomSpec.includes("The canonical worker's read-only synthetic path is now provider-neutral")) {
   fail("Provider-agnostic model routing specification is missing or inconsistent");
 }
-if (providerPolicy?.eligibilityRequired !== true ||
-    providerPolicy?.eligibilityVariable !== "AI_ORG_PROVIDER_ELIGIBILITY" ||
-    providerPolicy?.billingGuard !== "provider-enforced-no-charge" ||
-    providerPolicy?.unverifiedAction !== "pause" ||
-    providerPolicy?.receiptMaxAgeDays !== 30) {
-  fail("Free inference must require a current provider-enforced zero-charge eligibility receipt");
+if (providerPolicy?.eligibilityVariable !== "AI_ORG_PROVIDER_ELIGIBILITY" || providerPolicy?.receiptMaxAgeDays !== 30) {
+  fail("Provider eligibility evidence schema and optional receipt freshness must remain documented");
 }
 const worker = readFileSync(at(".github/workflows/agent-worker.yml"), "utf8");
 if (!worker.includes("AI_ORG_PROVIDER_ELIGIBILITY: ${{ vars.AI_ORG_PROVIDER_ELIGIBILITY }}") ||
-    !worker.includes("steps.provider_eligibility.outputs.eligible == 'true'") ||
+    !worker.includes("ENGINE_FREE: ${{ steps.execution_boundary.outputs.admitted == 'true' }}") ||
+    !worker.includes('AI_ORG_ALLOW_UNVERIFIED_ROUTE: "true"') ||
     !worker.includes("AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}") ||
     !worker.includes("prepare-worker-provider.mjs") ||
     !worker.includes("Actual FCC provider tool-call preflight: PASS") ||
     worker.includes("Only the provider-eligible Groq") || worker.includes("Only the verified Groq route")) {
-  fail("Canonical agent worker is missing provider-neutral, receipt-gated FCC routing");
+  fail("Canonical agent worker is missing configured-route FCC development routing");
 }
 const charter = readFileSync(at("FOUNDER_OPERATING_CHARTER.md"), "utf8");
 const handbook = readFileSync(at("AGENTS.md"), "utf8");
@@ -144,4 +141,4 @@ for (const file of readdirSync(workflowDir).filter((name) => /\.ya?ml$/.test(nam
   }
 }
 
-console.log(`AI organization valid: Cezar ${installed} (mock-only live gate), Superpowers ${manifest.version}, ${skillCount} skills, 4 workflows, 2 automations, provider eligibility fail-closed.`);
+console.log(`AI organization valid: Cezar ${installed} (mock-only live gate), Superpowers ${manifest.version}, ${skillCount} skills, 4 workflows, 2 automations; unverified development routes are labelled UNKNOWN.`);

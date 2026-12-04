@@ -58,9 +58,9 @@ test("workflow serializes recovery and supports every routed stage",()=>{
   assert.equal(MAX_DISPATCHES_PER_SWEEP,1);
   assert.ok(script.includes("attempted>=MAX_DISPATCHES_PER_SWEEP"));
   assert.ok(script.indexOf("attempted++") < script.indexOf('receipt("claimed")'));
-  assert.ok(script.indexOf("recoveryCapacity({hasProviderEligibility:true") < script.indexOf('receipt("claimed")'));
+  assert.ok(script.indexOf("recoveryCapacity({runs:activeRuns()") < script.indexOf('receipt("claimed")'));
   assert.ok(script.includes("sort=updated&direction=asc"));
-  assert.ok(workflow.jobs.resume.env.HAS_PROVIDER_ELIGIBILITY.includes("vars.AI_ORG_PROVIDER_ELIGIBILITY"));
+  assert.equal(Object.hasOwn(workflow.jobs.resume.env,"HAS_PROVIDER_ELIGIBILITY"),false);
   assert.doesNotMatch(script,/GROQ_API_KEY|HAS_GROQ|hasGroq/);
   const caller=parseDocument(readFileSync(new URL("../.github/workflows/ai-agents.yml",import.meta.url),"utf8")).toJS();
   assert.equal(caller.jobs.resume.permissions.issues,"write");
@@ -80,13 +80,12 @@ test("worker receipts bracket model execution and verification",()=>{
   assert.ok(pos("Record model-execution boundary")<pos("Run agent with the selected free provider (FCC compatibility adapter)"));
   assert.ok(pos("Record completed attempt")>pos("Handover check"));
   assert.ok(steps[pos("Report a failed run")].run.includes("state=%s stage=%s run=%s attempt=%s mode=%s"));
-  assert.ok(pos("Resolve pause reason")<pos("Pause (no verified free engine connected)"));
-  assert.ok(steps[pos("Pause (no verified free engine connected)")].run.includes("state=blocked"));
+  assert.ok(pos("Resolve pause reason")<pos("Pause (no configured development engine connected)"));
+  assert.ok(steps[pos("Pause (no configured development engine connected)")].run.includes("state=blocked"));
 });
 
-test("standard recovery requires a current provider eligibility receipt",()=>{
-  assert.equal(recoveryCapacity({hasProviderEligibility:false,runs:[],currentRunId:"123"}).allow,false);
-  assert.equal(recoveryCapacity({hasProviderEligibility:true,runs:[],currentRunId:"123"}).allow,true);
+test("standard recovery requires runtime evidence, not a provider eligibility receipt",()=>{
+  assert.equal(recoveryCapacity({runs:[],currentRunId:"123"}).allow,true);
 });
 test("active, queued or waiting worker blocks recovery; the current sweep is not a worker",()=>{
   for(const status of ["requested","waiting","pending","queued","in_progress"]){

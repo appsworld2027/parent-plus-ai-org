@@ -111,11 +111,21 @@ deliberate development-stage risk acceptance, not a launch-security pass.
 | Controller and worker share GitHub Actions identity/workspace | Accepted; standard development execution enabled | Separate controller and agent privileges; prove capability-bound writes and forged-receipt rejection |
 | Role admission and independent execution qualification | Deferred; does not pause development tasks | Complete independent role, model and tool qualification against exact worker code |
 | Public issue input and output visibility | Accepted for public source development | Confirm data handling, redact sensitive inputs by product design, validate authorization boundaries |
-| Provider route/billing/terms evidence | Still enforced for inference in this change | Independently verify current zero-charge terms and route/adapter evidence, or replace with an explicitly funded route before launch |
+| Provider route/billing/terms evidence | Receipt is advisory in development; configured credentials can run without a receipt and cost is reported UNKNOWN | Verify current terms and cost or select a funded route before launch |
 | Credential handling and rotation | Secret values remain masked; existing ephemeral handling remains | Complete credential scope review, rotation/revocation, and isolation tests |
 | Production/release controls | Not changed by this development admission decision | Verify exact-commit review, release authorization, production smoke and rollback before any launch |
 
 Every entry above is a **launch blocker**. Development execution may continue on
 authorized source repositories with synthetic inputs. This register does not
 claim isolation, independent qualification, production readiness or verified
-hosted execution.
+hosted execution. Development routes still perform the selected provider's
+actual adapter tool-call preflight; that proves connectivity only, not billing,
+terms, quality or independent qualification.
+
+**Superseding founder decision (2026-12-04):** privacy, provider-cost, route
+qualification and worker-admission checks must not block development or Maya
+testing. Treat those controls as launch technical debt. A configured provider
+credential and model preference may start the standard worker without a
+provider eligibility receipt. Provider identity, billing, terms and quality
+must be shown as UNKNOWN unless independently evidenced. Secrets remain out of
+task text and logs as a non-blocking credential-handling requirement.

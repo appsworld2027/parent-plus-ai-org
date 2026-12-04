@@ -32,6 +32,22 @@ test("development router permits standard tool-enabled stages when a provider ro
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test("canonical development routing can use an explicitly configured provider without an admission receipt", () => {
+  const root = mkdtempSync(join(tmpdir(), "maya-provider-route-"));
+  try {
+    const result = spawnSync(process.execPath, [router, "--labels", "ai:discovery", "--number", "999",
+      "--repo", "appsworld2027/parent-plus-ai-org", "--tool-mode", "standard"], {
+      env: { PATH: process.env.PATH, ENGINE_FREE: "true", AI_ORG_PROVIDER_CREDENTIALS: JSON.stringify({ groq: "synthetic-test-key" }) }, encoding: "utf8",
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const routed = JSON.parse(result.stdout);
+    assert.equal(routed.action, "run");
+    assert.equal(routed.stage, "ai:discovery");
+    assert.equal(routed.free_provider, "groq");
+    assert.match(routed.free_model, /^groq\//);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test("standard worker CLI reaches input validation instead of an admission hold", () => {
   const root = mkdtempSync(join(tmpdir(), "runtime-cli-enabled-"));
   try {
