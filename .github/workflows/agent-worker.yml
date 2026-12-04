@@ -54,6 +54,8 @@ on:
         required: false
       AI_ORG_PROVIDER_CREDENTIALS:
         required: false
+      AI_ORG_RECEIPT_HMAC_KEY:
+        required: false
       AI_ORG_HANDBOOK_SSH_KEY:
         required: false
 
