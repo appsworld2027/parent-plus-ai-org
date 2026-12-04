@@ -31,9 +31,10 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Check out the product PR (full history for the diff)
+      - name: Check out the product PR merge ref (full history for the diff)
         uses: actions/checkout@v5
         with:
+          ref: refs/pull/${{ github.event.pull_request.number }}/merge
           fetch-depth: 0
       - name: Detect AI Org handbook visibility
         id: handbook_visibility
