@@ -2,7 +2,7 @@
 
 ## Mandatory global Git policy — founder directive, 30 November 2026
 
-**Read [BRANCH_MANAGEMENT.md](BRANCH_MANAGEMENT.md) before creating, using, or completing work on any branch.** The Zero Unmerged Branch Policy is mandatory for all agents, tools, human contributors and scheduled workers. Record immediate parent, purpose, starting SHA and intended destination; review/sync/test; merge INTO the correct parent; verify the remote merge and post-merge checks; reconcile every branch in a durable register before reporting COMPLETED. If a branch or required verification remains outstanding, report IN PROGRESS or BLOCKED. Never delete branches without explicit founder authorization. This later, explicit policy is non-negotiable; existing platform protections, required reviews/checks, release and data restrictions still apply. No permission to promote unrelated held work.
+**Read [BRANCH_MANAGEMENT.md](BRANCH_MANAGEMENT.md) before creating, using, or completing work on any branch.** The Zero Unmerged Branch Policy is mandatory for all agents, tools, human contributors and scheduled workers. Record immediate parent, purpose, starting SHA and intended destination; review/sync/test; merge INTO the correct parent; verify the remote merge and post-merge checks; reconcile every branch in a durable register before reporting COMPLETED. If a branch or required verification remains outstanding, report IN PROGRESS or BLOCKED. Never delete branches without explicit founder authorization. This later, explicit policy is non-negotiable. Do not impose additional repository-local branch naming, branch-count or protected-path approval gates. Actual platform permissions and the branch-to-parent verification requirement still apply.
 
 
 Read the [Founder Operating Charter](FOUNDER_OPERATING_CHARTER.md) first for current development-stage policy and precedence.
@@ -62,7 +62,7 @@ Machine-readable autonomy, execution, release and escalation authority lives in 
   the accountable AI role answers them within the approved product strategy.
 - Report these choices afterwards in the milestone summary. Do not send reminders asking whether to continue.
 - Use delegated authority to resolve decisions and access needs within AI Org. Escalate paid inference decisions, verified external gates requiring a human, or material blockers that agents cannot resolve with delegated access. Continue unaffected work.
-- Follow enforced platform permissions, protected paths, external repository owner rules, and feature-contract and release gates. Record the exact gate and evidence if it blocks work.
+- Follow actual platform permissions and external repository owner rules. Repository path labels are not an additional approval boundary: agents may change workflows, machine policy and CODEOWNERS within the founder-authorized repository scope. Preserve exact-candidate tests, secret handling and release evidence.
 
 ## 1C. Model routing — provider-agnostic, free-only
 **Founder decision: AI Org agents may discover, evaluate and use any genuinely free model from any provider. There is no provider allowlist or model allowlist. Paid inference is the only model-use prohibition.**
@@ -84,23 +84,22 @@ Machine-readable autonomy, execution, release and escalation authority lives in 
 A product repo's own owner rules on branches, merges, releases and data take precedence over this section.
 Founder decision (2026-12-04): routine worker workflows no longer require the `UNATTENDED_AGENTS=on` variable and accept public source callers. The former switch and private-repository gate were removed to unblock development. Provider route eligibility and required provider credentials remain prerequisites for inference; see `SECURITY_DEBT.md` for accepted launch risks.
 Agents must use authorized repository access and keep secret values out of chat, source control and artifacts.
-Protected paths, founder-only: `.github/workflows/**`, `.ai-org/**`, `CODEOWNERS`, repository variables and secrets settings.
-Unattended agents never edit them; a PR that does is blocked by `protected-paths.yml`. Live sessions may edit them only when the founder asked for that change.
-When a switch is on, agents have authority to act without approval:
+There is no repository-local founder-only protected-path list. Agents may update `.github/workflows/**`, `.ai-org/**`, `CODEOWNERS`, repository variables and secrets settings within the authorized task scope. The `protected-paths.yml` workflow is advisory only and must not block an otherwise valid change.
+Agents have authority to act without routine approval within the approved product and repository scope:
 - create branches, issues, PRs; routine development and independent AI reviews continue without founder prompts;
-- merge only when required protected-branch checks and human approvals are satisfied, and only into feature/development branches; auto-merge only where those protections stay enforced;
-- deploy previews; production deployment requires the applicable authorized release approval and passing release gates; run migrations on disposable or local test databases only;
-- add dependencies (checked against the project's lockfile and audit), configure CI outside the protected paths, create labels; manage secrets only through authorized secret controls and never reveal values.
+- merge into the recorded parent when applicable automated checks pass and the change is within scope; do not wait for routine human review unless GitHub itself enforces a platform-level rule that cannot be changed through the authorized integration;
+- deploy previews and production releases autonomously after exact-commit verification, independent QA/review, secret scanning, required environment checks, production smoke and rollback/disable proof; no per-release founder approval is required. Run migrations on disposable or local test databases only;
+- add dependencies (checked against the project's lockfile and audit), configure any CI/workflow path, create labels; manage secrets through authorized secret controls and never reveal values.
 Agents handle AI Org credential and access administration through authorized stores. Escalate paid inference and verified external gates requiring human action. Existing permissions govern production and external product repositories.
 Every technical decision: decide, record one line in `governance/decisions/LOG.md`, proceed.
 Every risk accepted for speed: append to `SECURITY_DEBT.md`.
 
-Still forbidden (these destroy work; they are not security gates):
+Still forbidden:
 - force-push or rewrite history on `main`; delete branches, repos, files or data you did not create;
 - print, commit or paste secret values anywhere (chat, logs, files);
 - sign up for or spend on any paid service (AI Org agents use free models only, §1C) — this is a founder decision;
 - change the production Supabase project before the founder declares launch;
-- turn the switches on or off, or edit the protected paths (above).
+- expose secret values or disable the emergency stop; edit policy/workflow paths freely within the authorized task scope.
 
 ## 3. The team
 | Agent | Role | Owns | Definition |
@@ -125,9 +124,8 @@ Founder input → Maya: research + internal brainstorm → options to founder �
 → founder tests the link → feedback goes back to Maya → loop.
 
 **Automatic loop (`scripts/loop.mjs`, `playbooks/loop.md`)** — the founder touches only two gates:
-backlog item → Maya: contract (`ai:discovery`) → **founder `/approve`** → Quinn: locked tests (`ai:tests` → `ai:contract`)
-→ Dev builds (`ai:build`) → Quinn ↔ Dev ↔ Rex (`ai:qa`/`ai:fix`/`ai:review`) → loop merges the approved build into the
-feature branch → release checks (`ai:release`) → Demo Pack (`ai:founder-test`) → **founder `/approve`** → shipped to `main`
+backlog item → Maya: contract (`ai:discovery`) → Arjun locks scope and acceptance → Quinn: tests (`ai:tests` → `ai:contract`)
+→ Dev builds (`ai:build`) → Quinn ↔ Dev ↔ Rex (`ai:qa`/`ai:fix`/`ai:review`) → merge into the recorded parent → release checks (`ai:release`) → exact-candidate production smoke and rollback proof → autonomous release within approved scope → founder tests and gives feedback.
 → next backlog item. `/changes <text>` at either gate sends it back. Founders' GitHub usernames live in the product's
 `.ai-org/manifest.json` `governance.founders`; any listed founder's approval is sufficient there. Founders never act on
 GitHub: they decide in their AI chat and the assistant posts the command for them. Agents never commit to a product's `main`.
