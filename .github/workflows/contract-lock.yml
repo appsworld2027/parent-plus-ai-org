@@ -1,7 +1,8 @@
 name: contract-lock
 # Reusable check for product repos — AGENTS.md §7A rule 4 ("locked goalposts").
 # Call it from a product repo workflow that runs on pull_request
-# (types: opened, synchronize, reopened, labeled, unlabeled):
+# (opened, synchronize, reopened, labeled, unlabeled) and pull_request_review
+# (submitted, edited, dismissed) so exact-head approvals/dismissals re-evaluate the gate:
 #   jobs:
 #     contract-lock:
 #       uses: appsworld2027/parent-plus-ai-org/.github/workflows/contract-lock.yml@main
@@ -20,10 +21,11 @@ on:
 
 jobs:
   contract-lock:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'pull_request_review'
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     steps:
       - name: Check out the product PR (full history for the diff)
         uses: actions/checkout@v5
@@ -71,12 +73,27 @@ jobs:
           ssh-key: ${{ github.repository != 'appsworld2027/parent-plus-ai-org' && steps.handbook_visibility.outputs.private == 'true' && secrets.AI_ORG_HANDBOOK_SSH_KEY || '' }}
           persist-credentials: false
 
+      - name: Verify independent approval for the exact PR head
+        id: independent_review
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node .ai-org-tools/scripts/independent-review.mjs
+
       - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Check locked acceptance tests
         env:
-          BASE_REF: origin/${{ github.base_ref }}
+          BASE_REF: origin/${{ github.event.pull_request.base.ref }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           CONTRACT_LOCK_PATHS: ${{ inputs.locked-paths }}
+          INDEPENDENT_REVIEW_APPROVED: ${{ steps.independent_review.outputs.approved }}
+          INDEPENDENT_REVIEWER: ${{ steps.independent_review.outputs.reviewer }}
+          INDEPENDENT_REVIEW_COMMIT_SHA: ${{ steps.independent_review.outputs.commit_sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: node .ai-org-tools/scripts/contract-lock.mjs
