@@ -47,7 +47,7 @@ test("repository sources declare the governance and operating-standard precedenc
   assert.match(agents, /merge into the recorded parent when applicable automated checks pass/);
   assert.doesNotMatch(agents, /human approvals are satisfied/);
   assert.match(agents, /production releases autonomously after exact-commit verification/);
-  assert.doesNotMatch(agents, /per-release founder approval is required/);
+  assert.match(agents, /no per-release founder approval is required/);
   assert.match(agents, /Founder Operating Charter is the canonical AI Org governance policy/);
   assert.match(agents, /PERSONAL_OPERATING_STANDARD\.md/);
   assert.match(claude, /@AGENTS\.md/);
