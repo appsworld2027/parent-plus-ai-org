@@ -4,7 +4,7 @@
   "authority": {
     "strategyApprovalRequired": true,
     "routinePostStrategyFounderApprovalRequired": false,
-    "generalUserReleaseApprovalRequired": true,
+    "generalUserReleaseApprovalRequired": false,
     "escalateOnly": [
       "material-product-or-strategy-change",
       "new-paid-spend",
@@ -114,7 +114,7 @@
   },
   "release": {
     "founderOnlyDeploymentMayBeAutonomousAfterVerification": true,
-    "generalUserReleaseRequiresFounderDecision": true,
+    "generalUserReleaseRequiresFounderDecision": false,
     "requireExactCommit": true,
     "requireProductionSmoke": true,
     "requireRollbackOrDisableProof": true
@@ -125,14 +125,14 @@
     "neverPersistSecretsOrCustomerPersonalData": true
   },
   "notes": [
-    "Unattended execution requires the caller Actions variable UNATTENDED_AGENTS=on. AI Org may run organisation work in its own public repository; external product callers must be private. Parent Plus remains off until separately approved.",
+    "Founder decision 2026-12-04: standard development execution and public-source callers are enabled; no UNATTENDED_AGENTS switch or private-repository gate is required. Provider route eligibility remains in force until the model-billing policy is separately changed.",
     "This policy is the machine-readable authority contract for AI Org.",
     "If the free key, model, or quota is unavailable, execution pauses; no paid fallback or automatic upgrade is permitted.",
     "Never send secrets, production credentials, customer data, or child personal data to hosted models.",
     "NVIDIA NIM and other providers are candidates on equal policy terms; any provider/model may be used after its own free-entitlement, terms, exact-identity and adapter qualification. No provider is privileged or excluded by policy.",
     "Independent reviewers may use any qualified model family distinct from the builder; provider and model preferences are advisory, not restrictions.",
     "There is no provider allowlist or model allowlist. Discovery and fallback may use any provider/model that passes the current zero-charge and adapter qualification gates.",
-    "Founder decision 2026-12-04: standard development execution and public source callers are enabled without the former role-admission, UNATTENDED_AGENTS or private-repository gate. Controller isolation, role qualification and independent delivery evidence are pre-launch technical debt recorded in SECURITY_DEBT.md; route-specific provider eligibility remains active.",
+    "Founder decision 2026-12-04: standard development execution and public-source callers are enabled without role-admission, UNATTENDED_AGENTS, private-repository or repository-local protected-path approval gates. Credential secrecy remains mandatory. Controller isolation and independent role qualification are tracked as pre-launch technical debt; route-specific provider eligibility remains active.",
     "API-key presence, a free-model label or a successful native API probe is not proof of zero-charge inference. Missing, expired, invalid or incomplete eligibility evidence pauses all agent inference before the provider is called.",
     "A native provider smoke alone does not qualify an adapter or admit unattended execution; the same evidence standard applies equally to every provider.",
     "Kilo, OpenRouter, NVIDIA, OpenCode, Groq, DeepSeek and any other provider are discovery candidates, not an exhaustive allowlist; any newly discovered free route may be qualified.",
