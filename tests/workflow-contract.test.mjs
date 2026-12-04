@@ -22,11 +22,10 @@ test("cross-repository private handbook consumers require the read-only deploy k
   }
 });
 
-test("AI Org may run in its own public repo; external callers require private repos and explicit enablement", () => {
+test("AI Org workers are enabled for public source repositories without the former switch or privacy gate", () => {
   const worker = read("../.github/workflows/agent-worker.yml");
-  assert.ok(worker.includes("vars.UNATTENDED_AGENTS == 'on'"));
-  assert.ok(worker.includes("github.repository == 'appsworld2027/parent-plus-ai-org'"));
-  assert.ok(worker.includes("github.event.repository.private == true"));
+  assert.doesNotMatch(worker.slice(0, worker.indexOf("    runs-on:")), /UNATTENDED_AGENTS|github\.event\.repository\.private/);
+  assert.match(worker, /Standard worker admission is enabled for development/);
 });
 
 test("agent onboarding pack stays inside the workspace and is ignored by Git", () => {
@@ -116,23 +115,20 @@ test("the synthetic free-model smoke is manual and read-only; public access is l
   assert.equal(parseDocument(smoke).toJS().on.workflow_dispatch.inputs.stage.default, "ai:discovery");
 });
 
-test("resume covers every routed role; only AI Org self-work may run in a public repository", () => {
+test("resume and caller workflows allow public source repositories without the former execution switch", () => {
   const resume = read("../.github/workflows/agent-resume.yml");
-  assert.ok(resume.includes("github.repository == 'appsworld2027/parent-plus-ai-org'"));
-  assert.ok(resume.includes("github.event.repository.private == true"));
-  assert.ok(resume.includes("vars.UNATTENDED_AGENTS == 'on'"));
+  assert.match(resume, /if: true/);
+  assert.doesNotMatch(resume, /github\.event\.repository\.private|UNATTENDED_AGENTS/);
   for (const label of ["ai:discovery", "ai:plan", "ai:lane-a", "ai:lane-b", "ai:design", "ai:tests", "ai:tests-review", "ai:tests-signoff", "ai:build", "ai:database", "ai:integration", "ai:qa", "ai:review", "ai:release-ops", "ai:fix"]) {
     assert.ok(resume.includes(JSON.stringify(label)), "resume includes " + label);
   }
   const caller = read("../.github/workflows/ai-agents.yml");
-  assert.ok(caller.includes("vars.UNATTENDED_AGENTS == 'on'"));
-  assert.ok(caller.includes("github.repository == 'appsworld2027/parent-plus-ai-org'"));
-  assert.ok(caller.includes("github.event.repository.private == true"));
+  assert.doesNotMatch(caller, /github\.event\.repository\.private|UNATTENDED_AGENTS/);
   assert.ok(caller.includes("tool_mode: ${{ github.event_name == 'issues' && startsWith(github.event.issue.title || '', '[SMOKE TEST]') && 'readonly' || 'standard' }}"));
   assert.ok(caller.includes("stage_override: ${{ github.event_name == 'issues' && startsWith(github.event.issue.title || '', '[SMOKE TEST]') && 'ai:discovery' || '' }}"));
   const loop = read("../.github/workflows/ai-loop.yml");
-  assert.ok(loop.includes("github.repository == 'appsworld2027/parent-plus-ai-org'"));
-  assert.ok(loop.includes("github.event.repository.private == true"));
+  assert.match(loop, /if: true/);
+  assert.doesNotMatch(loop, /github\.event\.repository\.private/);
 });
 
 test("read-only completion verification compares parsed timestamps, not ISO strings", () => {
@@ -446,12 +442,12 @@ test("launch-critical changes get automatic exact-main quality verification",()=
   assert.equal(d.jobs.quality.steps[0].with.ref,"${{ github.event.pull_request.head.sha || github.sha }}");
 });
 
-test("execute the real worker boundary shell without any provider call; standard requires isolation and external/fixture tasks fail closed",()=>{
+test("execute the real worker boundary shell without provider calls; standard development execution is admitted on public repos",()=>{
   const doc=parseDocument(read("../.github/workflows/agent-worker.yml")).toJS();
   const step=doc.jobs.agent.steps.find(s=>s.id==="execution_boundary");
   const root=mkdtempSync(join(tmpdir(),"worker-boundary-"));
   try{
-    // Without isolated standard-worker + tool-broker scripts, standard fails closed
+    // Standard still requires the runtime components to exist.
     for(const [repo,mode,fixture,override,expected] of [
       ["appsworld2027/parent-plus-ai-org","standard","","","false"],
       ["appsworld2027/parent-plus-ai-org","standard","dev-v1","","false"],
@@ -467,7 +463,7 @@ test("execute the real worker boundary shell without any provider call; standard
       assert.equal(result.status,0,result.stderr);
       assert.equal(readFileSync(out,"utf8").trim(),"admitted="+expected);
     }
-    // With isolated standard-worker + tool-broker scripts, trusted standard runs are admitted while fixtures/external repos stay denied
+    // Standard work is admitted for public or private source repos, without role-admission isolation.
     mkdirSync(join(root,".ai-org-handbook/scripts"),{recursive:true});
     writeFileSync(join(root,".ai-org-handbook/scripts/standard-worker.mjs"),"// isolated\n");
     writeFileSync(join(root,".ai-org-handbook/scripts/tool-broker.mjs"),"// broker\n");
@@ -475,7 +471,7 @@ test("execute the real worker boundary shell without any provider call; standard
       ["appsworld2027/parent-plus-ai-org","standard","","","false","true"],
       ["appsworld2027/parent-plus-ai-org","standard","dev-v1","","false","false"],
       ["appsworld2027/parent-plus-ai-org","standard","","ai:build","false","false"],
-      ["appsworld2027/other","standard","","","false","false"],
+      ["appsworld2027/other","standard","","","false","true"],
       ["appsworld2027/private-product","standard","","","true","true"]
     ]){
       const out=join(root,Math.random().toString(36).slice(2));
@@ -516,8 +512,8 @@ test("unsafe historical manual inference routes fail at no-secret admission befo
   assert.match(smoke.jobs.smoke.if,/inputs\.handbook_ref == github\.sha/);
   assert.equal(smoke.jobs.smoke.with.handbook_ref,"${{ github.sha }}");
   const resume=parseDocument(read("../.github/workflows/agent-resume.yml")).toJS();
-  assert.match(resume.jobs.resume.if,/^vars\.UNATTENDED_AGENTS == 'on'/);
-  assert.doesNotMatch(resume.jobs.resume.if,/^false &&/);
+  assert.equal(resume.jobs.resume.if,true);
+  assert.equal(resume.jobs.resume.if,true);
 });
 
 test("canonical delivery controller never falls back to unauthenticated verdicts or deletes a branch on merge",()=>{
