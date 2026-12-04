@@ -78,6 +78,10 @@ jobs:
           ssh-key: ${{ github.repository != 'appsworld2027/parent-plus-ai-org' && steps.handbook_visibility.outputs.private == 'true' && secrets.AI_ORG_HANDBOOK_SSH_KEY || '' }}
           persist-credentials: false
 
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
       - name: Verify independent approval for the exact PR head
         id: independent_review
         if: inputs.require-independent-review
@@ -88,10 +92,6 @@ jobs:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node .ai-org-tools/scripts/independent-review.mjs
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
       - name: Check locked acceptance tests
         env:
           BASE_REF: origin/${{ github.event.pull_request.base.ref }}
