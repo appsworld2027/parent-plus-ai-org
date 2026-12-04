@@ -730,5 +730,6 @@ test("contract lock accepts only current-head independent review evidence for re
   assert.match(review.run, /independent-review\.mjs/);
   const lock = job.steps.find(step => step.name === "Check locked acceptance tests");
   assert.match(lock.env.INDEPENDENT_REVIEW_APPROVED, /steps\.independent_review\.outputs\.approved/);
+  assert.equal(lock.env.REQUIRE_INDEPENDENT_REVIEW, "${{ inputs.require-independent-review }}");
   assert.equal(lock.env.PR_HEAD_SHA, "\${{ github.event.pull_request.head.sha }}");
 });

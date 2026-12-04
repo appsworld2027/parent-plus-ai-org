@@ -110,6 +110,7 @@ deliberate development-stage risk acceptance, not a launch-security pass.
 |---|---|---|
 | Controller and worker share GitHub Actions identity/workspace | Accepted; standard development execution enabled | Separate controller and agent privileges; prove capability-bound writes and forged-receipt rejection |
 | Role admission and independent execution qualification | Deferred; does not pause development tasks | Complete independent role, model and tool qualification against exact worker code |
+| Independent approval for recognized test-assertion corrections | Deferred for development PRs when the reusable Contract Lock caller sets `require-independent-review: false`; trivial assertions, skips/focus, malformed tests, locked-test deletion, coverage-floor reductions, and branch protections remain enforced | Independently review test-contract changes and verify exact worker/evaluation evidence before launch |
 | Public issue input and output visibility | Accepted for public source development | Confirm data handling, redact sensitive inputs by product design, validate authorization boundaries |
 | Provider route/billing/terms evidence | Receipt is advisory in development; configured credentials can run without a receipt and cost is reported UNKNOWN | Verify current terms and cost or select a funded route before launch |
 | Credential handling and rotation | Secret values remain masked; existing ephemeral handling remains | Complete credential scope review, rotation/revocation, and isolation tests |

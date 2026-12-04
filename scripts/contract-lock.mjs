@@ -159,7 +159,7 @@ function counts(assertions) {
   for(const a of assertions)map.set(a.signature,(map.get(a.signature)||0)+1);
   return map;
 }
-function checkAssertionIntegrity(addedLines,removedLines,path,lockedPaths,baseRef,headRef,git,status,independentReviewApproved=false,reviewedAssertionChanges=[]) {
+function checkAssertionIntegrity(addedLines,removedLines,path,lockedPaths,baseRef,headRef,git,status,independentReviewApproved=false,requireIndependentReview=true,reviewedAssertionChanges=[],developmentAssertionChanges=[]) {
   if (!TEST_FILE.test(path) && !under(path,lockedPaths)) return [];
   let before=(removedLines[path]||[]).join("\n"), after=(addedLines[path]||[]).join("\n");
   // Git failures other than known absence are not silently treated as empty files.
@@ -178,7 +178,8 @@ function checkAssertionIntegrity(addedLines,removedLines,path,lockedPaths,baseRe
     violations.push("Trivial assertion added in "+path+" (independent review needed)");
   if ([...oldCounts].some(([signature,count])=>(newCounts.get(signature)||0)<count)) {
     if (independentReviewApproved) reviewedAssertionChanges.push(path);
-    else violations.push("Recognized assertion changed or removed in "+path+" (independent review needed)");
+    else if (requireIndependentReview) violations.push("Recognized assertion changed or removed in "+path+" (independent review needed)");
+    else developmentAssertionChanges.push(path);
   }
   return violations;
 }
@@ -221,7 +222,7 @@ function checkTestFileDeletion(changes, lockedPaths) {
     .map(({path})=>"Test file deleted or moved out of its prior path: "+path+" (independent review needed)");
 }
 
-export function checkContractLock({ changes, addedLines = {}, removedLines = {}, labels = [], lockedPaths = DEFAULT_LOCKED_PATHS, commits = [], lockedDrift = [], docsFolder = DEFAULT_PRODUCT_DOCS_FOLDER, baseRef, headRef, git, independentReviewApproved = false }) {
+export function checkContractLock({ changes, addedLines = {}, removedLines = {}, labels = [], lockedPaths = DEFAULT_LOCKED_PATHS, commits = [], lockedDrift = [], docsFolder = DEFAULT_PRODUCT_DOCS_FOLDER, baseRef, headRef, git, independentReviewApproved = false, requireIndependentReview = true }) {
   docsFolder = normalizeProductDocsFolder(docsFolder);
   const isDeliveryPR = labels.includes("ai:delivery");
   const isContractPR = labels.includes("ai:contract") && !isDeliveryPR;
@@ -258,14 +259,15 @@ export function checkContractLock({ changes, addedLines = {}, removedLines = {},
     }
   }
 
-  // Assertion integrity checks. A current, independent GitHub approval may
-  // authorize a recognized assertion correction; it never waives parse errors,
-  // trivial assertions, skip/focus detection, coverage floors or test deletion.
+  // Assertion integrity checks. Development callers may defer independent
+  // approval for recognized assertion corrections; parse errors, trivial
+  // assertions, skip/focus detection, coverage floors and test deletion remain enforced.
   const reviewedAssertionChanges = [];
+  const developmentAssertionChanges = [];
   const statusByPath = new Map(changes.map(c=>[c.path,c.status]));
   for (const path of new Set([...Object.keys(addedLines), ...Object.keys(removedLines)])) {
     const status=statusByPath.get(path);
-    violations.push(...checkAssertionIntegrity(addedLines, removedLines, path, lockedPaths, baseRef, headRef, git,status,independentReviewApproved,reviewedAssertionChanges));
+    violations.push(...checkAssertionIntegrity(addedLines, removedLines, path, lockedPaths, baseRef, headRef, git,status,independentReviewApproved,requireIndependentReview,reviewedAssertionChanges,developmentAssertionChanges));
     try { violations.push(...checkPackageJsonThresholds(path,baseRef,headRef,git,status)); }
     catch(e) { if(e instanceof SyntaxError) violations.push("Coverage configuration parse-error in "+path+" (independent review needed)"); else throw e; }
   }
@@ -273,7 +275,7 @@ export function checkContractLock({ changes, addedLines = {}, removedLines = {},
   // Test file deletion check
   violations.push(...checkTestFileDeletion(changes, lockedPaths));
 
-  return { ok: violations.length === 0, isContractPR, isDeliveryPR, violations, reviewedAssertionChanges };
+  return { ok: violations.length === 0, isContractPR, isDeliveryPR, violations, reviewedAssertionChanges, developmentAssertionChanges };
 }
 
 export function parseNameStatus(text) {
@@ -370,6 +372,7 @@ function main() {
     && reviewHeadSha === prHeadSha
     && Boolean(reviewLogin)
     && reviewLogin !== prAuthor;
+  const requireIndependentReview = process.env.REQUIRE_INDEPENDENT_REVIEW !== "false";
   const lockedPaths = (process.env.CONTRACT_LOCK_PATHS || DEFAULT_LOCKED_PATHS.join(","))
     .split(",").map((s) => s.trim()).filter(Boolean)
     .map((p) => (p.endsWith("/") ? p : p + "/"));
@@ -412,13 +415,14 @@ function main() {
     baseRef: mergeBase,
     headRef: head,
     git,
-    independentReviewApproved
+    independentReviewApproved,
+    requireIndependentReview
   });
 
   const kind = result.isDeliveryPR ? "delivery PR" : result.isContractPR ? "contract PR" : "build/fix PR";
   const header = `contract-lock: ${result.ok ? "PASS" : "FAIL"} (${kind}; ` +
     `base ${base}; locked: ${lockedPaths.join(", ")}; ${changes.length} changed files; ` +
-    `independent review ${independentReviewApproved ? "approved" : "not approved"})`;
+    `independent review ${independentReviewApproved ? "approved" : requireIndependentReview ? "required but not approved" : "deferred for development"})`;
   let configurationNote="";
   if(!git("ls-tree","--name-only",head,"--","package.json").trim()) configurationNote="Jest package.json coverage thresholds: not configured";
   else {
@@ -428,7 +432,10 @@ function main() {
   const reviewedNote = result.reviewedAssertionChanges.length
     ? "Independently reviewed assertion corrections accepted: " + result.reviewedAssertionChanges.join(", ")
     : "";
-  const body = [...result.violations.map((v) => `- ${v}`),reviewedNote,configurationNote].filter(Boolean).join("\n");
+  const developmentNote = result.developmentAssertionChanges.length
+    ? "Recognized assertion corrections accepted under development policy; independent evaluation remains launch debt: " + result.developmentAssertionChanges.join(", ")
+    : "";
+  const body = [...result.violations.map((v) => `- ${v}`),reviewedNote,developmentNote,configurationNote].filter(Boolean).join("\n");
   console.log(header + (body ? "\n" + body : ""));
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${header}\n${body || "No violations."}\n` +

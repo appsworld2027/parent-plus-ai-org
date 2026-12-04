@@ -154,7 +154,7 @@ const zeroCoverageButMeaningful = "import assert from 'node:assert/strict';\nass
 const coverage = branches => JSON.stringify({ jest: { coverageThreshold: { global: { branches, lines: 80 } } } }, null, 2) + "\n";
 const floorMissing = JSON.stringify({ jest: { coverageThreshold: { global: { lines: 80 } } } }, null, 2) + "\n";
 
-function driftProbe(t, { delivery = false, independentReviewApproved = false, prepare = () => {}, mutate, ok, diagnostic }) {
+function driftProbe(t, { delivery = false, independentReviewApproved = false, requireIndependentReview = true, prepare = () => {}, mutate, ok, diagnostic }) {
   const root = mkdtempSync(join(tmpdir(), "f010-drift-probe-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -193,7 +193,7 @@ function driftProbe(t, { delivery = false, independentReviewApproved = false, pr
   commit("candidate");
   const result = spawnSync(process.execPath, [gate], {
     cwd: root, encoding: "utf8",
-    env: { ...process.env, BASE_REF: base, CONTRACT_LOCK_HEAD: "HEAD", CONTRACT_LOCK_PATHS: "tests/acceptance/", PR_LABELS: delivery ? "ai:delivery" : "", INDEPENDENT_REVIEW_APPROVED: independentReviewApproved ? "true" : "false", PR_HEAD_SHA: "a".repeat(40), INDEPENDENT_REVIEW_COMMIT_SHA: independentReviewApproved ? "a".repeat(40) : "", INDEPENDENT_REVIEWER: independentReviewApproved ? "independent-reviewer" : "", PR_AUTHOR: "fixture-author", GITHUB_STEP_SUMMARY: "" },
+    env: { ...process.env, BASE_REF: base, CONTRACT_LOCK_HEAD: "HEAD", CONTRACT_LOCK_PATHS: "tests/acceptance/", PR_LABELS: delivery ? "ai:delivery" : "", INDEPENDENT_REVIEW_APPROVED: independentReviewApproved ? "true" : "false", REQUIRE_INDEPENDENT_REVIEW: requireIndependentReview ? "true" : "false", PR_HEAD_SHA: "a".repeat(40), INDEPENDENT_REVIEW_COMMIT_SHA: independentReviewApproved ? "a".repeat(40) : "", INDEPENDENT_REVIEWER: independentReviewApproved ? "independent-reviewer" : "", PR_AUTHOR: "fixture-author", GITHUB_STEP_SUMMARY: "" },
   });
   assert.equal(result.error, undefined);
   assert.match(result.stdout, /contract-lock: (PASS|FAIL)/, result.stderr || "Gate did not reach its decision");
@@ -333,6 +333,24 @@ test("current independent review permits a recognized assertion correction", t =
     independentReviewApproved: true,
     mutate: ({put}) => put(sample, meaningful.replace("assert.equal(actual, 2)", "assert.ok(actual)")),
     ok: true
+  });
+});
+
+test("development policy permits a recognized assertion correction without independent approval", t => {
+  driftProbe(t, {
+    requireIndependentReview: false,
+    mutate: ({put}) => put(sample, meaningful.replace("assert.equal(actual, 2)", "assert.ok(actual)")),
+    ok: true,
+    diagnostic: "independent evaluation remains launch debt"
+  });
+});
+
+test("development policy still rejects trivial assertions", t => {
+  driftProbe(t, {
+    requireIndependentReview: false,
+    mutate: ({put}) => put(sample, meaningful + "assert.ok(true);\n"),
+    ok: false,
+    diagnostic: "Trivial assertion"
   });
 });
 

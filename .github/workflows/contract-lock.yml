@@ -105,6 +105,7 @@ jobs:
           INDEPENDENT_REVIEW_APPROVED: ${{ steps.independent_review.outputs.approved == 'true' && 'true' || 'false' }}
           INDEPENDENT_REVIEWER: ${{ steps.independent_review.outputs.reviewer }}
           INDEPENDENT_REVIEW_COMMIT_SHA: ${{ steps.independent_review.outputs.commit_sha }}
+          REQUIRE_INDEPENDENT_REVIEW: ${{ inputs.require-independent-review }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: node .ai-org-tools/scripts/contract-lock.mjs
