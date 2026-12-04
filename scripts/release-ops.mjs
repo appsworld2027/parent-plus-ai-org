@@ -69,7 +69,6 @@ export async function deployAndVerifyPreview({
   secretScanClean = true,
   requiredEnvKeys = [],
   presentEnvKeys = [],
-  releaseAuthorized = false,
 } = {}) {
   const build = await buildFn({ commitSha: targetCommitSha, environment });
   if (!build?.ok || !build.artifactSha) {
@@ -94,7 +93,6 @@ export async function deployAndVerifyPreview({
     secretScanClean,
     requiredEnvKeys,
     presentEnvKeys,
-    releaseAuthorized,
   });
 
   const smoke = readiness.ok ? await smokeFn({ url: deployed.url, commitSha: targetCommitSha }) : { ok: false, reason: "Readiness failed" };
