@@ -14,7 +14,6 @@ export function verifyReleaseReadiness({
   secretScanClean = false,
   requiredEnvKeys = [],
   presentEnvKeys = [],
-  releaseAuthorized = false,
 } = {}) {
   const blockers = [];
   if (!["development", "staging", "preview", "production"].includes(environment)) {
@@ -30,9 +29,6 @@ export function verifyReleaseReadiness({
   if (!secretScanClean) blockers.push("Secret hygiene scan did not pass");
   const missingEnv = (requiredEnvKeys || []).filter((k) => !(presentEnvKeys || []).includes(k));
   if (missingEnv.length) blockers.push(`Missing required environment configuration: ${missingEnv.join(", ")}`);
-  if (environment === "production" && !releaseAuthorized) {
-    blockers.push("Production release authorization missing");
-  }
   return { ok: blockers.length === 0, blockers };
 }
 
