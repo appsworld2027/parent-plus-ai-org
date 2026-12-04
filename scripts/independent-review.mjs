@@ -1,4 +1,5 @@
 import { appendFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const API = "https://api.github.com";
@@ -102,7 +103,7 @@ async function fetchAllPages(url, token) {
     if (!Array.isArray(payload)) throw new Error("GitHub API returned an unexpected review/commit payload; fail closed.");
     items.push(...payload);
     const link = response.headers.get("link") || "";
-    const match = link.match(/<([^>]+)>;\\s*rel="next"/);
+    const match = link.match(/<([^>]+)>;\s*rel="next"/);
     next = match ? match[1] : "";
   }
   return items;
@@ -114,7 +115,7 @@ async function main() {
   const number = Number(process.env.PR_NUMBER || 0);
   const author = process.env.PR_AUTHOR || "";
   const headSha = process.env.PR_HEAD_SHA || "";
-  if (!/^[^/]+\\/[^/]+$/.test(repository) || !token || !Number.isSafeInteger(number) || number < 1) {
+  if (!/^[^/]+\/[^/]+$/.test(repository) || !token || !Number.isSafeInteger(number) || number < 1) {
     throw new Error("Missing GitHub repository/token/PR context; fail closed.");
   }
 
@@ -131,25 +132,25 @@ async function main() {
     "review_id=" + (result.reviewId || ""),
     "commit_sha=" + result.commitSha,
     "reason=" + result.reason
-  ].join("\\n") + "\\n";
+  ].join("\n") + "\n";
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      "### Independent contract-review evidence\\n" +
-      "- Result: **" + (result.approved ? "APPROVED" : "NOT APPROVED") + "**\\n" +
-      "- PR head: \\u0060" + result.commitSha + "\\u0060\\n" +
-      "- Reviewer: " + (result.reviewer || "none") + "\\n" +
-      "- Reason: " + result.reason + "\\n"
+      "### Independent contract-review evidence\n" +
+      "- Result: **" + (result.approved ? "APPROVED" : "NOT APPROVED") + "**\n" +
+      "- PR head: " + result.commitSha + "\n" +
+      "- Reviewer: " + (result.reviewer || "none") + "\n" +
+      "- Reason: " + result.reason + "\n"
     );
   }
   process.stdout.write("Independent review: " + (result.approved ? "APPROVED" : "NOT APPROVED") +
-    "; exact head " + result.commitSha + "; reviewer " + (result.reviewer || "none") + ".\\n");
+    "; exact head " + result.commitSha + "; reviewer " + (result.reviewer || "none") + ".\n");
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   main().catch(error => {
-    process.stderr.write(String(error?.message || error) + "\\n");
+    process.stderr.write(String(error?.message || error) + "\n");
     process.exit(1);
   });
 }
