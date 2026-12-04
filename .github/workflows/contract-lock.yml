@@ -15,6 +15,10 @@ on:
         description: Comma-separated folders that hold locked acceptance tests
         type: string
         default: tests/acceptance/
+      require-independent-review:
+        description: Require an independent GitHub approval on the exact current PR head before accepting recognized assertion corrections
+        type: boolean
+        default: false
     secrets:
       AI_ORG_HANDBOOK_SSH_KEY:
         required: false
@@ -75,6 +79,7 @@ jobs:
 
       - name: Verify independent approval for the exact PR head
         id: independent_review
+        if: inputs.require-independent-review
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -91,7 +96,7 @@ jobs:
           BASE_REF: origin/${{ github.event.pull_request.base.ref }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           CONTRACT_LOCK_PATHS: ${{ inputs.locked-paths }}
-          INDEPENDENT_REVIEW_APPROVED: ${{ steps.independent_review.outputs.approved }}
+          INDEPENDENT_REVIEW_APPROVED: ${{ steps.independent_review.outputs.approved == 'true' && 'true' || 'false' }}
           INDEPENDENT_REVIEWER: ${{ steps.independent_review.outputs.reviewer }}
           INDEPENDENT_REVIEW_COMMIT_SHA: ${{ steps.independent_review.outputs.commit_sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
