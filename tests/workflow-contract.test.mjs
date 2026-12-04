@@ -147,9 +147,10 @@ test("the canonical organization workflow forwards the signed-receipt key to its
   assert.equal(worker.on.workflow_call.secrets.AI_ORG_RECEIPT_HMAC_KEY.required, false);
   assert.equal(workflow.jobs.agent.secrets.AI_ORG_RECEIPT_HMAC_KEY, "${{ secrets.AI_ORG_RECEIPT_HMAC_KEY }}");
   assert.ok(workflow.jobs.agent.secrets.GROQ_API_KEY);
-  assert.ok(!JSON.stringify(workflow).includes("NVIDIA_NIM_API_KEY"));
-  assert.ok(!workflow.includes("ANTHROPIC_API_KEY"));
-  assert.ok(!workflow.includes("OPENAI_API_KEY"));
+  const workflowText = JSON.stringify(workflow);
+  assert.ok(!workflowText.includes("NVIDIA_NIM_API_KEY"));
+  assert.ok(!workflowText.includes("ANTHROPIC_API_KEY"));
+  assert.ok(!workflowText.includes("OPENAI_API_KEY"));
 });
 
 test("all GitHub workflow YAML parses without errors", () => {
