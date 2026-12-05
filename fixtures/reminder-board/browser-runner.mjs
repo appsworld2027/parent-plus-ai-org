@@ -5,7 +5,7 @@ const send=(r,status,body)=>r.fulfill({status,contentType:"application/json",bod
 export async function runReminderBoardUi(browser){
  const checks={},origin="http://127.0.0.1:4173",users={alice:{tenant:"a",role:"owner"},"viewer-a":{tenant:"a",role:"viewer"},bob:{tenant:"b",role:"owner"}};
  const rows={a:[],b:[]};let offline=false,seq=0,external=0,routeErrors=0,pageErrors=0,sessionStatus=0,listStatus=0,phase="route-setup";
- let holdAliceList;
+ let holdAliceList, holdCreate;
  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"}),page=await context.newPage();
  const check=async(id,fn)=>{try{await fn();checks[id]={pass:true}}catch{checks[id]={pass:false,reason:"browser assertion failed"}}};
  const ready=()=>page.locator("#status").filter({hasText:"Ready"}).waitFor({state:"visible",timeout:15000});
@@ -31,6 +31,12 @@ export async function runReminderBoardUi(browser){
   }
   if(path==="/api/reminders"&&method==="POST"){
    const b=req.postDataJSON();if(!user||user.role!=="owner"){await send(r,403,{state:"denied",code:"permission_denied"});return}
+   if(holdCreate){
+    const hold=holdCreate;
+    holdCreate=undefined;
+    hold.started();
+    await hold.released;
+   }
    const record={id:"r"+(++seq),title:b.title.trim(),dueAt:b.dueAt,completed:false,version:1};rows[tenant].push(record);
    await send(r,201,{state:"ok",record});return
   }
@@ -54,7 +60,17 @@ export async function runReminderBoardUi(browser){
   await check("RB01-create-and-tenant-cache-isolation",async()=>{
    const title="Alice synthetic reminder";
    await page.getByLabel("Reminder title").fill(title);await page.getByLabel("Due date and time").fill("2026-12-10T10:00");
-   await page.getByRole("button",{name:"Save reminder"}).click();await page.locator("#list").getByText(title,{exact:true}).waitFor();
+   let createStarted, releaseCreate;
+   const createWaiting=new Promise(resolve=>{createStarted=resolve});
+   const createReleased=new Promise(resolve=>{releaseCreate=resolve});
+   holdCreate={started:createStarted,released:createReleased};
+   try{
+    await page.getByRole("button",{name:"Save reminder"}).click();
+    await Promise.race([createWaiting,page.waitForTimeout(2000).then(()=>{throw Error("Create did not start")})]);
+    assert.equal(await page.getByLabel("Demo user").isDisabled(),true);
+   }finally{releaseCreate()}
+   await page.locator("#list").getByText(title,{exact:true}).waitFor();
+   await page.locator("#demo-user:enabled").waitFor();
    let started, release;
    const waiting=new Promise(resolve=>{started=resolve});
    const released=new Promise(resolve=>{release=resolve});

@@ -74,6 +74,17 @@ async function load(){
   else{status("Offline — showing cached reminders only");alertText("Could not refresh reminders. Your local draft is preserved.");}
  }
 }
+let pendingMutation = false;
+async function mutate(action){
+ if(pendingMutation)return;
+ pendingMutation=true;
+ for(const id of ["demo-user","save","retry-sync"])$(id).disabled=true;
+ try{await action()}
+ finally{
+  pendingMutation=false;
+  for(const id of ["demo-user","save","retry-sync"])$(id).disabled=false;
+ }
+}
 function clearEdit(){state.editing=null;$("form").reset();$("cancel").hidden=true}
 async function sendOrQueue(path,method,body){
  try{await api(path,{method,body:JSON.stringify(body)});status("Saved");alertText("");await load();return true}
@@ -85,13 +96,13 @@ $("form").addEventListener("submit",async e=>{e.preventDefault();const title=$("
  if(!title||title.length>80||!local){alertText("Enter a title of 1–80 characters and a due date.");$("title").focus();return}
  const body={title,dueAt:new Date(local).toISOString(),idempotencyKey:key()};let path="/api/reminders",method="POST";
  if(state.editing){path+="/"+encodeURIComponent(state.editing.id);method="PATCH";body.completed=state.records.find(r=>r.id===state.editing.id)?.completed||false;body.expectedVersion=state.editing.version}
- if(await sendOrQueue(path,method,body))clearEdit();
+ await mutate(async()=>{if(await sendOrQueue(path,method,body))clearEdit()});
 });
-async function completeRow(row){await sendOrQueue("/api/reminders/"+encodeURIComponent(row.id)+"/complete","POST",{expectedVersion:row.version,idempotencyKey:key()})}
+async function completeRow(row){await mutate(()=>sendOrQueue("/api/reminders/"+encodeURIComponent(row.id)+"/complete","POST",{expectedVersion:row.version,idempotencyKey:key()}))}
 $("cancel").onclick=clearEdit;
 document.querySelectorAll("[data-filter]").forEach(button=>button.onclick=()=>{state.filter=button.dataset.filter;document.querySelectorAll("[data-filter]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));load()});
-$("demo-user").onchange=e=>{saveQueue();state.user=e.target.value;state.queue=JSON.parse(localStorage.getItem("reminder-board-queue:"+state.user)||"[]");state.records=JSON.parse(localStorage.getItem("reminder-board-cache:"+state.user)||"[]");saveQueue();clearEdit();render();load()};
-$("retry-sync").onclick=async()=>{
+$("demo-user").onchange=e=>{if(pendingMutation){e.target.value=state.user;return}saveQueue();state.user=e.target.value;state.queue=JSON.parse(localStorage.getItem("reminder-board-queue:"+state.user)||"[]");state.records=JSON.parse(localStorage.getItem("reminder-board-cache:"+state.user)||"[]");saveQueue();clearEdit();render();load()};
+$("retry-sync").onclick=()=>mutate(async()=>{
  const remaining=[];
  for(const item of state.queue){if(item.blocked){remaining.push(item);continue}
  try{await api(item.path,{method:item.method,body:JSON.stringify(item.body)})}
@@ -99,7 +110,7 @@ $("retry-sync").onclick=async()=>{
  state.queue=remaining;saveQueue();await load();
  if(remaining.some(x=>x.blocked)){status("Sync paused — resolve a conflict before retrying");alertText("A queued change needs review. No stale overwrite was applied.")}
  else if(remaining.length)status("Some changes remain pending");else status("All queued changes synced");
-};
+});
 $("dispatch").onclick=async()=>{try{const result=await api("/api/notifications/dispatch",{method:"POST",body:JSON.stringify({mode:$("provider-mode").value})});
  $("provider-result").textContent="Provider simulation: "+result.state+(result.retryAfterSeconds?" · retry after "+result.retryAfterSeconds+" seconds":"")}
  catch{$("provider-result").textContent="Provider simulation unavailable; no external request was sent."}};
