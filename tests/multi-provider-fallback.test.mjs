@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync, mkdtempSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { prepareWorkerProviderFromFiles } from "../scripts/prepare-worker-provider.mjs";
 import { verifyCurrentQualificationRoute } from "../scripts/verify-qualification-route-now.mjs";
 import {
@@ -12,6 +14,8 @@ import {
   chooseMultiProviderFreeRoute,
   workerModelCandidates,
   exactQualificationCandidate,
+  onboardingRules,
+  buildBrief,
 } from "../scripts/agent-router.mjs";
 import { checkEligibility, checkMultiProviderEligibility, checkWorkerEligibility, checkQualificationWorkerEligibility, assertRouteDataScope } from "../scripts/course-pilot/eligibility.mjs";
 import { fixtures, scoreFixture } from "../scripts/role-qualification.mjs";
@@ -416,6 +420,45 @@ test("an exact qualification override is fail-closed and cannot leak into ordina
   assert.equal(route({...input,freeProviders:{kilo:true}}).action,"pause");
   const forged={...receipt,eligibleRoutes:receipt.eligibleRoutes.map(r=>r.id===kilo?{...r,observedIdentity:"wrong-model"}:r)};
   assert.equal(route({...input,workerRouting:forged,syntheticQualification:true,qualificationRoute:kilo}).action,"pause");
+});
+
+test("the exact software build smoke prefers qualified OpenRouter free and retains Groq Qwen fallback",()=>{
+  const groq="groq/qwen/qwen3.8-27b", openrouter="openrouter/nvidia/nemotron-3.5-super-vl:free";
+  const selected=workerModelCandidates({
+    stage:"ai:build", role:"dev-coder", reviewerSeat:false,
+    settings:{enabled:true,taskClasses:{"software-engineering":[openrouter,groq]}},
+    eligibleModels:[groq,openrouter],
+    eligibleRoutes:[
+      {id:openrouter,modelFamily:"nemotron",preferenceRank:1},
+      {id:groq,modelFamily:"qwen",preferenceRank:2},
+    ],
+  });
+  assert.deepEqual(selected.candidates,[openrouter,groq]);
+});
+
+test("OpenRouter credential is routed only to the exact build-smoke task and wiped from shell scope",()=>{
+  const worker=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
+  const caller=readFileSync(new URL("../.github/workflows/ai-agents.yml",import.meta.url),"utf8");
+  assert.match(worker,/OPEN_ROUTER_KEY:\s*\$\{\{ steps\.item\.outputs\.build_smoke == 'true' && secrets\.OPEN_ROUTER_KEY \|\| '' \}\}/);
+  assert.match(worker,/process\.env\.OPEN_ROUTER_KEY\) credentials\.openrouter = process\.env\.OPEN_ROUTER_KEY/);
+  assert.match(worker,/unset OPEN_ROUTER_KEY/);
+  assert.match(worker,/"software-engineering":\["openrouter\/nvidia\/nemotron-3\.5-super-vl:free","groq\/qwen\/qwen3\.8-27b"\]/);
+  assert.match(caller,/OPEN_ROUTER_KEY: \$\{\{ secrets\.OPEN_ROUTER_KEY \}\}/);
+});
+
+test("the exact build smoke omits the full onboarding pack from repeated model context",()=>{
+  const worker=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
+  const promptScript=fileURLToPath(new URL("../scripts/compact-build-smoke-prompt.mjs",import.meta.url));
+  const prompt=[onboardingRules(1,{toolMode:"standard",stage:"ai:build",role:"dev-coder"}),buildBrief(1),"1. Read the onboarding pack first. It contains your role card and RACI.","Task files: scripts/qualification-q001.mjs and tests/qualification-q001.test.mjs."].join("\n");
+  const compact=execFileSync(process.execPath,[promptScript],{input:prompt,encoding:"utf8"});
+  assert.doesNotMatch(compact,/Read the onboarding pack first|compact onboarding pack is embedded below/);
+  assert.doesNotMatch(compact,/locked acceptance tests pass|locked spec|Playwright test|commit and push to your build branch/);
+  assert.match(compact,/Use only the current task body and its explicitly listed source, test, and workflow files/);
+  assert.match(compact,/No product UI acceptance spec is assigned/);
+  assert.match(worker,/PROMPT=.*node scripts\/compact-build-smoke-prompt\.mjs/);
+  const promptBranch=worker.slice(worker.indexOf('# Load only the pinned stage-specific Superpowers excerpt'));
+  assert.match(promptBranch,/if \[ "\$BUILD_SMOKE" = "true" \]; then[\s\S]*?compact-build-smoke-prompt\.mjs[\s\S]*?else[\s\S]*?cat \.ai-org-runtime\/onboarding\.md/);
+  assert.match(worker,/BUILD_SMOKE: \$\{\{ steps\.item\.outputs\.build_smoke \}\}/);
 });
 
 test("exact reviewer qualification still requires a known distinct builder family",()=>{

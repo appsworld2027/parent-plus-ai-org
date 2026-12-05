@@ -44,8 +44,10 @@ test("repository sources declare the governance and operating-standard precedenc
   assert.match(charter, /explicit founder decisions/);
   assert.match(charter, /Escalate only external gates that require human action, new paid inference/);
   assert.match(charter, /Share credentials with authorized recipients through an approved secret manager/);
-  assert.match(agents, /merge only when required protected-branch checks and human approvals are satisfied/);
-  assert.match(agents, /production deployment requires the applicable authorized release approval/);
+  assert.match(agents, /merge into the recorded parent when applicable automated checks pass/);
+  assert.doesNotMatch(agents, /human approvals are satisfied/);
+  assert.match(agents, /production releases autonomously after exact-commit verification/);
+  assert.match(agents, /no per-release founder approval is required/);
   assert.match(agents, /Founder Operating Charter is the canonical AI Org governance policy/);
   assert.match(agents, /PERSONAL_OPERATING_STANDARD\.md/);
   assert.match(claude, /@AGENTS\.md/);
@@ -95,7 +97,7 @@ test("the scheduled GitHub path loads the canonical handbook with compact task-s
   assert.ok(prompt.includes("Do not claim delivery to a founder conversation"));
 });
 
-test("reusable agent workflows enforce receipt-gated free-only unattended execution", () => {
+test("reusable agent workflows allow public development execution while retaining route eligibility", () => {
   const caller = read(".github/workflows/ai-agents.yml");
   assert.ok(caller.includes("permissions: {}"));
   assert.ok(!caller.includes("secrets: inherit"));
@@ -111,7 +113,7 @@ test("reusable agent workflows enforce receipt-gated free-only unattended execut
   const prepareStart = worker.indexOf("      - name: Prepare the product workspace", routeStart);
   assert.ok(routeStart >= 0 && prepareStart > routeStart);
   const route = worker.slice(routeStart, prepareStart);
-  assert.ok(route.includes("ENGINE_FREE: ${{ steps.provider_eligibility.outputs.eligible == 'true' && steps.execution_boundary.outputs.admitted == 'true' }}"));
+  assert.ok(route.includes("ENGINE_FREE: ${{ steps.execution_boundary.outputs.admitted == 'true' }}"));
   assert.ok(route.includes("AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}"));
   assert.doesNotMatch(route, /ENGINE_(?:GROQ|NVIDIA):/);
   assert.doesNotMatch(route, /ENGINE_(?:CLAUDE|CODEX)|CLAUDE_CODE_OAUTH_TOKEN|CODEX_AUTH_JSON/);
@@ -125,8 +127,7 @@ test("reusable agent workflows enforce receipt-gated free-only unattended execut
   assert.ok(worker.includes("prepare-worker-provider.mjs"));
   assert.ok(worker.includes('MARKER="ai-org:paused"'));
   const resume = read(".github/workflows/agent-resume.yml");
-  assert.ok(resume.includes("github.event.repository.private == true"));
-  assert.ok(resume.includes("vars.UNATTENDED_AGENTS == 'on'"));
+  assert.doesNotMatch(resume, /github\.event\.repository\.private|UNATTENDED_AGENTS/);
   for (const label of ["ai:lane-a", "ai:lane-b", "ai:design", "ai:database", "ai:integration", "ai:release-ops", "ai:tests-review", "ai:tests-signoff"]) {
     assert.ok(resume.includes(label), `resume must cover ${label}`);
   }
@@ -157,7 +158,8 @@ test("interactive recovery and scheduled reports resolve the same canonical temp
 
 test("autonomy rule keeps its escalation limits; role tiers set effort while subagents inherit the selected free model", () => {
   assert.match(agents, /Never ask the founder to approve a task, sub-feature/);
-  assert.match(agents, /Follow enforced platform permissions, protected paths, external repository owner rules/);
+  assert.match(agents, /Follow actual platform permissions and external repository owner rules/);
+  assert.match(agents, /protected-paths\.yml` workflow is advisory only/);
   assert.match(agents, /material blockers that agents cannot resolve with delegated access/);
   const registry = JSON.parse(read("orchestration/agent-registry.json")).agents;
   assert.equal(registry.length, 11);

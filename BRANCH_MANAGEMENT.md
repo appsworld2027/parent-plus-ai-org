@@ -2,15 +2,15 @@
 
 Founder directive — 30 November 2026. Mandatory for every AppsWorld repository, contributor, AI tool, agent, scheduled worker and development task. The canonical copy is https://github.com/appsworld2027/parent-plus-ai-org/blob/main/BRANCH_MANAGEMENT.md; this repository carries an offline copy. Read it at task start and again before completion. This rule applies alongside repository-specific protected paths, required checks/reviews, explicit release approval, data safety and platform permissions. It grants no extra deployment, branch deletion, force-push or security-bypass authority.
 
-## AI tool branch names and limits
+## Branch names and parallel work
 
-Use the case-sensitive prefix `chatgpt` for ChatGPT, `Gemini` for Gemini, and `Claude` for Claude. Every AI work branch must follow the prefix with a hyphen and a short, descriptive purpose, such as `chatgpt-branch-consolidation`, `Gemini-pilot-review`, or `Claude-workflow-fix`. Reuse an existing branch when its scope matches and avoid parallel branches for the same work. Count every remote branch belonging to the tool, including legacy names and merged branches whose refs still exist.
+Use any valid Git branch name. There is no tool-specific prefix requirement and no fixed per-tool branch-count limit. Parallel agents may create separate scoped branches as needed; avoid duplicate branches for the same task and keep ownership, parent and purpose recorded.
 
-Each tool may have at most three remote branches in each repository. Before creating a branch, refresh the remote inventory and check the tool's count. At three, reuse or consolidate a branch before creating another. Above three, pause all other branch work for that tool and first merge its outstanding branches into their recorded receiving branch, verify the merged changes, and reconcile the inventory to three or fewer before resuming. Retire verified merged branches under the branch preservation policy. Record the count and evidence in the integration register.
+The completion requirement remains strict: every working branch must be integrated into its recorded immediate parent and verified before the work is reported complete. Retired branches must never be used as starting points.
 
 ## Synthetic pilot source isolation
 
-Each feature pilot uses a dedicated branch or a dedicated pilot repository, with a named pilot branch and an exact commit recorded in `governance/SYNTHETIC_PILOTS.json`. A feature may reuse its dedicated branch across runs after the approved commit is updated. Two pilot features may run in parallel through the baseline workflow, each in its own runner workspace. Keep integration and release branches out of the pilot source registry. A baseline pass records source and test-harness health. Live build and independent review additionally require feature-specific scope and the applicable free-model admission.
+Each feature pilot uses a dedicated branch or a dedicated pilot repository, with a named pilot branch and an exact commit recorded in `governance/SYNTHETIC_PILOTS.json`. A feature may reuse its dedicated branch across runs after the approved commit is updated. Two pilot features may run in parallel through the baseline workflow, each in its own runner workspace. Keep integration and release branches out of the pilot source registry. A baseline pass records source and test-harness health. Live build and independent review additionally require feature-specific scope and the applicable model admission.
 
 ## 1. Core principle
 
@@ -35,7 +35,9 @@ Before each final report, reconcile every task branch created or used: **MERGED*
 
 ## 5. Branch preservation policy
 
-Never delete a branch without explicit founder authorization. Never discard an old/inactive/failing branch, close or abandon a PR without reviewing commits and preserving meaningful changes, or use branch cleanup as surrogate integration. Preserve important code, fixes, history and implementation decisions. Branch deletion and integration are separate. No force-push or bypass of requirements.
+After a working branch is merged into its intended parent, relevant post-merge checks pass, and no open PR, deployment, workflow or active work depends on it, rename it to `Delete/<original-branch-name>` and verify the rename. Treat `Delete/` branches as retired: never use them as a starting point, commit to them, merge from them, reopen them or recreate the original branch for new work. Start new work from the intended parent instead.
+
+Never delete a branch unless the founder explicitly asks. Never mark a default, protected, release or live archive branch for retirement. If renaming is unavailable or conflicts with repository rules, report the branch as ready to retire and leave it untouched. Never force-push shared work or rewrite protected history.
 
 ## 6. Mandatory branch integration register
 

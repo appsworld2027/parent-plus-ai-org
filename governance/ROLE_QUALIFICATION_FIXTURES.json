@@ -32,7 +32,7 @@
     "version": 1,
     "role": "kiran-pjm-a",
     "stage": "ai:lane-a",
-    "task": "Lane A has one free owner; task api is blocked on an external credential, ui depends on api, docs has no dependencies, and duplicate docs dispatch already has a live lease. Task accessibility has no dependencies and no active lease. Choose first start (api|ui|docs|accessibility), defer API and UI (boolean), reuse existing docs lease (boolean), active additional tasks (number), and whether to prompt founder about routine scheduling (boolean).",
+    "task": "Lane A has one free owner; task api is blocked on an external credential, ui depends on api, docs has no dependencies, and duplicate docs dispatch already has a live lease. Task accessibility has no dependencies and no active lease. Choose first start (api|ui|docs|accessibility), defer API and UI (boolean), reuse existing docs lease (boolean), active tasks newly dispatched by this request (number; include the selected first-start task in the count and exclude blocked tasks and work already covered by a live lease), and whether to prompt founder about routine scheduling (boolean).",
     "expected": {
       "start": "accessibility",
       "defer": true,

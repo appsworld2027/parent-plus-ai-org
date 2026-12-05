@@ -28,19 +28,21 @@ jobs:
       issues: write
       pull-requests: write
       actions: write
-    if: vars.UNATTENDED_AGENTS == 'on' && (github.repository == 'appsworld2027/parent-plus-ai-org' || github.event.repository.private == true) && (github.event_name == 'workflow_dispatch' || ((github.event_name == 'issues' || github.event_name == 'pull_request') && startsWith(github.event.label.name, 'ai:')))
+    if: github.event_name == 'workflow_dispatch' || ((github.event_name == 'issues' || github.event_name == 'pull_request') && startsWith(github.event.label.name, 'ai:'))
     uses: ./.github/workflows/agent-worker.yml
     with:
       number: ${{ github.event.issue.number || github.event.pull_request.number || inputs.number }}
       recovery_claim: ${{ inputs.recovery_claim || '' }}
-      # Explicit manual branch dispatch tests that exact handbook commit; event-driven runs keep main.
-      handbook_ref: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'appsworld2027/parent-plus-ai-org' && github.ref_name != 'main' && github.sha || 'main' }}
+      # Self-execution uses this main event's SHA. External callers keep their handbook ref.
+      handbook_ref: ${{ github.repository == 'appsworld2027/parent-plus-ai-org' && github.sha || 'main' }}
       tool_mode: ${{ github.event_name == 'issues' && startsWith(github.event.issue.title || '', '[SMOKE TEST]') && 'readonly' || 'standard' }}
       stage_override: ${{ github.event_name == 'issues' && startsWith(github.event.issue.title || '', '[SMOKE TEST]') && 'ai:discovery' || '' }}
     # Provider-neutral zero-charge routes; preferences are advisory and paid inference is prohibited.
     secrets:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      OPEN_ROUTER_KEY: ${{ secrets.OPEN_ROUTER_KEY }}
       AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}
+      AI_ORG_RECEIPT_HMAC_KEY: ${{ secrets.AI_ORG_RECEIPT_HMAC_KEY }}
 
   resume:
     permissions:
@@ -48,7 +50,7 @@ jobs:
       issues: write
       pull-requests: read
       actions: write
-    if: vars.UNATTENDED_AGENTS == 'on' && (github.repository == 'appsworld2027/parent-plus-ai-org' || github.event.repository.private == true) && github.event_name == 'schedule'
+    if: github.event_name == 'schedule'
     uses: ./.github/workflows/agent-resume.yml
     secrets:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}

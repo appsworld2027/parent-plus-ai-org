@@ -25,7 +25,7 @@ on:
         type: string
         default: ai-agents.yml
       tool_mode:
-        description: standard (held until isolated controller) or readonly (explicit synthetic no-tool only)
+        description: standard (development execution) or readonly (explicit synthetic no-tool only)
         required: false
         type: string
         default: standard
@@ -52,17 +52,18 @@ on:
     secrets:
       GROQ_API_KEY:
         required: false
+      OPEN_ROUTER_KEY:
+        required: false
       AI_ORG_PROVIDER_CREDENTIALS:
+        required: false
+      AI_ORG_RECEIPT_HMAC_KEY:
         required: false
       AI_ORG_HANDBOOK_SSH_KEY:
         required: false
 
 jobs:
   agent:
-    if: >-
-      vars.UNATTENDED_AGENTS == 'on' &&
-      (github.repository == 'appsworld2027/parent-plus-ai-org' || github.event.repository.private == true) &&
-      (github.repository != 'appsworld2027/parent-plus-ai-org' || github.ref == 'refs/heads/main')
+    if: github.repository != 'appsworld2027/parent-plus-ai-org' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 95
     concurrency:
@@ -194,6 +195,11 @@ jobs:
             exit 1
           fi
           echo "labels=$LABELS" >> "$GITHUB_OUTPUT"
+          if [ "$TITLE" = "[BUILD SMOKE] Q-001 failure diagnostics" ]; then
+            echo "build_smoke=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_smoke=false" >> "$GITHUB_OUTPUT"
+          fi
           echo "is_pr=$(jq -r 'has("pull_request")' /tmp/item.json)" >> "$GITHUB_OUTPUT"
           echo "stage=$STAGE" >> "$GITHUB_OUTPUT"
           echo "feature_slug=$FEATURE_SLUG" >> "$GITHUB_OUTPUT"
@@ -251,19 +257,23 @@ jobs:
           QUALIFICATION_ROUTE: ${{ inputs.qualification_route }}
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
           TOOL_MODE: ${{ inputs.tool_mode }}
+          STAGE_OVERRIDE: ${{ inputs.stage_override }}
           AI_ORG_ELIGIBILITY_MODE: worker
         run: |
           set -euo pipefail
-          # Only this authorized synthetic pilot consumes the canonical registry.
+          printf '{}\n' > /tmp/provider-eligibility.json
+          TITLE=$(jq -r '.title // ""' /tmp/item.json)
+          # The disposable pilot and one exact AI Org build-smoke issue may consume the canonical registry.
           # Read the file from Git's checked-out commit, never the caller workspace or working tree.
-          if [ "$GITHUB_REPOSITORY" = "appsworld2027/disposable-pilot-repo" ] &&
-             [ "$TOOL_MODE" = "standard" ] && [ -z "$QUALIFICATION_ROUTE" ] &&
+          if { [ "$GITHUB_REPOSITORY" = "appsworld2027/disposable-pilot-repo" ] ||
+               { [ "$GITHUB_REPOSITORY" = "appsworld2027/parent-plus-ai-org" ] && [ "$TITLE" = "[BUILD SMOKE] Q-001 failure diagnostics" ]; }; } &&
+             [ "$TOOL_MODE" = "standard" ] && [ -z "$STAGE_OVERRIDE" ] && [ -z "$QUALIFICATION_ROUTE" ] &&
              [ -z "$QUALIFICATION_FIXTURE" ] &&
              registry=$(git -C .ai-org-handbook show HEAD:governance/PILOT_PROVIDER_REGISTRY.json 2>/dev/null) &&
              AI_ORG_PROVIDER_ELIGIBILITY="$registry" node .ai-org-handbook/scripts/course-pilot/eligibility.mjs /tmp/provider-eligibility.json > /tmp/provider-registry.log 2>&1; then
             echo "eligible=true" >> "$GITHUB_OUTPUT"
-            echo "reason=Current canonical synthetic pilot registry validated." >> "$GITHUB_OUTPUT"
-            echo "Provider eligibility: canonical synthetic pilot registry." >> "$GITHUB_STEP_SUMMARY"
+            echo "reason=Current canonical provider registry validated from the exact handbook checkout." >> "$GITHUB_OUTPUT"
+            echo "Provider eligibility: canonical current registry validated from the exact handbook checkout." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           if node .ai-org-handbook/scripts/course-pilot/eligibility.mjs /tmp/provider-eligibility.json > /tmp/provider-eligibility.log 2>&1; then
@@ -272,9 +282,13 @@ jobs:
             echo "Provider eligibility: OWNER RECEIPT VALIDATED (not independent billing verification)." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "eligible=false" >> "$GITHUB_OUTPUT"
-            echo "reason=No valid AI_ORG_PROVIDER_ELIGIBILITY receipt; provider billing, terms and adapter qualification are unverified. No inference was attempted." >> "$GITHUB_OUTPUT"
-            echo "::warning::Provider eligibility is unverified; the worker will pause before inference."
-            echo "Provider eligibility: UNVERIFIED. No model inference request was attempted." >> "$GITHUB_STEP_SUMMARY"
+            echo "reason=Provider eligibility is unverified; the configured development route may be attempted and cost is unknown." >> "$GITHUB_OUTPUT"
+            echo "::warning::Provider eligibility is unverified; any configured development route reports cost and billing as UNKNOWN."
+            echo "Provider eligibility: UNKNOWN. A configured development route may still be attempted; cost and billing are unknown." >> "$GITHUB_STEP_SUMMARY"
+            if [ "$GITHUB_REPOSITORY" = "appsworld2027/parent-plus-ai-org" ] && [ "$TITLE" = "[BUILD SMOKE] Q-001 failure diagnostics" ]; then
+              echo "::error::The exact build smoke requires a current validated no-charge provider and adapter receipt; inference is blocked."
+              exit 1
+            fi
           fi
 
       - name: Verify worker execution boundary before routing
@@ -289,9 +303,8 @@ jobs:
             echo "admitted=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # File presence is not controller admission. Until a trusted controller
-          # issues a source-bound execution receipt, this reusable workflow admits
-          # only the isolated read-only synthetic qualification/smoke path.
+          # File presence cannot authenticate controller admission. Until the
+          # reusable workflow consumes a trusted grant, admit only read-only qualification.
           if [ "$GITHUB_REPOSITORY" = "appsworld2027/parent-plus-ai-org" ] && [ "$TOOL_MODE" = "readonly" ] && { [ -n "$QUALIFICATION_FIXTURE" ] || [[ "$STAGE_OVERRIDE" =~ ^ai:(discovery|review)$ ]]; }; then
             echo "admitted=true" >> "$GITHUB_OUTPUT"
           else
@@ -307,13 +320,19 @@ jobs:
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
           IS_PR: ${{ steps.item.outputs.is_pr }}
           FEATURE_SLUG: ${{ steps.item.outputs.feature_slug }}
-          ENGINE_FREE: ${{ steps.provider_eligibility.outputs.eligible == 'true' && steps.execution_boundary.outputs.admitted == 'true' }}
+          ENGINE_FREE: ${{ steps.execution_boundary.outputs.admitted == 'true' }}
           TOOL_MODE: ${{ inputs.tool_mode }}
           AI_ORG_FREE_MODEL_ROUTING: ${{ vars.AI_ORG_FREE_MODEL_ROUTING }}
           AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPEN_ROUTER_KEY: ${{ steps.item.outputs.build_smoke == 'true' && secrets.OPEN_ROUTER_KEY || '' }}
+          BUILD_SMOKE: ${{ steps.item.outputs.build_smoke }}
         run: |
           set -euo pipefail
+          if [ "$BUILD_SMOKE" = "true" ]; then
+            [ -n "$OPEN_ROUTER_KEY" ] || { echo "::error::The exact build smoke has no OpenRouter credential available."; exit 1; }
+            AI_ORG_FREE_MODEL_ROUTING='{"enabled":true,"taskClasses":{"software-engineering":["openrouter/nvidia/nemotron-3.5-super-vl:free","groq/qwen/qwen3.8-27b"]}}'
+          fi
           PRFLAG=""; [ "$IS_PR" = "true" ] && PRFLAG="--pr"
           STAGE=$(printf '%s' "$LABELS" | tr ',' '\n' | grep -m1 '^ai:' || true)
           SEAT=$(case "$STAGE" in ai:tests) echo author;; ai:tests-review) echo challenger;; ai:tests-signoff) echo accountable;; *) echo "";; esac)
@@ -443,14 +462,12 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EXECUTION_BOUNDARY" != "true" ]; then
-            printf 'reason=%s\n' "Standard execution held: controller and tool-enabled agent privileges are not yet independently isolated. No inference attempted." >> "$GITHUB_OUTPUT"
-          elif [ "$PROVIDER_ELIGIBILITY" != "true" ]; then
-            printf 'reason=%s\n' "No valid AI_ORG_PROVIDER_ELIGIBILITY receipt; provider billing, terms and actual adapter qualification are unverified. No inference was attempted." >> "$GITHUB_OUTPUT"
+            printf 'reason=%s\n' "Worker boundary setup failed; inspect workflow logs." >> "$GITHUB_OUTPUT"
           else
             printf 'reason=%s\n' "$ROUTER_REASON" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Pause (no verified free engine connected)
+      - name: Pause (no configured development engine connected)
         if: steps.router.outputs.action == 'pause'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -463,7 +480,7 @@ jobs:
           {
             printf '<!-- ai-org:runtime:v1 state=blocked stage=%s run=%s attempt=%s mode=%s -->\n' "$STAGE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TOOL_MODE"
             printf '%s\n\nRouter: %s\n' "$PAUSE_COMMENT" "$PAUSE_REASON"
-            echo "No automatic retry: provider eligibility and the worker execution boundary must both be satisfied."
+            echo "No automatic retry: configure a provider credential for the selected development route."
           } > /tmp/pause.md
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/pause.md
       - name: Install pinned free adapter and client without provider credentials
@@ -522,6 +539,8 @@ jobs:
           AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}
           AI_ORG_RECEIPT_HMAC_KEY: ${{ secrets.AI_ORG_RECEIPT_HMAC_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPEN_ROUTER_KEY: ${{ steps.item.outputs.build_smoke == 'true' && secrets.OPEN_ROUTER_KEY || '' }}
+          BUILD_SMOKE: ${{ steps.item.outputs.build_smoke }}
           FREE_MODEL: ${{ steps.router.outputs.free_model }}
           PROMPT: ${{ steps.router.outputs.prompt }}
           EXECUTION_STRATEGY: ${{ steps.router.outputs.execution_strategy }}
@@ -538,15 +557,13 @@ jobs:
           STAGE_OVERRIDE: ${{ inputs.stage_override }}
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
           QUALIFICATION_ROUTE: ${{ inputs.qualification_route }}
+          AI_ORG_ALLOW_UNVERIFIED_ROUTE: "true"
         run: |
           set -uo pipefail
           cd "$GITHUB_WORKSPACE"
-          if [ "$TOOL_MODE" = "readonly" ]; then
-            { [ -n "$QUALIFICATION_FIXTURE" ] || [[ "$STAGE_OVERRIDE" =~ ^ai:(discovery|review)$ ]]; } || { echo "::error::Unisolated worker execution denied before credentials or provider request."; exit 1; }
-          elif [ "$TOOL_MODE" = "standard" ]; then
-            [ -z "$QUALIFICATION_FIXTURE" ] && [ -z "$STAGE_OVERRIDE" ] && [ -f ".ai-org-handbook/scripts/standard-worker.mjs" ] && [ -f ".ai-org-handbook/scripts/tool-broker.mjs" ] || { echo "::error::Unisolated worker execution denied before credentials or provider request."; exit 1; }
-          else
-            echo "::error::Unisolated worker execution denied before credentials or provider request."; exit 1
+          if [ "$TOOL_MODE" != "readonly" ] || ! { [ -n "$QUALIFICATION_FIXTURE" ] || [[ "$STAGE_OVERRIDE" =~ ^ai:(discovery|review)$ ]]; }; then
+            echo "::error::Unisolated worker execution denied before credentials or provider request."
+            exit 1
           fi
           test -s .ai-org-runtime/onboarding.md || { echo "::error::Workspace onboarding pack is missing; refusing to start the model."; exit 1; }
           umask 077
@@ -569,10 +586,12 @@ jobs:
             throw new Error("Provider credential map must contain provider IDs and string values only");
           }
           if (process.env.GROQ_API_KEY) credentials.groq = process.env.GROQ_API_KEY;
+          if (process.env.OPEN_ROUTER_KEY) credentials.openrouter = process.env.OPEN_ROUTER_KEY;
           writeFileSync(process.env.RUNNER_TEMP + "/ai-org-provider-credentials.json", JSON.stringify(credentials), { mode: 0o600 });
           CREDENTIALS
           chmod 600 "$CREDENTIALS_FILE"
           unset AI_ORG_PROVIDER_CREDENTIALS GROQ_API_KEY API_KEY
+          unset OPEN_ROUTER_KEY
           trap 'rm -f "$HOME/.fcc/.env" "$CREDENTIALS_FILE"; if [ -n "${FCC_PID:-}" ]; then kill "$FCC_PID" 2>/dev/null || true; fi' EXIT
           mapfile -t candidates < <(jq -r --arg initial "$FREE_MODEL" '(.free_worker_candidates // [$initial])[]' /tmp/route.json)
           [ "${#candidates[@]}" -gt 0 ] || { echo "::error::No qualified provider candidates were routed."; exit 1; }
@@ -654,8 +673,13 @@ jobs:
           node .ai-org-handbook/scripts/stage-method.mjs prepare "$STAGE" "$METHOD_ROLE" /tmp/stage-method.md /tmp/agent-logs/stage-method-preparation.json || exit 1
           test -s /tmp/stage-method.md && test -s /tmp/agent-logs/stage-method-preparation.json || { echo "::error::Missing required stage methodology"; exit 1; }
           PROMPT="$(printf '%s\n\n' "$PROMPT"; cat /tmp/stage-method.md)"
-          # Embed the bounded onboarding pack directly in the initial prompt; the agent sandbox cannot read /tmp paths.
-          PROMPT="$(printf '%s\\n\\n## Compact onboarding pack\\n' "$PROMPT"; cat .ai-org-runtime/onboarding.md)"
+          if [ "$BUILD_SMOKE" = "true" ]; then
+            # The generic router prompt tells agents to load onboarding even when its pack was omitted; replace those directives for this bounded smoke.
+            PROMPT="$(printf '%s\n' "$PROMPT" | node scripts/compact-build-smoke-prompt.mjs)"
+          else
+            # Embed the bounded onboarding pack directly in the initial prompt; the agent sandbox cannot read /tmp paths.
+            PROMPT="$(printf '%s\\n\\n## Compact onboarding pack\\n' "$PROMPT"; cat .ai-org-runtime/onboarding.md)"
+          fi
           if [ "$TOOL_MODE" = "readonly" ]; then
             [ "$(wc -c < /tmp/body.md)" -le 12000 ] || { echo "::error::Read-only issue body exceeds bounded prompt size."; exit 1; }
             if [ -n "$QUALIFICATION_FIXTURE" ]; then
@@ -666,7 +690,7 @@ jobs:
           fi
           if [ -z "$QUALIFICATION_FIXTURE" ]; then
             PROMPT="$PROMPT
-            7. Engine facts: you are running on model $FREE_MODEL, served by the $PROVIDER free endpoint through the Free Claude Code compatibility adapter. This is not Claude inference or a paid model. Whenever you name the model or engine that did the work (comments, commits, PRs), state the exact provider and model.
+            7. Engine facts: you are running on model $FREE_MODEL, served by provider $PROVIDER through the Free Claude Code compatibility adapter. Billing, terms and account entitlement are UNKNOWN without current independent evidence. Whenever you name the model or engine that did the work (comments, commits, PRs), state the exact provider and model; do not label its cost as free or paid unless verified.
             8. Normal work: use --body-file for comments and PR bodies. Read-only mode: never write or post comments. Return the final assistant report directly; the workflow publishes it. Preserve all required scope and evidence; avoid only redundant exposition.
             9. Feature slug: $FEATURE_SLUG. Never use literal _none_. If no feature slug is assigned, do not create a handoff.
             10. Do not change issue stage labels or issue state; the workflow owns stage transitions.
@@ -1099,7 +1123,7 @@ jobs:
             SUMMARY="The free-model output ceiling was exhausted. Reconcile the exact attempt; preserve required scope, partition remaining deliverables into coherent sections, checkpoint verified completed sections and resume only after evidence and permissions are reconciled. No paid fallback was attempted."
           elif [ -f /tmp/agent-logs/request-too-large ]; then
             MARKER="ai-org:failed"; STATE="blocked"
-            SUMMARY="The approved free model rejected the request size. Preserve requirements, complete source references and verified work; partition remaining relevant context across eligible attempts and reconcile the exact attempt before retrying. No paid fallback was attempted."
+            SUMMARY="The configured provider rejected the request size. Preserve requirements, complete source references and verified work; partition remaining relevant context across eligible attempts and reconcile the exact attempt before retrying. No fallback was attempted."
           elif [ -f /tmp/agent-logs/unverified-execution-receipt ]; then
             MARKER="ai-org:failed"; STATE="blocked"
             SUMMARY="The standard-worker receipt failed controller hash/signature verification. No completion or resumable pause is admitted. Reconcile the exact attempt and configure the controller signing key before retrying."

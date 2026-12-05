@@ -4,10 +4,18 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { runStandardWorker, buildRoutesFromEligibility } from "../scripts/standard-worker.mjs";
+import { runStandardWorker, buildRoutesFromEligibility, standardWorkerLimits } from "../scripts/standard-worker.mjs";
 import { verifyExecutionReceipt } from "../scripts/execution-receipts.mjs";
+import "./standard-worker-admission.test.mjs";
 
 const sha = (x) => createHash("sha256").update(x).digest("hex");
+
+test("only the exact workflow build smoke gets the larger free-model continuation budget", () => {
+  assert.deepEqual(standardWorkerLimits(false), { maxRounds: 16, tokenBudget: 60000 });
+  assert.deepEqual(standardWorkerLimits(true), { maxRounds: 32, tokenBudget: 200000 });
+  const workflow=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
+  assert.ok(workflow.includes("BUILD_SMOKE: ${{ steps.item.outputs.build_smoke }}"));
+});
 
 test("standard-worker: executes isolated standard task, clears checkpoint, and writes verified receipt", async () => {
   const root = mkdtempSync(join(tmpdir(), "std-worker-"));
@@ -35,6 +43,7 @@ test("standard-worker: executes isolated standard task, clears checkpoint, and w
   let turn = 0;
   try {
     const res = await runStandardWorker({
+      requireAdmittedRole: false, // deterministic injected transport only
       task: "Set ok = true in src/feature.js and verify tests/feature.test.js",
       stage: "ai:build",
       role: "dev-coder",
@@ -116,6 +125,7 @@ test("standard-worker: writes a truthful controller pause report when token budg
   let calls = 0;
   try {
     const result = await runStandardWorker({
+      requireAdmittedRole: false, // deterministic injected transport only
       task: "Read docs/context.md and prepare a concise discovery note.",
       stage: "ai:discovery",
       role: "maya-ai-pm",

@@ -3,11 +3,6 @@ name: Reusable Zero Unmerged Branch Policy
 on:
   workflow_call:
     inputs:
-      max_branches_per_tool:
-        description: Maximum remote branches allowed per AI tool (including merged refs)
-        required: false
-        type: number
-        default: 3
       repository:
         description: Target owner/repo to audit (defaults to caller repository)
         required: false
@@ -51,12 +46,11 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Validate tool branch naming and remote branch limits
+      - name: Audit remote branch inventory without arbitrary naming or count gates
         env:
           GITHUB_TOKEN: ${{ github.token }}
           POLICY_REPOSITORY: ${{ inputs.repository || github.repository }}
           POLICY_CURRENT_BRANCH: ${{ inputs.current_branch || github.head_ref || (github.ref_name == 'main' && '' || github.ref_name) }}
           POLICY_EVENT_NAME: ${{ inputs.event_name || github.event_name }}
           POLICY_REF_TYPE: ${{ inputs.ref_type || github.ref_type }}
-          MAX_BRANCHES_PER_TOOL: ${{ inputs.max_branches_per_tool }}
         run: node scripts/branch-policy.mjs

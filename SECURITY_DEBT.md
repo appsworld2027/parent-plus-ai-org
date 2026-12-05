@@ -95,3 +95,38 @@ mandatory. The eventual autonomous AI reviewer must supply an independently
 verifiable receipt; the shared bot identity is not that proof. Automatic merges
 no longer request deletion of source branches, and the release message distinguishes
 merge from verified deployment. No actual product merge or release was invoked.
+
+
+## 2026-12-04 founder decision — development admission opened; launch debt retained
+
+The founder directed removal of the separate worker-admission pause so development
+and Maya testing can proceed. Standard worker routing no longer waits for the
+trusted-role admission ledger or independent controller/write-credential
+isolation proof. Public source callers are permitted, and the former
+`UNATTENDED_AGENTS` switch no longer gates routine workflow dispatch. This is a
+deliberate development-stage risk acceptance, not a launch-security pass.
+
+| Debt | Development-stage status | Required before launch |
+|---|---|---|
+| Controller and worker share GitHub Actions identity/workspace | Accepted; standard development execution enabled | Separate controller and agent privileges; prove capability-bound writes and forged-receipt rejection |
+| Role admission and independent execution qualification | Deferred; does not pause development tasks | Complete independent role, model and tool qualification against exact worker code |
+| Independent approval for recognized test-assertion corrections | Deferred for development PRs when the reusable Contract Lock caller sets `require-independent-review: false`; trivial assertions, skips/focus, malformed tests, locked-test deletion, coverage-floor reductions, and branch protections remain enforced | Independently review test-contract changes and verify exact worker/evaluation evidence before launch |
+| Public issue input and output visibility | Accepted for public source development | Confirm data handling, redact sensitive inputs by product design, validate authorization boundaries |
+| Provider route/billing/terms evidence | Receipt is advisory in development; configured credentials can run without a receipt and cost is reported UNKNOWN | Verify current terms and cost or select a funded route before launch |
+| Credential handling and rotation | Secret values remain masked; existing ephemeral handling remains | Complete credential scope review, rotation/revocation, and isolation tests |
+| Production/release controls | Not changed by this development admission decision | Verify exact-commit review, release authorization, production smoke and rollback before any launch |
+
+Every entry above is a **launch blocker**. Development execution may continue on
+authorized source repositories with synthetic inputs. This register does not
+claim isolation, independent qualification, production readiness or verified
+hosted execution. Development routes still perform the selected provider's
+actual adapter tool-call preflight; that proves connectivity only, not billing,
+terms, quality or independent qualification.
+
+**Superseding founder decision (2026-12-04):** privacy, provider-cost, route
+qualification and worker-admission checks must not block development or Maya
+testing. Treat those controls as launch technical debt. A configured provider
+credential and model preference may start the standard worker without a
+provider eligibility receipt. Provider identity, billing, terms and quality
+must be shown as UNKNOWN unless independently evidenced. Secrets remain out of
+task text and logs as a non-blocking credential-handling requirement.

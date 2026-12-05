@@ -43,20 +43,23 @@ test("release-ops: verifies exact deployed commit, smoke & health, and auto-roll
     assert.equal(failedSmoke.status, "rolled-back");
     assert.equal(rolledBack, true);
 
-    // Production without explicit release authorization is rolled back / blocked
-    const prodBlocked = await deployAndVerifyPreview({
+    // Production releases proceed autonomously when the exact-candidate checks pass.
+    // Founder approval is not a per-deployment gate; smoke, health and rollback remain mandatory.
+    const prodAutomatic = await deployAndVerifyPreview({
       environment: "production",
       targetCommitSha: commit,
-      releaseAuthorized: false,
-      buildFn: async () => ({ ok: true, artifactSha: "b".repeat(64) }),
+      requiredEnvKeys: ["APP_ORIGIN"],
+      presentEnvKeys: ["APP_ORIGIN"],
+      buildFn: async () => ({ ok: true, artifactSha: "c".repeat(64) }),
       deployFn: async () => ({ deploymentId: "dep-3", url: "https://app.example.invalid", runningCommitSha: commit }),
       smokeFn: async () => ({ ok: true }),
       healthFn: async () => ({ ok: true }),
       rollbackFn: async () => ({ ok: true }),
       historyStore: store,
     });
-    assert.equal(prodBlocked.ok, false);
-    assert.match(prodBlocked.reason, /release authorization/i);
+    assert.equal(prodAutomatic.ok, true);
+    assert.equal(prodAutomatic.status, "verified");
+    assert.equal(prodAutomatic.rolledBack, false);
     assert.equal(store.list().length, 3);
   } finally {
     rmSync(root, { recursive: true, force: true });
