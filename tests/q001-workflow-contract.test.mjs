@@ -43,18 +43,25 @@ test("Q-001 is manual-dispatch only and binds first run to exact main context", 
 
 test("builder and reviewer run automatically in their separately restricted environments", () => {
   assert.deepEqual(workflow.jobs.gate["runs-on"], "ubuntu-latest");
+  assert.equal(workflow.jobs["builder-preflight"].environment, "q001-builder");
   assert.equal(workflow.jobs["provider-preflight"].environment, "q001-reviewer");
   assert.equal(workflow.jobs.builder.environment, "q001-builder");
   assert.equal(workflow.jobs.reviewer.environment, "q001-reviewer");
-  assert.equal(workflow.jobs["provider-preflight"].needs, "gate");
+  assert.equal(workflow.jobs["builder-preflight"].needs, "gate");
+  assert.equal(workflow.jobs["builder-preflight"].outputs.signing_proof, "${{ steps.preflight.outputs.signing_proof }}");
+  assert.equal(workflow.jobs["provider-preflight"].needs, "builder-preflight");
   assert.equal(workflow.jobs.builder.needs, "provider-preflight");
   assert.equal(workflow.jobs.reviewer.needs, "builder");
+  assert.equal(workflow.on.workflow_dispatch.inputs.preflight_only.default, true);
+  assert.equal(workflow.on.workflow_dispatch.inputs.preflight_only.type, "boolean");
+  assert.match(workflow.jobs.builder.if, /inputs\.preflight_only == false/);
+  assert.match(workflow.jobs.reviewer.if, /inputs\.preflight_only == false/);
   assert.equal(workflow.concurrency["cancel-in-progress"], false);
   assert.match(workflow.concurrency.group, /isolated-q001/);
 });
 
 test("each provider job binds run, source SHA, attempt, repository, branch, and actor from GitHub context", () => {
-  const jobs = [workflow.jobs.gate, workflow.jobs["provider-preflight"], workflow.jobs.builder, workflow.jobs.reviewer];
+  const jobs = [workflow.jobs.gate, workflow.jobs["builder-preflight"], workflow.jobs["provider-preflight"], workflow.jobs.builder, workflow.jobs.reviewer];
   const expected = {
     EXPECTED_RUN_ID: "${{ github.run_id }}", EXPECTED_SOURCE_SHA: "${{ github.sha }}",
     EXPECTED_RUN_ATTEMPT: "${{ github.run_attempt }}", RUN_ID: "${{ github.run_id }}",
@@ -74,18 +81,30 @@ test("each provider job binds run, source SHA, attempt, repository, branch, and 
   }
 });
 
-test("credential names stay isolated to their environment and manual run variables are gone", () => {
+test("existing provider credentials are isolated per job and manual Q001 secrets are unnecessary", () => {
   const builder = workflow.jobs.builder.steps.find(step => step.name?.includes("execute the synthetic builder"));
   const reviewer = workflow.jobs.reviewer.steps.find(step => step.name?.includes("independent review"));
-  const provider = workflow.jobs["provider-preflight"].steps.find(step => step.name?.includes("availability"));
-  assert.equal(builder.env.PROVIDER_KEY, "${{ secrets.Q001_OPENROUTER_FREE_KEY }}");
-  assert.equal(builder.env.CONTROLLER_KEY, "${{ secrets.Q001_CONTROLLER_SIGNING_KEY }}");
-  assert.equal(reviewer.env.PROVIDER_KEY, "${{ secrets.Q001_GROQ_FREE_KEY }}");
-  assert.equal(reviewer.env.CONTROLLER_KEY, "${{ secrets.Q001_CONTROLLER_SIGNING_KEY }}");
-  assert.equal(provider.env.Q001_GROQ_FREE_KEY, "${{ secrets.Q001_GROQ_FREE_KEY }}");
+  const builderPreflight = workflow.jobs["builder-preflight"].steps.find(step => step.id === "preflight");
+  const reviewerPreflight = workflow.jobs["provider-preflight"].steps.find(step => step.name?.includes("matching signing root"));
+  assert.equal(builder.env.PROVIDER_KEY, "${{ secrets.OPEN_ROUTER_KEY }}");
+  assert.equal(builder.env.CONTROLLER_ROOT_KEY, "${{ secrets.AI_ORG_RECEIPT_HMAC_KEY }}");
+  assert.equal(reviewer.env.PROVIDER_KEY, "${{ secrets.AI_ORG_GROQ_QUALIFICATION_KEY }}");
+  assert.equal(reviewer.env.CONTROLLER_ROOT_KEY, "${{ secrets.AI_ORG_RECEIPT_HMAC_KEY }}");
+  assert.equal(builderPreflight.env.OPEN_ROUTER_KEY, "${{ secrets.OPEN_ROUTER_KEY }}");
+  assert.equal(builderPreflight.env.AI_ORG_RECEIPT_HMAC_KEY, "${{ secrets.AI_ORG_RECEIPT_HMAC_KEY }}");
+  assert.equal(reviewerPreflight.env.GROQ_API_KEY, "${{ secrets.AI_ORG_GROQ_QUALIFICATION_KEY }}");
+  assert.equal(reviewerPreflight.env.AI_ORG_RECEIPT_HMAC_KEY, "${{ secrets.AI_ORG_RECEIPT_HMAC_KEY }}");
+  assert.equal(reviewerPreflight.env.BUILDER_SIGNING_PROOF, "${{ needs.builder-preflight.outputs.signing_proof }}");
+  for (const job of [workflow.jobs["builder-preflight"], workflow.jobs.builder]) {
+    assert.ok(!JSON.stringify(job).includes("AI_ORG_GROQ_QUALIFICATION_KEY"), "builder does not receive the reviewer credential");
+  }
+  for (const job of [workflow.jobs["provider-preflight"], workflow.jobs.reviewer]) {
+    assert.ok(!JSON.stringify(job).includes("OPEN_ROUTER_KEY"), "reviewer does not receive the builder credential");
+  }
   const all = read(".github/workflows/q001-isolated.yml") + read("docs/qualification/README.md") + read("docs/qualification/q001-workflow.yml.example");
   assert.doesNotMatch(all, /vars\.Q001_RUN_ID|vars\.Q001_SOURCE_SHA|EXPECTED_RUN_ID: \$\{\{ vars\./);
   assert.doesNotMatch(all, /required_reviewers|wait_timer|Q001_RUN_ID\s*=|Q001_SOURCE_SHA\s*=/);
+  assert.doesNotMatch(all, /secrets\.Q001_(OPENROUTER_FREE_KEY|GROQ_FREE_KEY|CONTROLLER_SIGNING_KEY)/);
 });
 
 test("live workflow starts only after offline tests and provider checks; it cannot mutate repository state", () => {
