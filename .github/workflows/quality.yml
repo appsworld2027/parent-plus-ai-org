@@ -217,7 +217,7 @@ jobs:
       - name: Build controller-owned immutable browser runner (no candidate)
         run: |
           set -euo pipefail
-          docker build --platform linux/amd64 --tag frontier-iris-ci fixtures/frontier/iris-runner
+          docker build --platform linux/amd64 --tag frontier-iris-ci --file fixtures/frontier/iris-runner/Dockerfile .
           IMAGE="$(docker image inspect --format '{{.Id}}' frontier-iris-ci)"
           [[ "$IMAGE" =~ ^sha256:[a-f0-9]{64}$ ]]
           echo "FRONTIER_IRIS_IMAGE=$IMAGE" >> "$GITHUB_ENV"

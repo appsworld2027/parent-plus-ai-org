@@ -33,6 +33,8 @@ export const PATHS={
     "tests/frontier-iris-evaluator.test.mjs",
     "fixtures/frontier/iris-**",
     "fixtures/frontier/iris-runner/**",
+    "fixtures/reminder-board/**",
+    "tests/test_reminder_board.py",
     "governance/FRONTIER_IRIS_BROWSER.md"
   ],
   "inventory": [

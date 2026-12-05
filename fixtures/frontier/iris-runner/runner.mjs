@@ -1,6 +1,7 @@
 // Trusted controller. Candidate HTML is an untrusted document, never a Node module.
 // Only bounded fictional functions cross the browser boundary; no real services.
 import { chromium } from 'playwright';
+import { runReminderBoardUi } from '/opt/iris/reminder-board-ui.mjs';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -130,11 +131,13 @@ try{
    await status(p,/^Saved/i);await visible(record(p,t));assert.equal(s.calls.length,1);
  }));
  await check(ids[9],()=>assert.equal(networkAttempts,0));
+ const board=await runReminderBoardUi(browser);Object.assign(checks,board.checks);networkAttempts+=board.networkAttempts;
+ if(board.networkAttempts>0)checks[ids[9]]={pass:false,reason:'external request attempted'};
  console.log(JSON.stringify({schema:1,checks,networkAttempts,browserSandbox:true}));
- if(!ids.every(id=>checks[id]?.pass===true))process.exitCode=1;
+ if(![...ids,...Object.keys(board.checks)].every(id=>checks[id]?.pass===true))process.exitCode=1;
 }catch(e){
  // Launch errors are controller-owned. Never emit candidate-influenced raw messages.
- const m=browser?'':String(e?.message??'');
- const failure=browser?'controller-failure':/outer sandbox boundary violation/.test(m)?'sandbox-boundary-violation':/No usable sandbox|namespace|Operation not permitted|zygote/i.test(m)?'sandbox-unavailable':/read-only|permission denied|EACCES|crashpad/i.test(m)?'runtime-filesystem':/executable|missing dependencies|not found/i.test(m)?'browser-runtime-unavailable':'browser-launch-failure';
+ const m=String(e?.message??'');
+ const failure=m==='REMINDER_BOARD_UI_NAVIGATION_FAILED'?'reminder-board-ui-navigation':m==='REMINDER_BOARD_UI_READY_TIMEOUT'?'reminder-board-ui-ready-timeout':m==='REMINDER_BOARD_UI_SCRIPT_ERROR'?'reminder-board-ui-script-error':m==='REMINDER_BOARD_UI_ROUTE_ERROR'?'reminder-board-ui-route-error':m==='REMINDER_BOARD_UI_SESSION_DENIED'?'reminder-board-ui-session-denied':m==='REMINDER_BOARD_UI_LIST_DENIED'?'reminder-board-ui-list-denied':m==='REMINDER_BOARD_UI_NO_API_CALL'?'reminder-board-ui-no-api-call':m==='REMINDER_BOARD_UI_CONTROLLER_FAILED'?'reminder-board-ui-controller':browser?'controller-failure':/outer sandbox boundary violation/.test(m)?'sandbox-boundary-violation':/No usable sandbox|namespace|Operation not permitted|zygote/i.test(m)?'sandbox-unavailable':/read-only|permission denied|EACCES|crashpad/i.test(m)?'runtime-filesystem':/executable|missing dependencies|not found/i.test(m)?'browser-runtime-unavailable':'browser-launch-failure';
  console.log(JSON.stringify({schema:1,infrastructureFailure:true,browserSandboxRequested:true,failure}));process.exitCode=2;
 }finally{if(browser)await browser.close()}
