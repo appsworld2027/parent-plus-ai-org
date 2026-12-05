@@ -418,19 +418,18 @@ test("an exact qualification override is fail-closed and cannot leak into ordina
   assert.equal(route({...input,workerRouting:forged,syntheticQualification:true,qualificationRoute:kilo}).action,"pause");
 });
 
-test("the exact software build smoke can prefer its currently qualified OpenRouter free route",()=>{
-  const groq="groq/openai/gpt-oss-120b", openrouter="openrouter/nvidia/nemotron-3.5-super-vl:free";
+test("the exact software build smoke prefers qualified Groq Qwen and retains OpenRouter free fallback",()=>{
+  const groq="groq/qwen/qwen3.8-27b", openrouter="openrouter/nvidia/nemotron-3.5-super-vl:free";
   const selected=workerModelCandidates({
     stage:"ai:build", role:"dev-coder", reviewerSeat:false,
-    settings:{enabled:true,taskClasses:{"software-engineering":[openrouter]}},
+    settings:{enabled:true,taskClasses:{"software-engineering":[groq,openrouter]}},
     eligibleModels:[groq,openrouter],
     eligibleRoutes:[
-      {id:groq,modelFamily:"gpt-oss",preferenceRank:1},
+      {id:groq,modelFamily:"qwen",preferenceRank:1},
       {id:openrouter,modelFamily:"nemotron",preferenceRank:2},
     ],
   });
-  assert.equal(selected.candidates[0],openrouter);
-  assert.ok(selected.candidates.includes(groq));
+  assert.deepEqual(selected.candidates,[groq,openrouter]);
 });
 
 test("OpenRouter credential is routed only to the exact build-smoke task and wiped from shell scope",()=>{
@@ -439,7 +438,7 @@ test("OpenRouter credential is routed only to the exact build-smoke task and wip
   assert.match(worker,/OPEN_ROUTER_KEY:\s*\$\{\{ steps\.item\.outputs\.build_smoke == 'true' && secrets\.OPEN_ROUTER_KEY \|\| '' \}\}/);
   assert.match(worker,/process\.env\.OPEN_ROUTER_KEY\) credentials\.openrouter = process\.env\.OPEN_ROUTER_KEY/);
   assert.match(worker,/unset OPEN_ROUTER_KEY/);
-  assert.match(worker,/openrouter\/nvidia\/nemotron-3\.5-super-vl:free/);
+  assert.match(worker,/"software-engineering":\["groq\/qwen\/qwen3\.8-27b","openrouter\/nvidia\/nemotron-3\.5-super-vl:free"\]/);
   assert.match(caller,/OPEN_ROUTER_KEY: \$\{\{ secrets\.OPEN_ROUTER_KEY \}\}/);
 });
 
