@@ -12,7 +12,7 @@ const sha = (x) => createHash("sha256").update(x).digest("hex");
 
 test("only the exact workflow build smoke gets the larger free-model continuation budget", () => {
   assert.deepEqual(standardWorkerLimits(false), { maxRounds: 16, tokenBudget: 60000 });
-  assert.deepEqual(standardWorkerLimits(true), { maxRounds: 24, tokenBudget: 100000 });
+  assert.deepEqual(standardWorkerLimits(true), { maxRounds: 32, tokenBudget: 200000 });
   const workflow=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
   assert.ok(workflow.includes("BUILD_SMOKE: ${{ steps.item.outputs.build_smoke }}"));
 });

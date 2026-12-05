@@ -61,7 +61,7 @@ export function buildRoutesFromEligibility(eligibility = {}, routeInfo = {}) {
 
 export function standardWorkerLimits(buildSmoke = false) {
   return buildSmoke
-    ? { maxRounds: 24, tokenBudget: 100000 }
+    ? { maxRounds: 32, tokenBudget: 200000 }
     : { maxRounds: 16, tokenBudget: 60000 };
 }
 
