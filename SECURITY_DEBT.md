@@ -130,3 +130,11 @@ credential and model preference may start the standard worker without a
 provider eligibility receipt. Provider identity, billing, terms and quality
 must be shown as UNKNOWN unless independently evidenced. Secrets remain out of
 task text and logs as a non-blocking credential-handling requirement.
+
+## 2026-12-05 worker hold and recovery checkpoint
+
+The 4 December decision above is historical. [PR #316](https://github.com/appsworld2027/parent-plus-ai-org/pull/316) restored the standard execution hold until an independently verified controller can authorize task-bound writes. The reusable worker pins self-execution to the exact main event commit. The scoped read-only qualification path remains available.
+
+[PR #352](https://github.com/appsworld2027/parent-plus-ai-org/pull/352) preserves a signed pause after transient provider exhaustion in the standard worker. The receipt retains partial write hashes and Retry-After when supplied. Treat these receipts as evidence for reconciliation. Scheduled recovery remains held, and an eligible route must have available capacity before a new attempt.
+
+Use [issue #351](https://github.com/appsworld2027/parent-plus-ai-org/issues/351) for the current smoke incident, run evidence and safe continuation criteria. Q-001 qualified its isolated scenario. A controller-authorized software delivery with independent review and verified zero-charge inference is still outstanding.
