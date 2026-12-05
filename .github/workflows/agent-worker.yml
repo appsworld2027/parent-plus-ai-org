@@ -541,6 +541,7 @@ jobs:
           AI_ORG_RECEIPT_HMAC_KEY: ${{ secrets.AI_ORG_RECEIPT_HMAC_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPEN_ROUTER_KEY: ${{ steps.item.outputs.build_smoke == 'true' && secrets.OPEN_ROUTER_KEY || '' }}
+          BUILD_SMOKE: ${{ steps.item.outputs.build_smoke }}
           FREE_MODEL: ${{ steps.router.outputs.free_model }}
           PROMPT: ${{ steps.router.outputs.prompt }}
           EXECUTION_STRATEGY: ${{ steps.router.outputs.execution_strategy }}
@@ -676,8 +677,13 @@ jobs:
           node .ai-org-handbook/scripts/stage-method.mjs prepare "$STAGE" "$METHOD_ROLE" /tmp/stage-method.md /tmp/agent-logs/stage-method-preparation.json || exit 1
           test -s /tmp/stage-method.md && test -s /tmp/agent-logs/stage-method-preparation.json || { echo "::error::Missing required stage methodology"; exit 1; }
           PROMPT="$(printf '%s\n\n' "$PROMPT"; cat /tmp/stage-method.md)"
-          # Embed the bounded onboarding pack directly in the initial prompt; the agent sandbox cannot read /tmp paths.
-          PROMPT="$(printf '%s\\n\\n## Compact onboarding pack\\n' "$PROMPT"; cat .ai-org-runtime/onboarding.md)"
+          if [ "$BUILD_SMOKE" = "true" ]; then
+            # Keep this one synthetic build packet bounded; task-specific paths and acceptance criteria are already in the issue body.
+            PROMPT="$(printf '%s\n\n## Compact task context\n' "$PROMPT"; printf '%s\n' 'Use only the current task body and its explicitly listed source/test/workflow files. Do not load the general onboarding pack or unrelated repository documentation. Preserve the existing free-only route and no-deployment scope.')"
+          else
+            # Embed the bounded onboarding pack directly in the initial prompt; the agent sandbox cannot read /tmp paths.
+            PROMPT="$(printf '%s\\n\\n## Compact onboarding pack\\n' "$PROMPT"; cat .ai-org-runtime/onboarding.md)"
+          fi
           if [ "$TOOL_MODE" = "readonly" ]; then
             [ "$(wc -c < /tmp/body.md)" -le 12000 ] || { echo "::error::Read-only issue body exceeds bounded prompt size."; exit 1; }
             if [ -n "$QUALIFICATION_FIXTURE" ]; then
