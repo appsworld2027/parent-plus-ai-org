@@ -332,7 +332,7 @@ jobs:
           set -euo pipefail
           if [ "$BUILD_SMOKE" = "true" ]; then
             [ -n "$OPEN_ROUTER_KEY" ] || { echo "::error::The exact build smoke has no OpenRouter credential available."; exit 1; }
-            AI_ORG_FREE_MODEL_ROUTING='{"enabled":true,"taskClasses":{"software-engineering":["groq/qwen/qwen3.8-27b","openrouter/nvidia/nemotron-3.5-super-vl:free"]}}'
+            AI_ORG_FREE_MODEL_ROUTING='{"enabled":true,"taskClasses":{"software-engineering":["openrouter/nvidia/nemotron-3.5-super-vl:free","groq/qwen/qwen3.8-27b"]}}'
           fi
           PRFLAG=""; [ "$IS_PR" = "true" ] && PRFLAG="--pr"
           STAGE=$(printf '%s' "$LABELS" | tr ',' '\n' | grep -m1 '^ai:' || true)
