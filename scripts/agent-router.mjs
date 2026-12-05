@@ -588,8 +588,9 @@ if (isMain(import.meta.url)) {
       const providers={};
       for(const [provider,key] of Object.entries(credentials))if(typeof key==="string"&&key.length>0)providers[provider]=true;
       if(typeof process.env.GROQ_API_KEY==="string"&&process.env.GROQ_API_KEY.length>0)providers.groq=true;
+      if(typeof process.env.OPEN_ROUTER_KEY==="string"&&process.env.OPEN_ROUTER_KEY.length>0)providers.openrouter=true;
       for(const route of eligibility.eligibleRoutes||[]) {
-        const key=credentials[route.provider]||(route.provider==="groq"?process.env.GROQ_API_KEY:"");
+        const key=credentials[route.provider]||(route.provider==="groq"?process.env.GROQ_API_KEY:route.provider==="openrouter"?process.env.OPEN_ROUTER_KEY:"");
         if(route.apiKeyRequired===false||(typeof key==="string"&&key.length>0))providers[route.provider]=true;
       }
       return providers;

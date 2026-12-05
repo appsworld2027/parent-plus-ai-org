@@ -40,6 +40,7 @@ jobs:
     # Provider-neutral zero-charge routes; preferences are advisory and paid inference is prohibited.
     secrets:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      OPEN_ROUTER_KEY: ${{ secrets.OPEN_ROUTER_KEY }}
       AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}
       AI_ORG_RECEIPT_HMAC_KEY: ${{ secrets.AI_ORG_RECEIPT_HMAC_KEY }}
 

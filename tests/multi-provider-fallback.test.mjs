@@ -418,6 +418,31 @@ test("an exact qualification override is fail-closed and cannot leak into ordina
   assert.equal(route({...input,workerRouting:forged,syntheticQualification:true,qualificationRoute:kilo}).action,"pause");
 });
 
+test("the exact software build smoke can prefer its currently qualified OpenRouter free route",()=>{
+  const groq="groq/openai/gpt-oss-120b", openrouter="openrouter/nvidia/nemotron-3.5-super-vl:free";
+  const selected=workerModelCandidates({
+    stage:"ai:build", role:"dev-coder", reviewerSeat:false,
+    settings:{enabled:true,taskClasses:{"software-engineering":[openrouter]}},
+    eligibleModels:[groq,openrouter],
+    eligibleRoutes:[
+      {id:groq,modelFamily:"gpt-oss",preferenceRank:1},
+      {id:openrouter,modelFamily:"nemotron",preferenceRank:2},
+    ],
+  });
+  assert.equal(selected.candidates[0],openrouter);
+  assert.ok(selected.candidates.includes(groq));
+});
+
+test("OpenRouter credential is routed only to the exact build-smoke task and wiped from shell scope",()=>{
+  const worker=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
+  const caller=readFileSync(new URL("../.github/workflows/ai-agents.yml",import.meta.url),"utf8");
+  assert.match(worker,/OPEN_ROUTER_KEY:\s*\$\{\{ steps\.item\.outputs\.build_smoke == 'true' && secrets\.OPEN_ROUTER_KEY \|\| '' \}\}/);
+  assert.match(worker,/process\.env\.OPEN_ROUTER_KEY\) credentials\.openrouter = process\.env\.OPEN_ROUTER_KEY/);
+  assert.match(worker,/unset OPEN_ROUTER_KEY/);
+  assert.match(worker,/openrouter\/nvidia\/nemotron-3\.5-super-vl:free/);
+  assert.match(caller,/OPEN_ROUTER_KEY: \$\{\{ secrets\.OPEN_ROUTER_KEY \}\}/);
+});
+
 test("exact reviewer qualification still requires a known distinct builder family",()=>{
   const groq="groq/openai/gpt-oss-120b", kilo="kilo/nvidia/nemotron-3.5-super-vl:free";
   const raw=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers:[makeProviderEntry("groq",[groq])]});
