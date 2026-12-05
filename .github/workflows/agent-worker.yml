@@ -52,6 +52,8 @@ on:
     secrets:
       GROQ_API_KEY:
         required: false
+      OPEN_ROUTER_KEY:
+        required: false
       AI_ORG_PROVIDER_CREDENTIALS:
         required: false
       AI_ORG_RECEIPT_HMAC_KEY:
@@ -192,6 +194,11 @@ jobs:
             exit 1
           fi
           echo "labels=$LABELS" >> "$GITHUB_OUTPUT"
+          if [ "$TITLE" = "[BUILD SMOKE] Q-001 failure diagnostics" ]; then
+            echo "build_smoke=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_smoke=false" >> "$GITHUB_OUTPUT"
+          fi
           echo "is_pr=$(jq -r 'has("pull_request")' /tmp/item.json)" >> "$GITHUB_OUTPUT"
           echo "stage=$STAGE" >> "$GITHUB_OUTPUT"
           echo "feature_slug=$FEATURE_SLUG" >> "$GITHUB_OUTPUT"
@@ -319,8 +326,14 @@ jobs:
           AI_ORG_FREE_MODEL_ROUTING: ${{ vars.AI_ORG_FREE_MODEL_ROUTING }}
           AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPEN_ROUTER_KEY: ${{ steps.item.outputs.build_smoke == 'true' && secrets.OPEN_ROUTER_KEY || '' }}
+          BUILD_SMOKE: ${{ steps.item.outputs.build_smoke }}
         run: |
           set -euo pipefail
+          if [ "$BUILD_SMOKE" = "true" ]; then
+            [ -n "$OPEN_ROUTER_KEY" ] || { echo "::error::The exact build smoke has no OpenRouter credential available."; exit 1; }
+            AI_ORG_FREE_MODEL_ROUTING='{"enabled":true,"taskClasses":{"software-engineering":["openrouter/nvidia/nemotron-3.5-super-vl:free"]}}'
+          fi
           PRFLAG=""; [ "$IS_PR" = "true" ] && PRFLAG="--pr"
           STAGE=$(printf '%s' "$LABELS" | tr ',' '\n' | grep -m1 '^ai:' || true)
           SEAT=$(case "$STAGE" in ai:tests) echo author;; ai:tests-review) echo challenger;; ai:tests-signoff) echo accountable;; *) echo "";; esac)
@@ -527,6 +540,7 @@ jobs:
           AI_ORG_PROVIDER_CREDENTIALS: ${{ secrets.AI_ORG_PROVIDER_CREDENTIALS }}
           AI_ORG_RECEIPT_HMAC_KEY: ${{ secrets.AI_ORG_RECEIPT_HMAC_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPEN_ROUTER_KEY: ${{ steps.item.outputs.build_smoke == 'true' && secrets.OPEN_ROUTER_KEY || '' }}
           FREE_MODEL: ${{ steps.router.outputs.free_model }}
           PROMPT: ${{ steps.router.outputs.prompt }}
           EXECUTION_STRATEGY: ${{ steps.router.outputs.execution_strategy }}
@@ -575,10 +589,12 @@ jobs:
             throw new Error("Provider credential map must contain provider IDs and string values only");
           }
           if (process.env.GROQ_API_KEY) credentials.groq = process.env.GROQ_API_KEY;
+          if (process.env.OPEN_ROUTER_KEY) credentials.openrouter = process.env.OPEN_ROUTER_KEY;
           writeFileSync(process.env.RUNNER_TEMP + "/ai-org-provider-credentials.json", JSON.stringify(credentials), { mode: 0o600 });
           CREDENTIALS
           chmod 600 "$CREDENTIALS_FILE"
           unset AI_ORG_PROVIDER_CREDENTIALS GROQ_API_KEY API_KEY
+          unset OPEN_ROUTER_KEY
           trap 'rm -f "$HOME/.fcc/.env" "$CREDENTIALS_FILE"; if [ -n "${FCC_PID:-}" ]; then kill "$FCC_PID" 2>/dev/null || true; fi' EXIT
           mapfile -t candidates < <(jq -r --arg initial "$FREE_MODEL" '(.free_worker_candidates // [$initial])[]' /tmp/route.json)
           [ "${#candidates[@]}" -gt 0 ] || { echo "::error::No qualified provider candidates were routed."; exit 1; }
