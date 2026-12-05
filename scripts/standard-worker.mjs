@@ -59,6 +59,12 @@ export function buildRoutesFromEligibility(eligibility = {}, routeInfo = {}) {
   return routes;
 }
 
+export function standardWorkerLimits(buildSmoke = false) {
+  return buildSmoke
+    ? { maxRounds: 24, tokenBudget: 100000 }
+    : { maxRounds: 16, tokenBudget: 60000 };
+}
+
 export async function runStandardWorker({
   task,
   stage,
@@ -80,6 +86,7 @@ export async function runStandardWorker({
   adapterOptions = {},
   toolCapabilities = {},
   maxRounds = 16,
+  tokenBudget = 60000,
 } = {}) {
   // The former role/controller admission hold is deferred as launch debt.
 
@@ -124,6 +131,7 @@ export async function runStandardWorker({
     toolCapabilities,
     adapterOptions,
     maxRounds,
+    tokenBudget,
     signingKey,
     checkpoint: priorCheckpoint
       ? { ...priorCheckpoint, completedActions: reconciliation.skipActionKeys }
@@ -183,6 +191,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       ? JSON.parse(readFileSync(credentialsFile, "utf8"))
       : {};
     const task = readFileSync(promptFile, "utf8");
+    const limits = standardWorkerLimits(process.env.BUILD_SMOKE === "true");
     const candidateIds = new Set(routeInfo.free_worker_candidates || []);
     const routes = buildRoutesFromEligibility(eligibility, routeInfo).filter(route =>
       candidateIds.has(route.id) && route.trialOnly !== true &&
@@ -207,6 +216,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         allowUserEngines: false,
         allowPaidFallback: false,
       },
+      ...limits,
       signingKey: process.env.AI_ORG_RECEIPT_HMAC_KEY || "",
     });
 
