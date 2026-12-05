@@ -443,6 +443,13 @@ test("OpenRouter credential is routed only to the exact build-smoke task and wip
   assert.match(caller,/OPEN_ROUTER_KEY: \$\{\{ secrets\.OPEN_ROUTER_KEY \}\}/);
 });
 
+test("the exact build smoke omits the full onboarding pack from repeated model context",()=>{
+  const worker=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
+  const promptBranch=worker.slice(worker.indexOf('# Load only the pinned stage-specific Superpowers excerpt'));
+  assert.match(promptBranch,/if \[ "\$BUILD_SMOKE" = "true" \]; then[\s\S]*?## Compact task context[\s\S]*?else[\s\S]*?cat \.ai-org-runtime\/onboarding\.md/);
+  assert.match(worker,/BUILD_SMOKE: \$\{\{ steps\.item\.outputs\.build_smoke \}\}/);
+});
+
 test("exact reviewer qualification still requires a known distinct builder family",()=>{
   const groq="groq/openai/gpt-oss-120b", kilo="kilo/nvidia/nemotron-3.5-super-vl:free";
   const raw=JSON.stringify({schema:"ai-org-multi-provider-eligibility/v1",paidFallback:false,providers:[makeProviderEntry("groq",[groq])]});
