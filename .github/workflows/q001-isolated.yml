@@ -31,6 +31,8 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Install locked offline-test dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify actor, branch, attempt, and commit identity
         env:
           EXPECTED_RUN_ID: ${{ github.run_id }}
