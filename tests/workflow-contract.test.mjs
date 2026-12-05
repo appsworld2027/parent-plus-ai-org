@@ -22,10 +22,10 @@ test("cross-repository private handbook consumers require the read-only deploy k
   }
 });
 
-test("AI Org workers are enabled for public source repositories without the former switch or privacy gate", () => {
+test("source visibility never substitutes for controller admission", () => {
   const worker = read("../.github/workflows/agent-worker.yml");
   assert.doesNotMatch(worker.slice(0, worker.indexOf("    runs-on:")), /UNATTENDED_AGENTS|github\.event\.repository\.private/);
-  assert.match(worker, /Standard worker admission is enabled for development/);
+  assert.match(worker, /held pending trusted controller admission/);
 });
 
 test("agent onboarding pack stays inside the workspace and is ignored by Git", () => {
@@ -446,6 +446,9 @@ test("standard worker cannot infer or expose controller credentials without an i
   const boundary=steps.find(s=>s.id==="execution_boundary"), route=steps.find(s=>s.id==="router");
   const execution=steps.find(s=>s.name?.startsWith("Run agent with the selected free provider"));
   assert.ok(steps.indexOf(boundary)<steps.indexOf(route));
+  assert.equal(job.if, "github.repository != 'appsworld2027/parent-plus-ai-org' || github.ref == 'refs/heads/main'");
+  assert.equal(steps.find(s => s.name === "Load AI Org handbook").with.ref,
+    "${{ github.repository == 'appsworld2027/parent-plus-ai-org' && github.sha || inputs.handbook_ref }}");
   assert.equal(Object.hasOwn(job.env,"GH_TOKEN"),false);
   assert.equal(steps[0].with["persist-credentials"],false);
   assert.match(boundary.run,/\[ "\$TOOL_MODE" = "readonly" \]/);
@@ -505,12 +508,12 @@ test("launch-critical changes get automatic exact-main quality verification",()=
   assert.equal(d.jobs.quality.steps[0].with.ref,"${{ github.event.pull_request.head.sha || github.sha }}");
 });
 
-test("execute the real worker boundary shell without provider calls; standard development execution is admitted on public repos",()=>{
+test("execute the real worker boundary shell without provider calls; file presence never grants standard admission",()=>{
   const doc=parseDocument(read("../.github/workflows/agent-worker.yml")).toJS();
   const step=doc.jobs.agent.steps.find(s=>s.id==="execution_boundary");
   const root=mkdtempSync(join(tmpdir(),"worker-boundary-"));
   try{
-    // Standard still requires the runtime components to exist.
+    // Exact read-only qualification remains available.
     for(const [repo,mode,fixture,override,expected] of [
       ["appsworld2027/parent-plus-ai-org","standard","","","false"],
       ["appsworld2027/parent-plus-ai-org","standard","dev-v1","","false"],
@@ -526,16 +529,16 @@ test("execute the real worker boundary shell without provider calls; standard de
       assert.equal(result.status,0,result.stderr);
       assert.equal(readFileSync(out,"utf8").trim(),"admitted="+expected);
     }
-    // Standard work is admitted for public or private source repos, without role-admission isolation.
+    // Even with the runtime files present, both public and private standard work remain held.
     mkdirSync(join(root,".ai-org-handbook/scripts"),{recursive:true});
     writeFileSync(join(root,".ai-org-handbook/scripts/standard-worker.mjs"),"// isolated\n");
     writeFileSync(join(root,".ai-org-handbook/scripts/tool-broker.mjs"),"// broker\n");
     for(const [repo,mode,fixture,override,priv,expected] of [
-      ["appsworld2027/parent-plus-ai-org","standard","","","false","true"],
+      ["appsworld2027/parent-plus-ai-org","standard","","","false","false"],
       ["appsworld2027/parent-plus-ai-org","standard","dev-v1","","false","false"],
       ["appsworld2027/parent-plus-ai-org","standard","","ai:build","false","false"],
-      ["appsworld2027/other","standard","","","false","true"],
-      ["appsworld2027/private-product","standard","","","true","true"]
+      ["appsworld2027/other","standard","","","false","false"],
+      ["appsworld2027/private-product","standard","","","true","false"]
     ]){
       const out=join(root,Math.random().toString(36).slice(2));
       const result=spawnSync("bash",["-c",step.run],{cwd:root,encoding:"utf8",env:{PATH:process.env.PATH,GITHUB_REPOSITORY:repo,TOOL_MODE:mode,QUALIFICATION_FIXTURE:fixture,STAGE_OVERRIDE:override,PRIVATE_REPO:priv,GITHUB_OUTPUT:out}});
