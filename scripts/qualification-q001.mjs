@@ -20,8 +20,10 @@ const maximumResponse = 8192;
 const evalRole = "rex-reviewer";
 
 function preflight({ sourceSha, runId, attempt, ownerEligibility, signingKey }) {
+  const signingKeyBytes = Buffer.isBuffer(signingKey) ? signingKey.byteLength :
+    typeof signingKey === "string" ? Buffer.byteLength(signingKey, "utf8") : 0;
   if (!/^[a-f0-9]{40}$/.test(sourceSha ?? "") || !/^[1-9][0-9]{0,19}$/.test(runId ?? "") || attempt !== 1 ||
-      typeof signingKey !== "string" || Buffer.byteLength(signingKey) < 32) {
+      signingKeyBytes < 32) {
     throw Error("Expected a pinned source, numeric run ID, first attempt and controller signing key");
   }
   const eligibility = ids.map(id => checkQualificationWorkerEligibility(ownerEligibility, null, id));

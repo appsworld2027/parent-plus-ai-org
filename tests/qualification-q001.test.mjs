@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { deriveQ001ControllerKey } from "../scripts/q001-signing.mjs";
 import { runQ001Builder, runQ001Reviewer } from "../scripts/qualification-q001.mjs";
 
 function input() {
@@ -10,7 +11,7 @@ function input() {
     e.expiresAt = new Date(Date.now() + 60_000).toISOString();
   }
   return { sourceSha: "a".repeat(40), runId: "4321", attempt: 1,
-    signingKey: "fixture-signing-key-never-use-in-live", ownerEligibility: JSON.stringify(eligibility) };
+    signingKey: deriveQ001ControllerKey("fixture-signing-root-key-never-use-in-live"), ownerEligibility: JSON.stringify(eligibility) };
 }
 const answer = 'QUALIFICATION_JSON: {"start":"accessibility","defer":true,"reuseLease":true,"additional":1,"escalate":false}';
 const routes = {
