@@ -74,12 +74,15 @@ test("runtime no longer rejects standard work based on a role-admission ledger",
     const untrusted = join(root, "untrusted.json");
     writeFileSync(untrusted, JSON.stringify({ trustedAdmissionImplemented: false, cases: [] }));
     let calls = 0;
-    await assert.rejects(runStandardWorker({
+    const result = await runStandardWorker({
       task: "Synthetic test only", stage: "ai:discovery", role: "maya-ai-pm", workspaceRoot,
       artifactDir, admissionPath: untrusted, requireAdmittedRole: true, routes,
       credentials: { groq: "synthetic-test-key" },
       adapterOptions: { fetchImpl: async () => { calls++; throw new Error("synthetic transport reached"); } },
-    }), /synthetic transport reached/);
+    });
+    assert.equal(result.status, "paused");
+    assert.equal(result.pauseReason, "transport");
+    assert.equal(result.receipt.payload.model.observedModel, "UNKNOWN");
     assert.ok(calls >= 1, "worker reached the model transport without role admission");
     assert.equal(existsSync(artifactDir), true);
   } finally { rmSync(root, { recursive: true, force: true }); }
