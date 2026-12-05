@@ -44,6 +44,7 @@ async function api(path,options={}){
 }
 function saveQueue(){localStorage.setItem("reminder-board-queue:"+state.user,JSON.stringify(state.queue));$("retry-sync").hidden=!state.queue.length}
 function queueWrite(path,method,body){state.queue.push({path,method,body,blocked:false});saveQueue();status("Offline — saved locally, not synced.");alertText("Retry when connected. This draft is not yet saved on the server.")}
+let latestLoad = 0;
 function render(){
  const list=$("list");list.replaceChildren();$("empty").hidden=state.records.length!==0;
  for(const row of state.records){const li=document.createElement("li"),main=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("div"),actions=document.createElement("div");
@@ -56,12 +57,22 @@ function render(){
  }
 }
 async function load(){
+ const request = ++latestLoad;
+ const {user, filter} = state;
  status("Loading reminders");alertText("");
- try{await api("/api/session");const result=await api("/api/reminders?filter="+state.filter);state.records=result.records||[];
- localStorage.setItem("reminder-board-cache:"+state.user,JSON.stringify(state.records));status("Ready");render();}
- catch(error){state.records=JSON.parse(localStorage.getItem("reminder-board-cache:"+state.user)||"[]");render();
- if(error.status===403){status("Access denied");alertText("Permission denied for this demo user.");}
- else{status("Offline — showing cached reminders only");alertText("Could not refresh reminders. Your local draft is preserved.");}}
+ try{
+  await api("/api/session");
+  if(request !== latestLoad)return;
+  const result=await api("/api/reminders?filter="+encodeURIComponent(filter));
+  if(request !== latestLoad)return;
+  state.records=result.records||[];
+  localStorage.setItem("reminder-board-cache:"+user,JSON.stringify(state.records));status("Ready");render();
+ }catch(error){
+  if(request !== latestLoad)return;
+  state.records=JSON.parse(localStorage.getItem("reminder-board-cache:"+user)||"[]");render();
+  if(error.status===403){status("Access denied");alertText("Permission denied for this demo user.");}
+  else{status("Offline — showing cached reminders only");alertText("Could not refresh reminders. Your local draft is preserved.");}
+ }
 }
 function clearEdit(){state.editing=null;$("form").reset();$("cancel").hidden=true}
 async function sendOrQueue(path,method,body){

@@ -47,3 +47,17 @@ test("file preparation resolves exact receipt route and writes a mode-0600 confi
   assert.ok(readFileSync(output,"utf8").includes("secret"));
   assert.throws(()=>prepareWorkerProviderFromFiles("other/model",receipt,output,{AI_ORG_PROVIDER_CREDENTIALS:"{}"}),/absent/);
 });
+
+test("pre-launch development resolves a configured public provider without requiring an eligibility receipt",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"ai-org-dev-route-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const receipt=join(dir,"eligibility.json"),output=join(dir,".env");
+  writeFileSync(receipt,JSON.stringify({eligibleRoutes:[]}));
+  const meta=prepareWorkerProviderFromFiles("groq/openai/gpt-oss-120b",receipt,output,{
+    AI_ORG_ALLOW_UNVERIFIED_ROUTE:"true",TOOL_MODE:"standard",AI_ORG_PROVIDER_CREDENTIALS:JSON.stringify({groq:"synthetic-test-key"})
+  });
+  assert.equal(meta.provider,"groq");
+  assert.equal(meta.zeroChargeVerified,false);
+  assert.equal(statSync(output).mode & 0o777,0o600);
+  assert.ok(readFileSync(output,"utf8").includes("synthetic-test-key"));
+});

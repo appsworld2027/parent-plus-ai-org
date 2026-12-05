@@ -171,13 +171,11 @@ test("gate forwards model calls only", () => {
   for (const [m, u] of [["GET", "/admin"], ["GET", "/v1/../admin"], ["POST", "/admin?x=/v1/messages"], ["DELETE", "/v1/messages"]]) assert.equal(allowed(m, u), false, u);
 });
 
-test("hourly standard resume retains isolation and provider-neutral eligibility guards", () => {
+test("hourly standard resume is no longer blocked by the former admission and private-repo gates", () => {
   const resume = read(".github/workflows/agent-resume.yml");
   assert.doesNotMatch(resume, /^\s*if:\s*false\b/m);
-  assert.ok(resume.includes("if: vars.UNATTENDED_AGENTS == 'on'"));
-  assert.ok(resume.includes("github.repository == 'appsworld2027/parent-plus-ai-org'"));
-  assert.ok(resume.includes("github.event.repository.private == true"));
-  assert.ok(resume.includes("vars.UNATTENDED_AGENTS == 'on'"));
+  assert.match(resume, /if: true/);
+  assert.doesNotMatch(resume, /github\.event\.repository\.private|UNATTENDED_AGENTS/);
   for (const label of ["ai:lane-a", "ai:lane-b", "ai:design", "ai:database", "ai:integration", "ai:release-ops"]) assert.ok(resume.includes(label), `resume covers ${label}`);
   assert.doesNotMatch(resume, /secrets\.GROQ_API_KEY|HAS_GROQ|hasGroq/);
   assert.doesNotMatch(resume, /NVIDIA_NIM_API_KEY/);

@@ -5,6 +5,7 @@ const send=(r,status,body)=>r.fulfill({status,contentType:"application/json",bod
 export async function runReminderBoardUi(browser){
  const checks={},origin="http://127.0.0.1:4173",users={alice:{tenant:"a",role:"owner"},"viewer-a":{tenant:"a",role:"viewer"},bob:{tenant:"b",role:"owner"}};
  const rows={a:[],b:[]};let offline=false,seq=0,external=0,routeErrors=0,pageErrors=0,sessionStatus=0,listStatus=0,phase="route-setup";
+ let holdAliceList;
  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"}),page=await context.newPage();
  const check=async(id,fn)=>{try{await fn();checks[id]={pass:true}}catch{checks[id]={pass:false,reason:"browser assertion failed"}}};
  const ready=()=>page.locator("#status").filter({hasText:"Ready"}).waitFor({state:"visible",timeout:15000});
@@ -20,6 +21,12 @@ export async function runReminderBoardUi(browser){
   if(path==="/api/reminders"&&method==="GET"){
    let records=user?[...rows[tenant]]:[];
    const f=u.searchParams.get("filter");if(f==="completed")records=records.filter(x=>x.completed);if(f==="pending")records=records.filter(x=>!x.completed);
+   if(tenant==="a"&&holdAliceList){
+    const hold=holdAliceList;
+    holdAliceList=undefined;
+    hold.started();
+    await hold.released;
+   }
    listStatus=user?200:403;await send(r,listStatus,{state:user?"ok":"denied",records});return
   }
   if(path==="/api/reminders"&&method==="POST"){
@@ -48,10 +55,24 @@ export async function runReminderBoardUi(browser){
    const title="Alice synthetic reminder";
    await page.getByLabel("Reminder title").fill(title);await page.getByLabel("Due date and time").fill("2026-12-10T10:00");
    await page.getByRole("button",{name:"Save reminder"}).click();await page.locator("#list").getByText(title,{exact:true}).waitFor();
-   await page.getByLabel("Demo user").selectOption("bob");await ready();await page.locator("#empty").waitFor();
-   assert.equal(await page.getByText(title,{exact:true}).count(),0);
+   let started, release;
+   const waiting=new Promise(resolve=>{started=resolve});
+   const released=new Promise(resolve=>{release=resolve});
+   holdAliceList={started,released};
+   try{
+    await page.getByRole("button",{name:"Pending",exact:true}).click();
+    await Promise.race([waiting,page.waitForTimeout(2000).then(()=>{throw Error("Alice load did not start")})]);
+    await page.getByLabel("Demo user").selectOption("bob");await ready();await page.locator("#empty").waitFor();
+    const oldResponse=page.waitForResponse(response=>response.url().endsWith("/api/reminders?filter=pending")&&response.request().headers()["x-demo-user"]==="alice");
+    release();
+    await (await oldResponse).finished();
+    // Wait until the completed response can reach the page's promise continuations.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.equal(await page.getByText(title,{exact:true}).count(),0);
+   }finally{release()}
    const c=await page.evaluate(()=>({a:localStorage.getItem("reminder-board-cache:alice"),b:localStorage.getItem("reminder-board-cache:bob")}));
    assert.match(c.a||"",/Alice synthetic reminder/);assert.deepEqual(JSON.parse(c.b||"[]"),[]);
+   await page.getByRole("button",{name:"All",exact:true}).click();await ready();
   });
   await check("RB02-viewer-write-denied",async()=>{
    await page.getByLabel("Demo user").selectOption("viewer-a");await ready();

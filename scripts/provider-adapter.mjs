@@ -68,8 +68,21 @@ function customProviderId(provider, baseUrl) {
  * OpenAI-compatible Chat, Responses, or Anthropic Messages endpoint.
  * The credential is included only in the adapter's private environment config.
  */
-export function buildFccCustomProvider(routeInput, apiKey = "") {
-  const route = validateProviderAdapterRoute(routeInput);
+function validateDevelopmentRoute(routeInput) {
+  if (!routeInput || typeof routeInput !== "object" || Array.isArray(routeInput)) fail("Provider route must be an object");
+  const { provider, modelId, id, baseUrl, apiFormat, adapter, adapterArtifactSha256, apiKeyRequired } = routeInput;
+  if (typeof provider !== "string" || !PROVIDER_ID.test(provider)) fail("Invalid provider identifier");
+  if (typeof modelId !== "string" || !MODEL_ID.test(modelId) || modelId.trim() !== modelId) fail("Invalid exact model identifier");
+  if (id !== provider + "/" + modelId) fail("Provider route id must bind the exact provider and model id");
+  const endpoint = publicHttpsBaseUrl(baseUrl);
+  if (!API_FORMATS.has(apiFormat)) fail("Unsupported Free Claude Code custom-provider API format");
+  if (adapter !== FCC_ADAPTER_PIN || adapterArtifactSha256 !== FCC_ADAPTER_SHA256) fail("Adapter artifact does not match the pinned FCC version");
+  if (apiKeyRequired !== true) fail("Unverified development routes must use an API key");
+  return Object.freeze({ ...routeInput, baseUrl: endpoint });
+}
+
+export function buildFccCustomProvider(routeInput, apiKey = "", { allowUnverified = false } = {}) {
+  const route = allowUnverified ? validateDevelopmentRoute(routeInput) : validateProviderAdapterRoute(routeInput);
   if (route.apiKeyRequired && (typeof apiKey !== "string" || !apiKey.trim())) {
     fail("A provider credential is required for the selected route");
   }
@@ -95,8 +108,8 @@ export function buildFccCustomProvider(routeInput, apiKey = "") {
  * Produce the exact FCC environment values. Callers must write these to a
  * mode-0600 file in a private directory and must never log or artifact them.
  */
-export function buildFccEnvironment(route, apiKey = "") {
-  const custom = buildFccCustomProvider(route, apiKey);
+export function buildFccEnvironment(route, apiKey = "", options = {}) {
+  const custom = buildFccCustomProvider(route, apiKey, options);
   return Object.freeze({
     FCC_CUSTOM_PROVIDERS: JSON.stringify([custom.definition]),
     MODEL: custom.fccModel,

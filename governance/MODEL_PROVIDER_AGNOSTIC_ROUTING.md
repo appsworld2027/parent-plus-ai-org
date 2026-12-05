@@ -29,7 +29,7 @@ The canonical worker's read-only synthetic path is now provider-neutral. It cons
 
 The same zero-charge, terms/data, exact-identity, native tool-call and independent actual-adapter evidence standard applies to every provider. There is no provider or model allowlist. The worker code path is not yet live-qualified against a current generic receipt. Historical Parent Plus Pilot #8/#9 Kilo tool probes used the direct Kilo transport, not Free Claude Code; do not treat those receipts as FCC adapter qualification. The current runtime adapter supports OpenAI Chat, OpenAI Responses and Anthropic Messages formats. Other adapter implementations require their own pinned integration and qualification; that is an adapter capability boundary, not a provider/model allowlist.
 
-Important remaining boundary: standard tool-enabled execution remains held because the controller and agent write credentials/workspace are not yet independently isolated. The provider-neutral path can only be used by the existing read-only synthetic workflow until that separate execution boundary is proven. A successful read-only provider probe is not proof of autonomous Parent Plus feature delivery.
+Important remaining boundary: standard development execution is enabled by founder decision 2026-12-04. Controller and write-credential isolation remains unverified and is tracked as pre-launch debt in SECURITY_DEBT.md. A provider probe is not proof of autonomous feature delivery.
 
 ## Acceptance criteria
 
@@ -61,4 +61,4 @@ The default model selection is no longer Groq. The canonical worker does not exp
 
 **Reviewer limitation:** `builderModel` must identify the exact route that actually performed the current feature's build. If the builder fell back to another route, the configured value must be updated to that actual route before independent review. Missing or ineligible builder identity causes review to pause.
 
-**Execution limitation:** provider-neutral route selection is wired into the read-only synthetic worker. Standard tool-enabled execution remains held pending independently verified controller/write-credential isolation. Thus model flexibility is implemented in the router but not yet proven in standard autonomous product delivery.
+**Execution status (2026-12-04):** provider-neutral route selection is available to standard development execution. Controller/write-credential isolation remains unverified and is a pre-launch blocker recorded in SECURITY_DEBT.md.
