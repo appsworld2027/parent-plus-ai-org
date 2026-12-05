@@ -154,7 +154,7 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/q001-workflow-context.mjs
-          test -n "$CONTROLLER_KEY"
+          test -n "$CONTROLLER_ROOT_KEY"
           test -n "$PROVIDER_KEY"
           node --input-type=module <<'JS'
           import { readFileSync, writeFileSync } from "node:fs";
@@ -216,7 +216,7 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/q001-workflow-context.mjs
-          test -n "$CONTROLLER_KEY"
+          test -n "$CONTROLLER_ROOT_KEY"
           test -n "$PROVIDER_KEY"
           node --input-type=module <<'JS'
           import { readFileSync, lstatSync, writeFileSync } from "node:fs";
