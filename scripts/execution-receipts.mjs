@@ -93,6 +93,8 @@ export function createExecutionReceipt(input = {}, { signingKey = "" } = {}) {
     finalResponseSha256: input.finalResponseSha256 || "",
     status: input.status,
     pauseReason: input.status === "paused" ? String(input.pauseReason || "unknown") : "",
+    ...(input.status === "paused" && Number.isSafeInteger(input.retryAfterSeconds) && input.retryAfterSeconds >= 0
+      ? { retryAfterSeconds: input.retryAfterSeconds } : {}),
     startedAt: input.startedAt || new Date().toISOString(),
     completedAt: input.completedAt || new Date().toISOString(),
     durationMs: Number.isFinite(input.durationMs) ? input.durationMs : 0,

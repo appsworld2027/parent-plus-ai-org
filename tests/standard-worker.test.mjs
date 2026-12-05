@@ -17,7 +17,10 @@ test("only the exact workflow build smoke gets the larger free-model continuatio
   assert.ok(workflow.includes("BUILD_SMOKE: ${{ steps.item.outputs.build_smoke }}"));
 });
 
-test("standard-worker: executes isolated standard task, clears checkpoint, and writes verified receipt", async () => {
+for (const quotaAfterEdit of [false, true]) {
+test(quotaAfterEdit
+  ? "standard-worker: preserves a signed quota pause and partial write"
+  : "standard-worker: executes isolated standard task, clears checkpoint, and writes verified receipt", async () => {
   const root = mkdtempSync(join(tmpdir(), "std-worker-"));
   const workspace = join(root, "repo");
   const artifacts = join(root, "artifacts");
@@ -57,6 +60,7 @@ test("standard-worker: executes isolated standard task, clears checkpoint, and w
       credentials: { groq: "groq-secret" },
       signingKey,
       adapterOptions: {
+        maxTransientRetries: 0,
         fetchImpl: async () => {
           turn++;
           if (turn === 1) {
@@ -74,6 +78,11 @@ test("standard-worker: executes isolated standard task, clears checkpoint, and w
               choices: [{ index: 0, finish_reason: "tool_calls", message: { role: "assistant", tool_calls: [{ id: "t2", type: "function", function: { name: "edit_file", arguments: JSON.stringify({ path: "src/feature.js", oldText: "false", newText: "true", expectedSha256: sha(before) }) } }] } }],
               usage: { prompt_tokens: 25, completion_tokens: 15, total_tokens: 40 },
             }), { status: 200 });
+          }
+          if (turn === 3 && quotaAfterEdit) {
+            return new Response("private upstream diagnostic", {
+              status: 429, headers: { "Retry-After": "120" },
+            });
           }
           if (turn === 3) {
             return new Response(JSON.stringify({
@@ -93,17 +102,26 @@ test("standard-worker: executes isolated standard task, clears checkpoint, and w
       },
     });
 
-    assert.equal(res.ok, true);
-    assert.equal(res.status, "completed");
+    assert.equal(res.ok, !quotaAfterEdit);
+    assert.equal(res.status, quotaAfterEdit ? "paused" : "completed");
     assert.equal(readFileSync(join(workspace, "src/feature.js"), "utf8"), "export const ok = true;\n");
     assert.equal(existsSync(res.receiptPath), true);
     const saved = JSON.parse(readFileSync(res.receiptPath, "utf8"));
     assert.equal(verifyExecutionReceipt(saved, { expectedSourceSha: "c".repeat(40), signingKey, requireSignature: true }).ok, true);
+    if (quotaAfterEdit) {
+      assert.equal(turn, 3);
+      assert.equal(saved.payload.pauseReason, "quota");
+      assert.equal(saved.payload.retryAfterSeconds, 120);
+      assert.equal(saved.payload.toolAudit.writes.length, 1);
+      assert.equal(saved.payload.verification.testsPassed, false);
+      assert.equal(saved.payload.usage.cost, null);
+      assert.doesNotMatch(JSON.stringify(saved), /private upstream diagnostic/);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
-
+}
 
 test("standard-worker: writes a truthful controller pause report when token budget ends before final response", async () => {
   const root = mkdtempSync(join(tmpdir(), "std-worker-pause-"));
