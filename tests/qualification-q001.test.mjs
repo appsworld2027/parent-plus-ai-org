@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { deriveQ001ControllerKey } from "../scripts/q001-signing.mjs";
 import { runQ001Builder, runQ001Reviewer } from "../scripts/qualification-q001.mjs";
+import { fixtureFor } from "../scripts/role-qualification.mjs";
 
 function input() {
   const eligibility = JSON.parse(readFileSync(new URL("../governance/PILOT_PROVIDER_REGISTRY.json", import.meta.url), "utf8"));
@@ -18,6 +19,13 @@ const routes = {
   openrouter: ["https://openrouter.ai/api/v1/chat/completions", "nvidia/nemotron-3.5-super-vl:free"],
   groq: ["https://api.groq.com/openai/v1/chat/completions", "qwen/qwen3.8-27b"],
 };
+test("Q-001 Kiran count unambiguously includes the newly started task and excludes blocked or leased work", () => {
+  const fixture = fixtureFor("kiran-v1");
+  assert.equal(fixture.expected.additional, 1);
+  assert.match(fixture.task, /include the selected first-start task in the count/);
+  assert.match(fixture.task, /exclude blocked tasks and work already covered by a live lease/);
+});
+
 function transport(provider, value, calls, changes = {}, catalogPrice = "0") {
   return { apiKey: "synthetic-" + provider, fetchImpl: async (url, init) => {
     if (provider === "openrouter" && init.method === "GET") {
