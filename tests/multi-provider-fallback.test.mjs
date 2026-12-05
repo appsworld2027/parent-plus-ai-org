@@ -15,6 +15,7 @@ import {
   workerModelCandidates,
   exactQualificationCandidate,
   onboardingRules,
+  buildBrief,
 } from "../scripts/agent-router.mjs";
 import { checkEligibility, checkMultiProviderEligibility, checkWorkerEligibility, checkQualificationWorkerEligibility, assertRouteDataScope } from "../scripts/course-pilot/eligibility.mjs";
 import { fixtures, scoreFixture } from "../scripts/role-qualification.mjs";
@@ -448,10 +449,12 @@ test("OpenRouter credential is routed only to the exact build-smoke task and wip
 test("the exact build smoke omits the full onboarding pack from repeated model context",()=>{
   const worker=readFileSync(new URL("../.github/workflows/agent-worker.yml",import.meta.url),"utf8");
   const promptScript=fileURLToPath(new URL("../scripts/compact-build-smoke-prompt.mjs",import.meta.url));
-  const prompt=[onboardingRules(1,{toolMode:"standard",stage:"ai:build",role:"dev-coder"}),"1. Read the onboarding pack first. It contains your role card and RACI.","Task files: scripts/qualification-q001.mjs and tests/qualification-q001.test.mjs."].join("\n");
+  const prompt=[onboardingRules(1,{toolMode:"standard",stage:"ai:build",role:"dev-coder"}),buildBrief(1),"1. Read the onboarding pack first. It contains your role card and RACI.","Task files: scripts/qualification-q001.mjs and tests/qualification-q001.test.mjs."].join("\n");
   const compact=execFileSync(process.execPath,[promptScript],{input:prompt,encoding:"utf8"});
   assert.doesNotMatch(compact,/Read the onboarding pack first|compact onboarding pack is embedded below/);
+  assert.doesNotMatch(compact,/locked acceptance tests pass|locked spec|Playwright test|commit and push to your build branch/);
   assert.match(compact,/Use only the current task body and its explicitly listed source, test, and workflow files/);
+  assert.match(compact,/No product UI acceptance spec is assigned/);
   assert.match(worker,/PROMPT=.*node scripts\/compact-build-smoke-prompt\.mjs/);
   const promptBranch=worker.slice(worker.indexOf('# Load only the pinned stage-specific Superpowers excerpt'));
   assert.match(promptBranch,/if \[ "\$BUILD_SMOKE" = "true" \]; then[\s\S]*?compact-build-smoke-prompt\.mjs[\s\S]*?else[\s\S]*?cat \.ai-org-runtime\/onboarding\.md/);
