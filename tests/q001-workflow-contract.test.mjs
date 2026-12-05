@@ -109,6 +109,9 @@ test("existing provider credentials are isolated per job and manual Q001 secrets
 
 test("live workflow starts only after offline tests and provider checks; it cannot mutate repository state", () => {
   const gateSteps = workflow.jobs.gate.steps;
+  const installIndex = gateSteps.findIndex(step => step.run?.includes("npm ci --ignore-scripts --no-audit --no-fund"));
+  const suiteIndex = gateSteps.findIndex(step => step.run?.includes("tests/qualification-q001.test.mjs"));
+  assert.ok(installIndex >= 0 && suiteIndex > installIndex, "offline tests install locked dependencies first");
   assert.ok(gateSteps.some(step => step.run?.includes("tests/qualification-q001.test.mjs")));
   assert.ok(workflow.jobs["provider-preflight"].steps.some(step => step.run?.includes("q001-provider-preflight.mjs")));
   assert.equal(workflow.permissions.contents, "read");
