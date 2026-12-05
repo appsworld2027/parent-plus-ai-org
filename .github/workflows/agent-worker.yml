@@ -249,20 +249,23 @@ jobs:
           QUALIFICATION_ROUTE: ${{ inputs.qualification_route }}
           QUALIFICATION_FIXTURE: ${{ inputs.qualification_fixture }}
           TOOL_MODE: ${{ inputs.tool_mode }}
+          STAGE_OVERRIDE: ${{ inputs.stage_override }}
           AI_ORG_ELIGIBILITY_MODE: worker
         run: |
           set -euo pipefail
           printf '{}\n' > /tmp/provider-eligibility.json
-          # Only this authorized synthetic pilot consumes the canonical registry.
+          TITLE=$(jq -r '.title // ""' /tmp/item.json)
+          # The disposable pilot and one exact AI Org build-smoke issue may consume the canonical registry.
           # Read the file from Git's checked-out commit, never the caller workspace or working tree.
-          if [ "$GITHUB_REPOSITORY" = "appsworld2027/disposable-pilot-repo" ] &&
-             [ "$TOOL_MODE" = "standard" ] && [ -z "$QUALIFICATION_ROUTE" ] &&
+          if { [ "$GITHUB_REPOSITORY" = "appsworld2027/disposable-pilot-repo" ] ||
+               { [ "$GITHUB_REPOSITORY" = "appsworld2027/parent-plus-ai-org" ] && [ "$TITLE" = "[BUILD SMOKE] Q-001 failure diagnostics" ]; }; } &&
+             [ "$TOOL_MODE" = "standard" ] && [ -z "$STAGE_OVERRIDE" ] && [ -z "$QUALIFICATION_ROUTE" ] &&
              [ -z "$QUALIFICATION_FIXTURE" ] &&
              registry=$(git -C .ai-org-handbook show HEAD:governance/PILOT_PROVIDER_REGISTRY.json 2>/dev/null) &&
              AI_ORG_PROVIDER_ELIGIBILITY="$registry" node .ai-org-handbook/scripts/course-pilot/eligibility.mjs /tmp/provider-eligibility.json > /tmp/provider-registry.log 2>&1; then
             echo "eligible=true" >> "$GITHUB_OUTPUT"
-            echo "reason=Current canonical synthetic pilot registry validated." >> "$GITHUB_OUTPUT"
-            echo "Provider eligibility: canonical synthetic pilot registry." >> "$GITHUB_STEP_SUMMARY"
+            echo "reason=Current canonical provider registry validated from the exact handbook checkout." >> "$GITHUB_OUTPUT"
+            echo "Provider eligibility: canonical current registry validated from the exact handbook checkout." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           if node .ai-org-handbook/scripts/course-pilot/eligibility.mjs /tmp/provider-eligibility.json > /tmp/provider-eligibility.log 2>&1; then
@@ -274,6 +277,10 @@ jobs:
             echo "reason=Provider eligibility is unverified; the configured development route may be attempted and cost is unknown." >> "$GITHUB_OUTPUT"
             echo "::warning::Provider eligibility is unverified; any configured development route reports cost and billing as UNKNOWN."
             echo "Provider eligibility: UNKNOWN. A configured development route may still be attempted; cost and billing are unknown." >> "$GITHUB_STEP_SUMMARY"
+            if [ "$GITHUB_REPOSITORY" = "appsworld2027/parent-plus-ai-org" ] && [ "$TITLE" = "[BUILD SMOKE] Q-001 failure diagnostics" ]; then
+              echo "::error::The exact build smoke requires a current validated no-charge provider and adapter receipt; inference is blocked."
+              exit 1
+            fi
           fi
 
       - name: Verify worker execution boundary before routing
