@@ -33,6 +33,7 @@ export async function runExecutionBroker({
   toolPolicy,
   toolCapabilities = {},
   adapterOptions = {},
+  recordProviderPauses = false,
   maxRounds = 12,
   maxTokensPerTurn = 4096,
   tokenBudget = 60000,
@@ -70,6 +71,7 @@ export async function runExecutionBroker({
   let route = candidates[0];
   let routeIndex = 0;
   const routeTransitions = [];
+  const rateLimitedProviders = new Set();
   const adapter = createExecutionAdapter(adapterOptions);
   const broker = createToolBroker(toolPolicy, toolCapabilities);
   const schemas = broker.toolSchemas();
@@ -96,12 +98,13 @@ export async function runExecutionBroker({
   let totalInput = 0;
   let totalOutput = 0;
   let totalTokens = 0;
-  let observedModel = route.modelId;
+  let observedModel = "UNKNOWN";
   let finalText = "";
   let status = "failed";
   let pauseReason = "";
+  let retryAfterSeconds = null;
 
-  for (let round = 0; round < maxRounds; round++) {
+  rounds: for (let round = 0; round < maxRounds; round++) {
     if (Date.now() - startedAtMs > wallTimeoutMs) {
       status = "paused";
       pauseReason = "wall-timeout";
@@ -132,29 +135,41 @@ export async function runExecutionBroker({
           reasoningEffort: userOptions.reasoningEffort || route.reasoningEffort || "",
         });
       } catch (err) {
-        const transient = err?.status === 429 || (err?.status >= 500 && err?.status < 600) ||
-          err?.code === "PROVIDER_TRANSPORT";
+        const reason = err?.status === 429 ? "quota"
+          : err?.code === "PROVIDER_TRANSPORT" ? "transport"
+          : err?.status >= 500 && err.status < 600 ? "provider-unavailable"
+          : "provider-rejected";
+        const transient = reason !== "provider-rejected";
         status = transient ? "paused" : "failed";
-        onEvent?.({ type: "model_turn_failed", round, status, error: err?.message });
-        // The broker only dispatches tools after a complete response. A failed
-        // inference can reuse this turn's existing messages, including tool
-        // results, without running those tools again. Later turns require the
-        // same portable tool-message format on both routes.
+        const retryAfter = Number.isSafeInteger(err?.retryAfterSeconds) && err.retryAfterSeconds >= 0
+          ? err.retryAfterSeconds : null;
+        if (reason === "quota") rateLimitedProviders.add(route.provider);
+        onEvent?.({ type: "model_turn_failed", round, status, reason, retryAfterSeconds: retryAfter });
+        // Inference failure has no tool effects in the current turn. Reuse its messages
+        // only on a different eligible route and never call a rate-limited provider again.
         const nextIndex = transient && Date.now() - startedAtMs < wallTimeoutMs
           ? candidates.findIndex((candidate, index) => index > routeIndex &&
+              !rateLimitedProviders.has(candidate.provider) &&
               (round === 0 || ((route.apiFormat || "openai_chat") === "openai_chat" &&
                 (candidate.apiFormat || "openai_chat") === "openai_chat")))
           : -1;
         if (nextIndex < 0) {
-          throw Object.assign(new Error(err?.message || "Model invocation failed"), { status: err?.status, executionStatus: status });
+          if (!transient || !recordProviderPauses) {
+            throw Object.assign(new Error(err?.message || "Model invocation failed"), {
+              status: err?.status, executionStatus: status,
+            });
+          }
+          pauseReason = reason;
+          retryAfterSeconds = retryAfter;
+          break rounds;
         }
         const nextRoute = candidates[nextIndex];
-        const transition = { from: route.id, to: nextRoute.id, round, reason: err.status === 429 ? "quota" : err.code === "PROVIDER_TRANSPORT" ? "transport" : "provider-unavailable" };
+        const transition = { from: route.id, to: nextRoute.id, round, reason };
         routeTransitions.push(transition);
         onEvent?.({ type: "model_route_changed", ...transition });
         routeIndex = nextIndex;
         route = nextRoute;
-        observedModel = route.modelId;
+        observedModel = "UNKNOWN";
       }
     }
 
@@ -249,7 +264,7 @@ export async function runExecutionBroker({
       inputTokens: totalInput || null,
       outputTokens: totalOutput || null,
       totalTokens: totalTokens || null,
-      cost: (route.billingMode || "free-zero-charge") === "free-zero-charge" ? 0 : null,
+      cost: null,
     },
     toolAudit: audit,
     artifacts,
@@ -261,6 +276,7 @@ export async function runExecutionBroker({
     finalResponseSha256: sha256(finalText),
     status,
     pauseReason: status === "paused" ? (pauseReason || "unknown") : "",
+    retryAfterSeconds,
     startedAt,
     completedAt: new Date(completedAtMs).toISOString(),
     durationMs: completedAtMs - startedAtMs,

@@ -33,8 +33,8 @@ jobs:
     with:
       number: ${{ github.event.issue.number || github.event.pull_request.number || inputs.number }}
       recovery_claim: ${{ inputs.recovery_claim || '' }}
-      # Explicit manual branch dispatch tests that exact handbook commit; event-driven runs keep main.
-      handbook_ref: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'appsworld2027/parent-plus-ai-org' && github.ref_name != 'main' && github.sha || 'main' }}
+      # Self-execution uses this main event's SHA. External callers keep their handbook ref.
+      handbook_ref: ${{ github.repository == 'appsworld2027/parent-plus-ai-org' && github.sha || 'main' }}
       tool_mode: ${{ github.event_name == 'issues' && startsWith(github.event.issue.title || '', '[SMOKE TEST]') && 'readonly' || 'standard' }}
       stage_override: ${{ github.event_name == 'issues' && startsWith(github.event.issue.title || '', '[SMOKE TEST]') && 'ai:discovery' || '' }}
     # Provider-neutral zero-charge routes; preferences are advisory and paid inference is prohibited.

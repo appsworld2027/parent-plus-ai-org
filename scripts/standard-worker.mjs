@@ -130,6 +130,7 @@ export async function runStandardWorker({
     toolPolicy,
     toolCapabilities,
     adapterOptions,
+    recordProviderPauses: true,
     maxRounds,
     tokenBudget,
     signingKey,
@@ -153,6 +154,8 @@ export async function runStandardWorker({
   const pauseReport = [
     "Execution paused before completion; no final agent deliverable was produced.",
     `Reason: ${brokerResult.pauseReason || "unknown"}.`,
+    ...(brokerResult.receipt.payload.retryAfterSeconds === undefined ? []
+      : [`Provider Retry-After: ${brokerResult.receipt.payload.retryAfterSeconds} seconds.`]),
     `Observed route: ${brokerResult.receipt.payload.model.provider}/${brokerResult.receipt.payload.model.observedModel}.`,
     `Usage: ${brokerResult.receipt.payload.usage.totalTokens ?? "unknown"} tokens.`,
     `Tool calls: ${brokerResult.receipt.payload.toolAudit.callCount}; writes: ${brokerResult.receipt.payload.toolAudit.writes.length}.`,
