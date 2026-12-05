@@ -1,0 +1,194 @@
+name: Q-001 isolated synthetic qualification
+run-name: Q-001 synthetic qualification · ${{ github.run_id }}
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: isolated-q001-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the exact dispatch commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify actor, branch, attempt, and commit identity
+        env:
+          EXPECTED_RUN_ID: ${{ github.run_id }}
+          EXPECTED_SOURCE_SHA: ${{ github.sha }}
+          EXPECTED_RUN_ATTEMPT: ${{ github.run_attempt }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          RUN_ID: ${{ github.run_id }}
+          SOURCE_SHA: ${{ github.sha }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: node scripts/q001-workflow-context.mjs
+      - name: Run Q-001 offline regression suite
+        run: node --test tests/qualification-single-post.test.mjs tests/qualification-q001.test.mjs tests/q001-provider-preflight.test.mjs tests/q001-workflow-contract.test.mjs
+
+  provider-preflight:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: q001-reviewer
+    steps:
+      - name: Check out the exact dispatch commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify exact provider eligibility and current availability
+        env:
+          EXPECTED_RUN_ID: ${{ github.run_id }}
+          EXPECTED_SOURCE_SHA: ${{ github.sha }}
+          EXPECTED_RUN_ATTEMPT: ${{ github.run_attempt }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          RUN_ID: ${{ github.run_id }}
+          SOURCE_SHA: ${{ github.sha }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          Q001_GROQ_FREE_KEY: ${{ secrets.Q001_GROQ_FREE_KEY }}
+        run: |
+          node scripts/q001-workflow-context.mjs
+          node scripts/q001-provider-preflight.mjs
+
+  builder:
+    needs: provider-preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: q001-builder
+    steps:
+      - name: Check out the exact dispatch commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify run context and execute the synthetic builder
+        env:
+          EXPECTED_RUN_ID: ${{ github.run_id }}
+          EXPECTED_SOURCE_SHA: ${{ github.sha }}
+          EXPECTED_RUN_ATTEMPT: ${{ github.run_attempt }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          RUN_ID: ${{ github.run_id }}
+          SOURCE_SHA: ${{ github.sha }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          CONTROLLER_KEY: ${{ secrets.Q001_CONTROLLER_SIGNING_KEY }}
+          PROVIDER_KEY: ${{ secrets.Q001_OPENROUTER_FREE_KEY }}
+        run: |
+          set -euo pipefail
+          node scripts/q001-workflow-context.mjs
+          test -n "$CONTROLLER_KEY"
+          test -n "$PROVIDER_KEY"
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          import { runQ001Builder } from "./scripts/qualification-q001.mjs";
+          const e = process.env;
+          try {
+            const report = await runQ001Builder({
+              sourceSha: e.SOURCE_SHA, runId: e.RUN_ID, attempt: Number(e.RUN_ATTEMPT),
+              signingKey: e.CONTROLLER_KEY, ownerEligibility: readFileSync("governance/PILOT_PROVIDER_REGISTRY.json", "utf8"),
+            }, { apiKey: e.PROVIDER_KEY, fetchImpl: fetch });
+            writeFileSync(join(e.RUNNER_TEMP, "q001-build.json"), JSON.stringify(report), { mode: 0o600, flag: "wx" });
+          } catch { console.error("Q-001 builder blocked or failed before signed handoff"); process.exitCode = 1; }
+          JS
+      - name: Upload signed builder evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: q001-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/q001-build.json
+          if-no-files-found: error
+          retention-days: 1
+
+  reviewer:
+    needs: builder
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: q001-reviewer
+    steps:
+      - name: Check out the exact dispatch commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Download this run's builder evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: q001-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/q001-evidence
+      - name: Verify the signed builder handoff and run independent review
+        env:
+          EXPECTED_RUN_ID: ${{ github.run_id }}
+          EXPECTED_SOURCE_SHA: ${{ github.sha }}
+          EXPECTED_RUN_ATTEMPT: ${{ github.run_attempt }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          RUN_ID: ${{ github.run_id }}
+          SOURCE_SHA: ${{ github.sha }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          CONTROLLER_KEY: ${{ secrets.Q001_CONTROLLER_SIGNING_KEY }}
+          PROVIDER_KEY: ${{ secrets.Q001_GROQ_FREE_KEY }}
+        run: |
+          set -euo pipefail
+          node scripts/q001-workflow-context.mjs
+          test -n "$CONTROLLER_KEY"
+          test -n "$PROVIDER_KEY"
+          node --input-type=module <<'JS'
+          import { readFileSync, lstatSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          import { runQ001Reviewer } from "./scripts/qualification-q001.mjs";
+          const e = process.env;
+          try {
+            const actualPath = join(e.RUNNER_TEMP, "q001-evidence", "q001-build.json");
+            const info = lstatSync(actualPath);
+            if (!info.isFile() || info.size < 1 || info.size > 65536) throw Error("Invalid builder artifact");
+            const report = await runQ001Reviewer({
+              sourceSha: e.SOURCE_SHA, runId: e.RUN_ID, attempt: Number(e.RUN_ATTEMPT),
+              signingKey: e.CONTROLLER_KEY, ownerEligibility: readFileSync("governance/PILOT_PROVIDER_REGISTRY.json", "utf8"),
+            }, JSON.parse(readFileSync(actualPath, "utf8")), { apiKey: e.PROVIDER_KEY, fetchImpl: fetch });
+            writeFileSync(join(e.RUNNER_TEMP, "q001-review.json"), JSON.stringify(report), { mode: 0o600, flag: "wx" });
+            if (report.status !== "review-passed") process.exitCode = 1;
+          } catch { console.error("Q-001 independent reviewer blocked or failed verification"); process.exitCode = 1; }
+          JS
+      - name: Upload signed reviewer and evaluation evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: q001-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/q001-review.json
+          if-no-files-found: ignore
+          retention-days: 1

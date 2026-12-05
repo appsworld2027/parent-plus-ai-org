@@ -59,9 +59,12 @@ test("signatures, output, provider trace, run and source are checked before revi
   const reviewer = transport("groq", "PASS", calls);
   for (const [config, report] of [
     [{ ...ctx, runId: "4322" }, build], [{ ...ctx, sourceSha: "b".repeat(40) }, build],
+    [{ ...ctx, signingKey: "different-test-key-not-valid-for-this-receipt" }, build],
     [ctx, { ...build, finalText: answer + "\ncontent modified" }],
     [ctx, { ...build, wire: { ...build.wire, providerRequestId: "tampered" } }],
     [ctx, { ...build, receipt: { ...build.receipt, controllerSignature: null } }],
+    [ctx, { ...build, receipt: { ...build.receipt, controllerSignature: "0".repeat(64) } }],
+    [ctx, { ...build, wireSignature: "0".repeat(64) }],
   ]) await assert.rejects(runQ001Reviewer(config, report, reviewer), /expected job/);
   assert.deepEqual(calls, ["anonymous-catalog", "openrouter"]);
 });
@@ -74,6 +77,22 @@ test("rejects an unverified model, reruns and missing eligibility; does not requ
   assert.deepEqual(calls, []);
   await assert.rejects(runQ001Builder(ctx, transport("openrouter", answer, calls, { model: "other" })), /provider identity/i);
   assert.deepEqual(calls, ["anonymous-catalog", "openrouter"]);
+});
+
+test("expired eligibility, paid routes, missing credentials, and missing provider request identity block", async () => {
+  const ctx = input(), calls = [];
+  for (const signingKey of ["", "short"]) {
+    await assert.rejects(runQ001Builder({ ...ctx, signingKey }, transport("openrouter", answer, calls)), /signing key/);
+  }
+  const expired = JSON.parse(ctx.ownerEligibility);
+  expired.providers[0].expiresAt = new Date(Date.now() - 1).toISOString();
+  await assert.rejects(runQ001Builder({ ...ctx, ownerEligibility: JSON.stringify(expired) }, transport("openrouter", answer, calls)), /Expired/);
+  const paid = JSON.parse(ctx.ownerEligibility);
+  paid.providers[0].paidFallback = true;
+  await assert.rejects(runQ001Builder({ ...ctx, ownerEligibility: JSON.stringify(paid) }, transport("openrouter", answer, calls)), /billing, terms, fallback or data guard/);
+  await assert.rejects(runQ001Builder(ctx, { apiKey: "", fetchImpl: transport("openrouter", answer, calls).fetchImpl }), /Missing exact provider credential/);
+  await assert.rejects(runQ001Builder(ctx, transport("openrouter", answer, calls, { id: "" })), /Provider identity or terminal response/);
+  assert.deepEqual(calls, ["anonymous-catalog", "anonymous-catalog", "openrouter"]);
 });
 
 test("objective failure stops before reviewer; independent failure is not a pass", async () => {
