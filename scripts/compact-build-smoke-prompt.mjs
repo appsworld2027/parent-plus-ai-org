@@ -7,6 +7,7 @@ const replacements = [
   [/^- Read the onboarding pack first;.*$/m, "- This exact synthetic build smoke has an explicit file and acceptance scope; follow it without loading onboarding packs or unrelated handovers."],
   [/^- The compact onboarding pack is embedded below.*$/m, "- The bounded smoke task context is supplied below; do not read onboarding files or search unrelated repository documentation."],
   [/^1\. Read the onboarding pack first\..*$/m, "1. Follow the bounded task body and its explicitly listed files. Do not inspect the general onboarding pack or role handbooks for this smoke."],
+  [/^## This run: make the locked acceptance tests pass[\s\S]*?^e\. Done = the locked spec and .*$/m, "## This run: bounded synthetic software build smoke\nFollow the exact task body and file scope. No product UI acceptance spec is assigned."],
 ];
 
 for (const [pattern, replacement] of replacements) {
