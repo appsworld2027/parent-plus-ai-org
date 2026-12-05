@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { parseDocument } from "yaml";
 
 const root = new URL("../", import.meta.url);
@@ -105,6 +107,57 @@ test("existing provider credentials are isolated per job and manual Q001 secrets
   assert.doesNotMatch(all, /vars\.Q001_RUN_ID|vars\.Q001_SOURCE_SHA|EXPECTED_RUN_ID: \$\{\{ vars\./);
   assert.doesNotMatch(all, /required_reviewers|wait_timer|Q001_RUN_ID\s*=|Q001_SOURCE_SHA\s*=/);
   assert.doesNotMatch(all, /secrets\.Q001_(OPENROUTER_FREE_KEY|GROQ_FREE_KEY|CONTROLLER_SIGNING_KEY)/);
+});
+
+test("builder and reviewer execute their actual strict-shell workflow commands with the configured signing root", () => {
+  const temp = mkdtempSync(join(tmpdir(), "q001-workflow-command-test-"));
+  try {
+    const fakeBin = join(temp, "bin");
+    const runnerTemp = join(temp, "runner-temp");
+    const fakeNodeScript = join(temp, "inspect-workflow-node.mjs");
+    const nodeWrapper = join(fakeBin, "node");
+    const invocationMarker = join(temp, "inline-command-executed");
+    const failure = join(temp, "fake-node-failure");
+    mkdirSync(fakeBin);
+    mkdirSync(runnerTemp);
+    const fakeNode = `
+      import { readFileSync, writeFileSync } from "node:fs";
+      const source = readFileSync(0, "utf8");
+      if (!source.includes("deriveQ001ControllerKey(e.CONTROLLER_ROOT_KEY)")) {
+        writeFileSync(process.env.Q001_TEST_FAILURE, "workflow payload must use CONTROLLER_ROOT_KEY");
+        process.exit(41);
+      }
+      if (!source.includes("apiKey: e.PROVIDER_KEY")) {
+        writeFileSync(process.env.Q001_TEST_FAILURE, "workflow payload must preserve provider credential mapping");
+        process.exit(42);
+      }
+      writeFileSync(process.env.Q001_TEST_MARKER, "executed");
+    `;
+    writeFileSync(fakeNodeScript, fakeNode);
+    writeFileSync(nodeWrapper, `#!/bin/sh\nif [ "\${1-}" = "--input-type=module" ]; then exec "$REAL_NODE" "$Q001_TEST_NODE_SCRIPT"; fi\nexec "$REAL_NODE" "$@"\n`);
+    chmodSync(nodeWrapper, 0o755);
+    for (const [job, phrase] of [[workflow.jobs.builder, "execute the synthetic builder"],
+      [workflow.jobs.reviewer, "independent review"]]) {
+      const step = job.steps.find(item => item.run && item.name?.includes(phrase));
+      assert.ok(step, `workflow contains ${phrase} command`);
+      const env = {
+        ...context(), PATH: `${fakeBin}:${process.env.PATH}`, REAL_NODE: process.execPath,
+        Q001_TEST_NODE_SCRIPT: fakeNodeScript, Q001_TEST_MARKER: invocationMarker,
+        Q001_TEST_FAILURE: failure, RUNNER_TEMP: runnerTemp,
+        CONTROLLER_ROOT_KEY: "synthetic-root-key-for-command-test-0001",
+        PROVIDER_KEY: "synthetic-provider-key-for-command-test",
+      };
+      delete env.CONTROLLER_KEY;
+      const result = spawnSync("bash", ["-e", "-c", step.run], {
+        cwd: new URL("../", import.meta.url), env, encoding: "utf8",
+      });
+      assert.equal(result.status, 0, `${phrase} workflow command failed: ${result.stderr}`);
+      assert.equal(readFileSync(invocationMarker, "utf8"), "executed");
+      rmSync(invocationMarker, { force: true });
+    }
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
 });
 
 test("live workflow starts only after offline tests and provider checks; it cannot mutate repository state", () => {
