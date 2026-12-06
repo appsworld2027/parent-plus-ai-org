@@ -9,6 +9,7 @@ test('frontier regression routing keeps path boundaries and exact original cover
  assert.deepEqual(scopeForPaths(['scripts/frontier-plan-producer.mjs']),{plan:true,receipt:true,iris:false,inventory:false});
  assert.equal(scopeForPaths(['fixtures/frontier/iris-runner/Dockerfile']).iris,true);
  assert.equal(scopeForPaths(['fixtures/reminder-board/index.html']).iris,true);
+ assert.equal(scopeForPaths(['tests/reminder-board-browser.test.mjs']).iris,true);
  assert.equal(scopeForPaths(['trial/frontier-fcc-offline/probe.py']).plan,true);
 });
 test('unknown or incomplete inventory runs safe gates and considers old rename paths',()=>{
