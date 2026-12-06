@@ -225,6 +225,8 @@ jobs:
         run: node --test --test-name-pattern='trusted reference' tests/frontier-iris-evaluator.test.mjs
       - name: Execute receipt and seeded-defect controls in isolated containers
         run: node --test --test-name-pattern='sandbox profile|strict receipt|unsafe input|reject ' tests/frontier-iris-evaluator.test.mjs
+      - name: Run the separate synthetic reminder-board UI journey
+        run: node --test tests/reminder-board-browser.test.mjs
 
   concept-regression:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

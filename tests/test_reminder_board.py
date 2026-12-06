@@ -80,6 +80,23 @@ class ReminderBoardTests(unittest.TestCase):
                          [due["record"]["id"]])
         self.assertEqual([r["id"] for r in self.board.list("alice", filter_name="due", now=NOW)["records"]], [])
 
+    def test_completion_replay_returns_original_receipt_after_later_edit(self):
+        _, created = self.board.create("alice", self.payload("create-before-complete"), now=NOW)
+        rid = created["record"]["id"]
+        request = {"expectedVersion": 1, "idempotencyKey": "complete-replay"}
+        first = self.board.complete("alice", rid, request, now=NOW)
+        self.assertEqual(first[0], 200)
+        status, later = self.board.update("alice", rid, {
+            "title": "Edited after completion", "dueAt": FUTURE, "completed": True,
+            "expectedVersion": 2, "idempotencyKey": "later-edit",
+        }, now=NOW)
+        self.assertEqual(status, 200)
+        self.assertEqual(self.board.complete("alice", rid, request, now=NOW), first)
+        changed = self.board.complete("alice", rid, {**request, "expectedVersion": 3}, now=NOW)
+        self.assertEqual(changed[0], 409)
+        self.assertEqual(changed[1]["code"], "idempotency_conflict")
+        self.assertEqual(self.board.get("alice", rid), (200, later))
+
     def test_viewer_cannot_create_edit_or_dispatch(self):
         self.assertEqual(self.board.create("viewer-a", self.payload("viewer-1"))[0], 403)
         self.assertEqual(self.board.dispatch_notifications("viewer-a", mode="success")[0], 403)

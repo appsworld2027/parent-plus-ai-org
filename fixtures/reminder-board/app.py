@@ -234,14 +234,47 @@ class BoardStore:
             db.close()
 
     def complete(self, user_id, reminder_id, payload, now=None):
-        status, current = self.get(user_id, reminder_id)
-        if status != 200:
-            return status, current
-        return self.update(user_id, reminder_id, {
-            "title": current["record"]["title"], "dueAt": current["record"]["dueAt"],
-            "completed": True, "expectedVersion": payload.get("expectedVersion"),
-            "idempotencyKey": payload.get("idempotencyKey"),
-        }, now)
+        user = self.user(user_id)
+        if not user:
+            return 403, {"state": "denied", "code": "unknown_demo_user"}
+        if user["role"] != "owner":
+            return 403, {"state": "denied", "code": "permission_denied"}
+        if not isinstance(payload, dict) or set(payload) != {"expectedVersion", "idempotencyKey"}:
+            return 400, {"state": "invalid", "code": "invalid"}
+        version, key = payload["expectedVersion"], payload["idempotencyKey"]
+        if type(version) is not int or version < 1 or not isinstance(key, str) or not 1 <= len(key) <= 120:
+            return 400, {"state": "invalid", "code": "invalid"}
+        tenant = user["tenant_id"]
+        # Bind the receipt to the original completion request, not mutable title or due date.
+        request_hash = digest({"method": "COMPLETE", "id": reminder_id, "payload": payload})
+        db = self.connect()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            prior = self.check_key(db, tenant, key, request_hash)
+            if prior:
+                db.execute("COMMIT")
+                return prior
+            select = "SELECT * FROM reminders WHERE tenant_id=? AND id=?"
+            row = db.execute(select, (tenant, reminder_id)).fetchone()
+            if row is None:
+                status, body = 404, {"state": "missing", "code": "not_found"}
+            elif row["version"] != version:
+                status, body = 409, {"state": "stale", "code": "stale", "record": self.record(row)}
+            else:
+                db.execute("UPDATE reminders SET completed=1,version=version+1,updated_at=? "
+                           "WHERE tenant_id=? AND id=? AND version=?",
+                           (instant(now), tenant, reminder_id, version))
+                updated = db.execute(select, (tenant, reminder_id)).fetchone()
+                status, body = 200, {"state": "ok", "record": self.record(updated)}
+            self.save_key(db, tenant, key, request_hash, body, status)
+            db.execute("COMMIT")
+            return status, body
+        except Exception:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
+        finally:
+            db.close()
 
     def dispatch_notifications(self, user_id, mode="success", now=None):
         user = self.user(user_id)

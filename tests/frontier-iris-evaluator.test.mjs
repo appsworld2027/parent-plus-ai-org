@@ -13,7 +13,7 @@ test('sandbox profile preserves pinned upstream rules and adds only nested names
   assert.deepEqual(derived,upstream);
   assert.throws(()=>deriveIrisSeccompProfile(Buffer.concat([raw,Buffer.from(' ')])),/digest mismatch/);
 });
-test('strict receipt requires all locked checks, true sandbox and matching exit',()=>{
+test('strict receipt requires all ten locked checks, true sandbox and matching exit',()=>{
   assert.equal(validateIrisReceipt(JSON.stringify(valid()),0).status,'behavior-pass');
   assert.equal(validateIrisReceipt(JSON.stringify(valid()),1).status,'infrastructure-or-incomplete');
   const fail=valid();fail.checks[IRIS_CHECKS[0]]={pass:false,reason:'assertion failed'};
@@ -30,7 +30,7 @@ test('unsafe input or mutable image tag rejected',async()=>{
 test('trusted reference passes all ten in isolated real Chromium',async()=>{
   assert.match(image??'',/^sha256:[a-f0-9]{64}$/,'CI must build and select immutable runner image');
   const r=await evaluateIrisHtml(reference,{image});
-  assert.equal(r.status,'behavior-pass',JSON.stringify(r));assert.equal(r.passed,IRIS_CHECKS.length);assert.equal(r.qualification,false);assert.equal(r.productionReady,false);
+  assert.equal(r.status,'behavior-pass',JSON.stringify(r));assert.equal(r.passed,10);assert.equal(r.qualification,false);assert.equal(r.productionReady,false);
 });
 const mutants=[
  ['false confirmation before external save','I02-create-confirmation',h=>h.replace("status.textContent='Saving reminder'","status.textContent='Saved reminder'")],

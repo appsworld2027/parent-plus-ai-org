@@ -6,7 +6,7 @@ export async function runReminderBoardUi(browser){
  const checks={},origin="http://127.0.0.1:4173",users={alice:{tenant:"a",role:"owner"},"viewer-a":{tenant:"a",role:"viewer"},bob:{tenant:"b",role:"owner"}};
  const rows={a:[],b:[]};let offline=false,seq=0,external=0,routeErrors=0,pageErrors=0,sessionStatus=0,listStatus=0,phase="route-setup";
  let holdAliceList, holdCreate;
- const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"}),page=await context.newPage();
+ const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block",timezoneId:"Asia/Kolkata"}),page=await context.newPage();
  const check=async(id,fn)=>{try{await fn();checks[id]={pass:true}}catch{checks[id]={pass:false,reason:"browser assertion failed"}}};
  const ready=()=>page.locator("#status").filter({hasText:"Ready"}).waitFor({state:"visible",timeout:15000});
  page.on("pageerror",()=>{pageErrors++});
@@ -40,6 +40,15 @@ export async function runReminderBoardUi(browser){
    const record={id:"r"+(++seq),title:b.title.trim(),dueAt:b.dueAt,completed:false,version:1};rows[tenant].push(record);
    await send(r,201,{state:"ok",record});return
   }
+  const edit=path.match(/^\/api\/reminders\/([^/]+)$/);
+  if(edit&&method==="PATCH"){
+   const row=rows[tenant]?.find(x=>x.id===decodeURIComponent(edit[1]));const b=req.postDataJSON();
+   if(!user||user.role!=="owner"){await send(r,403,{state:"denied",code:"permission_denied"});return}
+   if(!row){await send(r,404,{state:"missing"});return}
+   if(row.version!==b.expectedVersion){await send(r,409,{state:"stale",code:"stale",record:row});return}
+   Object.assign(row,{title:b.title,dueAt:b.dueAt,completed:b.completed,version:row.version+1});
+   await send(r,200,{state:"ok",record:row});return
+  }
   const done=path.match(/^\/api\/reminders\/([^/]+)\/complete$/);
   if(done&&method==="POST"){
    const row=rows[tenant]?.find(x=>x.id===decodeURIComponent(done[1]));const b=req.postDataJSON();
@@ -58,8 +67,8 @@ export async function runReminderBoardUi(browser){
   phase="navigation";try{await page.goto(origin+"/",{waitUntil:"domcontentloaded"})}catch{throw new Error("REMINDER_BOARD_UI_NAVIGATION_FAILED")}
   phase="ready";try{await ready()}catch{if(pageErrors)throw new Error("REMINDER_BOARD_UI_SCRIPT_ERROR");if(routeErrors)throw new Error("REMINDER_BOARD_UI_ROUTE_ERROR");if(sessionStatus===403)throw new Error("REMINDER_BOARD_UI_SESSION_DENIED");if(listStatus===403)throw new Error("REMINDER_BOARD_UI_LIST_DENIED");if(sessionStatus===0)throw new Error("REMINDER_BOARD_UI_NO_API_CALL");throw new Error("REMINDER_BOARD_UI_READY_TIMEOUT")}phase="journeys";
   await check("RB01-create-and-tenant-cache-isolation",async()=>{
-   const title="Alice synthetic reminder";
-   await page.getByLabel("Reminder title").fill(title);await page.getByLabel("Due date and time").fill("2026-12-10T10:00");
+   const initialTitle="Alice synthetic reminder",title="Alice edited reminder",dueLocal="2026-12-10T10:00",dueUtc="2026-12-10T04:30:00.000Z";
+   await page.getByLabel("Reminder title").fill(initialTitle);await page.getByLabel("Due date and time").fill(dueLocal);
    let createStarted, releaseCreate;
    const createWaiting=new Promise(resolve=>{createStarted=resolve});
    const createReleased=new Promise(resolve=>{releaseCreate=resolve});
@@ -69,8 +78,17 @@ export async function runReminderBoardUi(browser){
     await Promise.race([createWaiting,page.waitForTimeout(2000).then(()=>{throw Error("Create did not start")})]);
     assert.equal(await page.getByLabel("Demo user").isDisabled(),true);
    }finally{releaseCreate()}
+   await page.locator("#list").getByText(initialTitle,{exact:true}).waitFor();
+   await page.locator("#demo-user:enabled").waitFor();
+   assert.equal(rows.a[0].dueAt,dueUtc);
+   await page.getByRole("button",{name:"Edit "+initialTitle,exact:true}).click();
+   assert.equal(await page.getByLabel("Due date and time").inputValue(),dueLocal);
+   await page.getByLabel("Reminder title").fill(title);
+   await page.getByRole("button",{name:"Save reminder"}).click();
    await page.locator("#list").getByText(title,{exact:true}).waitFor();
    await page.locator("#demo-user:enabled").waitFor();
+   assert.equal(rows.a[0].dueAt,dueUtc);
+   assert.equal(rows.a[0].version,2);
    let started, release;
    const waiting=new Promise(resolve=>{started=resolve});
    const released=new Promise(resolve=>{release=resolve});
@@ -87,7 +105,7 @@ export async function runReminderBoardUi(browser){
     assert.equal(await page.getByText(title,{exact:true}).count(),0);
    }finally{release()}
    const c=await page.evaluate(()=>({a:localStorage.getItem("reminder-board-cache:alice"),b:localStorage.getItem("reminder-board-cache:bob")}));
-   assert.match(c.a||"",/Alice synthetic reminder/);assert.deepEqual(JSON.parse(c.b||"[]"),[]);
+   assert.match(c.a||"",/Alice edited reminder/);assert.deepEqual(JSON.parse(c.b||"[]"),[]);
    await page.getByRole("button",{name:"All",exact:true}).click();await ready();
   });
   await check("RB02-viewer-write-denied",async()=>{

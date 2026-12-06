@@ -44,6 +44,7 @@ async function api(path,options={}){
 }
 function saveQueue(){localStorage.setItem("reminder-board-queue:"+state.user,JSON.stringify(state.queue));$("retry-sync").hidden=!state.queue.length}
 function queueWrite(path,method,body){state.queue.push({path,method,body,blocked:false});saveQueue();status("Offline — saved locally, not synced.");alertText("Retry when connected. This draft is not yet saved on the server.")}
+const localDueValue=instant=>{const d=new Date(instant);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
 let latestLoad = 0;
 function render(){
  const list=$("list");list.replaceChildren();$("empty").hidden=state.records.length!==0;
@@ -51,7 +52,7 @@ function render(){
  main.className="record";title.textContent=row.title;meta.className="muted";const due=new Date(row.dueAt),isDue=!row.completed&&due.getTime()<=Date.now();
  meta.textContent=due.toLocaleString()+" · "+(row.completed?"Completed":isDue?"Due":"Pending")+" · v"+row.version;actions.className="actions";
  const edit=document.createElement("button");edit.type="button";edit.className="secondary";edit.textContent="Edit";edit.setAttribute("aria-label","Edit "+row.title);
- edit.onclick=()=>{state.editing={id:row.id,version:row.version};$("title").value=row.title;$("due-at").value=new Date(row.dueAt).toISOString().slice(0,16);$("cancel").hidden=false;$("title").focus()};
+ edit.onclick=()=>{const dueLocal=localDueValue(row.dueAt);state.editing={id:row.id,version:row.version,dueAt:row.dueAt,dueLocal,completed:row.completed};$("title").value=row.title;$("due-at").value=dueLocal;$("cancel").hidden=false;$("title").focus()};
  const complete=document.createElement("button");complete.type="button";complete.textContent=row.completed?"Completed":"Mark complete";complete.disabled=row.completed;complete.onclick=()=>completeRow(row);
  main.append(title,meta);actions.append(edit,complete);li.append(main,actions);list.append(li);
  }
@@ -94,8 +95,11 @@ async function sendOrQueue(path,method,body){
 }
 $("form").addEventListener("submit",async e=>{e.preventDefault();const title=$("title").value.trim(),local=$("due-at").value;
  if(!title||title.length>80||!local){alertText("Enter a title of 1–80 characters and a due date.");$("title").focus();return}
- const body={title,dueAt:new Date(local).toISOString(),idempotencyKey:key()};let path="/api/reminders",method="POST";
- if(state.editing){path+="/"+encodeURIComponent(state.editing.id);method="PATCH";body.completed=state.records.find(r=>r.id===state.editing.id)?.completed||false;body.expectedVersion=state.editing.version}
+ const editing=state.editing,parsed=new Date(local);
+ if(!Number.isFinite(parsed.getTime())){alertText("Enter a valid due date and time.");$("due-at").focus();return}
+ const dueAt=editing?.dueLocal===local?editing.dueAt:parsed.toISOString();
+ const body={title,dueAt,idempotencyKey:key()};let path="/api/reminders",method="POST";
+ if(editing){path+="/"+encodeURIComponent(editing.id);method="PATCH";body.completed=editing.completed;body.expectedVersion=editing.version}
  await mutate(async()=>{if(await sendOrQueue(path,method,body))clearEdit()});
 });
 async function completeRow(row){await mutate(()=>sendOrQueue("/api/reminders/"+encodeURIComponent(row.id)+"/complete","POST",{expectedVersion:row.version,idempotencyKey:key()}))}

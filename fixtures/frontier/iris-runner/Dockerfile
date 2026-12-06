@@ -5,4 +5,5 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY fixtures/frontier/iris-runner/runner.mjs ./
 COPY fixtures/reminder-board/index.html /opt/iris/reminder-board.html
 COPY fixtures/reminder-board/browser-runner.mjs /opt/iris/reminder-board-ui.mjs
+COPY fixtures/reminder-board/isolated-entry.mjs /opt/iris/reminder-board-entry.mjs
 USER 1000:1000
