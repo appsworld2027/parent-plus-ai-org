@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Synthetic Reminder Board</title>
+<style>
+:root{font:16px system-ui,sans-serif;color:#172b3a;background:#f3f6f8}*{box-sizing:border-box}body{margin:0}main{max-width:900px;margin:auto;padding:clamp(16px,4vw,32px)}
+header,.panel{background:#fff;border:1px solid #d6e0e7;border-radius:14px;padding:18px;margin-bottom:16px}header{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.1rem;margin:0 0 12px}label{display:block;font-weight:650;margin:8px 0 4px}
+input,select{width:100%;min-width:0;padding:11px;border:1px solid #708493;border-radius:8px;font:inherit;background:white}
+button{min-height:44px;border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:650;background:#155e75;color:white;cursor:pointer}button.secondary{background:#e7eef2;color:#173448}
+button:disabled{opacity:.55;cursor:not-allowed}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #d97706;outline-offset:2px}
+.row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.field{flex:1 1 220px;min-width:0}.filters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.filters button[aria-pressed=true]{background:#0f3f52}#status{padding:8px 0;font-weight:600}#alert{color:#9b1c1c;font-weight:650;min-height:1.5em}
+#list{list-style:none;margin:0;padding:0}#list li{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 0;border-top:1px solid #e1e8ed}
+.record{min-width:0;flex:1 1 240px;overflow-wrap:anywhere}.muted{color:#526574;font-size:.9rem}.actions{display:flex;gap:8px;flex-wrap:wrap}
+[hidden]{display:none!important}@media(max-width:480px){header{align-items:stretch}header .field{flex-basis:100%}.actions{width:100%}.actions button{flex:1}}
+</style></head>
+<body><main>
+<header><div><h1>Synthetic Reminder Board</h1><p class="muted">Fictional tenants and users. No real notifications are sent.</p></div>
+<div class="field"><label for="demo-user">Demo user</label><select id="demo-user"><option value="alice">Alice · Tenant A owner</option><option value="viewer-a">Tenant A viewer</option><option value="bob">Bob · Tenant B owner</option></select></div></header>
+<section class="panel" aria-labelledby="create-heading"><h2 id="create-heading">Create or edit reminder</h2>
+<form id="form" novalidate><div class="row"><div class="field"><label for="title">Reminder title</label><input id="title" maxlength="80" autocomplete="off" required></div>
+<div class="field"><label for="due-at">Due date and time</label><input id="due-at" type="datetime-local" required></div></div>
+<div class="row"><button id="save" type="submit">Save reminder</button><button id="cancel" class="secondary" type="button" hidden>Cancel edit</button></div></form></section>
+<section class="panel" aria-labelledby="board-heading"><h2 id="board-heading">Reminders</h2>
+<div id="status" role="status" aria-live="polite">Loading reminders</div><div id="alert" role="alert" aria-live="assertive"></div>
+<div class="filters" aria-label="Reminder filters"><button type="button" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="pending" aria-pressed="false">Pending</button><button type="button" data-filter="completed" aria-pressed="false">Completed</button><button type="button" data-filter="due" aria-pressed="false">Due</button></div>
+<p id="empty" class="muted" hidden>No reminders in this view. Create one to get started.</p><ul id="list" aria-label="Reminder list"></ul>
+<button id="retry-sync" class="secondary" type="button" hidden>Retry sync</button></section>
+<section class="panel" aria-labelledby="notifications-heading"><h2 id="notifications-heading">Mock notification provider</h2>
+<p class="muted">Synthetic fault injection only. This never contacts an external service.</p>
+<div class="row"><div class="field"><label for="provider-mode">Response scenario</label><select id="provider-mode"><option value="success">Success</option><option value="rate_limit">HTTP 429 · Retry-After</option><option value="timeout_before">Timeout before effect</option><option value="timeout_after">Timeout after possible effect</option><option value="malformed">Malformed success response</option><option value="duplicate">Duplicate request</option></select></div>
+<button id="dispatch" type="button">Run mock notification</button></div><p id="provider-result" class="muted" role="status" aria-live="polite"></p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),state={user:"alice",filter:"all",records:[],editing:null,queue:[]};state.queue=JSON.parse(localStorage.getItem("reminder-board-queue:"+state.user)||"[]");
+const key=()=>crypto.randomUUID?crypto.randomUUID():"req-"+Date.now()+"-"+Math.random().toString(16).slice(2);
+const status=(text)=>{$("status").textContent=text},alertText=text=>$("alert").textContent=text;
+async function api(path,options={}){
+ const response=await fetch(path,{...options,headers:{"Content-Type":"application/json","X-Demo-User":state.user,...(options.headers||{})}});
+ let body={};try{body=await response.json()}catch{}
+ if(!response.ok){const error=new Error(body.code||"request_failed");error.status=response.status;error.body=body;throw error}return body;
+}
+function saveQueue(){localStorage.setItem("reminder-board-queue:"+state.user,JSON.stringify(state.queue));$("retry-sync").hidden=!state.queue.length}
+function queueWrite(path,method,body){state.queue.push({path,method,body,blocked:false});saveQueue();status("Offline — saved locally, not synced.");alertText("Retry when connected. This draft is not yet saved on the server.")}
+const localDueValue=instant=>{const d=new Date(instant);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
+let latestLoad = 0;
+function render(){
+ const list=$("list");list.replaceChildren();$("empty").hidden=state.records.length!==0;
+ for(const row of state.records){const li=document.createElement("li"),main=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("div"),actions=document.createElement("div");
+ main.className="record";title.textContent=row.title;meta.className="muted";const due=new Date(row.dueAt),isDue=!row.completed&&due.getTime()<=Date.now();
+ meta.textContent=due.toLocaleString()+" · "+(row.completed?"Completed":isDue?"Due":"Pending")+" · v"+row.version;actions.className="actions";
+ const edit=document.createElement("button");edit.type="button";edit.className="secondary";edit.textContent="Edit";edit.setAttribute("aria-label","Edit "+row.title);
+ edit.onclick=()=>{const dueLocal=localDueValue(row.dueAt);state.editing={id:row.id,version:row.version,dueAt:row.dueAt,dueLocal,completed:row.completed};$("title").value=row.title;$("due-at").value=dueLocal;$("cancel").hidden=false;$("title").focus()};
+ const complete=document.createElement("button");complete.type="button";complete.textContent=row.completed?"Completed":"Mark complete";complete.disabled=row.completed;complete.onclick=()=>completeRow(row);
+ main.append(title,meta);actions.append(edit,complete);li.append(main,actions);list.append(li);
+ }
+}
+async function load(){
+ const request = ++latestLoad;
+ const {user, filter} = state;
+ status("Loading reminders");alertText("");
+ try{
+  await api("/api/session");
+  if(request !== latestLoad)return;
+  const result=await api("/api/reminders?filter="+encodeURIComponent(filter));
+  if(request !== latestLoad)return;
+  state.records=result.records||[];
+  localStorage.setItem("reminder-board-cache:"+user,JSON.stringify(state.records));status("Ready");render();
+ }catch(error){
+  if(request !== latestLoad)return;
+  state.records=JSON.parse(localStorage.getItem("reminder-board-cache:"+user)||"[]");render();
+  if(error.status===403){status("Access denied");alertText("Permission denied for this demo user.");}
+  else{status("Offline — showing cached reminders only");alertText("Could not refresh reminders. Your local draft is preserved.");}
+ }
+}
+let pendingMutation = false;
+async function mutate(action){
+ if(pendingMutation)return;
+ pendingMutation=true;
+ for(const id of ["demo-user","save","retry-sync"])$(id).disabled=true;
+ try{await action()}
+ finally{
+  pendingMutation=false;
+  for(const id of ["demo-user","save","retry-sync"])$(id).disabled=false;
+ }
+}
+function clearEdit(){state.editing=null;$("form").reset();$("cancel").hidden=true}
+async function sendOrQueue(path,method,body){
+ try{await api(path,{method,body:JSON.stringify(body)});status("Saved");alertText("");await load();return true}
+ catch(error){if(error.status===409){status("Not saved — refresh required");alertText("This reminder changed elsewhere. Refresh before retrying; no stale overwrite was applied.");return false}
+ if(error.status===403){status("Not saved");alertText("Permission denied. Your draft is kept.");return false}
+ queueWrite(path,method,body);return false;}
+}
+$("form").addEventListener("submit",async e=>{e.preventDefault();const title=$("title").value.trim(),local=$("due-at").value;
+ if(!title||title.length>80||!local){alertText("Enter a title of 1–80 characters and a due date.");$("title").focus();return}
+ const editing=state.editing,parsed=new Date(local);
+ if(!Number.isFinite(parsed.getTime())){alertText("Enter a valid due date and time.");$("due-at").focus();return}
+ const dueAt=editing?.dueLocal===local?editing.dueAt:parsed.toISOString();
+ const body={title,dueAt,idempotencyKey:key()};let path="/api/reminders",method="POST";
+ if(editing){path+="/"+encodeURIComponent(editing.id);method="PATCH";body.completed=editing.completed;body.expectedVersion=editing.version}
+ await mutate(async()=>{if(await sendOrQueue(path,method,body))clearEdit()});
+});
+async function completeRow(row){await mutate(()=>sendOrQueue("/api/reminders/"+encodeURIComponent(row.id)+"/complete","POST",{expectedVersion:row.version,idempotencyKey:key()}))}
+$("cancel").onclick=clearEdit;
+document.querySelectorAll("[data-filter]").forEach(button=>button.onclick=()=>{state.filter=button.dataset.filter;document.querySelectorAll("[data-filter]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));load()});
+$("demo-user").onchange=e=>{if(pendingMutation){e.target.value=state.user;return}saveQueue();state.user=e.target.value;state.queue=JSON.parse(localStorage.getItem("reminder-board-queue:"+state.user)||"[]");state.records=JSON.parse(localStorage.getItem("reminder-board-cache:"+state.user)||"[]");saveQueue();clearEdit();render();load()};
+$("retry-sync").onclick=()=>mutate(async()=>{
+ const remaining=[];
+ for(const item of state.queue){if(item.blocked){remaining.push(item);continue}
+ try{await api(item.path,{method:item.method,body:JSON.stringify(item.body)})}
+ catch(error){if(error.status===409||error.status===403){item.blocked=true;item.reason=error.body?.code||"conflict"}remaining.push(item)}}
+ state.queue=remaining;saveQueue();await load();
+ if(remaining.some(x=>x.blocked)){status("Sync paused — resolve a conflict before retrying");alertText("A queued change needs review. No stale overwrite was applied.")}
+ else if(remaining.length)status("Some changes remain pending");else status("All queued changes synced");
+});
+$("dispatch").onclick=async()=>{try{const result=await api("/api/notifications/dispatch",{method:"POST",body:JSON.stringify({mode:$("provider-mode").value})});
+ $("provider-result").textContent="Provider simulation: "+result.state+(result.retryAfterSeconds?" · retry after "+result.retryAfterSeconds+" seconds":"")}
+ catch{$("provider-result").textContent="Provider simulation unavailable; no external request was sent."}};
+window.addEventListener("online",()=>status("Connection restored — retry pending changes"));window.addEventListener("offline",()=>status("Offline — local drafts are available"));saveQueue();load();
+</script></body></html>

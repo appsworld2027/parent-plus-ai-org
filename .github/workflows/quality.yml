@@ -217,7 +217,7 @@ jobs:
       - name: Build controller-owned immutable browser runner (no candidate)
         run: |
           set -euo pipefail
-          docker build --platform linux/amd64 --tag frontier-iris-ci fixtures/frontier/iris-runner
+          docker build --platform linux/amd64 --tag frontier-iris-ci --file fixtures/frontier/iris-runner/Dockerfile .
           IMAGE="$(docker image inspect --format '{{.Id}}' frontier-iris-ci)"
           [[ "$IMAGE" =~ ^sha256:[a-f0-9]{64}$ ]]
           echo "FRONTIER_IRIS_IMAGE=$IMAGE" >> "$GITHUB_ENV"
@@ -225,6 +225,8 @@ jobs:
         run: node --test --test-name-pattern='trusted reference' tests/frontier-iris-evaluator.test.mjs
       - name: Execute receipt and seeded-defect controls in isolated containers
         run: node --test --test-name-pattern='sandbox profile|strict receipt|unsafe input|reject ' tests/frontier-iris-evaluator.test.mjs
+      - name: Run the separate synthetic reminder-board UI journey
+        run: node --test tests/reminder-board-browser.test.mjs
 
   concept-regression:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
